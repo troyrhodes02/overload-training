@@ -10,6 +10,8 @@ import {
   toIsoDate,
 } from "@overload/shared/plan/calendar";
 import { getWeekSchedule } from "./queries";
+import type { WeekDayDto } from "@overload/shared/contracts/logging";
+import type { CardioOccurrenceDto } from "@overload/shared/contracts/cardio";
 import { loggedWorkoutName } from "./snapshot";
 import { resolveRequestedWeek, weekStartFor } from "./history-week-math";
 import type {
@@ -52,10 +54,30 @@ export type {
 const maxIso = (a: string, b: string) => (a > b ? a : b);
 const minIso = (a: string, b: string) => (a < b ? a : b);
 
-export async function getHistoryWeek(
-  account: Account,
-  requested?: string | null,
-): Promise<HistoryWeekDto> {
+export type HistoryFrame = {
+  today: string;
+  active: {
+    id: string;
+    name: string;
+    startDate: string;
+    lengthWeeks: number;
+  } | null;
+  anchorDow: number;
+  thisWeekStart: string;
+  /** The earliest logged day, or the active block's start if earlier. */
+  earliestIso: string | null;
+  minWeekStart: string;
+  maxWeekStart: string;
+  activeLastWeekStart: string | null;
+  hasAnyHistory: boolean;
+};
+
+/**
+ * What every History read starts from (the week list and, since Pitch 26,
+ * the month calendar): today in the account's zone, the active block, the
+ * week anchor, and the navigation bounds. Two aggregates and one block read.
+ */
+export async function historyFrame(account: Account): Promise<HistoryFrame> {
   const db = account.db;
   const today = todayIso(account.timeZone);
 
@@ -89,8 +111,9 @@ export async function getHistoryWeek(
     .map(toIsoDate);
   if (active) earliestCandidates.push(active.startDate);
   const hasAnyHistory = earliestCandidates.length > 0;
-  const minWeekStart = hasAnyHistory
-    ? weekStartFor(earliestCandidates.reduce(minIso), anchorDow)
+  const earliestIso = hasAnyHistory ? earliestCandidates.reduce(minIso) : null;
+  const minWeekStart = earliestIso
+    ? weekStartFor(earliestIso, anchorDow)
     : thisWeekStart;
   const activeLastWeekStart = active
     ? addDays(active.startDate, (active.lengthWeeks - 1) * 7)
@@ -98,6 +121,58 @@ export async function getHistoryWeek(
   const maxWeekStart = activeLastWeekStart
     ? maxIso(thisWeekStart, activeLastWeekStart)
     : thisWeekStart;
+
+  return {
+    today,
+    active,
+    anchorDow,
+    thisWeekStart,
+    earliestIso,
+    minWeekStart,
+    maxWeekStart,
+    activeLastWeekStart,
+    hasAnyHistory,
+  };
+}
+
+/** Whether the week starting `weekStart` is a week of the active block. */
+export function isActiveWeek(frame: HistoryFrame, weekStart: string): boolean {
+  return (
+    frame.active !== null &&
+    frame.activeLastWeekStart !== null &&
+    weekStart >= frame.active.startDate &&
+    weekStart <= frame.activeLastWeekStart
+  );
+}
+
+/** The active-block week number of a week start inside the block. */
+export function activeWeekNumber(
+  frame: HistoryFrame,
+  weekStart: string,
+): number {
+  if (!frame.active) throw new Error("No active block");
+  return (
+    Math.round(
+      (Date.parse(weekStart) - Date.parse(frame.active.startDate)) /
+        86_400_000 /
+        7,
+    ) + 1
+  );
+}
+
+export async function getHistoryWeek(
+  account: Account,
+  requested?: string | null,
+): Promise<HistoryWeekDto> {
+  const frame = await historyFrame(account);
+  const {
+    active,
+    anchorDow,
+    thisWeekStart,
+    minWeekStart,
+    maxWeekStart,
+    hasAnyHistory,
+  } = frame;
 
   const wanted = resolveRequestedWeek(requested, {
     thisWeekStart,
@@ -107,33 +182,20 @@ export async function getHistoryWeek(
   const weekStart = minIso(maxIso(wanted, minWeekStart), maxWeekStart);
   const weekEnd = addDays(weekStart, 6);
 
-  const inActive =
-    active !== null &&
-    activeLastWeekStart !== null &&
-    weekStart >= active.startDate &&
-    weekStart <= activeLastWeekStart;
-
   let view: HistoryWeekView;
-  if (inActive && active) {
-    const weekNumber =
-      Math.round(
-        (Date.parse(weekStart) - Date.parse(active.startDate)) / 86_400_000 / 7,
-      ) + 1;
+  if (isActiveWeek(frame, weekStart) && active) {
+    const weekNumber = activeWeekNumber(frame, weekStart);
     const [schedule, wingItWorkouts] = await Promise.all([
       getWeekSchedule(account, weekNumber),
       wingItWeek(account, weekStart, addDays(weekStart, 6)),
     ]);
-    view = {
-      kind: "active",
-      blockName: active.name,
-      weekNumber,
-      lengthWeeks: active.lengthWeeks,
-      days: schedule?.days ?? [],
-      cardio: schedule?.cardio ?? [],
-      wingItWorkouts,
-    };
+    view = activeView(active, weekNumber, schedule, wingItWorkouts);
   } else {
-    view = await loggedWeek(account, weekStart, weekEnd);
+    view = buildLoggedWeek(
+      await loadLoggedRange(account, weekStart, weekEnd),
+      weekStart,
+      weekEnd,
+    );
   }
 
   return {
@@ -150,15 +212,43 @@ export async function getHistoryWeek(
   };
 }
 
+/** An active-block week's view, from its schedule and Wing-It workouts. */
+export function activeView(
+  active: { name: string; lengthWeeks: number },
+  weekNumber: number,
+  schedule: {
+    days: WeekDayDto[];
+    cardio: CardioOccurrenceDto[];
+  } | null,
+  wingItWorkouts: WingItHistoryRowDto[],
+): Extract<HistoryWeekView, { kind: "active" }> {
+  return {
+    kind: "active",
+    blockName: active.name,
+    weekNumber,
+    lengthWeeks: active.lengthWeeks,
+    days: schedule?.days ?? [],
+    cardio: schedule?.cardio ?? [],
+    wingItWorkouts,
+  };
+}
+
 /** What was logged in one week, from every block (never inferred plans). */
-async function loggedWeek(
+export type LoggedRange = Awaited<ReturnType<typeof loadLoggedRange>>;
+
+/**
+ * The three ranged reads behind a logged week (workouts, cardio, and the
+ * week's moves), over any span of whole weeks: one week for the list, a
+ * month's weeks for the calendar. Ordered as the one-week read orders them.
+ */
+export async function loadLoggedRange(
   account: Account,
-  weekStart: string,
-  weekEnd: string,
-): Promise<Extract<HistoryWeekView, { kind: "logged" }>> {
+  from: string,
+  to: string,
+) {
   const range = {
-    gte: new Date(`${weekStart}T00:00:00.000Z`),
-    lte: new Date(`${weekEnd}T00:00:00.000Z`),
+    gte: new Date(`${from}T00:00:00.000Z`),
+    lte: new Date(`${to}T00:00:00.000Z`),
   };
   const block = { select: { id: true, name: true, status: true } } as const;
   const [workouts, cardio, moves] = await Promise.all([
@@ -195,6 +285,25 @@ async function loggedWeek(
       select: { sessionId: true, authoredOn: true },
     }),
   ]);
+  return { workouts, cardio, moves };
+}
+
+/**
+ * One logged week from a range read: only the rows dated inside the week
+ * (so a month's range read gives each week exactly its one-week read).
+ */
+export function buildLoggedWeek(
+  rows: LoggedRange,
+  weekStart: string,
+  weekEnd: string,
+): Extract<HistoryWeekView, { kind: "logged" }> {
+  const inWeek = (d: Date) => {
+    const iso = toIsoDate(d);
+    return iso >= weekStart && iso <= weekEnd;
+  };
+  const workouts = rows.workouts.filter((w) => inWeek(w.scheduledFor));
+  const cardio = rows.cardio.filter((c) => inWeek(c.scheduledFor));
+  const moves = rows.moves.filter((m) => inWeek(m.authoredOn));
   const moved = new Set(
     moves.map((m) => `${m.sessionId}|${toIsoDate(m.authoredOn)}`),
   );
@@ -272,28 +381,56 @@ async function wingItWeek(
   weekStart: string,
   weekEnd: string,
 ): Promise<WingItHistoryRowDto[]> {
-  const rows = await account.db.loggedSession.findMany({
+  return buildWingItWeek(
+    await loadWingItRange(account, weekStart, weekEnd),
+    weekStart,
+    weekEnd,
+  );
+}
+
+export type WingItRange = Awaited<ReturnType<typeof loadWingItRange>>;
+
+/** The Wing-It workouts with a saved set dated in [from, to]. */
+export async function loadWingItRange(
+  account: Account,
+  from: string,
+  to: string,
+) {
+  return account.db.loggedSession.findMany({
     where: {
       kind: "wing_it",
       scheduledFor: {
-        gte: new Date(`${weekStart}T00:00:00.000Z`),
-        lte: new Date(`${weekEnd}T00:00:00.000Z`),
+        gte: new Date(`${from}T00:00:00.000Z`),
+        lte: new Date(`${to}T00:00:00.000Z`),
       },
       loggedExercises: { some: { sets: { some: {} } } },
     },
     orderBy: [{ scheduledFor: "asc" }, { createdAt: "asc" }],
     select: { id: true, kind: true, scheduledFor: true, status: true },
   });
-  return rows.map((w) => {
-    const dateIso = toIsoDate(w.scheduledFor);
-    return {
-      loggedSessionId: w.id,
-      dateIso,
-      dayLabel: formatPlanDate(dateIso),
-      sessionName: loggedWorkoutName({ kind: w.kind, session: null }),
-      state: w.status === "complete" ? "complete" : "in_progress",
-    };
-  });
+}
+
+/** One week's Wing-It rows from a range read. */
+export function buildWingItWeek(
+  rows: WingItRange,
+  weekStart: string,
+  weekEnd: string,
+): WingItHistoryRowDto[] {
+  return rows
+    .filter((w) => {
+      const iso = toIsoDate(w.scheduledFor);
+      return iso >= weekStart && iso <= weekEnd;
+    })
+    .map((w) => {
+      const dateIso = toIsoDate(w.scheduledFor);
+      return {
+        loggedSessionId: w.id,
+        dateIso,
+        dayLabel: formatPlanDate(dateIso),
+        sessionName: loggedWorkoutName({ kind: w.kind, session: null }),
+        state: w.status === "complete" ? "complete" : "in_progress",
+      };
+    });
 }
 
 /** Non-active blocks with logged work, newest first, each with a week to open. */
