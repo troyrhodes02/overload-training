@@ -35,18 +35,19 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
-    // Pitch 25 (OVE-272, overload-onboarding): Wing-It workouts on the web and
-    // the iPhone. Significant: a new way to log training, from Today. No tour
-    // step (spec RD-30): the Today step already covers the day's actions, and
-    // the native tour's registry is left as it is under TestFlight review.
-    // PROVISIONAL date: written 2026-11-27. It reaches Production only in the
-    // owner's Pitch 25 release, after migration 9t; change the id and date to
-    // that day BEFORE the release merges, and keep it out of 21l's release B.
-    id: "2026-11-27-wing-it-workouts",
-    date: "2026-11-27",
-    title: "Wing-It workouts",
-    body: "Start a workout from Today without a plan, even on a planned day. Choose a gym, add exercises as you go, and finish when you're done. It's saved to History, and your plan stays exactly as it is.",
-    significant: true,
+    // Pitch 25 (OVE-272, overload-onboarding): Wing-It workouts reach
+    // Production on the WEB only; the approved TestFlight build keeps its UI
+    // until the owner authorizes native distribution. So the note names the
+    // website and is NOT significant: the installed iPhone app reads What's
+    // New too, and must not open a dialog about a feature it doesn't show.
+    // The iPhone gets its own note with its native release. No tour step
+    // (spec RD-30). Dated the day it reached Production. The reserved
+    // "Overload on iPhone" entry is not part of this release (21l release B).
+    id: "2026-11-28-wing-it-workouts",
+    date: "2026-11-28",
+    title: "Wing-It workouts on the web",
+    body: "On the website, start a workout from Today without a plan, even on a planned day. Choose a gym, add exercises as you go, and finish when you're done. It's saved to History, and your plan stays exactly as it is.",
+    significant: false,
     audience: "internal",
   },
   {
@@ -58,7 +59,8 @@ export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
     // already covers the app, and About this app is a support screen.
     // PROVISIONAL date: written 2026-11-26. It reaches Production alone, in
     // release B at the start of the beta; change the id and date to that
-    // day BEFORE release B merges (21l RD-25).
+    // day BEFORE release B merges (21l RD-25), and move it to the TOP of
+    // this list then: Wing-It (2026-11-28) is already published below it.
     id: "2026-11-26-overload-on-iphone",
     date: "2026-11-26",
     title: "Overload on iPhone",
