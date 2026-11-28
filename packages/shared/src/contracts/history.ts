@@ -6,7 +6,8 @@
  */
 import type { MesocycleStatusValue } from "../enums";
 import type { CardioOccurrenceDto } from "./cardio";
-import type { WeekDayDto } from "./logging";
+import type { WeekDayDto, WeekDayState } from "./logging";
+import type { CardioState } from "../cardio/schedule";
 
 /** A mesocycle a history week refers to. */
 export type BlockRef = {
@@ -82,4 +83,62 @@ export type WingItHistoryRowDto = {
   dayLabel: string;
   sessionName: string;
   state: "complete" | "in_progress";
+};
+
+/**
+ * Pitch 26 (History Calendar): one entry the History list shows for a date,
+ * as the calendar's day panel shows it. Built on the server by flattening the
+ * History weeks (history/calendar-entries.ts), so it holds exactly the list's
+ * names, states, and ids. Derived on read; nothing is stored.
+ */
+export type CalendarEntryDto =
+  | {
+      type: "workout";
+      /** The list's logged-workout id; null for a planned day with nothing logged. */
+      loggedSessionId: string | null;
+      sessionName: string;
+      kind: "planned" | "wing_it";
+      /** A logged workout outside the active block: complete | in_progress. */
+      state: WeekDayState;
+      /** The block it belongs to; null for a Wing-It workout. */
+      blockName: string | null;
+      /** Context only (spec RD-25): where it was logged, when anything was. */
+      gymName: string | null;
+      /** Exercises with at least one saved set; null when nothing is logged. */
+      exerciseCount: number | null;
+    }
+  | {
+      type: "cardio";
+      /** The logged record; null when only planned. */
+      cardioLogId: string | null;
+      /** The logged activity, or the planned one when nothing is logged. */
+      activity: string;
+      durationMin: number;
+      state: CardioState;
+    };
+
+export type HistoryCalendarDayDto = {
+  dateIso: string;
+  /** In the list's order: planned workouts, Wing-It workouts, then cardio. */
+  entries: CalendarEntryDto[];
+};
+
+/** `GET /history/calendar?month=YYYY-MM` (Pitch 26): one month of History. */
+export type HistoryMonthDto = {
+  /** "2026-11". */
+  month: string;
+  /** "November 2026". */
+  monthLabel: string;
+  /** The account's today ("YYYY-MM-DD"). */
+  todayIso: string;
+  thisMonth: string;
+  isThisMonth: boolean;
+  /** Null at the first logged month. */
+  prevMonth: string | null;
+  /** Null at the later of this month and the active block's last month. */
+  nextMonth: string | null;
+  /** Every date of the month, in order. */
+  days: HistoryCalendarDayDto[];
+  /** False when nothing has ever been logged and there is no active block. */
+  hasAnyHistory: boolean;
 };

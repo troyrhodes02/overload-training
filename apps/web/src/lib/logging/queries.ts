@@ -27,7 +27,7 @@ import {
 import { isShownOpenEnded } from "./wing-it";
 import { loggedWorkoutName, planSnapshot } from "./snapshot";
 export { loggedWorkoutName, planSnapshot } from "./snapshot";
-import { getCardioWeek } from "@/lib/cardio/queries";
+import { getCardioWeek, getCardioWeeks } from "@/lib/cardio/queries";
 import { loadScheduleContext } from "./schedule-context";
 import type { UnfinishedWorkoutDto } from "@overload/shared/contracts/views";
 import {
@@ -826,6 +826,34 @@ export async function getWeekScheduleWithSessions(
     })
   | null
 > {
+  const loaded = await getActiveWeeks(account, (current) => [
+    weekNumber ?? current,
+  ]);
+  if (!loaded) return null;
+  const [week] = loaded.weeks.values();
+  return { ...week, currentWeek: loaded.currentWeek };
+}
+
+export type ActiveWeekSchedule = Omit<WeekScheduleDto, "days"> & {
+  days: WeekDayWithSessionDto[];
+};
+
+/**
+ * Several weeks of the active block, each exactly as the week-at-a-glance
+ * read builds it, with the schedule context, the logged-workout index, and
+ * the cardio plan read ONCE (History Calendar, Pitch 26: a month spans up to
+ * six weeks). `pick` receives the block week holding today and returns the
+ * weeks wanted; each is clamped into the block, and the map is keyed by the
+ * clamped week number in request order.
+ */
+export async function getActiveWeeks(
+  account: Account,
+  pick: (currentWeek: number) => number[],
+): Promise<{
+  mesocycleId: string;
+  currentWeek: number;
+  weeks: Map<number, ActiveWeekSchedule>;
+} | null> {
   const active = await activeContext(account);
   if (!active) return null;
   const today = accountToday(account);
@@ -833,49 +861,65 @@ export async function getWeekScheduleWithSessions(
     Math.max(mesocycleWeek(active.startDate, today), 1),
     active.lengthWeeks,
   );
-  const week = Math.min(Math.max(weekNumber ?? current, 1), active.lengthWeeks);
+  const wanted = [
+    ...new Set(
+      pick(current).map((w) => Math.min(Math.max(w, 1), active.lengthWeeks)),
+    ),
+  ];
 
-  const occ = effectiveWeekSchedule(active.ctx, week);
-  const logged = await account.db.loggedSession.findMany({
-    where: { mesocycleId: active.mesocycleId },
-    select: { id: true, sessionId: true, scheduledFor: true },
-  });
+  const [logged, cardioByWeek] = await Promise.all([
+    account.db.loggedSession.findMany({
+      where: { mesocycleId: active.mesocycleId },
+      select: { id: true, sessionId: true, scheduledFor: true },
+    }),
+    getCardioWeeks(account, active, wanted, today),
+  ]);
   const idByOccurrence = new Map(
     logged
       .filter((l) => l.sessionId !== null)
       .map((l) => [`${l.sessionId}|${toIsoDate(l.scheduledFor)}`, l.id]),
   );
 
-  const weekStart = addDays(active.startDate, (week - 1) * 7);
-  const weekEnd = addDays(weekStart, 6);
+  const weeks = new Map<number, ActiveWeekSchedule>();
+  for (const week of wanted) {
+    const occ = effectiveWeekSchedule(active.ctx, week);
+    const weekStart = addDays(active.startDate, (week - 1) * 7);
+    const weekEnd = addDays(weekStart, 6);
 
-  // In date order: a moved occurrence (OVE-240) sits on its new day.
-  const byDay = [...occ].sort((a, b) => {
-    const da = a.effectiveIso ?? a.authoredIso;
-    const db = b.effectiveIso ?? b.authoredIso;
-    return da < db ? -1 : da > db ? 1 : a.authoredIso < b.authoredIso ? -1 : 1;
-  });
-  const days: WeekDayWithSessionDto[] = byDay.map((o) => {
-    const dateIso = o.effectiveIso ?? o.authoredIso;
-    return {
-      dateIso,
-      dayLabel: formatPlanDate(dateIso),
-      sessionName: o.sessionName,
-      state: weekDayState(o),
-      loggedSessionId:
-        idByOccurrence.get(`${o.sessionId}|${o.authoredIso}`) ?? null,
-      sessionId: o.sessionId,
-    };
-  });
+    // In date order: a moved occurrence (OVE-240) sits on its new day.
+    const byDay = [...occ].sort((a, b) => {
+      const da = a.effectiveIso ?? a.authoredIso;
+      const db = b.effectiveIso ?? b.authoredIso;
+      return da < db
+        ? -1
+        : da > db
+          ? 1
+          : a.authoredIso < b.authoredIso
+            ? -1
+            : 1;
+    });
+    const days: WeekDayWithSessionDto[] = byDay.map((o) => {
+      const dateIso = o.effectiveIso ?? o.authoredIso;
+      return {
+        dateIso,
+        dayLabel: formatPlanDate(dateIso),
+        sessionName: o.sessionName,
+        state: weekDayState(o),
+        loggedSessionId:
+          idByOccurrence.get(`${o.sessionId}|${o.authoredIso}`) ?? null,
+        sessionId: o.sessionId,
+      };
+    });
 
-  return {
-    weekNumber: week,
-    lengthWeeks: active.lengthWeeks,
-    rangeLabel: formatPlanRange(weekStart, weekEnd),
-    days,
-    cardio: await getCardioWeek(account, active, week, today),
-    currentWeek: current,
-  };
+    weeks.set(week, {
+      weekNumber: week,
+      lengthWeeks: active.lengthWeeks,
+      rangeLabel: formatPlanRange(weekStart, weekEnd),
+      days,
+      cardio: cardioByWeek.get(week) ?? [],
+    });
+  }
+  return { mesocycleId: active.mesocycleId, currentWeek: current, weeks };
 }
 
 /**
