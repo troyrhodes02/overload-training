@@ -17,6 +17,7 @@ import { archiveGym, createGym } from "@/lib/gyms/gyms";
 import { listActiveGyms } from "@/lib/gyms/queries";
 import { logSet } from "@/lib/logging/logged-sets";
 import { completeWorkout, swapExercise } from "@/lib/logging/sessions";
+import { addWingItExercise, startWingItWorkout } from "@/lib/logging/wing-it";
 import { getPlanOverview } from "@/lib/views/plan";
 import { archiveGoal, createGoal } from "@/lib/goals/goals";
 import { listActiveGoals, listGoalHistory } from "@/lib/goals/queries";
@@ -198,6 +199,37 @@ export async function applyResources(
         );
         created.push(`archived "${c.name}"`);
       }
+      // Pitch 26: a Wing-It workout finished today, through the app's own
+      // start, add, set, and finish paths. The plan is never touched.
+      if (plan.wingItToday) {
+        const w = plan.wingItToday;
+        const gym = (await listActiveGyms(account)).find(
+          (g) => g.name === w.gym,
+        );
+        if (!gym) throw new Error(`The story has no gym "${w.gym}".`);
+        const { loggedSessionId } = await startWingItWorkout(
+          account,
+          { gymId: gym.id },
+          tx,
+        );
+        for (const e of w.exercises) {
+          const { loggedExerciseId } = await addWingItExercise(
+            account,
+            { loggedSessionId, exerciseId: await libraryId(e.ex) },
+            tx,
+          );
+          for (const [i, [weightLbs, reps]] of e.sets.entries()) {
+            await logSet(
+              account,
+              { loggedExerciseId, setNumber: i + 1, weightLbs, reps },
+              tx,
+            );
+          }
+        }
+        await completeWorkout(account, { loggedSessionId }, tx);
+        created.push(`a finished Wing-It workout today at ${w.gym}`);
+      }
+
       for (const name of plan.archiveGyms ?? []) {
         const gym = await tx.gym.findFirst({
           where: { name, deletedAt: null },

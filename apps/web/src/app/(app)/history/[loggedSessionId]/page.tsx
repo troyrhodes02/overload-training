@@ -6,16 +6,20 @@ import { EditSetDialog } from "@/components/logging/edit-set-dialog";
 import { EditPlannedSetsDialog } from "@/components/logging/edit-planned-sets-dialog";
 import { requireAccount } from "@/lib/data/account";
 import { rirSuffix } from "@overload/shared/logging/rir";
+import { historyBackHref } from "@/components/history/calendar-links";
 
 export const metadata = { title: "Workout · Overload" };
 
 export default async function LoggedWorkoutPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ loggedSessionId: string }>;
+  searchParams: Promise<{ from?: string; month?: string; date?: string }>;
 }) {
   const account = await requireAccount();
   const { loggedSessionId } = await params;
+  const sp = await searchParams;
   const detail = await getLoggedWorkoutDetail(account, loggedSessionId);
   if (!detail) notFound();
 
@@ -23,8 +27,7 @@ export default async function LoggedWorkoutPage({
     <section className="space-y-3">
       <div>
         <Link
-          // Back to this workout's own week, however long ago (OVE-143).
-          href={`/history?week=${detail.dateIso}`}
+          href={historyBackHref(detail.dateIso, sp)}
           className="flex items-center text-sm text-muted-foreground"
         >
           <ChevronLeft className="size-4" /> {detail.sessionName}
