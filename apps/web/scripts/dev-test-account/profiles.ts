@@ -307,6 +307,23 @@ export const PROFILES = {
     access: "free",
     resources: "21i-free",
   },
+
+  // ── Pitch 26: History Calendar (runbook §2).
+  /**
+   * Check 1: the standard story — 32 finished workouts over about nine weeks
+   * and two blocks (an earlier one archived), Upper A planned today — so the
+   * calendar holds several months, an earlier block, and upcoming days.
+   */
+  "26-history": { variant: "standard", anchorOffsetDays: 0 },
+  /**
+   * Check 2: the standard story plus a Wing-It workout FINISHED today at
+   * Riverside Fitness, beside today's planned Upper A (still pending).
+   */
+  "26-same-day": {
+    variant: "standard",
+    anchorOffsetDays: 0,
+    resources: "26-same-day",
+  },
 } as const satisfies Record<string, Profile>;
 
 export type ProfileName = keyof typeof PROFILES;
