@@ -35,18 +35,19 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
-    // Pitch 26 (OVE-279, overload-onboarding): History Calendar, on the web
-    // and the iPhone. PROVISIONAL date: written on staging 2026-11-28; at its
-    // Production release, re-date the id and date to that day, and if the
-    // iPhone calendar is not distributed in the same release, name the
-    // website only (the Pitch 25 pattern) so the installed app's What's New
-    // never describes a screen it doesn't have. Not significant: History is
-    // unchanged and the calendar is one obvious switch on it. No tour step
-    // (spec RD-20): the History step still describes the screen.
+    // Pitch 26 (OVE-279, overload-onboarding): History Calendar reaches
+    // Production on the WEB only; the approved TestFlight build keeps its
+    // History screen until the owner authorizes native distribution (with
+    // Pitch 25's Wing-It screens). So the note names the website and is NOT
+    // significant: the installed iPhone app reads What's New too, and must
+    // not describe a screen it doesn't have (the Pitch 25 pattern). The
+    // iPhone gets its own note with its native release. No tour step (spec
+    // RD-20). Dated the day it reached Production. The reserved "Overload on
+    // iPhone" entry is not part of this release (21l release B).
     id: "2026-11-28-history-calendar",
     date: "2026-11-28",
-    title: "History calendar",
-    body: "In History, switch to Calendar to see a month of training at a glance. Choose a date to see what you did or had planned, and open any workout from there.",
+    title: "History calendar on the web",
+    body: "On the website, switch History to Calendar to see a month of training at a glance. Choose a date to see what you did or had planned, and open any workout from there. The list is still there, unchanged.",
     significant: false,
     audience: "internal",
   },
