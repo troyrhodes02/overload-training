@@ -1,6 +1,6 @@
 # Pitch 26 — History Calendar: runbook
 
-What the owner does outside the codebase. The run delivered Pitch 26 to **staging only**. Nothing in this runbook has been done in Production.
+What the owner does outside the codebase. The run delivered Pitch 26 to staging; both owner checks passed, and the web and API release to Production was approved on 2026-11-28 (§3). Native distribution is not done.
 
 ## 1. Status
 
@@ -11,10 +11,10 @@ What the owner does outside the codebase. The run delivered Pitch 26 to **stagin
 | Feature merged into `staging` | Done — #384, squash `758ba71`. Tickets in #379–#383 |
 | Staging web deployment | Ready. Staging API smoke-checked (§4) |
 | Expo **staging** update (runtime `2e4a65d9cd…`, unchanged) | Published — group `dfb608c8…` (§4) |
-| Owner device check 1 — calendar history navigation | **Pending** (owner) |
-| Owner device check 2 — Wing-It and planned on the same day | Pending; presented after check 1 passes |
-| Production release (web + API) | **Not authorized by this run**: a separate owner-run promotion (§3) |
-| Production Expo update / iOS build / TestFlight | **Not authorized** and not done. TestFlight 1.0.0 (2) is untouched |
+| Owner device check 1 — calendar history navigation | **Passed** (owner, physical iPhone, 2026-11-28) |
+| Owner device check 2 — Wing-It and planned on the same day | **Passed** (owner, physical iPhone, 2026-11-28) |
+| Production release (web + API) | **Released 2026-11-28**: #386 squash `f7d7624`, deployment `dpl_FzeymNwzhzEsahDEYquXh3KSCVuV` Ready on `www.overloadtraining.app`; synced into staging. Record `docs/releases/2026-11-pitch-26-history-calendar-production.md` |
+| Production Expo update / iOS build / TestFlight | **Not authorized** and not done. TestFlight 1.0.0 (2) is untouched. Pitch 25 and Pitch 26 native screens are candidates for the next combined, separately approved native release |
 
 ## 2. Owner device checks (one at a time, on Overload Dev)
 
