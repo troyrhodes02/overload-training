@@ -109,7 +109,11 @@ export async function getHistoryMonth(
       );
     }
     for (const [dateIso, entries] of weekEntriesByDate(view)) {
-      if (monthOf(dateIso) === month) byDate.set(dateIso, entries);
+      if (monthOf(dateIso) !== month) continue;
+      // Appended, never overwritten: a date belongs to one History week
+      // today, and if that ever changed no entry may silently vanish
+      // (review #5).
+      byDate.set(dateIso, [...(byDate.get(dateIso) ?? []), ...entries]);
     }
   }
 

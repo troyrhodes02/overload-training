@@ -15,6 +15,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 const mockPush = jest.fn();
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush, replace: jest.fn(), refresh: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 jest.mock("next/link", () => {
   const { createElement } = jest.requireActual<typeof import("react")>("react");
@@ -126,11 +127,33 @@ const key = (el: Element, k: string) =>
   });
 
 describe("HistoryCalendar", () => {
+  it("focuses the grid's tab stop when a keyboard month change mounts it", () => {
+    window.sessionStorage.setItem("overload.history-calendar.focus", "1");
+    mount(NOV);
+    expect(document.activeElement).toBe(cell("2026-11-28"));
+    expect(
+      window.sessionStorage.getItem("overload.history-calendar.focus"),
+    ).toBeNull();
+  });
+
+  it("takes the selected date from the address when it has one", () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/history?view=calendar&month=2026-11&date=2026-11-06",
+    );
+    mount(NOV, null);
+    expect(host.querySelector("[data-day-title]")!.textContent).toBe(
+      "Friday, November 6",
+    );
+  });
+
   it("is a labelled grid with weekday headers, one tab stop, and today selected", () => {
     mount(NOV);
     const grid = host.querySelector('[role="grid"]')!;
-    expect(grid.getAttribute("aria-labelledby")).toBe("history-month-title");
-    expect(host.querySelector("#history-month-title")!.textContent).toBe(
+    const titleId = grid.getAttribute("aria-labelledby")!;
+    expect(document.getElementById(titleId)!.textContent).toBe("November 2026");
+    expect(host.querySelector("[data-month-title]")!.textContent).toBe(
       "November 2026",
     );
     const headers = [...host.querySelectorAll('[role="columnheader"]')].map(
@@ -151,10 +174,8 @@ describe("HistoryCalendar", () => {
     expect(tabbable).toHaveLength(1);
     expect(tabbable[0]).toBe(cell("2026-11-28"));
     expect(cell("2026-11-28").getAttribute("aria-current")).toBe("date");
-    expect(
-      cell("2026-11-28").parentElement!.getAttribute("aria-selected"),
-    ).toBe("true");
-    expect(host.querySelector("#history-day-title")!.textContent).toBe(
+    expect(cell("2026-11-28").getAttribute("aria-selected")).toBe("true");
+    expect(host.querySelector("[data-day-title]")!.textContent).toBe(
       "Saturday, November 28",
     );
     expect(host.textContent).toContain(
@@ -181,7 +202,7 @@ describe("HistoryCalendar", () => {
     expect(window.location.search).toBe(
       "?view=calendar&month=2026-11&date=2026-11-27",
     );
-    const panel = host.querySelector('[aria-labelledby="history-day-title"]')!;
+    const panel = host.querySelector("[data-day-panel]")!;
     const rows = [...panel.querySelectorAll("li")];
     expect(rows.map((r) => r.textContent)).toEqual([
       "Upper BHypertrophy Block 3Upcoming",
@@ -211,6 +232,10 @@ describe("HistoryCalendar", () => {
     key(cell("2026-11-02"), "ArrowUp");
     expect(document.activeElement).toBe(cell("2026-11-01"));
     key(cell("2026-11-01"), "PageUp");
+    // The next month's grid takes focus when it mounts (review #2).
+    expect(
+      window.sessionStorage.getItem("overload.history-calendar.focus"),
+    ).toBe("1");
     expect(mockPush).toHaveBeenCalledWith(
       "/history?view=calendar&month=2026-10",
     );
@@ -222,7 +247,7 @@ describe("HistoryCalendar", () => {
 
   it("keeps a requested date, and opens another month on its latest entry", () => {
     mount(NOV, "2026-11-06");
-    expect(host.querySelector("#history-day-title")!.textContent).toBe(
+    expect(host.querySelector("[data-day-title]")!.textContent).toBe(
       "Friday, November 6",
     );
     act(() => root.render(<span />));
@@ -240,7 +265,7 @@ describe("HistoryCalendar", () => {
         },
       ),
     );
-    expect(host.querySelector("#history-day-title")!.textContent).toBe(
+    expect(host.querySelector("[data-day-title]")!.textContent).toBe(
       "Wednesday, October 14",
     );
     expect(host.textContent).toContain("This month");
@@ -296,5 +321,13 @@ describe("HistoryViewSwitch and the way back", () => {
       historyBackHref("2026-11-27", { from: "calendar", month: "junk" }),
     ).toBe("/history?week=2026-11-27");
     expect(historyBackHref("2026-11-27", {})).toBe("/history?week=2026-11-27");
+    // A repeated parameter arrives as an array: never echoed, never a crash.
+    expect(
+      historyBackHref("2026-11-27", {
+        from: "calendar",
+        month: ["2026-11", "2026-10"],
+        date: ["2026-11-01"],
+      }),
+    ).toBe("/history?week=2026-11-27");
   });
 });

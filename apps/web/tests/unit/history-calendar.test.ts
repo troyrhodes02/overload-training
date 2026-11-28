@@ -67,6 +67,8 @@ describe("month math", () => {
       "1899-12",
     ])
       expect(parseMonth(bad as string)).toBeNull();
+    expect(parseMonth(["2026-11"])).toBeNull();
+    expect(parseMonth(202611)).toBeNull();
   });
 
   it("moves across years both ways", () => {

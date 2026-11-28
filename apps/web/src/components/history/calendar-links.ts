@@ -27,12 +27,14 @@ export function workoutFromCalendarHref(
  */
 export function historyBackHref(
   dateIso: string,
-  sp: { from?: string; month?: string; date?: string },
+  sp: { from?: unknown; month?: unknown; date?: unknown },
 ): string {
   if (sp.from === "calendar") {
-    const month = parseMonth(sp.month ?? null);
+    const month = parseMonth(sp.month);
     const date =
-      sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && parseIsoDate(sp.date)
+      typeof sp.date === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(sp.date) &&
+      parseIsoDate(sp.date)
         ? sp.date
         : null;
     if (month) return calendarHref(month, date);
