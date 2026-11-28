@@ -8,7 +8,7 @@ Owner acceptance (2026-11-28, physical iPhone on staging): Check 1 (calendar his
 
 ## 1. Release note
 
-`2026-11-28-history-calendar`, **"History calendar on the web"**, `significant: false`, at the top of the list. The installed iPhone app reads What's New too, and its History has no calendar yet, so the note names the website and opens no dialog anywhere (the Pitch 25 pattern). The iPhone gets its own note with its native release, together with Pitch 25's Wing-It screens.
+`2026-11-28-history-calendar`, **"History calendar on the web"**, `significant: false`, at the top of the list. The installed iPhone app reads What's New too, and its History has no calendar yet, so the note names the website and opens no dialog anywhere (the Pitch 25 pattern). `main` now carries the native calendar code, undistributed. Any later Production Expo update or build from `main` delivers it (and Pitch 25's Wing-It screens), so that native release must add its own release note for the iPhone.
 
 ## 2. Production migration
 
