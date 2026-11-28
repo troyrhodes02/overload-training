@@ -376,7 +376,6 @@ function DayPanel({
                       month,
                       date,
                     )}
-                    aria-label={`${entryTitle(e)}, ${state}${context ? `, ${context}` : ""}`}
                     className="block hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     {row}
