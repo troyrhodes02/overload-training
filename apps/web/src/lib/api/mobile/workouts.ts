@@ -7,6 +7,7 @@ import {
 } from "@/lib/logging/workflows";
 import { getWorkoutView } from "@/lib/views/workout";
 import { getHistoryWeek } from "@/lib/logging/history-week";
+import { getHistoryMonth } from "@/lib/logging/history-month";
 import { resolveMissedDay } from "@/lib/logging/missed-days";
 import { getLoggedWorkoutDetail } from "@/lib/logging/queries";
 import { getSessionProgressionSummary } from "@/lib/progression/queries";
@@ -17,7 +18,10 @@ import type {
   MissedDayResolutionDto,
   StartWorkoutResponseDto,
 } from "@overload/shared/contracts/logging";
-import type { HistoryWeekDto } from "@overload/shared/contracts/history";
+import type {
+  HistoryMonthDto,
+  HistoryWeekDto,
+} from "@overload/shared/contracts/history";
 import type {
   LoggedSetDto,
   LoggedWorkoutDetailViewDto,
@@ -131,6 +135,17 @@ export async function readHistoryWeek(
   week: string | null,
 ): Promise<HistoryWeekDto> {
   return getHistoryWeek(account, week);
+}
+
+/**
+ * Pitch 26 `GET /history/calendar?month=`: one month of History, the History
+ * weeks flattened by date (read-only, Free).
+ */
+export async function readHistoryMonth(
+  account: Account,
+  month: string | null,
+): Promise<HistoryMonthDto> {
+  return getHistoryMonth(account, month);
 }
 
 /**

@@ -79,6 +79,9 @@ describe("profiles", () => {
       // Pitch 21i and OVE-241.
       "21i-combined",
       "21i-free",
+      // Pitch 26: the owner's History Calendar checks.
+      "26-history",
+      "26-same-day",
     ]);
     for (const name of PROFILE_NAMES) {
       expect(DEMO_VARIANTS).toContain(PROFILES[name].variant);

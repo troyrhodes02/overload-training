@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { WeekDayDto, WeekDayState } from "@/lib/logging/queries";
+import type { WeekDayDto } from "@/lib/logging/queries";
 import {
   getHistoryWeek,
   type HistoryWeekDto,
@@ -11,16 +11,14 @@ import type { CardioOccurrenceDto } from "@/lib/cardio/queries";
 import { CardioHistoryLine } from "@/components/cardio/cardio-history-line";
 import { requireAccount } from "@/lib/data/account";
 import { tourAnchor } from "@/lib/tour/steps";
+import { getHistoryMonth } from "@/lib/logging/history-month";
+import { HISTORY_STATE_LABEL as STATE_LABEL } from "@overload/shared/history/calendar";
+import { monthOf } from "@overload/shared/history/month";
+import { HistoryViewSwitch } from "@/components/history/history-view-switch";
+import { HistoryCalendar } from "@/components/history/history-calendar";
+import { calendarHref } from "@/components/history/calendar-links";
 
 export const metadata = { title: "History · Overload" };
-
-const STATE_LABEL: Record<WeekDayState, string> = {
-  upcoming: "Upcoming",
-  in_progress: "In progress",
-  complete: "Done",
-  skipped: "Skipped",
-  shifted: "Shifted",
-};
 
 /**
  * The week, day by day (Cardio Logging design Screen 6): each effective date
@@ -197,6 +195,27 @@ function EmptyWeek({ text }: { text: string }) {
   );
 }
 
+function NoHistory({
+  view,
+  calendar,
+}: {
+  view: "list" | "calendar";
+  calendar: string;
+}) {
+  return (
+    <section className="space-y-4" {...tourAnchor("page-history")}>
+      <HistoryViewSwitch view={view} calendarHref={calendar} />
+      <p className="font-medium">No training logged yet.</p>
+      <p className="text-sm text-muted-foreground">
+        Activate a mesocycle to start your training week.{" "}
+        <Link href="/plan" className="underline">
+          Plan →
+        </Link>
+      </p>
+    </section>
+  );
+}
+
 /**
  * All-time history (OVE-141–146): any week back to the first logged day. A
  * week of the active block shows its plan as before (planned, missed, logged,
@@ -205,28 +224,50 @@ function EmptyWeek({ text }: { text: string }) {
 export default async function HistoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ week?: string }>;
+  searchParams: Promise<{
+    week?: string;
+    view?: string;
+    month?: string;
+    date?: string;
+  }>;
 }) {
   const account = await requireAccount();
   const sp = await searchParams;
-  const week = await getHistoryWeek(account, sp.week ?? null);
 
-  if (!week.hasAnyHistory) {
+  // Pitch 26: the month calendar, a second view of the same History.
+  if (sp.view === "calendar") {
+    const month = await getHistoryMonth(account, sp.month ?? null);
+    if (!month.hasAnyHistory) {
+      return <NoHistory view="calendar" calendar="/history?view=calendar" />;
+    }
     return (
-      <section className="space-y-4" {...tourAnchor("page-history")}>
-        <p className="font-medium">No training logged yet.</p>
-        <p className="text-sm text-muted-foreground">
-          Activate a mesocycle to start your training week.{" "}
-          <Link href="/plan" className="underline">
-            Plan →
-          </Link>
-        </p>
+      <section className="space-y-3" {...tourAnchor("page-history")}>
+        <HistoryViewSwitch
+          view="calendar"
+          calendarHref="/history?view=calendar"
+        />
+        <HistoryCalendar
+          key={month.month}
+          month={month}
+          requestedDate={typeof sp.date === "string" ? sp.date : null}
+        />
       </section>
     );
   }
 
+  const week = await getHistoryWeek(account, sp.week ?? null);
+  // The calendar opens on the month of the week being looked at.
+  const toCalendar = week.isThisWeek
+    ? "/history?view=calendar"
+    : calendarHref(monthOf(week.weekStart));
+
+  if (!week.hasAnyHistory) {
+    return <NoHistory view="list" calendar={toCalendar} />;
+  }
+
   return (
     <section className="space-y-3">
+      <HistoryViewSwitch view="list" calendarHref={toCalendar} />
       <WeekNav week={week} />
 
       {week.view.kind === "active" ? (
