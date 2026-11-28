@@ -81,3 +81,12 @@ App config and mobile routes respond as before; public pages render; signed-out 
 ## 8. After the release
 
 Synchronize `main` into `staging` through a PR with a normal merge commit, keeping staging's reserved "Overload on iPhone" note and 21l docs. `staging` already has `9t` on `overload-dev`.
+
+## 9. Release result (2026-11-28)
+
+- **Migration `9t`:** applied by the owner after a fresh backup and verified (30 migrations, schema up to date; 52 sessions all `planned`; constraints, index, and triggers present; RLS on; 623 logged sets with hash `d560383f9336b62ece1b342e112a4b8e` before and after). Independently re-confirmed by the run (read-only) before the merge.
+- **Release:** #377 squash-merged into `main` as `dcf982bb6eabfc05d34dc35f38a6454c73e64c42`; Production deployment `dpl_EJRtcCBZfSKyMwYCuZHp1RBdwxL1`, Ready on `www.overloadtraining.app`.
+- **Verified by the run (non-destructive):** `app-config` 200 and unchanged (minimum version `0.0.0`, `tourAutoStart: false`); existing and new mobile routes answer a JSON 401 without a token, unknown paths 404; `/`, `/pricing`, `/privacy`, `/changelog`, `/login`, `/signup` 200; signed out, `/history`, `/log/wing-it`, `/log/start` redirect to `/login`; `/pricing` still says Pro is included at no charge. After the deploy: 52 sessions (all `planned`), 623 sets with the same hash, 4 open comps, 0 billing accounts, free-Pro period `true`, Stripe billing not `true`. The error-log query returned 0 records (inconclusive: the CLI has returned none even unfiltered before).
+- **Not verified by the run:** a signed-in Wing-It workout on Production (no Production test account is authorized for writes; it would create training data). Owner check: on the website, start a Wing-It workout, log a set, finish, and see it in History; or simply open Today and confirm the Wing-It card beside your plan.
+- **Native:** no Production Expo update, no iOS build, no TestFlight submission; testers stay on 1.0.0 (2).
+- **Sync:** `main` merged into `staging` with a merge commit; staging keeps the reserved "Overload on iPhone" note (to move to the top when release B re-dates it) and the 21l docs.
