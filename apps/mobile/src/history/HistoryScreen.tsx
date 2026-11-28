@@ -22,6 +22,10 @@ import {
   useRefetchWhenFocused,
 } from "../api/training";
 import { CARDIO_LABEL, STATE_LABEL, STATE_TONE } from "./day-state";
+import { HistoryCalendarScreen } from "./HistoryCalendarScreen";
+import { HistoryFrame } from "./HistoryFrame";
+import { setHistoryView, useHistoryView } from "./view-store";
+import { SegmentedControl } from "../ui/SegmentedControl";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
 import { GroupedList, ListRow } from "../ui/GroupedList";
@@ -30,7 +34,6 @@ import { Symbol } from "../ui/Symbol";
 import { SkeletonCard } from "../ui/Skeleton";
 import { LoadErrorState } from "../ui/LoadErrorState";
 import { StateView } from "../ui/StateView";
-import { TabScreen } from "../ui/TabScreen";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
 import { loggedWorkoutHref } from "../workout/routes";
@@ -171,6 +174,29 @@ const openable = (row: HistoryRow) =>
  * where the server says; Earlier blocks jumps to a past block's first week.
  */
 export function HistoryScreen() {
+  const view = useHistoryView();
+  const viewSwitch = (
+    <SegmentedControl
+      label="History view"
+      options={HISTORY_VIEWS}
+      value={view}
+      onChange={setHistoryView}
+    />
+  );
+  return view === "calendar" ? (
+    <HistoryCalendarScreen viewSwitch={viewSwitch} />
+  ) : (
+    <HistoryListScreen viewSwitch={viewSwitch} />
+  );
+}
+
+const HISTORY_VIEWS = [
+  { value: "list", label: "List" },
+  { value: "calendar", label: "Calendar" },
+] as const;
+
+/** The week list (Pitch 21e), unchanged apart from the switch above it. */
+function HistoryListScreen({ viewSwitch }: { viewSwitch: React.ReactNode }) {
   const { spacing } = useTheme();
   const [week, setWeek] = useState<string | null>(null);
   const query = useHistoryWeek(week);
@@ -275,15 +301,13 @@ export function HistoryScreen() {
   })();
 
   return (
-    <TabScreen
-      eyebrow="Every workout you've logged"
-      title="History"
-      tourAnchor="history-header"
+    <HistoryFrame
+      viewSwitch={viewSwitch}
       refreshing={query.isRefetching && !query.isPlaceholderData}
       onRefresh={() => void query.refetch()}
     >
       {body}
-    </TabScreen>
+    </HistoryFrame>
   );
 }
 
