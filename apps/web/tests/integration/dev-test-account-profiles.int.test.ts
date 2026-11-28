@@ -628,3 +628,61 @@ describe("Pitch 21i profiles: goals, RIR, and this week, through the write modul
     expect(history.locked).not.toBeNull();
   });
 });
+
+describe("Pitch 26 profiles: the owner's History Calendar checks", () => {
+  async function seed26(name: ProfileName) {
+    const p = profileOf(name);
+    await seedLibrary();
+    const account = await createTestAccount("UTC");
+    const anchor = anchorFor(name, TODAY);
+    await executeDemoSeed(account, anchor, p.variant);
+    const { applyResources } =
+      await import("../../scripts/dev-test-account/resources");
+    if (p.resources) await applyResources(account, p.resources);
+    return { account, anchor };
+  }
+
+  it("26-history: several months of finished workouts, an earlier block, and today planned", async () => {
+    const { account } = await seed26("26-history");
+    const { getHistoryMonth } = await import("@/lib/logging/history-month");
+    let m = await getHistoryMonth(account);
+    const months = [m];
+    while (m.prevMonth) {
+      m = await getHistoryMonth(account, m.prevMonth);
+      months.push(m);
+    }
+    expect(months.length).toBeGreaterThanOrEqual(2);
+    const entries = months.flatMap((x) => x.days.flatMap((d) => d.entries));
+    const done = entries.filter(
+      (e) => e.type === "workout" && e.state === "complete",
+    );
+    expect(done.length).toBeGreaterThanOrEqual(30);
+    // An earlier, archived block's workouts are on the calendar too.
+    expect(
+      new Set(done.map((e) => (e.type === "workout" ? e.blockName : null)))
+        .size,
+    ).toBeGreaterThanOrEqual(2);
+  });
+
+  it("26-same-day: today holds the planned Upper A (still upcoming) and a finished Wing-It workout, apart", async () => {
+    const { account, anchor } = await seed26("26-same-day");
+    const { getHistoryMonth } = await import("@/lib/logging/history-month");
+    const m = await getHistoryMonth(account);
+    const today = m.days.find((d) => d.dateIso === anchor)!;
+    expect(today.entries).toEqual([
+      expect.objectContaining({
+        sessionName: "Upper A",
+        kind: "planned",
+        state: "upcoming",
+        loggedSessionId: null,
+      }),
+      expect.objectContaining({
+        sessionName: "Wing-It workout",
+        kind: "wing_it",
+        state: "complete",
+        gymName: "Riverside Fitness",
+        exerciseCount: 2,
+      }),
+    ]);
+  });
+});

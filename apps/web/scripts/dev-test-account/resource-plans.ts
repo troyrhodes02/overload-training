@@ -63,9 +63,41 @@ export type ResourcePlan = {
     custom: string;
     sets: readonly (readonly [weightLbs: number, reps: number])[];
   };
+  /**
+   * Pitch 26: a Wing-It workout started, logged, and FINISHED today at a
+   * fixture gym (by name), through the app's own Wing-It, set, and finish
+   * paths. Today's planned workout is left exactly as the story has it.
+   */
+  wingItToday?: {
+    gym: string;
+    exercises: readonly {
+      ex: FixtureExercise;
+      sets: readonly (readonly [weightLbs: number, reps: number])[];
+    }[];
+  };
 };
 
 export const RESOURCE_PLANS = {
+  /**
+   * Pitch 26 Check 2: the standard story (Upper A planned today, untouched)
+   * plus a Wing-It workout finished today at Riverside Fitness: Squat 2 sets
+   * and Lat Pulldown 1 set (PULLDOWN). The calendar's today shows both, apart.
+   */
+  "26-same-day": {
+    wingItToday: {
+      gym: "Riverside Fitness",
+      exercises: [
+        {
+          ex: "SQUAT",
+          sets: [
+            [185, 8],
+            [185, 8],
+          ],
+        },
+        { ex: "PULLDOWN", sets: [[120, 10]] },
+      ],
+    },
+  },
   /**
    * Pitch 21i's one primary account (on the gym story): RIR on the last two
    * Bench sessions, an active Bench goal with measurable progress, an active
