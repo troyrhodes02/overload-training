@@ -262,6 +262,16 @@ Decided in this run:
 - **RD-26 Phone cache key `history-month`, separate from `history-week`.** `applyConfirmedCompletion` rewrites `history-week` answers by shape; a month answer must not be rewritten by a week function, so it is cancelled and marked stale instead. *Codebase (mobile `training.ts`).*
 - **RD-27 Default selection.** This month → today; another month → its latest date with an entry; none → nothing selected. *Design Screen 2.*
 
+Decided after the independent review of the feature branch (no blocking finding):
+
+- **RD-28 The address is the selected date's truth on the web.** The island starts from `?date=` (`useSearchParams`), then the server's prop, so a restored page keeps the date even if it was rendered before the selection. *Review #1.*
+- **RD-29 The date button is the gridcell.** `role="gridcell"` and `aria-selected` sit on the focusable button (allowed by ARIA in HTML), so the selected state is announced on the focused element. *Review #2; design Screen 2.*
+- **RD-30 Keyboard month changes keep focus in the grid.** PageUp/PageDown set a one-shot session flag; the next month's grid focuses its tab stop when it mounts. A click also moves the tab stop (Safari does not focus buttons on click). *Review #2, #3.*
+- **RD-31 Untrusted query values never crash or echo.** `parseMonth` accepts only a string; a repeated `month`/`date` parameter is treated as absent. *Review #4.*
+- **RD-32 A month's entries are appended per date, never overwritten.** A date belongs to one History week today; appending keeps the "no entry silently vanishes" guarantee from resting on that. *Review #5.*
+- **RD-33 Instance-unique ids.** `cacheComponents` keeps recently visited routes alive but hidden, so two calendars can share the document; the month and day headings use `useId`. *Found in the browser check.*
+- **Not changed (review #6):** with a future-start active block and nothing logged, the earliest month is the block's first month, so "This month" lands there. The week list does the same today ("This week"); the two views keep agreeing, and changing both is outside this pitch.
+
 ## Open Questions
 
 None blocking. OVE-239 ("Not logged" for a past unlogged planned day) remains the owner's; the shared label map makes that one change for all four surfaces.

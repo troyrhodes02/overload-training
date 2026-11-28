@@ -1,8 +1,15 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type {
   CalendarEntryDto,
@@ -36,6 +43,12 @@ import { calendarHref, workoutFromCalendarHref } from "./calendar-links";
  * nothing and calls no action. It owns only the selected date and keyboard
  * focus; changing months is a server navigation.
  */
+/**
+ * Set just before PageUp/PageDown changes month, so the next month's grid
+ * takes keyboard focus when it mounts instead of leaving it on the page.
+ */
+const FOCUS_ON_MOUNT = "overload.history-calendar.focus";
+
 export function HistoryCalendar({
   month,
   requestedDate,
@@ -44,8 +57,15 @@ export function HistoryCalendar({
   requestedDate: string | null;
 }) {
   const router = useRouter();
+  // Unique per instance: Next keeps recently visited routes alive but hidden
+  // (cacheComponents), so two calendars can share the document.
+  const titleId = useId();
+  // The address is the truth for the selected date: after a selection it
+  // carries ?date= (replaceState), which a restored page may not have been
+  // rendered with (review #1).
+  const params = useSearchParams();
   const [selected, setSelected] = useState<string | null>(() =>
-    selectedDateFor(month, requestedDate),
+    selectedDateFor(month, params?.get("date") ?? requestedDate),
   );
   const [focused, setFocused] = useState<string | null>(null);
   const cells = useRef(new Map<string, HTMLButtonElement>());
@@ -58,6 +78,14 @@ export function HistoryCalendar({
   const last = month.days[month.days.length - 1]?.dateIso ?? "";
   const tabStop =
     selected ?? (byDate.has(month.todayIso) ? month.todayIso : first);
+
+  useEffect(() => {
+    if (window.sessionStorage.getItem(FOCUS_ON_MOUNT) !== "1") return;
+    window.sessionStorage.removeItem(FOCUS_ON_MOUNT);
+    cells.current.get(tabStop)?.focus();
+    // Once, on mount: the month this grid shows never changes (keyed).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const select = useCallback(
     (iso: string, focus = false) => {
@@ -95,11 +123,17 @@ export function HistoryCalendar({
         to = addDays(iso, 6 - col);
         break;
       case "PageUp":
-        if (month.prevMonth) router.push(calendarHref(month.prevMonth));
+        if (month.prevMonth) {
+          window.sessionStorage.setItem(FOCUS_ON_MOUNT, "1");
+          router.push(calendarHref(month.prevMonth));
+        }
         e.preventDefault();
         return;
       case "PageDown":
-        if (month.nextMonth) router.push(calendarHref(month.nextMonth));
+        if (month.nextMonth) {
+          window.sessionStorage.setItem(FOCUS_ON_MOUNT, "1");
+          router.push(calendarHref(month.nextMonth));
+        }
         e.preventDefault();
         return;
       default:
@@ -118,12 +152,8 @@ export function HistoryCalendar({
   return (
     <div className="space-y-4 md:flex md:items-start md:gap-6 md:space-y-0">
       <div className="min-w-0 flex-1 space-y-3 rounded-lg border border-border bg-card p-3">
-        <MonthHeader month={month} />
-        <div
-          role="grid"
-          aria-labelledby="history-month-title"
-          className="w-full"
-        >
+        <MonthHeader month={month} titleId={titleId} />
+        <div role="grid" aria-labelledby={titleId} className="w-full">
           <div role="row" className="grid grid-cols-7 pb-1">
             {WEEKDAY_HEADINGS.map((w) => (
               <span
@@ -159,7 +189,10 @@ export function HistoryCalendar({
                       if (el) cells.current.set(iso, el);
                       else cells.current.delete(iso);
                     }}
-                    onSelect={() => select(iso)}
+                    onSelect={() => {
+                      setFocused(iso);
+                      select(iso);
+                    }}
                     onKeyDown={(e) => onKeyDown(e, iso)}
                     onFocus={() => setFocused(iso)}
                   />
@@ -192,7 +225,13 @@ export function HistoryCalendar({
   );
 }
 
-function MonthHeader({ month }: { month: HistoryMonthDto }) {
+function MonthHeader({
+  month,
+  titleId,
+}: {
+  month: HistoryMonthDto;
+  titleId: string;
+}) {
   const arrow = (dir: "prev" | "next", target: string | null) => {
     const Icon = dir === "prev" ? ChevronLeft : ChevronRight;
     return target ? (
@@ -212,9 +251,10 @@ function MonthHeader({ month }: { month: HistoryMonthDto }) {
       <div className="flex items-center justify-between">
         {arrow("prev", month.prevMonth)}
         <h2
-          id="history-month-title"
+          id={titleId}
           aria-live="polite"
           className="text-base font-medium"
+          data-month-title
         >
           {month.monthLabel}
         </h2>
@@ -257,42 +297,42 @@ function DayCell({
 }) {
   const { marks, more } = dayMarks(entries);
   return (
-    <div role="gridcell" aria-selected={selected} className="flex">
-      <button
-        ref={register}
-        type="button"
-        tabIndex={tabbable ? 0 : -1}
-        aria-label={dayAccessibilityLabel(iso, entries)}
-        aria-current={today ? "date" : undefined}
-        onClick={onSelect}
-        onKeyDown={onKeyDown}
-        onFocus={onFocus}
-        className="flex min-h-12 w-full flex-col items-center justify-start gap-1 rounded-md pt-1 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    <button
+      ref={register}
+      type="button"
+      role="gridcell"
+      aria-selected={selected}
+      tabIndex={tabbable ? 0 : -1}
+      aria-label={dayAccessibilityLabel(iso, entries)}
+      aria-current={today ? "date" : undefined}
+      onClick={onSelect}
+      onKeyDown={onKeyDown}
+      onFocus={onFocus}
+      className="flex min-h-12 w-full flex-col items-center justify-start gap-1 rounded-md pt-1 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      <span
+        className={cn(
+          "flex size-8 items-center justify-center rounded-full text-sm tabular-nums",
+          selected
+            ? "bg-primary font-medium text-primary-foreground"
+            : today
+              ? "font-semibold ring-1 ring-border"
+              : "",
+        )}
       >
-        <span
-          className={cn(
-            "flex size-8 items-center justify-center rounded-full text-sm tabular-nums",
-            selected
-              ? "bg-primary font-medium text-primary-foreground"
-              : today
-                ? "font-semibold ring-1 ring-border"
-                : "",
-          )}
-        >
-          {Number(iso.slice(8))}
-        </span>
-        <span aria-hidden className="flex h-2 items-center gap-0.5">
-          {marks.map((m, i) => (
-            <DayMark key={i} kind={m} />
-          ))}
-          {more ? (
-            <span className="text-[9px] leading-none text-muted-foreground">
-              +
-            </span>
-          ) : null}
-        </span>
-      </button>
-    </div>
+        {Number(iso.slice(8))}
+      </span>
+      <span aria-hidden className="flex h-2 items-center gap-0.5">
+        {marks.map((m, i) => (
+          <DayMark key={i} kind={m} />
+        ))}
+        {more ? (
+          <span className="text-[9px] leading-none text-muted-foreground">
+            +
+          </span>
+        ) : null}
+      </span>
+    </button>
   );
 }
 
@@ -307,6 +347,7 @@ function DayPanel({
   entries: CalendarEntryDto[];
   emptyMonth: boolean;
 }) {
+  const dayTitleId = useId();
   const note = (text: string) => (
     <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
       {text}
@@ -320,8 +361,8 @@ function DayPanel({
     );
   }
   return (
-    <section aria-labelledby="history-day-title" className="space-y-2">
-      <h3 id="history-day-title" className="text-sm font-medium">
+    <section aria-labelledby={dayTitleId} className="space-y-2" data-day-panel>
+      <h3 id={dayTitleId} className="text-sm font-medium" data-day-title>
         {dateHeading(date)}
       </h3>
       {entries.length === 0 ? (

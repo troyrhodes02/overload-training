@@ -11,8 +11,10 @@ import { addDays, isoWeekday, parseIsoDate } from "../plan/calendar";
 const MONTH_RE = /^(\d{4})-(\d{2})$/;
 
 /** "2026-11" when `raw` is a real month, else null. */
-export function parseMonth(raw: string | null | undefined): string | null {
-  const m = MONTH_RE.exec((raw ?? "").trim());
+export function parseMonth(raw: unknown): string | null {
+  // Anything but a string (a repeated ?month= arrives as an array) is no month.
+  if (typeof raw !== "string") return null;
+  const m = MONTH_RE.exec(raw.trim());
   if (!m) return null;
   const year = Number(m[1]);
   const month = Number(m[2]);

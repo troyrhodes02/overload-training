@@ -249,7 +249,7 @@ export default async function HistoryPage({
         <HistoryCalendar
           key={month.month}
           month={month}
-          requestedDate={sp.date ?? null}
+          requestedDate={typeof sp.date === "string" ? sp.date : null}
         />
       </section>
     );
