@@ -95,8 +95,12 @@ import { POST as startWorkoutRoute } from "@/app/api/mobile/v1/workouts/route";
 import { GET as getWorkoutRoute } from "@/app/api/mobile/v1/workouts/[loggedSessionId]/route";
 import { POST as completeWorkoutRoute } from "@/app/api/mobile/v1/workouts/[loggedSessionId]/complete/route";
 import { GET as historyWeekRoute } from "@/app/api/mobile/v1/history/route";
+import { GET as historyMonthRoute } from "@/app/api/mobile/v1/history/calendar/route";
 import { GET as historyWorkoutRoute } from "@/app/api/mobile/v1/history/[loggedSessionId]/route";
-import type { HistoryWeekDto } from "@overload/shared/contracts/history";
+import type {
+  HistoryMonthDto,
+  HistoryWeekDto,
+} from "@overload/shared/contracts/history";
 import { PUT as resolveMissedDayRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/missed-days/[missedOn]/route";
 import { PUT as putSetRoute } from "@/app/api/mobile/v1/logged-exercises/[loggedExerciseId]/sets/[setNumber]/route";
 import { PUT as changeGymRoute } from "@/app/api/mobile/v1/workouts/[loggedSessionId]/gym/route";
@@ -597,6 +601,62 @@ const WORKOUT_CASES: Record<string, () => void> = {
         const week = r.body as HistoryWeekDto;
         expect(week.hasAnyHistory).toBe(true);
         expect(r.text).toContain("Alpha Push");
+      });
+    });
+  },
+
+  "GET api/mobile/v1/history/calendar": () => {
+    accountEndpointMatrix(
+      "GET /history/calendar",
+      historyMonthRoute as Handler,
+    );
+    describe("GET /history/calendar: isolation", () => {
+      it("B's months hold none of A's workouts, on A's own months", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const aIds = (
+          await getTestPrisma().loggedSession.findMany({
+            where: { userId: a.userId },
+            select: { id: true },
+          })
+        ).map((r) => r.id);
+        expect(aIds.length).toBeGreaterThan(0);
+        const months = [
+          undefined,
+          `month=${todayIso().slice(0, 7)}`,
+          `month=${addDays(todayIso(), -14).slice(0, 7)}`,
+          `month=${addDays(todayIso(), 21).slice(0, 7)}`,
+        ];
+        for (const query of months) {
+          const r = await call(historyMonthRoute as Handler, {
+            token: tokenFor(b.userId),
+            query,
+          });
+          expect(r.status).toBe(200);
+          const month = r.body as HistoryMonthDto;
+          expect(month.hasAnyHistory).toBe(false);
+          expect(month.days.every((d) => d.entries.length === 0)).toBe(true);
+          for (const marker of [...aMarkers(a, plan), ...aIds])
+            expect(r.text).not.toContain(marker);
+        }
+      });
+
+      it("A reads its own month: the workouts it logged, on their dates", async () => {
+        const { a } = await twoAccounts(lib);
+        const day = addDays(todayIso(), -7);
+        const r = await call(historyMonthRoute as Handler, {
+          token: tokenFor(a.userId),
+          query: `month=${day.slice(0, 7)}`,
+        });
+        expect(r.status).toBe(200);
+        const month = r.body as HistoryMonthDto;
+        expect(month.hasAnyHistory).toBe(true);
+        expect(month.days.find((d) => d.dateIso === day)!.entries).toEqual([
+          expect.objectContaining({
+            type: "workout",
+            sessionName: "Alpha Push",
+            state: "complete",
+          }),
+        ]);
       });
     });
   },

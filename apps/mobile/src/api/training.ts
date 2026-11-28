@@ -12,7 +12,10 @@ import type {
   LogCardioResponseDto,
 } from "@overload/shared/contracts/cardio";
 import type { GymsResponseDto } from "@overload/shared/contracts/gyms";
-import type { HistoryWeekDto } from "@overload/shared/contracts/history";
+import type {
+  HistoryMonthDto,
+  HistoryWeekDto,
+} from "@overload/shared/contracts/history";
 import type {
   AddExerciseContextDto,
   AddWingItExerciseResponseDto,
@@ -62,6 +65,12 @@ export const TRAINING_KEYS = {
     ["history-week", week ?? "current"] as const,
   historyWorkout: (loggedSessionId: string) =>
     ["history-workout", loggedSessionId] as const,
+  /**
+   * Pitch 26: one month of History. Its own prefix, never "history-week":
+   * applyConfirmedCompletion rewrites week answers by shape (spec RD-26).
+   */
+  historyMonth: (month: string | null) =>
+    ["history-month", month ?? "current"] as const,
   /**
    * Pitch 21g (RD-1, RD-2): the same reads WITHOUT `?fields=core`, kept
    * apart from the reads logging uses, for the gated calls only. A slow,
@@ -284,6 +293,21 @@ export function useHistoryWeek(week: string | null) {
   });
 }
 
+/** Pitch 26: one month of History (`GET /history/calendar?month=`). */
+export function useHistoryMonth(month: string | null) {
+  const api = useApi();
+  return useQuery<HistoryMonthDto, ApiError>({
+    staleTime: OVERVIEW_STALE_MS,
+    queryKey: TRAINING_KEYS.historyMonth(month),
+    queryFn: ({ signal }) =>
+      api.request<HistoryMonthDto>(
+        month ? `/history/calendar?month=${enc(month)}` : "/history/calendar",
+        { signal },
+      ),
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useLoggedWorkout(
   loggedSessionId: string,
   opts: ReadOptions = {},
@@ -327,6 +351,7 @@ export function markTrainingStale(
   return Promise.all([
     client.invalidateQueries({ queryKey: TRAINING_KEYS.today, ...stale }),
     client.invalidateQueries({ queryKey: ["history-week"], ...stale }),
+    client.invalidateQueries({ queryKey: ["history-month"], ...stale }),
     client.invalidateQueries({ queryKey: ["history-workout"], ...stale }),
     client.invalidateQueries({
       queryKey: TRAINING_KEYS.workout(loggedSessionId),
@@ -380,6 +405,7 @@ export function invalidateTraining(
   return Promise.all([
     client.invalidateQueries({ queryKey: TRAINING_KEYS.today }),
     client.invalidateQueries({ queryKey: ["history-week"] }),
+    client.invalidateQueries({ queryKey: ["history-month"] }),
     client.invalidateQueries({ queryKey: ["history-workout"] }),
     // The plan week (Pitch 21h): stale only; Plan re-reads when shown.
     client.invalidateQueries({ queryKey: ["plan"], refetchType: "none" }),
@@ -579,6 +605,7 @@ export async function applyConfirmedCompletion(
     client.cancelQueries({ queryKey: workoutKey }),
     client.cancelQueries({ queryKey: TRAINING_KEYS.today }),
     client.cancelQueries({ queryKey: ["history-week"] }),
+    client.cancelQueries({ queryKey: ["history-month"] }),
     // The runner's calls are "today" calls; the finished workout's are read
     // by the summary (Pitch 21g).
     client.cancelQueries({
@@ -599,6 +626,12 @@ export async function applyConfirmedCompletion(
   );
   // The plan week's "Done" (Pitch 21h): stale only, re-read when Plan is shown.
   void client.invalidateQueries({ queryKey: ["plan"], refetchType: "none" });
+  // A month (Pitch 26) is never rewritten by shape (RD-26): it is marked
+  // stale, and History re-reads it when shown.
+  void client.invalidateQueries({
+    queryKey: ["history-month"],
+    refetchType: "none",
+  });
 }
 
 function completeDay<
@@ -699,6 +732,7 @@ export async function refreshWorkout(
   const stale = { refetchType: "none" as const };
   void client.invalidateQueries({ queryKey: TRAINING_KEYS.today, ...stale });
   void client.invalidateQueries({ queryKey: ["history-week"], ...stale });
+  void client.invalidateQueries({ queryKey: ["history-month"], ...stale });
   void client.invalidateQueries({ queryKey: ["history-workout"], ...stale });
   // What the cards say may have changed too (Pitch 21g RD-5).
   void invalidateInsights(client);
@@ -953,6 +987,7 @@ function invalidateCardioReads(client: QueryClient): Promise<void> {
   return Promise.all([
     client.invalidateQueries({ queryKey: TRAINING_KEYS.today }),
     client.invalidateQueries({ queryKey: ["history-week"] }),
+    client.invalidateQueries({ queryKey: ["history-month"] }),
   ]).then(() => undefined);
 }
 

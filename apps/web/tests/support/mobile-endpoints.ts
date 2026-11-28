@@ -54,6 +54,8 @@ export const MOBILE_ENDPOINTS: readonly MobileEndpoint[] = [
     auth: "account",
   },
   { method: "GET", route: "api/mobile/v1/history", auth: "account" },
+  // Pitch 26
+  { method: "GET", route: "api/mobile/v1/history/calendar", auth: "account" },
   {
     method: "GET",
     route: "api/mobile/v1/history/[loggedSessionId]",
