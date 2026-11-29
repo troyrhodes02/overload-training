@@ -6,10 +6,10 @@ What the owner does outside the codebase. Staging only: **no Production release,
 
 | Item | State |
 | --- | --- |
-| Feature PR into `staging` | see §8 |
-| Migration `9u_workout_sharing` on `overload-dev` | see §8 |
-| Staging web deployment | see §8 |
-| Expo **staging** update (runtime `2e4a65d9cd…`, unchanged) | see §8 |
+| Feature PR into `staging` | Merged: #388 → staging `4e9109a` (2026-11-28) |
+| Migration `9u_workout_sharing` on `overload-dev` | Applied by the run through `scripts/operator/migrate-dev`; RLS on, no policy, anon Data API returns `[]` |
+| Staging web deployment | `dpl_2V3r6yDXW3oJwsZhShWRrbnpqayD` Ready on the stable staging alias |
+| Expo **staging** update (runtime `2e4a65d9cd…`, unchanged) | Published: group `54b2801d-faa2-40c9-a926-83ba550b0bef`, iOS `01a224f0-331d-78f8-a44f-15a38f0a5f39`; build c22ac9a0 receives it (no new build) |
 | Owner iPhone Check 1 (share a planned workout) | **Waiting for the owner** |
 | Owner iPhone Check 2 (share a finished workout's structure) | After Check 1 passes |
 | Production web/API release + Production migration 9u | Not authorized; a separate promotion run |
@@ -21,6 +21,8 @@ What the owner does outside the codebase. Staging only: **no Production release,
 Use the Overload Dev build (c22ac9a0) with the staging update loaded (§8), and two disposable staging accounts (§3). Web links on staging are behind Vercel Deployment Protection: open them in Safari where you are signed in to Vercel, or paste the link or code into the app (More → Open a shared workout).
 
 ### Check 1 — Share a planned workout
+
+Use **Account A = `p27-owner-a@example.com`** and **Account B = `p27-owner-b@example.com`** (§9).
 
 1. Sign in on the iPhone as **Account A**. Plan → open **Upper A** (several exercises with different sets and rep ranges) → **Share** (top right).
 2. The Share workout screen shows the code. Tap **Share link…** → Copy (or send it to yourself in Messages).
@@ -50,7 +52,7 @@ npm run dev:test-account -- --email p27-b@example.com --profile gym --confirm-re
 sed -n 's/^PASSWORD=//p' ~/.overload-dev/accounts/p27-a@example.com.txt | tr -d '\n' | pbcopy
 ```
 
-The accounts the run prepared are listed in §8.
+The accounts the run prepared are listed in §9.
 
 ## 4. Production migration plan (future, not authorized)
 
@@ -112,4 +114,13 @@ An independent review of the whole feature diff found **no blocking defect**. Wh
 
 ## 9. Staging delivery record
 
-Filled in by the run after delivery.
+**Delivered 2026-11-28 (staging only).**
+
+- Feature PR #388 (squash `4e9109a`) with ticket PRs #389 (domain, migration, mobile API), #390 (web), #391 (iPhone), #392 (release note, runbook), #393 (review fixes). Linear: milestone "Pitch 27 — Friends & Workout Sharing" only (issue limit).
+- Migration `9u_workout_sharing` applied to `overload-dev` (dry run, then `--execute`); verified read-only: `workout_shares` RLS on, 0 policies, 3 triggers, `logged_exercises.prepared_sets` present; the anon REST read of `workout_shares` returns `[]`.
+- Staging web `dpl_2V3r6yDXW3oJwsZhShWRrbnpqayD` Ready. Smoke: app-config unchanged (minimum 0.0.0, tour auto-start off); `/shares` and `/shared/<code>` answer 401 without a token; a signed-out `/share/<code>` goes to `/login?next=/share/<code>`, other paths to `/login`.
+- Authenticated staging flow (accounts `p27-smoke-a` / `p27-smoke-b`, app version header 1.0.0): template share; a repeat returns the same code; B sharing or revoking A's items → 404; B's list empty; B's preview has none of A's ids; Add to my plan created a new draft block and session, and a replay with the same key returned it; a structure share carries only exercises and set counts (no weight/reps/RIR keys, no source id); Record my workout prepared an in-progress workout with 3 empty rows per exercise, and a repeat returned the same workout; after A revoked, B's preview says unavailable and B's copy stays; the logged-workout record says `finished: true` with no `status` key.
+- Browser (local production build against `overload-dev`, Playwright, 390 px light and 1280 px dark): 14/14 checks — sign-in returns to the share; template preview with block and day (Not on the schedule default, occupied days disabled); structure preview with "numbers aren't included" and Record my workout (date bounded); invalid code; code-entry error; the Share dialog (link, code, explanation, Escape closes); Settings → Shared workouts.
+- Expo staging update: group `54b2801d-faa2-40c9-a926-83ba550b0bef`, iOS update `01a224f0-331d-78f8-a44f-15a38f0a5f39`, runtime `2e4a65d9cda7675d9e8a7f1725dcc6b64468ac6c` (unchanged), commit `4e9109a`; Overload Dev build `c22ac9a0` receives it.
+- Owner accounts (made 2026-11-28, `standard` and `gym` profiles): `p27-owner-a@example.com` (active block with Upper A, Lower A, Upper B, Lower B) and `p27-owner-b@example.com` (a different week layout; Mon, Thu, Fri free). Passwords in `~/.overload-dev/accounts/`.
+- Not done by the run (device-only, §6): VoiceOver, Dynamic Type, appearance, the system share sheet, and the deep link on a real iPhone.
