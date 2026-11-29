@@ -231,9 +231,36 @@ No Production test account is authorized for writes, so the run makes no signed-
 - **Schema:** don't roll back. The migrations only add, and dropping the new tables would destroy lifters' shares and friendships.
 - **Last resort:** restore the step 1 backup. It loses anything written after it.
 
-## 8. Gates run on the release branch
+## 8. Gates run on the release branch (2026-11-29)
 
-Recorded in the release PR description: formatting, lint, typecheck, workspace guards, web unit, mobile unit, the full integration suite, the old-code-on-new-schema run, the old mobile contract run, the production build, the client-bundle secret check, the diff secret scan, independent review, and the Vercel preview.
+| Gate | Result |
+| --- | --- |
+| Format | Pass |
+| Lint | 0 errors. 2 warnings: `_last` in `history-week.ts` (already on `main`) and an unused disable in shared `social/validate.ts` |
+| Typecheck, workspace guards | Pass, 23/23 |
+| Web unit | **2,962/2,962** (full rerun). The first full run had 1 failure: `import-errors.test.ts` got a `PdfEngineError`, the known PDF-engine flake in this environment. It passed on the full rerun |
+| Mobile unit | **920/920** |
+| Integration, full suite | **2,114/2,115. The suite did not fully pass:** the one failure is `schedule-adjustments › skip ahead › a skip and a start sent together never both happen` (details below) |
+| Old code on the new schema | `main`'s code and its full integration suite, on a database with 9u, 9v, and 9w applied (§5): **1,808/1,812**. The 4 failures are expected: the race test above, plus 3 that pin `main`'s own schema shape (no drift from `main`'s `schema.prisma`; "26 same-owner triggers", now 29; and `main`'s generic trigger fixture, which can't build rows for the new tables). The release's updated copies of those 3 pass. Logging, history integrity, progression, goals, deletion, export, signup, isolation, and the mobile API all pass |
+| Old mobile contract | `main`'s 16 mobile API integration suites against the release code: **588/588** |
+| Web production build, client-bundle secret check | Pass |
+| Diff secret scan | Clean. No env, `app.json`, `eas.json`, `app.config`, package manifest, lockfile, `next.config`, or `vercel.json` change |
+| Independent review | No blocking findings (below) |
+| Vercel preview | Ready for `3c3ad70`. `app-config` 200; `/mesocycles` and `/people/search` give a JSON 401 without a token; `/login` 200 |
+
+**The race test.**
+- **Reproduced on untouched `main`** (`f7d7624`, the Production code): it failed in 4 of 5 runs today. The two writes for the same planned day (a skip-ahead and a workout start, sent together) both succeed.
+- **Not a regression from this release:** Pitch 27 doesn't touch `schedule-adjustments.ts`, `sessions.ts`, or that test.
+- **Effect if it happens:** a day can be both "skipped" and trained. The logged workout is intact.
+- **Follow-up:** worth fixing as a small chore outside this release. Note that it fails at any time of day, not only near the UTC date boundary as earlier records suggested.
+
+**Independent review.** Nothing blocking.
+- **Non-blocking:**
+  - Migrate before merging, because `main` deploys on merge and the new code needs the schema. That is this release's order.
+  - The rollback caveat in §7.
+- **Nits:**
+  - The note wording was sharpened (hidden-by-default, and "weights, reps, and history").
+  - An account deletion racing an incoming invitation fails loudly and can be retried, with nothing lost.
 
 ## 9. Owner checks after the release (signed in, website)
 
