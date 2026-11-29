@@ -12,8 +12,8 @@
 | 6. Native experience | Done |
 | 7. External sharing UX cleanup | Done |
 | 8. Verification and staging delivery | Done 2026-11-29 (§8, §9) |
-| Owner Check 1 | Pending |
-| Owner Check 2 | Not yet presented (after Check 1 passes) |
+| Owner Check 1 | Passed (owner, 2026-11-29) |
+| Owner Check 2 | Passed (owner, 2026-11-29): a whole block shared and imported as an independent draft |
 | Production | Not started; needs separate owner approval (§4) |
 
 ## 2. Owner checks
@@ -44,7 +44,7 @@ sed -n 's/^PASSWORD=//p' ~/.overload-dev/accounts/p27-owner-a@example.com.txt | 
 
 ### Check 2: share an entire block
 
-Presented after Check 1 passes.
+Passed 2026-11-29: A shared a whole block with B, and B accepted it on the web as an independent draft.
 
 ## 3. Test accounts
 
@@ -59,7 +59,7 @@ Presented after Check 1 passes.
   - the anon Data API returns `[]` for each new table.
 - The web and API code must ship **after** 9v, because Profile reads select the new columns.
 - **Mobile API:** every 27B route is new. No existing response changed shape, so the installed TestFlight 1.0.0 (2) is unaffected. Its native screens need a native release with Pitch 25 and 26's screens, which needs a separate owner decision.
-- **Discoverability defaults to on (RD-21).** Existing Production accounts become findable by username when 9v lands. If you'd rather default existing accounts to off, say so before the release; it's a one-line migration default plus an `UPDATE` in the same migration.
+- **Discoverability defaults: superseded by Pitch 27C.** Migration `9w_privacy_defaults` follows 9v and makes existing and new accounts hidden from search and friends-only, keeping explicit choices (27C spec RD-12, RD-13). 9u, 9v, and 9w ship together and in order.
 
 ## 5. Decisions on the owner's behalf
 

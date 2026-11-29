@@ -170,6 +170,20 @@ export function InvitationsScreen({
             ))}
           </View>
         )}
+        {/* Pitch 27C RD-18: the link tools moved here from the You hub. */}
+        <GroupedList header="More ways to share">
+          <ListRow
+            title="Open a link or code"
+            subtitle="Paste a link or code someone sent you"
+            accessory="chevron"
+            onPress={() => router.push("/more/open-share")}
+          />
+          <ListRow
+            title="Links you've shared"
+            accessory="chevron"
+            onPress={() => router.push("/more/shares")}
+          />
+        </GroupedList>
       </ScrollView>
     </>
   );

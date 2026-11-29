@@ -654,10 +654,14 @@ model Profile {
   /// Pitch 27B: public profile fields the owner types (never first/last name).
   displayName         String?             @map("display_name")
   bio                 String?
-  /// Pitch 27B: whether username search finds this account.
-  discoverable        Boolean             @default(true)
+  /// Pitch 27B: whether username search finds this account. Off by default
+  /// (Pitch 27C RD-12, migration 9w).
+  discoverable        Boolean             @default(false)
   /// Pitch 27B: who may send this account workouts (direct invitations).
-  incomingShares      IncomingSharePolicy @default(anyone) @map("incoming_shares")
+  /// Friends only by default (Pitch 27C RD-12).
+  incomingShares      IncomingSharePolicy @default(friends) @map("incoming_shares")
+  /// Pitch 27C RD-14: when the lifter last saved a privacy choice themselves.
+  privacyChosenAt     DateTime?           @map("privacy_chosen_at") @db.Timestamptz
   createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 

@@ -31,7 +31,7 @@ import {
   FINISH_ON_WEB_NOTICE,
   useSignedOutNotice,
 } from "../src/accounts/signed-out-notice";
-import MoreScreen from "../src/app/(tabs)/more/index";
+import SettingsScreen from "../src/app/(tabs)/more/settings";
 import { Providers } from "./harness";
 
 // An in-memory expo-file-system: what exists under the cache, by uri.
@@ -460,12 +460,12 @@ describe("A9 Delete account", () => {
   });
 });
 
-describe("M1 More (21j final)", () => {
+describe("S1 Settings (21j final; Pitch 27C RD-17 moved these from More)", () => {
   it("has Export and Delete account, and no web account link", async () => {
     serve({});
     await render(
       <Providers>
-        <MoreScreen />
+        <SettingsScreen />
       </Providers>,
     );
     await fireEvent.press(
@@ -485,7 +485,7 @@ describe("M1 More (21j final)", () => {
     serve({});
     await render(
       <Providers>
-        <MoreScreen />
+        <SettingsScreen />
       </Providers>,
     );
     await fireEvent.press(

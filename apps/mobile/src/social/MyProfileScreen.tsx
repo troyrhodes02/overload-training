@@ -41,7 +41,7 @@ export function MyProfileScreen() {
           backgroundColor: colors.background,
         }}
       >
-        <Stack.Screen options={{ title: SOCIAL_COPY.myProfile }} />
+        <Stack.Screen options={{ title: SOCIAL_COPY.profileAndPrivacy }} />
         {query.isError ? (
           <LoadErrorState
             error={query.error}
@@ -99,7 +99,7 @@ function MyProfileForm({ initial }: { initial: MySocialDto }) {
     <>
       <Stack.Screen
         options={{
-          title: SOCIAL_COPY.myProfile,
+          title: SOCIAL_COPY.profileAndPrivacy,
           ...headerActions({
             right: (
               <Button

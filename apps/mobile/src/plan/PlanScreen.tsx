@@ -8,6 +8,10 @@ import type {
   PlanOverviewDto,
 } from "@overload/shared/contracts/plan";
 import { RESOURCE_KEYS, usePlan } from "../api/resources";
+import {
+  libraryCountsLine,
+  PLAN_LIBRARY_COPY,
+} from "@overload/shared/plan/library";
 import { useRefetchWhenFocused } from "../api/training";
 import { webOrigin } from "../config/env";
 import { dateColumn } from "../history/HistoryScreen";
@@ -30,7 +34,6 @@ import {
   dayRow,
   exerciseCountLabel,
   noPlanMessage,
-  otherBlocksLine,
   positionLine,
   sessionHref,
   sessionRows,
@@ -73,7 +76,13 @@ export function PlanScreen() {
         </View>
       );
     }
-    if (!data.block) return <NoPlan data={data} />;
+    if (!data.block)
+      return (
+        <View style={{ gap: spacing.xl }}>
+          <LibraryRow data={data} />
+          <NoPlan data={data} />
+        </View>
+      );
     const moving = query.isPlaceholderData && query.isFetching;
     return (
       <ActivePlan
@@ -104,6 +113,28 @@ function openWebPlan() {
   if (origin) void Linking.openURL(`${origin}/plan`);
 }
 
+/**
+ * Pitch 27C (design §3.6, RD-21): the way into the Plan Library, from the
+ * counts GET /plan already carries.
+ */
+function LibraryRow({ data }: { data: PlanOverviewDto }) {
+  const counts = libraryCountsLine(
+    data.otherBlocks.drafts,
+    data.otherBlocks.previous,
+  );
+  return (
+    <GroupedList>
+      <ListRow
+        title={PLAN_LIBRARY_COPY.title}
+        subtitle={counts ?? "Drafts, earlier blocks, and blocks from friends"}
+        accessory="chevron"
+        accessibilityHint="Opens every block you've kept"
+        onPress={() => router.push("/plan/library")}
+      />
+    </GroupedList>
+  );
+}
+
 function NoPlan({ data }: { data: PlanOverviewDto }) {
   return (
     <StateView
@@ -111,9 +142,14 @@ function NoPlan({ data }: { data: PlanOverviewDto }) {
       title="No active plan"
       message={noPlanMessage(data.otherBlocks)}
       action={
-        webOrigin()
-          ? { label: "Open Plan on the web", onPress: openWebPlan }
-          : undefined
+        data.otherBlocks.drafts > 0
+          ? {
+              label: "Open Plan Library",
+              onPress: () => router.push("/plan/library"),
+            }
+          : webOrigin()
+            ? { label: "Open Plan on the web", onPress: openWebPlan }
+            : undefined
       }
     />
   );
@@ -137,12 +173,12 @@ function ActivePlan({
   const range = dateRangeLine(summary);
   const attention = attentionLine(summary);
   const sessions = sessionRows(block);
-  const other = otherBlocksLine(data.otherBlocks);
   const open = (sessionId: string) =>
     router.push(sessionHref(summary.id, sessionId));
 
   return (
     <View style={{ gap: spacing.xl }}>
+      <LibraryRow data={data} />
       <Surface
         accessible
         accessibilityLabel={[
@@ -251,9 +287,7 @@ function ActivePlan({
 
       <View style={{ gap: spacing.xs, paddingHorizontal: spacing.xs }}>
         <Text size="sm" tone="muted">
-          {other
-            ? `Edit this plan on the web. ${other}`
-            : "Edit this plan on the web."}
+          Edit this plan on the web.
         </Text>
         {webOrigin() ? (
           <View style={{ alignItems: "flex-start" }}>

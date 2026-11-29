@@ -98,13 +98,14 @@ export const TOUR_LOGGING_NO_START_BODY =
  */
 export const TOUR_NATIVE_BODIES: Partial<Record<TourStepId, string>> = {
   // The phone has a tab bar, not a menu.
+  // Pitch 27C RD-16: the fifth tab is You.
   navigation:
-    "Use the tabs along the bottom to get around: Today, History, Plan, Goals, and More. Exercises, Gyms, and your settings are under More.",
+    "Use the tabs along the bottom to get around: Today, History, Plan, Goals, and You. Your profile, friends, Exercises, Gyms, and settings are under You.",
   // The phone's plan is read-only (Pitch 21h); it is built on the web.
-  plan: "Your training plan lives here: the weeks of your mesocycle, the sessions on the days you train, and the sets and rep ranges for each exercise. You build and edit it on the web; Overload follows the plan you write.",
+  plan: "Your training plan lives here: the weeks of your mesocycle, the sessions on the days you train, and the sets and rep ranges for each exercise. You build and edit it on the web; the Plan Library here keeps your drafts and earlier blocks, and activating one always asks first.",
   // There is no "Account & app section of the navigation" on the phone.
   settings:
-    "Your profile, time zone, and appearance live here in More. Come back to Take a tour to see this again any time.",
+    "Your profile, friends, and settings live here in You. Come back to Take a tour to see this again any time.",
 };
 
 /** The native tour's introduction card (Pitch 21k design K1). */

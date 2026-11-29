@@ -314,9 +314,17 @@ describe("N8 Invitation: a whole block", () => {
     await fireEvent.press(
       screen.getByRole("button", { name: "Add block to my plan" }),
     );
+    // Pitch 27C RD-20: added as a draft; activating is a separate step.
+    expect(await screen.findByText("Added to your Plan Library")).toBeTruthy();
     expect(
-      await screen.findByText("Added Hypertrophy Block 3 as a draft block."),
+      screen.getByText(
+        "The imported block was saved as a draft. Your current training plan hasn't changed.",
+      ),
     ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "View in Plan Library" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Activate now" })).toBeTruthy();
     expect(accepted).toHaveLength(1);
     expect(accepted[0].body).toEqual({ version: "0123456789abcdef" });
     expect(accepted[0].headers?.["Idempotency-Key"]).toEqual(

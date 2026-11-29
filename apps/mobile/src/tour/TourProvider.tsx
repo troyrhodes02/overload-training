@@ -278,7 +278,7 @@ export function TourProvider({
         if (mode === "manual") {
           Alert.alert(
             "Finish what you're doing first",
-            "Then open Take a tour from More.",
+            "Then open Take a tour from You.",
           );
         }
         return false;

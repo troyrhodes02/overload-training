@@ -85,7 +85,27 @@ export const SOCIAL_COPY = {
   requestCap:
     "You have 50 friend requests waiting. Cancel one to send another.",
   sendLimited: "You've sent a lot recently. Try again later.",
+  // Pitch 27C RD-12, RD-15: private by default, said plainly.
+  profileAndPrivacy: "Profile & privacy",
+  hiddenNotice:
+    "You're hidden from search, so friends can't find you by username. Turn on People can find me by username in Profile & privacy.",
+  turnOnDiscovery: "Open Profile & privacy",
 } as const;
+
+/** Pitch 27C: "Hidden from search · Friends can send you workouts". */
+export function privacyLine(
+  discoverable: boolean,
+  incomingShares: IncomingSharePolicyValue,
+): string {
+  const found = discoverable ? "Findable by username" : "Hidden from search";
+  const send =
+    incomingShares === "anyone"
+      ? "Anyone can send you workouts"
+      : incomingShares === "friends"
+        ? "Friends can send you workouts"
+        : "Nobody can send you workouts";
+  return `${found} · ${send}`;
+}
 
 export const INCOMING_SHARE_LABEL: Record<IncomingSharePolicyValue, string> = {
   anyone: "Anyone",

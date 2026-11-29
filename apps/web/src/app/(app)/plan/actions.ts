@@ -9,6 +9,7 @@ import {
   archiveDraftMesocycle,
   cloneMesocycle,
   createMesocycle,
+  duplicateMesocycle,
   updateMesocycleDetails,
 } from "@/lib/plan/mesocycles";
 import {
@@ -91,6 +92,8 @@ export async function updateMesocycleDetailsAction(
 export async function activateMesocycleAction(input: {
   mesocycleId: string;
   expectedActiveId: string | null;
+  /** Pitch 27C RD-2: chosen in the confirmation. */
+  startDate?: string | null;
 }): Promise<ActionResult<{ id: string; archivedId: string | null }>> {
   const account = await requireAccount();
   const result = await toActionResult(
@@ -108,6 +111,20 @@ export async function activateMesocycleAction(input: {
     refresh();
   }
   return result;
+}
+
+/**
+ * Pitch 27C RD-4 / RD-5: Duplicate (any block) or Use again (an archived
+ * block): a new draft with no start date. The client navigates to it.
+ */
+export async function duplicateMesocycleAction(
+  mesocycleId: string,
+): Promise<ActionResult<{ id: string; name: string }>> {
+  const account = await requireAccount();
+  return toActionResult(
+    () => duplicateMesocycle(account, { sourceMesocycleId: mesocycleId }),
+    "Couldn't make the copy. Nothing changed.",
+  );
 }
 
 export async function archiveDraftMesocycleAction(
