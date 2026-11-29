@@ -8,7 +8,7 @@
 | --- | --- |
 | Audit, fix, tests | Done (see §3–§5) |
 | Independent review | Done: 1 blocking finding (bar style) fixed, others fixed or recorded (§6) |
-| Staging (merge, OTA) | See §7 |
+| Staging (merge, OTA) | Done 2026-11-28 (§7) |
 | Owner device check | Pending (§8) |
 | Production | Not started. It needs a separate, owner-authorized native release. |
 
@@ -107,7 +107,17 @@ Pressed washes are composited over the surface before measuring.
 
 ## 7. Staging delivery
 
-Recorded after merge: the PR, the staging commit, the Expo update group, the iOS update id, and the runtime.
+| Item | Value |
+| --- | --- |
+| PR | #395 (squash-merged into `staging`) |
+| Staging commit | `fbfb795` |
+| Staging web deployment | Ready (no web code changed) |
+| Expo channel | `staging` only |
+| Update group | `245924e4-6ed5-465d-b20b-7ba014d6497d` |
+| iOS update ID | `01a22561-7a42-709f-89a8-8112da49a34f` |
+| Runtime | `2e4a65d9cda7675d9e8a7f1725dcc6b64468ac6c` (unchanged), received by Overload Dev build `c22ac9a0` |
+
+Nothing went to Production: no Production web or API deploy, no `production`-channel update, no iOS build or TestFlight change, and no change to testers, the minimum version, billing, or free Pro.
 
 ## 8. Owner check (one, on the iPhone)
 
