@@ -3,6 +3,8 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { SHARE_COPY } from "@overload/shared/sharing/copy";
 import type { SharePreviewDto } from "@overload/shared/contracts/sharing";
 import { ApiError } from "../api/errors";
+import type { ShareTarget } from "../api/sharing";
+import { SOCIAL_COPY } from "@overload/shared/social/copy";
 import { LoadErrorState } from "../ui/LoadErrorState";
 import { SkeletonCard } from "../ui/Skeleton";
 import { StateView } from "../ui/StateView";
@@ -15,12 +17,34 @@ import { StateView } from "../ui/StateView";
  * loading forever (independent review #2).
  */
 export function previewState(
-  code: string,
+  target: string | ShareTarget,
   query: UseQueryResult<SharePreviewDto, ApiError>,
 ): React.ReactElement | null {
-  const invalid =
-    code === "" ||
-    (query.error instanceof ApiError && query.error.code === "not_found");
+  const t: ShareTarget = typeof target === "string" ? { code: target } : target;
+  const code = "code" in t ? t.code : "";
+  const notFound =
+    query.error instanceof ApiError && query.error.code === "not_found";
+  // Pitch 27B: an invitation that isn't this account's, or isn't pending
+  // any more, says so and leads back to Shared with me.
+  if ("invitationId" in t) {
+    if (
+      t.invitationId === "" ||
+      notFound ||
+      query.data?.status === "unavailable"
+    ) {
+      return (
+        <StateView
+          icon="tray"
+          title={SOCIAL_COPY.invitationUnavailable}
+          action={{
+            label: SOCIAL_COPY.sharedWithMe,
+            onPress: () => router.replace("/more/shared-with-me"),
+          }}
+        />
+      );
+    }
+  }
+  const invalid = ("code" in t && code === "") || notFound;
   if (invalid || query.data?.status === "unavailable") {
     return (
       <StateView
@@ -39,7 +63,7 @@ export function previewState(
       <LoadErrorState
         error={query.error}
         subject="This shared workout"
-        request={`GET /shared/${code}`}
+        request={"code" in t ? `GET /shared/${code}` : "GET /invitations/{id}"}
         onRetry={() => void query.refetch()}
         retrying={query.isFetching}
       />

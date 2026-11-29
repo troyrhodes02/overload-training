@@ -171,10 +171,11 @@ describe("M1 Share workout", () => {
     expect(
       screen.getByText(/Your weights, reps, and RIR aren't shared\./),
     ).toBeTruthy();
-    await fireEvent.press(screen.getByText("Share link…"));
+    // Pitch 27B (RD-35): Share via…, the intro, link, and code on their own lines.
+    await fireEvent.press(screen.getByText("Share via…"));
     await waitFor(() => expect(spy).toHaveBeenCalled());
     expect(spy.mock.calls[0][0]).toEqual({
-      message: `Here's a workout from Overload: ${share.url} (code 7K3Q-MZ8D-XW2P-4RTB-9HJC)`,
+      message: `Here's a workout from Overload:\n\n${share.url}\n\nCode: 7K3Q-MZ8D-XW2P-4RTB-9HJC`,
     });
   });
 

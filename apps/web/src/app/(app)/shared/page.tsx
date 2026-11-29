@@ -33,8 +33,8 @@ function Row({
 }) {
   const line = `${INVITATION_KIND_LABEL[item.kind]} · ${item.summary} · ${
     direction === "in"
-      ? SOCIAL_COPY.from(personLabel(item.person))
-      : SOCIAL_COPY.to(personLabel(item.person))
+      ? SOCIAL_COPY.fromLine(personLabel(item.person))
+      : SOCIAL_COPY.toLine(personLabel(item.person))
   }`;
   const body = (
     <div className="min-w-0 flex-1">

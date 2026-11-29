@@ -63,7 +63,7 @@ export default async function InvitationPage({
               <Badge variant="secondary">{INVITATION_KIND_LABEL[p.kind]}</Badge>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              {SOCIAL_COPY.from(personLabel(inv.from))}
+              {SOCIAL_COPY.fromLine(personLabel(inv.from))}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
               {p.kind === "template"
@@ -75,7 +75,7 @@ export default async function InvitationPage({
           </>
         ) : (
           <p className="mt-1 text-sm text-muted-foreground">
-            {SOCIAL_COPY.from(personLabel(inv.from))}
+            {SOCIAL_COPY.fromLine(personLabel(inv.from))}
           </p>
         )}
       </header>

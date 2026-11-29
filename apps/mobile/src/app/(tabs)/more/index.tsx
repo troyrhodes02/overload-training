@@ -6,6 +6,7 @@ import {
   ScrollView,
   View,
 } from "react-native";
+import { useSocialCounts } from "../../../api/social";
 import { router, Stack } from "expo-router";
 import { billingCopy } from "@overload/shared/billing/copy";
 import { PRIVACY_POLICY_URL } from "@overload/shared/legal/privacy";
@@ -37,6 +38,8 @@ const APPEARANCE_LABEL = {
  */
 export default function MoreScreen() {
   const { colors, radius, spacing } = useTheme();
+  // Pitch 27B: pending invitations and incoming requests (counts only).
+  const counts = useSocialCounts();
   const { preference } = useThemeContext();
   const { signOut } = useSession();
   const tour = useTour();
@@ -169,8 +172,44 @@ export default function MoreScreen() {
             />
           </GroupedList>
 
-          {/* Pitch 27: Friends & Workout Sharing. */}
-          <GroupedList header="Sharing">
+          {/* Pitch 27 + 27B: people and sharing (RD-36: counts, no badge). */}
+          <GroupedList header="People & sharing">
+            <ListRow
+              title="My profile"
+              subtitle="Your name, bio, and privacy"
+              accessory="chevron"
+              onPress={() => router.push("/more/profile-social")}
+            />
+            <ListRow
+              title="Find people"
+              accessory="chevron"
+              onPress={() => router.push("/more/people")}
+            />
+            <ListRow
+              title="Friends"
+              value={
+                (counts.data?.incomingRequests ?? 0) > 0
+                  ? `${counts.data?.incomingRequests} new`
+                  : undefined
+              }
+              accessory="chevron"
+              onPress={() => router.push("/more/friends")}
+            />
+            <ListRow
+              title="Shared with me"
+              value={
+                (counts.data?.pendingInvitations ?? 0) > 0
+                  ? `${counts.data?.pendingInvitations} new`
+                  : undefined
+              }
+              accessory="chevron"
+              onPress={() => router.push("/more/shared-with-me")}
+            />
+            <ListRow
+              title="Shared by me"
+              accessory="chevron"
+              onPress={() => router.push("/more/shared-with-me?tab=by")}
+            />
             <ListRow
               title="Open a shared workout"
               subtitle="Paste a link or code someone sent you"
@@ -178,7 +217,7 @@ export default function MoreScreen() {
               onPress={() => router.push("/more/open-share")}
             />
             <ListRow
-              title="Shared workouts"
+              title="Shared links"
               subtitle="Links you've shared"
               accessory="chevron"
               onPress={() => router.push("/more/shares")}
