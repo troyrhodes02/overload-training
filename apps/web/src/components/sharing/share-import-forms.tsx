@@ -1,6 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { acceptInvitationAction } from "@/app/(app)/shared/actions";
+import type { ActionResult } from "@/lib/actions/result";
+import type {
+  AddSharedToPlanResponseDto,
+  RecordSharedWorkoutResponseDto,
+} from "@overload/shared/contracts/sharing";
 import { useMemo, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle } from "lucide-react";
@@ -57,12 +63,15 @@ function Problem({
 /** Pitch 27 S2, template: Add to my plan — a block and a free day. */
 export function AddToPlanForm({
   code,
+  invitationId,
   version,
   blocks,
   hasCustom,
   blockedReason,
 }: {
-  code: string;
+  /** A 27A link's code, or (27B) a direct invitation's id. */
+  code?: string;
+  invitationId?: string;
   version: string;
   blocks: ShareBlockOptionDto[];
   hasCustom: boolean;
@@ -87,13 +96,22 @@ export function AddToPlanForm({
     e.preventDefault();
     setError(null);
     start(async () => {
-      const result = await addSharedToPlanAction({
-        code,
-        requestKey,
+      const target = {
         version,
         mesocycleId: blockId === NEW_BLOCK ? null : blockId,
         dayOfWeek: day === NOT_SCHEDULED ? null : Number(day),
-      });
+      };
+      const result = invitationId
+        ? ((await acceptInvitationAction({
+            id: invitationId,
+            requestKey,
+            body: target,
+          })) as ActionResult<AddSharedToPlanResponseDto>)
+        : await addSharedToPlanAction({
+            code: code ?? "",
+            requestKey,
+            ...target,
+          });
       if (result.ok) {
         router.push(
           `/plan/${result.data.mesocycleId}/sessions/${result.data.sessionId}?notice=shared`,
@@ -187,13 +205,16 @@ export function AddToPlanForm({
 /** Pitch 27 S2, structure: Record my workout — the date and the gym. */
 export function RecordWorkoutForm({
   code,
+  invitationId,
   version,
   gyms,
   today,
   earliestDate,
   blockedReason,
 }: {
-  code: string;
+  /** A 27A link's code, or (27B) a direct invitation's id. */
+  code?: string;
+  invitationId?: string;
   version: string;
   gyms: { id: string; name: string }[];
   today: string;
@@ -216,12 +237,18 @@ export function RecordWorkoutForm({
     setError(null);
     setResume(null);
     start(async () => {
-      const result = await recordSharedWorkoutAction({
-        code,
-        version,
-        date,
-        gymId,
-      });
+      const result = invitationId
+        ? ((await acceptInvitationAction({
+            id: invitationId,
+            requestKey: `web:${crypto.randomUUID()}`,
+            body: { version, date, gymId },
+          })) as ActionResult<RecordSharedWorkoutResponseDto>)
+        : await recordSharedWorkoutAction({
+            code: code ?? "",
+            version,
+            date,
+            gymId,
+          });
       if (result.ok) {
         router.push(`/log/${result.data.loggedSessionId}`);
         return;

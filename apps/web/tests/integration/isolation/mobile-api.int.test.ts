@@ -190,6 +190,35 @@ import { GET as sharedPreviewRoute } from "@/app/api/mobile/v1/shared/[code]/rou
 import { POST as sharedPlanRoute } from "@/app/api/mobile/v1/shared/[code]/plan/route";
 import { POST as sharedWorkoutRoute } from "@/app/api/mobile/v1/shared/[code]/workout/route";
 import { shareWorkout } from "@/lib/sharing/shares";
+import {
+  GET as meSocialGet,
+  PATCH as meSocialPatch,
+} from "@/app/api/mobile/v1/me/social/route";
+import { GET as peopleRoute } from "@/app/api/mobile/v1/people/route";
+import { GET as personRoute } from "@/app/api/mobile/v1/people/[username]/route";
+import {
+  GET as friendsGet,
+  POST as friendsPost,
+} from "@/app/api/mobile/v1/friends/route";
+import { DELETE as friendDelete } from "@/app/api/mobile/v1/friends/[username]/route";
+import { POST as friendAccept } from "@/app/api/mobile/v1/friends/[username]/accept/route";
+import { POST as friendDecline } from "@/app/api/mobile/v1/friends/[username]/decline/route";
+import { POST as blocksPost } from "@/app/api/mobile/v1/blocks/route";
+import { DELETE as blockDelete } from "@/app/api/mobile/v1/blocks/[username]/route";
+import { GET as countsRoute } from "@/app/api/mobile/v1/social/counts/route";
+import {
+  GET as invitationsGet,
+  POST as invitationsPost,
+} from "@/app/api/mobile/v1/invitations/route";
+import {
+  GET as invitationGet,
+  DELETE as invitationDelete,
+} from "@/app/api/mobile/v1/invitations/[id]/route";
+import { POST as invitationAccept } from "@/app/api/mobile/v1/invitations/[id]/accept/route";
+import { POST as invitationDecline } from "@/app/api/mobile/v1/invitations/[id]/decline/route";
+import { POST as sharedBlockRoute } from "@/app/api/mobile/v1/shared/[code]/block/route";
+import { sendFriendRequest, block as blockPerson } from "@/lib/social/friends";
+import { sendInvitation } from "@/lib/social/invitations";
 
 /** Any route method: a static route's params are `{}`, a dynamic one's its segments. */
 type Handler = (
@@ -2449,6 +2478,42 @@ const WING_IT_CASES: Record<string, () => void> = {
   },
 };
 
+/**
+ * Pitch 27B: A (username alpha_x) has a pending request to B and an invitation
+ * to B; A blocks D; C is a stranger. Usernames are unique per call.
+ */
+async function socialWorld() {
+  const { a, b, plan } = await twoAccounts(lib);
+  const c = await createTestAccount();
+  const d = await createTestAccount();
+  const tag = randomUUID().replace(/-/g, "").slice(0, 8);
+  const names = { a: `a_${tag}`, b: `b_${tag}`, c: `c_${tag}`, d: `d_${tag}` };
+  for (const [acc, username] of [
+    [a, names.a],
+    [b, names.b],
+    [c, names.c],
+    [d, names.d],
+  ] as const) {
+    await getTestPrisma().profile.update({
+      where: { userId: acc.userId },
+      data: { username },
+    });
+  }
+  await sendFriendRequest(a, names.b);
+  const inv = await sendInvitation(a, {
+    username: names.b,
+    kind: "template",
+    sourceId: plan.session.id,
+  });
+  await blockPerson(a, names.d);
+  return { a, b, c, d, plan, names, invitationId: inv.invitation.id };
+}
+
+/** No response body names another account's id. */
+async function noIds(res: { text: string }, ...ids: string[]) {
+  for (const id of ids) expect(res.text).not.toContain(id);
+}
+
 const CASES: Record<string, () => void> = {
   // ---------------------------------------------------------------- Pitch 27
   "POST api/mobile/v1/shares": () => {
@@ -3608,6 +3673,521 @@ const CASES: Record<string, () => void> = {
   ...ACCOUNT_SETTINGS_CASES,
   ...ACCOUNT_DELETION_CASES,
   ...WING_IT_CASES,
+
+  /* ---------------------------- Pitch 27B: profiles, friends, invitations */
+
+  "GET api/mobile/v1/me/social": () => {
+    accountEndpointMatrix("GET /me/social", meSocialGet as Handler);
+    describe("GET /me/social: isolation", () => {
+      it("answers the bearer's own fields only", async () => {
+        const { b, names, a } = await socialWorld();
+        const res = await call(meSocialGet as Handler, {
+          token: tokenFor(b.userId),
+        });
+        expect(res.status).toBe(200);
+        expect(res.body.username).toBe(names.b);
+        await noIds(res, a.userId, b.userId);
+      });
+    });
+  },
+
+  "PATCH api/mobile/v1/me/social": () => {
+    accountEndpointMatrix("PATCH /me/social", meSocialPatch as Handler, {
+      method: "PATCH",
+      json: { bio: "Hi." },
+    });
+    describe("PATCH /me/social: isolation", () => {
+      it("changes only the bearer's profile; a body naming another account changes nothing else", async () => {
+        const { a, b } = await socialWorld();
+        const before = await getTestPrisma().profile.findUniqueOrThrow({
+          where: { userId: a.userId },
+        });
+        const res = await call(meSocialPatch as Handler, {
+          token: tokenFor(b.userId),
+          method: "PATCH",
+          json: { bio: "B's bio", userId: a.userId },
+        });
+        expect(res.status).toBe(200);
+        const after = await getTestPrisma().profile.findUniqueOrThrow({
+          where: { userId: a.userId },
+        });
+        expect(after.bio).toBe(before.bio);
+      });
+    });
+  },
+
+  "GET api/mobile/v1/people": () => {
+    accountEndpointMatrix("GET /people", peopleRoute as Handler, {
+      query: "q=zzz",
+    });
+    describe("GET /people: isolation", () => {
+      it("never lists a hidden or blocking account, and carries no ids", async () => {
+        const { a, d, names } = await socialWorld();
+        await getTestPrisma().profile.update({
+          where: { userId: a.userId },
+          data: { discoverable: false },
+        });
+        const asD = await call(peopleRoute as Handler, {
+          token: tokenFor(d.userId),
+          query: `q=${names.a.slice(0, 5)}`,
+        });
+        expect(asD.body.results).toEqual([]);
+        const asB = await call(peopleRoute as Handler, {
+          token: tokenFor(d.userId),
+          query: `q=${names.b}`,
+        });
+        expect(
+          asB.body.results.map((r: { username: string }) => r.username),
+        ).toEqual([names.b]);
+        await noIds(asB, a.userId, d.userId);
+      });
+    });
+  },
+
+  "GET api/mobile/v1/people/[username]": () => {
+    accountEndpointMatrix(
+      "GET /people/{username}",
+      personRoute as Handler,
+      { params: { username: "nobody_zz" } },
+      404,
+    );
+    describe("GET /people/{username}: isolation", () => {
+      it("a blocked viewer gets the same 404 as a missing username", async () => {
+        const { d, names } = await socialWorld();
+        const blocked = await call(personRoute as Handler, {
+          token: tokenFor(d.userId),
+          params: { username: names.a },
+        });
+        const missing = await call(personRoute as Handler, {
+          token: tokenFor(d.userId),
+          params: { username: "nobody_zz" },
+        });
+        expect(blocked.status).toBe(404);
+        expect(blocked.body).toEqual(missing.body);
+      });
+    });
+  },
+
+  "GET api/mobile/v1/friends": () => {
+    accountEndpointMatrix("GET /friends", friendsGet as Handler);
+    describe("GET /friends: isolation", () => {
+      it("a stranger sees none of A's and B's relationship", async () => {
+        const { c } = await socialWorld();
+        const res = await call(friendsGet as Handler, {
+          token: tokenFor(c.userId),
+        });
+        expect(res.body).toEqual({
+          friends: [],
+          incoming: [],
+          outgoing: [],
+          blocked: [],
+        });
+      });
+    });
+  },
+
+  "POST api/mobile/v1/friends": () => {
+    accountEndpointMatrix(
+      "POST /friends",
+      friendsPost as Handler,
+      { json: { username: "nobody_zz" } },
+      404,
+    );
+    describe("POST /friends: isolation", () => {
+      it("a blocked account's request is a missing-person 404 and writes nothing", async () => {
+        const { a, d, names } = await socialWorld();
+        const res = await call(friendsPost as Handler, {
+          token: tokenFor(d.userId),
+          json: { username: names.a },
+        });
+        expect(res.status).toBe(404);
+        expect(
+          await getTestPrisma().friendship.count({
+            where: { OR: [{ userLow: d.userId }, { userHigh: d.userId }] },
+          }),
+        ).toBe(0);
+        void a;
+      });
+    });
+  },
+
+  "DELETE api/mobile/v1/friends/[username]": () => {
+    accountEndpointMatrix(
+      "DELETE /friends/{username}",
+      friendDelete as Handler,
+      { method: "DELETE", params: { username: "nobody_zz" } },
+      404,
+    );
+    describe("DELETE /friends/{username}: isolation", () => {
+      it("a stranger can't end A's request to B", async () => {
+        const { c, a, names } = await socialWorld();
+        const res = await call(friendDelete as Handler, {
+          token: tokenFor(c.userId),
+          method: "DELETE",
+          params: { username: names.a },
+        });
+        expect(res.status).toBe(404);
+        expect(
+          await getTestPrisma().friendship.count({
+            where: { OR: [{ userLow: a.userId }, { userHigh: a.userId }] },
+          }),
+        ).toBe(1);
+      });
+    });
+  },
+
+  "POST api/mobile/v1/friends/[username]/accept": () => {
+    accountEndpointMatrix(
+      "POST /friends/{username}/accept",
+      friendAccept as Handler,
+      { params: { username: "nobody_zz" } },
+      404,
+    );
+    describe("POST /friends/{username}/accept: isolation", () => {
+      it("only the addressee accepts: a stranger and the requester get 404", async () => {
+        const { a, c, names } = await socialWorld();
+        for (const who of [c, a]) {
+          const res = await call(friendAccept as Handler, {
+            token: tokenFor(who.userId),
+            params: { username: who === a ? names.b : names.a },
+          });
+          expect(res.status).toBe(404);
+        }
+        const row = await getTestPrisma().friendship.findFirstOrThrow({
+          where: { OR: [{ userLow: a.userId }, { userHigh: a.userId }] },
+        });
+        expect(row.status).toBe("pending");
+      });
+    });
+  },
+
+  "POST api/mobile/v1/friends/[username]/decline": () => {
+    accountEndpointMatrix(
+      "POST /friends/{username}/decline",
+      friendDecline as Handler,
+      { params: { username: "nobody_zz" } },
+      404,
+    );
+    describe("POST /friends/{username}/decline: isolation", () => {
+      it("a stranger can't decline A's request to B", async () => {
+        const { a, c, names } = await socialWorld();
+        const res = await call(friendDecline as Handler, {
+          token: tokenFor(c.userId),
+          params: { username: names.a },
+        });
+        expect(res.status).toBe(404);
+        expect(
+          await getTestPrisma().friendship.count({
+            where: { OR: [{ userLow: a.userId }, { userHigh: a.userId }] },
+          }),
+        ).toBe(1);
+      });
+    });
+  },
+
+  "POST api/mobile/v1/blocks": () => {
+    accountEndpointMatrix(
+      "POST /blocks",
+      blocksPost as Handler,
+      { json: { username: "nobody_zz" } },
+      404,
+    );
+    describe("POST /blocks: isolation", () => {
+      it("a block is the bearer's own row; it never touches others' relationships", async () => {
+        const { a, c, names } = await socialWorld();
+        const res = await call(blocksPost as Handler, {
+          token: tokenFor(c.userId),
+          json: { username: names.b },
+        });
+        expect(res.status).toBe(200);
+        expect(
+          await getTestPrisma().userBlock.count({
+            where: { userId: c.userId },
+          }),
+        ).toBe(1);
+        // A's request to B and A's invitation to B are untouched.
+        expect(
+          await getTestPrisma().friendship.count({
+            where: { OR: [{ userLow: a.userId }, { userHigh: a.userId }] },
+          }),
+        ).toBe(1);
+        expect(
+          await getTestPrisma().shareInvitation.count({
+            where: { userId: a.userId, status: "pending" },
+          }),
+        ).toBe(1);
+      });
+    });
+  },
+
+  "DELETE api/mobile/v1/blocks/[username]": () => {
+    accountEndpointMatrix(
+      "DELETE /blocks/{username}",
+      blockDelete as Handler,
+      { method: "DELETE", params: { username: "nobody_zz" } },
+      404,
+    );
+    describe("DELETE /blocks/{username}: isolation", () => {
+      it("a stranger can't lift A's block of D", async () => {
+        const { a, c, names } = await socialWorld();
+        const res = await call(blockDelete as Handler, {
+          token: tokenFor(c.userId),
+          method: "DELETE",
+          params: { username: names.d },
+        });
+        expect(res.status).toBe(404);
+        expect(
+          await getTestPrisma().userBlock.count({
+            where: { userId: a.userId },
+          }),
+        ).toBe(1);
+      });
+    });
+  },
+
+  "GET api/mobile/v1/social/counts": () => {
+    accountEndpointMatrix("GET /social/counts", countsRoute as Handler);
+    describe("GET /social/counts: isolation", () => {
+      it("counts only what's addressed to the bearer", async () => {
+        const { b, c } = await socialWorld();
+        const asB = await call(countsRoute as Handler, {
+          token: tokenFor(b.userId),
+        });
+        expect(asB.body).toEqual({
+          pendingInvitations: 1,
+          incomingRequests: 1,
+        });
+        const asC = await call(countsRoute as Handler, {
+          token: tokenFor(c.userId),
+        });
+        expect(asC.body).toEqual({
+          pendingInvitations: 0,
+          incomingRequests: 0,
+        });
+      });
+    });
+  },
+
+  "GET api/mobile/v1/invitations": () => {
+    accountEndpointMatrix("GET /invitations", invitationsGet as Handler);
+    describe("GET /invitations: isolation", () => {
+      it("a stranger lists nothing; the recipient's list carries no ids", async () => {
+        const { a, b, c, plan } = await socialWorld();
+        const asC = await call(invitationsGet as Handler, {
+          token: tokenFor(c.userId),
+        });
+        expect(asC.body).toEqual({ incoming: [], outgoing: [] });
+        const asB = await call(invitationsGet as Handler, {
+          token: tokenFor(b.userId),
+        });
+        expect(asB.body.incoming).toHaveLength(1);
+        await noIds(asB, a.userId, b.userId, plan.session.id);
+      });
+    });
+  },
+
+  "POST api/mobile/v1/invitations": () => {
+    accountEndpointMatrix(
+      "POST /invitations",
+      invitationsPost as Handler,
+      {
+        json: {
+          username: "nobody_zz",
+          kind: "template",
+          sourceId: randomUUID(),
+        },
+      },
+      404,
+    );
+    describe("POST /invitations: isolation", () => {
+      it("another account's workout can't be sent: not found, nothing written", async () => {
+        const { c, plan, names } = await socialWorld();
+        const res = await call(invitationsPost as Handler, {
+          token: tokenFor(c.userId),
+          json: {
+            username: names.b,
+            kind: "template",
+            sourceId: plan.session.id,
+          },
+        });
+        expect(res.status).toBe(404);
+        expect(
+          await getTestPrisma().shareInvitation.count({
+            where: { userId: c.userId },
+          }),
+        ).toBe(0);
+      });
+    });
+  },
+
+  "GET api/mobile/v1/invitations/[id]": () => {
+    accountEndpointMatrix(
+      "GET /invitations/{id}",
+      invitationGet as Handler,
+      { params: { id: randomUUID() } },
+      404,
+    );
+    describe("GET /invitations/{id}: isolation", () => {
+      it("only the recipient previews: a stranger and the sender get 404", async () => {
+        const { a, b, c, invitationId } = await socialWorld();
+        for (const who of [c, a]) {
+          const res = await call(invitationGet as Handler, {
+            token: tokenFor(who.userId),
+            params: { id: invitationId },
+          });
+          expect(res.status).toBe(404);
+        }
+        const asB = await call(invitationGet as Handler, {
+          token: tokenFor(b.userId),
+          params: { id: invitationId },
+        });
+        expect(asB.status).toBe(200);
+        await noIds(asB, a.userId, b.userId);
+      });
+    });
+  },
+
+  "DELETE api/mobile/v1/invitations/[id]": () => {
+    accountEndpointMatrix(
+      "DELETE /invitations/{id}",
+      invitationDelete as Handler,
+      { method: "DELETE", params: { id: randomUUID() } },
+      404,
+    );
+    describe("DELETE /invitations/{id}: isolation", () => {
+      it("only the sender withdraws: the recipient and a stranger get 404", async () => {
+        const { b, c, invitationId } = await socialWorld();
+        for (const who of [b, c]) {
+          const res = await call(invitationDelete as Handler, {
+            token: tokenFor(who.userId),
+            method: "DELETE",
+            params: { id: invitationId },
+          });
+          expect(res.status).toBe(404);
+        }
+        expect(
+          (
+            await getTestPrisma().shareInvitation.findUniqueOrThrow({
+              where: { id: invitationId },
+            })
+          ).status,
+        ).toBe("pending");
+      });
+    });
+  },
+
+  "POST api/mobile/v1/invitations/[id]/accept": () => {
+    accountEndpointMatrix(
+      "POST /invitations/{id}/accept",
+      invitationAccept as Handler,
+      {
+        params: { id: randomUUID() },
+        headers: { "Idempotency-Key": `k-${randomUUID()}` },
+        json: { version: "0123456789abcdef" },
+      },
+      404,
+    );
+    describe("POST /invitations/{id}/accept: isolation", () => {
+      it("a stranger can't accept B's invitation, and nothing is created for anyone", async () => {
+        const { b, c, invitationId } = await socialWorld();
+        const res = await call(invitationAccept as Handler, {
+          token: tokenFor(c.userId),
+          params: { id: invitationId },
+          headers: { "Idempotency-Key": `k-${randomUUID()}` },
+          json: {
+            version: "0123456789abcdef",
+            mesocycleId: null,
+            dayOfWeek: null,
+          },
+        });
+        expect(res.status).toBe(404);
+        expect(
+          await getTestPrisma().session.count({
+            where: { userId: { in: [b.userId, c.userId] } },
+          }),
+        ).toBe(0);
+        expect(
+          (
+            await getTestPrisma().shareInvitation.findUniqueOrThrow({
+              where: { id: invitationId },
+            })
+          ).status,
+        ).toBe("pending");
+      });
+    });
+  },
+
+  "POST api/mobile/v1/invitations/[id]/decline": () => {
+    accountEndpointMatrix(
+      "POST /invitations/{id}/decline",
+      invitationDecline as Handler,
+      { params: { id: randomUUID() } },
+      404,
+    );
+    describe("POST /invitations/{id}/decline: isolation", () => {
+      it("a stranger and the sender can't decline it", async () => {
+        const { a, c, invitationId } = await socialWorld();
+        for (const who of [c, a]) {
+          const res = await call(invitationDecline as Handler, {
+            token: tokenFor(who.userId),
+            params: { id: invitationId },
+          });
+          expect(res.status).toBe(404);
+        }
+        expect(
+          (
+            await getTestPrisma().shareInvitation.findUniqueOrThrow({
+              where: { id: invitationId },
+            })
+          ).status,
+        ).toBe("pending");
+      });
+    });
+  },
+
+  "POST api/mobile/v1/shared/[code]/block": () => {
+    accountEndpointMatrix(
+      "POST /shared/{code}/block",
+      sharedBlockRoute as Handler,
+      {
+        params: { code: "ZZZZZZZZZZZZZZZZZZZZ" },
+        headers: { "Idempotency-Key": `k-${randomUUID()}` },
+        json: { version: "0123456789abcdef" },
+      },
+      404,
+    );
+    describe("POST /shared/{code}/block: isolation", () => {
+      it("B's import creates only B's draft; A's block is unchanged", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const share = await shareWorkout(a, {
+          kind: "block",
+          mesocycleId: plan.meso.id,
+        });
+        const aSnap = await snapshotAccount(a.userId);
+        const preview = await call(sharedPreviewRoute as Handler, {
+          token: tokenFor(b.userId),
+          params: { code: share.code },
+        });
+        const { version } = preview.body;
+        const res = await call(sharedBlockRoute as Handler, {
+          token: tokenFor(b.userId),
+          params: { code: share.code },
+          headers: { "Idempotency-Key": `k-${randomUUID()}` },
+          json: { version },
+        });
+        expect(res.status).toBe(200);
+        const { mesocycleId } = res.body;
+        expect(
+          (
+            await getTestPrisma().mesocycle.findUniqueOrThrow({
+              where: { id: mesocycleId },
+            })
+          ).userId,
+        ).toBe(b.userId);
+        expect(await snapshotAccount(a.userId)).toEqual(aSnap);
+      });
+    });
+  },
 };
 
 // The unknown-path 404, one case per method.

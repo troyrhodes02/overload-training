@@ -216,6 +216,7 @@ export async function buildAccountExport(
     db.shareInvitation.findMany({
       select: {
         id: true,
+        userId: true,
         kind: true,
         title: true,
         snapshot: true,
@@ -225,7 +226,9 @@ export async function buildAccountExport(
         updatedAt: true,
       },
     }),
-    db.userBlock.findMany({ select: { id: true, createdAt: true } }),
+    db.userBlock.findMany({
+      select: { id: true, userId: true, createdAt: true },
+    }),
     exportSocial(account),
   ]);
 
