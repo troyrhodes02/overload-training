@@ -1,4 +1,5 @@
 import "server-only";
+import { exportSocial } from "@/lib/data/social-access";
 import type { Account } from "@/lib/data/account";
 import { todayIso } from "@overload/shared/plan/calendar";
 import { EXPORT_FORMAT_VERSION } from "@overload/shared/accounts/export-file";
@@ -103,6 +104,15 @@ export type AccountExport = {
   apiIdempotencyKeys: unknown[];
   /** The account's own share links and their snapshots (Pitch 27). */
   workoutShares: unknown[];
+  /**
+   * Pitch 27B: the account's own sent invitations and blocks. Another
+   * account's internal id is never exported (spec §9): the person is named by
+   * username in `social`.
+   */
+  shareInvitations: unknown[];
+  userBlocks: unknown[];
+  /** Friends, requests, blocked usernames, and invitations both ways. */
+  social: unknown;
 };
 
 /**
@@ -146,6 +156,9 @@ export async function buildAccountExport(
     importUsageDays,
     apiIdempotencyKeys,
     workoutShares,
+    shareInvitations,
+    userBlocks,
+    social,
   ] = await Promise.all([
     db.profile.findUnique({ where: { userId: account.userId } }),
     db.mesocycle.findMany(),
@@ -200,6 +213,20 @@ export async function buildAccountExport(
     db.importUsageDay.findMany(),
     db.apiIdempotencyKey.findMany(),
     db.workoutShare.findMany(),
+    db.shareInvitation.findMany({
+      select: {
+        id: true,
+        kind: true,
+        title: true,
+        snapshot: true,
+        status: true,
+        createdAt: true,
+        respondedAt: true,
+        updatedAt: true,
+      },
+    }),
+    db.userBlock.findMany({ select: { id: true, createdAt: true } }),
+    exportSocial(account),
   ]);
 
   return {
@@ -235,6 +262,9 @@ export async function buildAccountExport(
     importUsageDays,
     apiIdempotencyKeys,
     workoutShares,
+    shareInvitations,
+    userBlocks,
+    social,
   };
 }
 

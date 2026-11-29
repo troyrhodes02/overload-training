@@ -39,6 +39,9 @@ describe("ownership backfill coverage", () => {
       "schedule_moves",
       // Friends & Workout Sharing (9u, Pitch 27): born owned.
       "workout_shares",
+      // Profiles, Friends & In-App Sharing (9v, Pitch 27B): born owned.
+      "share_invitations",
+      "user_blocks",
     ];
     expect([...LEGACY_OWNED_TABLES].sort()).toEqual(
       owned

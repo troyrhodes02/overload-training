@@ -4,12 +4,17 @@ import type { AccountDb } from "@/lib/data/account-db";
 import { WING_IT_NAME } from "@overload/shared/logging/wing-it";
 import { PLAN_NAME_MAX } from "@overload/shared/plan/validation";
 import {
+  SHARE_BLOCK_MAX_CARDIO,
+  SHARE_BLOCK_MAX_ENTRIES,
+  SHARE_BLOCK_MAX_SESSIONS,
   SHARE_MAX_EXERCISES,
   SHARE_MAX_SETS,
 } from "@overload/shared/sharing/limits";
 import {
   SHARE_SNAPSHOT_VERSION,
   shareRefKey,
+  type AnySnapshot,
+  type BlockSnapshot,
   type ShareExerciseRef,
   type ShareSnapshot,
   type ShareSnapshotExercise,
@@ -195,4 +200,140 @@ export async function structureSnapshot(
     },
     sourceLoggedSessionId: ls.id,
   };
+}
+
+/**
+ * Pitch 27B — one of the account's BLOCKS → a block snapshot (spec §5,
+ * RD-32): its name, length, deload cadence, and split label; every session
+ * (scheduled days first, Monday → Sunday, then the unscheduled ones in plan
+ * order) with its exercises as template entries; and its planned cardio.
+ * Plan content only: never the start date, status, a gym, or any logged row.
+ */
+export async function blockSnapshot(
+  db: AccountDb,
+  mesocycleId: string,
+): Promise<{ snapshot: BlockSnapshot; sourceMesocycleId: string }> {
+  const m = isUuid(mesocycleId)
+    ? await db.mesocycle.findUnique({
+        where: { id: mesocycleId },
+        select: {
+          id: true,
+          name: true,
+          lengthWeeks: true,
+          deloadEveryWeeks: true,
+          splitType: true,
+          sessions: {
+            orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+            select: {
+              name: true,
+              dayOfWeek: true,
+              sessionExercises: {
+                orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+                select: {
+                  plannedSets: true,
+                  targetRepMin: true,
+                  targetRepMax: true,
+                  exercise: { select: exerciseSelect },
+                },
+              },
+            },
+          },
+          plannedCardio: {
+            orderBy: [{ dayOfWeek: "asc" }, { createdAt: "asc" }],
+            select: { dayOfWeek: true, type: true, durationMin: true },
+          },
+        },
+      })
+    : null;
+  if (!m) throw new DomainError("not_found", "That block doesn't exist.");
+  const sessions = [...m.sessions]
+    .sort((a, b) => (a.dayOfWeek ?? 8) - (b.dayOfWeek ?? 8))
+    .map((sn) => ({
+      name: title(sn.name),
+      dayOfWeek: sn.dayOfWeek,
+      exercises: sn.sessionExercises.map((se) => ({
+        ref: refOf(se.exercise),
+        name: se.exercise.name,
+        primaryMuscle: se.exercise.primaryMuscle,
+        equipmentType: se.exercise.equipmentType,
+        sets: Math.min(SHARE_MAX_SETS, se.plannedSets),
+        repMin: se.targetRepMin,
+        repMax: se.targetRepMax,
+      })),
+    }));
+  const entries = sessions.reduce((n, sn) => n + sn.exercises.length, 0);
+  if (entries === 0) {
+    throw new DomainError("validation_error", SHARE_COPY.emptyBlock);
+  }
+  if (
+    sessions.length > SHARE_BLOCK_MAX_SESSIONS ||
+    entries > SHARE_BLOCK_MAX_ENTRIES ||
+    m.plannedCardio.length > SHARE_BLOCK_MAX_CARDIO ||
+    sessions.some((sn) => sn.exercises.length > SHARE_MAX_EXERCISES)
+  ) {
+    throw new DomainError(
+      "validation_error",
+      `A shared block holds up to ${SHARE_BLOCK_MAX_SESSIONS} workouts of up to ${SHARE_MAX_EXERCISES} exercises each.`,
+    );
+  }
+  return {
+    snapshot: {
+      v: SHARE_SNAPSHOT_VERSION,
+      kind: "block",
+      title: title(m.name),
+      lengthWeeks: m.lengthWeeks,
+      deloadEveryWeeks: m.deloadEveryWeeks,
+      splitType: m.splitType,
+      sessions,
+      cardio: m.plannedCardio.map((c) => ({
+        dayOfWeek: c.dayOfWeek,
+        type: c.type,
+        durationMin: c.durationMin,
+      })),
+    },
+    sourceMesocycleId: m.id,
+  };
+}
+
+/** What a share or an invitation is made from (27A + 27B). */
+export type ShareSource =
+  | { kind: "template"; sessionId: string }
+  | { kind: "structure"; loggedSessionId: string }
+  | { kind: "block"; mesocycleId: string };
+
+/** Parse untrusted input (a form or a request body) into a share source. */
+export function parseShareSource(raw: unknown): ShareSource {
+  const o = (typeof raw === "object" && raw !== null ? raw : {}) as Record<
+    string,
+    unknown
+  >;
+  if (o.kind === "template" && typeof o.sessionId === "string") {
+    return { kind: "template", sessionId: o.sessionId };
+  }
+  if (o.kind === "structure" && typeof o.loggedSessionId === "string") {
+    return { kind: "structure", loggedSessionId: o.loggedSessionId };
+  }
+  if (o.kind === "block" && typeof o.mesocycleId === "string") {
+    return { kind: "block", mesocycleId: o.mesocycleId };
+  }
+  throw new DomainError("validation_error", "Choose a workout to share.", {
+    kind: "Send template with sessionId, structure with loggedSessionId, or block with mesocycleId.",
+  });
+}
+
+/** Build the snapshot for any source, with the source row's id. */
+export async function buildSnapshot(
+  db: AccountDb,
+  source: ShareSource,
+): Promise<{ snapshot: AnySnapshot; sourceId: string }> {
+  if (source.kind === "template") {
+    const b = await templateSnapshot(db, source.sessionId);
+    return { snapshot: b.snapshot, sourceId: b.sourceSessionId };
+  }
+  if (source.kind === "structure") {
+    const b = await structureSnapshot(db, source.loggedSessionId);
+    return { snapshot: b.snapshot, sourceId: b.sourceLoggedSessionId };
+  }
+  const b = await blockSnapshot(db, source.mesocycleId);
+  return { snapshot: b.snapshot, sourceId: b.sourceMesocycleId };
 }

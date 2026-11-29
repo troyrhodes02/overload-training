@@ -35,6 +35,14 @@ function fakeAccount(): {
   };
   const db = {
     profile: { findUnique: one("profile") },
+    // Pitch 27B: the social summary reads through the sanctioned module's
+    // raw SQL on this same client.
+    $queryRaw: () => {
+      calls.push({ model: "$queryRaw", op: "queryRaw", args: undefined });
+      return Promise.resolve([]);
+    },
+    shareInvitation: { findMany: list("shareInvitation") },
+    userBlock: { findMany: list("userBlock") },
     mesocycle: { findMany: list("mesocycle") },
     session: { findMany: list("session") },
     sessionExercise: { findMany: list("sessionExercise") },
@@ -136,6 +144,11 @@ const OWNED_MODEL_EXPORT: Record<
   },
   ScheduleMove: { exportKey: "scheduleMoves", dbModel: "scheduleMove" },
   WorkoutShare: { exportKey: "workoutShares", dbModel: "workoutShare" },
+  ShareInvitation: {
+    exportKey: "shareInvitations",
+    dbModel: "shareInvitation",
+  },
+  UserBlock: { exportKey: "userBlocks", dbModel: "userBlock" },
 };
 
 /** The owned models the export must cover: deletion order minus the Profile. */
@@ -164,6 +177,8 @@ describe("buildAccountExport (spec §9, R7)", () => {
       "formatVersion",
       "exportedOn",
       "profile",
+      // Pitch 27B: friends, requests, blocked, and invitations by username.
+      "social",
       ...OWNED_MODELS.map((m) => OWNED_MODEL_EXPORT[m].exportKey),
     ];
     expect(keys).toEqual([...new Set(expected)].sort());
@@ -179,9 +194,13 @@ describe("buildAccountExport (spec §9, R7)", () => {
     const { account, calls } = fakeAccount();
     await buildAccountExport(account);
     const read = calls.map((c) => c.model).sort();
-    // Derived: every owned model's db read (via the mapping) plus the Profile.
+    // Derived: every owned model's db read (via the mapping) plus the Profile,
+    // plus the social summary's three reads through the same client (27B).
     const expected = [
       "profile",
+      "$queryRaw",
+      "$queryRaw",
+      "$queryRaw",
       ...OWNED_MODELS.map((m) => OWNED_MODEL_EXPORT[m].dbModel),
     ];
     expect(read).toEqual([...expected].sort());

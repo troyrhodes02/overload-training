@@ -104,6 +104,11 @@ export const UNOWNED_SYSTEM_MODELS: readonly string[] = [
   // by src/lib/data/trial-claims.ts while TRIAL_DEDUPE_ENABLED is on, never
   // through the account-scoped client.
   "TrialClaim",
+  // Profiles, Friends & In-App Sharing (Pitch 27B, RD-23): one row per PAIR of
+  // accounts (a request or a friendship), so it has no single owner. Reached
+  // only through the sanctioned src/lib/data/social-access.ts, never through
+  // the account-scoped client; grants no access to any data.
+  "Friendship",
 ];
 
 /**

@@ -1,4 +1,5 @@
 import "server-only";
+import { deleteSocialRowsFor } from "@/lib/data/social-access";
 import type { Account } from "@/lib/data/account";
 import type { AccountTx } from "@/lib/data/account-db";
 import { deleteAuthUser } from "@/lib/supabase/admin";
@@ -43,6 +44,12 @@ export type { AccountInventoryDto } from "@overload/shared/contracts/account";
  */
 
 export const ACCOUNT_DELETION_ORDER = [
+  // Profiles, Friends & In-App Sharing (Pitch 27B, RD-38): the account's own
+  // sent invitations and blocks. The rows OTHER accounts hold that name it
+  // (friendships, their blocks of it, invitations addressed to it) are removed
+  // first by social-access's deleteSocialRowsFor, in the same transaction.
+  "ShareInvitation",
+  "UserBlock",
   // Friends & Workout Sharing (Pitch 27): the account's share links. First,
   // because they reference its sessions and logged sessions (SET NULL). A
   // copy another account already took holds no reference and is untouched.
@@ -91,6 +98,8 @@ export type AccountDeletionModel = (typeof ACCOUNT_DELETION_ORDER)[number];
 export const ACCOUNT_DELETION_STEPS: Readonly<
   Record<AccountDeletionModel, (tx: AccountTx) => Promise<{ count: number }>>
 > = {
+  ShareInvitation: (tx) => tx.shareInvitation.deleteMany({}),
+  UserBlock: (tx) => tx.userBlock.deleteMany({}),
   WorkoutShare: (tx) => tx.workoutShare.deleteMany({}),
   LoggedSet: (tx) => tx.loggedSet.deleteMany({}),
   LoggedExercise: (tx) => tx.loggedExercise.deleteMany({}),
@@ -171,6 +180,8 @@ export async function deleteAccount(
   const deleted = await account.db.$transaction(
     async (tx) => {
       const counts = {} as Record<AccountDeletionModel, number>;
+      // Pitch 27B: the other side's rows that name this account.
+      await deleteSocialRowsFor(account, tx);
       for (const model of ACCOUNT_DELETION_ORDER) {
         counts[model] = (await ACCOUNT_DELETION_STEPS[model](tx)).count;
       }
@@ -217,6 +228,8 @@ export async function deleteAccount(
   // client, which only a real deletion needs. Best effort (never throws).
   const { clearThrottle } = await import("./throttle");
   await clearThrottle("mobile_api_request", account.userId);
+  await clearThrottle("people_search", account.userId);
+  await clearThrottle("social_send", account.userId);
 
   if (identityRemoved) {
     // Best effort: by now the data and the identity are gone, so a failure

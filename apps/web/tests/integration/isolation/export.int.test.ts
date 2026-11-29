@@ -224,6 +224,8 @@ const LIST_SECTION_KEY: Record<
   ImportUsageDay: "importUsageDays",
   ApiIdempotencyKey: "apiIdempotencyKeys",
   WorkoutShare: "workoutShares",
+  ShareInvitation: "shareInvitations",
+  UserBlock: "userBlocks",
 };
 
 const LIST_SECTIONS = ACCOUNT_DELETION_ORDER.filter(

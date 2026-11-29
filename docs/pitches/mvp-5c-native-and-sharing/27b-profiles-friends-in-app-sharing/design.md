@@ -27,7 +27,7 @@ Reads with `pitch.md`. The visual system is unchanged: `overload-ui-design` on t
 
 **W1 People (`/people`).** Title "People".
 - **My profile:** a card with the username, display name, and an Edit profile link to Settings.
-- **Find people:** a search field ("Search by username"; 3 or more characters). Each result row shows the display name (or username), "@username", and a relationship hint ("Friends", "Request sent", "Wants to be friends"). A row opens the profile.
+- **Find people:** a search field ("Search by username"; 3 or more characters). Each result row shows the display name (or username), "@username", and a relationship hint ("Friends", "Friend request sent", "Wants to be friends"). A row opens the profile.
 - **Requests** (shown only if there are any): incoming rows with Accept and Decline; outgoing rows with Cancel.
 - **Friends:** rows opening each profile. Empty state: "No friends yet. Search a username to add one."
 - **Blocked:** a link with its count ("Blocked · 2") to `/people/blocked`, which lists rows with Unblock.

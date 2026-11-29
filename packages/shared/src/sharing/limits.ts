@@ -18,3 +18,8 @@ export const SHARE_MAX_SETS = 20;
 
 /** How far back a recipient may date a recorded shared workout. */
 export const SHARED_WORKOUT_DAYS_BACK = 14;
+
+/** Pitch 27B (RD-28): a shared block's bounds. */
+export const SHARE_BLOCK_MAX_SESSIONS = 14;
+export const SHARE_BLOCK_MAX_ENTRIES = 200;
+export const SHARE_BLOCK_MAX_CARDIO = 21;

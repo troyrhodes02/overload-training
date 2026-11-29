@@ -49,6 +49,19 @@ export type ShareBlockOptionDto = {
   days: { dayOfWeek: number; occupiedBy: string | null }[];
 };
 
+/** Pitch 27B: a shared block as the recipient sees it. */
+export type SharedBlockDto = {
+  lengthWeeks: number;
+  deloadEveryWeeks: number;
+  sessions: {
+    name: string;
+    /** Monday (1) … Sunday (7); null = not on the schedule. */
+    dayOfWeek: number | null;
+    exercises: SharedExerciseDto[];
+  }[];
+  cardio: { dayOfWeek: number; type: string; durationMin: number }[];
+};
+
 /** `GET /shared/{code}` (E4): the recipient's preview. Writes nothing. */
 export type SharePreviewDto =
   | {
@@ -60,6 +73,8 @@ export type SharePreviewDto =
       /** The signed-in account created this share. */
       isOwn: boolean;
       exercises: SharedExerciseDto[];
+      /** Pitch 27B: a block's structure (exercises above is every entry, in order). */
+      block?: SharedBlockDto;
       options: {
         /** Template: the recipient's draft and active blocks. */
         blocks: ShareBlockOptionDto[];
