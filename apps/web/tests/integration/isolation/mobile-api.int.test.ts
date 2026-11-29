@@ -4293,7 +4293,11 @@ const CASES: Record<string, () => void> = {
       it("B can't copy A's block into either account", async () => {
         const { a, b, plan } = await twoAccounts(lib);
         const aSnap = await snapshotAccount(a.userId);
-        const bSnap = await snapshotAccount(b.userId);
+        // B's own request stamps B's last-active day, so B is checked by
+        // its blocks, not its whole snapshot.
+        const bBlocks = await getTestPrisma().mesocycle.count({
+          where: { userId: b.userId },
+        });
         const res = await call(duplicateBlockRoute as Handler, {
           token: tokenFor(b.userId),
           params: { mesocycleId: plan.meso.id },
@@ -4302,7 +4306,11 @@ const CASES: Record<string, () => void> = {
         });
         expect(res.status).toBe(404);
         expect(await snapshotAccount(a.userId)).toEqual(aSnap);
-        expect(await snapshotAccount(b.userId)).toEqual(bSnap);
+        expect(
+          await getTestPrisma().mesocycle.count({
+            where: { userId: b.userId },
+          }),
+        ).toBe(bBlocks);
       });
     });
   },

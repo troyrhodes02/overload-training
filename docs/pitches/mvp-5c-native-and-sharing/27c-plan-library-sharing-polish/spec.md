@@ -111,7 +111,7 @@ ALTER TABLE "profiles" ALTER COLUMN "incoming_shares" SET DEFAULT 'friends';
   - `src/api/library.ts`: `usePlanLibrary`, `useLibraryBlock`, `useActivateBlock`, `useDuplicateBlock`, and `useArchiveBlock`. The mutations invalidate `plan`, `today`, `this-week`, `history`, and the library keys.
   - `src/plan/library-model.ts`: pure words and start-date options.
 - **Existing screens:**
-  - the `PlanScreen` header action and Library row;
+  - the `PlanScreen` Library row, first on the tab (it has no navigation bar for a header action);
   - the `SharedPreviewContent` success state;
   - the `MoreScreen` hub reorganized;
   - `InvitationsScreen` gains "More ways to share".
@@ -175,7 +175,7 @@ ALTER TABLE "profiles" ALTER COLUMN "incoming_shares" SET DEFAULT 'friends';
 | RD-19 | The web `/plan` h1 stays "Plan" (nav, tour). It gains an h2 "Plan Library", and Previous becomes "Archived". | Prompt §10 (no shell redesign). |
 | RD-20 | Import success on the web is a banner on `/plan/{id}?added=1`; on the iPhone it is a two-button success view. Neither activates anything. | Prompt §6. |
 | RD-21 | `GET /plan` is unchanged. The new native Plan row reads `otherBlocks` counts it already has. | Backward compatibility (TestFlight 1.0.0 (2)). |
-| RD-22 | The 27B release note (unreleased) is updated for You. A new note `2026-11-29-plan-library` is added. | `overload-onboarding`; one release ships both. |
+| RD-22 | A new note `2026-11-29-plan-library` is added. The 27B note (unreleased) names no tab, so it is unchanged. | `overload-onboarding`; one release ships both. |
 | RD-23 | 27B RD-21 and RD-22 (open defaults) are superseded by RD-12 and RD-13. | Owner direction, prompt §8. |
 
 ## Open Questions

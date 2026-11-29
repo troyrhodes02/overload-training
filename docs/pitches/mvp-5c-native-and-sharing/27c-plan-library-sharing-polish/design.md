@@ -97,9 +97,8 @@ These are the two rows that left the hub.
 
 ### 3.6 P1 Plan tab
 
-- A header action, **Library** (text button, `headerActions`, `primaryText`).
-- Where the old "N drafts are on the web" line was, a row "Plan Library · 1 draft · 2 archived" opens L1.
-- With no active block, the state's action is **Open Plan Library** when drafts exist.
+- The Plan tab's title is the shared tab header, with no navigation bar, so there's nowhere for a header action. Instead a **Plan Library** row sits first, above the active block: "1 draft · 2 archived", or "Drafts, earlier blocks, and blocks from friends". It opens L1. The old "N drafts are on the web" line is gone.
+- With no active block, the row still leads, and the empty state's action is **Open Plan Library** when drafts exist.
 
 ### 3.7 L1 Plan Library (`/plan/library`)
 
@@ -107,6 +106,7 @@ These are the two rows that left the hub.
 - An **Active** group: one row, or "Nothing is active".
 - A **Drafts** group: each row shows "Ready to activate" or "N items to finish on the web", and "From a share" is not shown (RD-11).
 - An **Archived** group: rows show their date range.
+- Each row's spoken label adds the status ("…, draft, Ready to activate").
 - Each row opens L2.
 - Empty: "No blocks yet. Build one on the web, or add one a friend shares."
 - Pull to refresh, a skeleton while loading, and `LoadErrorState` on error.
@@ -157,4 +157,4 @@ These are the two rows that left the hub.
   - plan: adds that the Plan Library keeps drafts and earlier blocks, and that activating always asks first;
   - settings: "Your profile, friends, and settings live here in You."
 - **Release note `2026-11-29-plan-library`:** Plan Library, safer activation, private-by-default profiles, and the You tab.
-- **The 27B note:** unreleased, so it ships with this one. Its "More → Find people" becomes "You → Find people".
+- **The 27B note:** unreleased, so it ships with this one. It names no tab, so it needs no change.
