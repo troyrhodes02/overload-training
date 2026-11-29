@@ -22,7 +22,7 @@ export default function TabsLayout() {
       {/* Pitch 21j A5: significant unseen updates, once per launch. */}
       <WhatsNewSheet />
       <NativeTabs
-        tintColor={colors.primary}
+        tintColor={colors.primaryText}
         iconColor={colors.mutedForeground}
         labelStyle={{ fontFamily: fontFamily.medium, fontSize: 10 }}
       >

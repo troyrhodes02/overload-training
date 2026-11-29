@@ -49,7 +49,9 @@ export function SegmentedControl<T extends string>({
               justifyContent: "center",
               borderRadius: radius.md,
               paddingHorizontal: spacing.sm,
-              backgroundColor: on ? colors.card : "transparent",
+              // Raised off the track in both appearances (dark mode's card is
+              // darker than the track, so the selection read as a hole).
+              backgroundColor: on ? colors.segmentSelected : "transparent",
             }}
           >
             <Text size="sm" weight="medium" tone={on ? "default" : "muted"}>

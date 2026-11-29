@@ -31,6 +31,7 @@ import { useModalClose } from "../ui/use-modal-close";
 import { useTheme } from "../ui/ThemeProvider";
 import { changeFailureMessage } from "./messages";
 import { requestCardFocus } from "./focus-request";
+import { headerActions } from "../ui/stackOptions";
 
 /** The chips: every group first ("All"), then each group in library order. */
 export const ADD_CHIPS: readonly (MuscleGroupValue | null)[] = [
@@ -92,14 +93,16 @@ export function AddExerciseScreen({
     <Stack.Screen
       options={{
         title: WING_IT_COPY.pickerTitle,
-        headerLeft: () => (
-          <Button
-            label="Cancel"
-            variant="text"
-            accessibilityHint="Closes without changing the workout"
-            onPress={close}
-          />
-        ),
+        ...headerActions({
+          left: (
+            <Button
+              label="Cancel"
+              variant="text"
+              accessibilityHint="Closes without changing the workout"
+              onPress={close}
+            />
+          ),
+        }),
       }}
     />
   );

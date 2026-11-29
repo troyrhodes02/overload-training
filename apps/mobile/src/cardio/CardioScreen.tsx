@@ -18,6 +18,7 @@ import { useModalClose } from "../ui/use-modal-close";
 import { useTheme } from "../ui/ThemeProvider";
 import { changeFailureMessage } from "../workout/messages";
 import { cardioContextLine, type CardioTarget } from "./cardio-model";
+import { headerActions } from "../ui/stackOptions";
 
 type Errors = { type?: string; durationMin?: string };
 
@@ -42,7 +43,9 @@ export function CardioScreen({ target }: { target: CardioTarget | null }) {
   if (!target) {
     return (
       <>
-        <Stack.Screen options={{ title: "Cardio", headerLeft: () => cancel }} />
+        <Stack.Screen
+          options={{ title: "Cardio", ...headerActions({ left: cancel }) }}
+        />
         <View style={{ padding: spacing.lg }}>
           <StateView
             title="This cardio isn't available."
@@ -62,7 +65,7 @@ function CardioForm({
   close,
 }: {
   target: CardioTarget;
-  cancel: React.ReactNode;
+  cancel: React.ReactElement;
   /** Goes back once, and only while this modal is still open. */
   close: () => void;
 }) {
@@ -136,20 +139,22 @@ function CardioForm({
       <Stack.Screen
         options={{
           title: target.mode === "edit" ? "Edit cardio" : "Log cardio",
-          headerLeft: () => cancel,
-          headerRight: () => (
-            <Button
-              label="Save"
-              variant="text"
-              loading={pending}
-              accessibilityHint={
-                target.mode === "edit"
-                  ? "Saves this correction"
-                  : "Records this cardio"
-              }
-              onPress={() => void save()}
-            />
-          ),
+          ...headerActions({
+            left: cancel,
+            right: (
+              <Button
+                label="Save"
+                variant="text"
+                loading={pending}
+                accessibilityHint={
+                  target.mode === "edit"
+                    ? "Saves this correction"
+                    : "Records this cardio"
+                }
+                onPress={() => void save()}
+              />
+            ),
+          }),
         }}
       />
       <ScrollView
