@@ -11,6 +11,7 @@ import type {
   ResolvableMissedDayOutcome,
 } from "../enums";
 import type { MuscleGroupValue } from "../exercises/taxonomy";
+import type { LoggedSessionStatusValue } from "../enums";
 import type { CardioOccurrenceDto } from "./cardio";
 
 export type DashboardExercisePreview = {
