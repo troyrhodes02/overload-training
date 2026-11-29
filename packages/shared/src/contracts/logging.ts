@@ -11,6 +11,7 @@ import type {
   ResolvableMissedDayOutcome,
 } from "../enums";
 import type { MuscleGroupValue } from "../exercises/taxonomy";
+import type { LoggedSessionStatusValue } from "../enums";
 import type { CardioOccurrenceDto } from "./cardio";
 
 export type DashboardExercisePreview = {
@@ -233,6 +234,11 @@ export type LoggedWorkoutDetailDto = {
   loggedSessionId: string;
   /** Pitch 25; absent from an older server: "planned". */
   kind?: LoggedSessionKind;
+  /**
+   * Pitch 27: whether it is finished (only a finished workout's structure
+   * can be shared). Absent from an older server.
+   */
+  status?: LoggedSessionStatusValue;
   sessionName: string;
   dateIso: string;
   dateLabel: string;

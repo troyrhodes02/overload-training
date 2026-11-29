@@ -16,18 +16,22 @@ import {
 import { dayName } from "@overload/shared/plan/calendar";
 import { getSessionDetail } from "@/lib/plan/queries";
 import { requireAccount } from "@/lib/data/account";
+import { ShareWorkoutButton } from "@/components/sharing/share-workout-button";
+import { SHARE_COPY } from "@overload/shared/sharing/copy";
 
 export const metadata = { title: "Session · Overload" };
 
 type PageProps = {
   params: Promise<{ mesocycleId: string; sessionId: string }>;
+  searchParams: Promise<{ notice?: string }>;
 };
 
-export default async function SessionPage({ params }: PageProps) {
+export default async function SessionPage({ params, searchParams }: PageProps) {
   const account = await requireAccount();
   const { mesocycleId, sessionId } = await params;
   const s = await getSessionDetail(account, mesocycleId, sessionId);
   if (!s) notFound();
+  const { notice } = await searchParams;
 
   const readOnly = s.mesocycle.status === "archived";
   const count = s.exercises.length;
@@ -64,7 +68,17 @@ export default async function SessionPage({ params }: PageProps) {
           )}
         </div>
         {(readOnly || count === 0) && <MetaLine>{dayLine}</MetaLine>}
+        {notice === "shared" ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {SHARE_COPY.addedNotice(s.mesocycle.name)}
+          </p>
+        ) : null}
       </div>
+      {/* Friends & Workout Sharing (Pitch 27): share this session as a template. */}
+      <ShareWorkoutButton
+        source={{ kind: "template", sessionId: s.id }}
+        disabledReason={count === 0 ? SHARE_COPY.emptySession : undefined}
+      />
 
       {count === 0 ? (
         <EmptyState
