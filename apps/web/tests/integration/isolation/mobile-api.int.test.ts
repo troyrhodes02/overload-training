@@ -181,6 +181,15 @@ import { POST as feedbackRoute } from "@/app/api/mobile/v1/feedback/route";
 import { orderedReleaseNotes } from "@overload/shared/release-notes/catalog";
 import { activePlan, library, today as todayIso, type Lib } from "./fixtures";
 import { snapshotAccount } from "./support";
+import {
+  POST as sharesPostRoute,
+  GET as sharesListRoute,
+} from "@/app/api/mobile/v1/shares/route";
+import { DELETE as shareDeleteRoute } from "@/app/api/mobile/v1/shares/[shareId]/route";
+import { GET as sharedPreviewRoute } from "@/app/api/mobile/v1/shared/[code]/route";
+import { POST as sharedPlanRoute } from "@/app/api/mobile/v1/shared/[code]/plan/route";
+import { POST as sharedWorkoutRoute } from "@/app/api/mobile/v1/shared/[code]/workout/route";
+import { shareWorkout } from "@/lib/sharing/shares";
 
 /** Any route method: a static route's params are `{}`, a dynamic one's its segments. */
 type Handler = (
@@ -2441,6 +2450,358 @@ const WING_IT_CASES: Record<string, () => void> = {
 };
 
 const CASES: Record<string, () => void> = {
+  // ---------------------------------------------------------------- Pitch 27
+  "POST api/mobile/v1/shares": () => {
+    accountEndpointMatrix(
+      "POST /shares",
+      sharesPostRoute as Handler,
+      { json: { kind: "template", sessionId: randomUUID() } },
+      404,
+    );
+    describe("POST /shares: isolation and retry", () => {
+      it("B can't share A's session or finished workout: a 404 like a missing one, nothing created", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const aDone = await getTestPrisma().loggedSession.findFirstOrThrow({
+          where: { userId: a.userId, status: "complete" },
+        });
+        const aSnap = await snapshotAccount(a.userId);
+        const post = (json: unknown) =>
+          call(sharesPostRoute as Handler, { token: tokenFor(b.userId), json });
+        const missing = await post({
+          kind: "template",
+          sessionId: randomUUID(),
+        });
+        const foreign = await post({
+          kind: "template",
+          sessionId: plan.session.id,
+          userId: a.userId,
+        });
+        expect([foreign.status, foreign.body]).toEqual([
+          missing.status,
+          missing.body,
+        ]);
+        const missingW = await post({
+          kind: "structure",
+          loggedSessionId: randomUUID(),
+        });
+        const foreignW = await post({
+          kind: "structure",
+          loggedSessionId: aDone.id,
+        });
+        expect([foreignW.status, foreignW.body]).toEqual([
+          missingW.status,
+          missingW.body,
+        ]);
+        for (const marker of aMarkers(a, plan)) {
+          expect(foreign.text).not.toContain(marker);
+          expect(foreignW.text).not.toContain(marker);
+        }
+        expect(await snapshotAccount(a.userId)).toEqual(aSnap);
+        expect(await getTestPrisma().workoutShare.count()).toBe(0);
+      });
+
+      it("A shares its own session; repeating returns the same link", async () => {
+        const { a, plan } = await twoAccounts(lib);
+        const post = () =>
+          call(sharesPostRoute as Handler, {
+            token: tokenFor(a.userId),
+            json: { kind: "template", sessionId: plan.session.id },
+          });
+        const one = await post();
+        const two = await post();
+        expect(one.status).toBe(200);
+        expect(one.body.share).toMatchObject({
+          kind: "template",
+          title: "Alpha Push",
+          exerciseCount: 2,
+        });
+        expect(two.body.share.code).toBe(one.body.share.code);
+        expect(await getTestPrisma().workoutShare.count()).toBe(1);
+      });
+    });
+  },
+
+  "GET api/mobile/v1/shares": () => {
+    accountEndpointMatrix("GET /shares", sharesListRoute as Handler);
+    describe("GET /shares: isolation", () => {
+      it("B lists none of A's links", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const aShare = await shareWorkout(a, {
+          kind: "template",
+          sessionId: plan.session.id,
+        });
+        const r = await call(sharesListRoute as Handler, {
+          token: tokenFor(b.userId),
+        });
+        expect(r.body).toEqual({ shares: [] });
+        expect(r.text).not.toContain(aShare.code);
+        const own = await call(sharesListRoute as Handler, {
+          token: tokenFor(a.userId),
+        });
+        expect(own.body.shares.map((s: { id: string }) => s.id)).toEqual([
+          aShare.id,
+        ]);
+      });
+    });
+  },
+
+  "DELETE api/mobile/v1/shares/[shareId]": () => {
+    accountEndpointMatrix(
+      "DELETE /shares/{id}",
+      shareDeleteRoute as Handler,
+      { method: "DELETE", params: { shareId: randomUUID() } },
+      404,
+    );
+    describe("DELETE /shares/{id}: isolation", () => {
+      it("B can't revoke A's link: a 404 like a missing one, and A's link still works", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const aShare = await shareWorkout(a, {
+          kind: "template",
+          sessionId: plan.session.id,
+        });
+        const aSnap = await snapshotAccount(a.userId);
+        const del = (shareId: string, who = b) =>
+          call(shareDeleteRoute as Handler, {
+            token: tokenFor(who.userId),
+            method: "DELETE",
+            params: { shareId },
+          });
+        const missing = await del(randomUUID());
+        const foreign = await del(aShare.id);
+        expect([foreign.status, foreign.body]).toEqual([
+          missing.status,
+          missing.body,
+        ]);
+        expect(await snapshotAccount(a.userId)).toEqual(aSnap);
+        const own = await del(aShare.id, a);
+        expect(own.body).toEqual({ share: { id: aShare.id, revoked: true } });
+        expect((await del(aShare.id, a)).status).toBe(200);
+      });
+    });
+  },
+
+  "GET api/mobile/v1/shared/[code]": () => {
+    accountEndpointMatrix(
+      "GET /shared/{code}",
+      sharedPreviewRoute as Handler,
+      { params: { code: "ZZZZZZZZZZZZZZZZZZZZ" } },
+      404,
+    );
+    describe("GET /shared/{code}: what a code reveals", () => {
+      it("B sees only the snapshot of A's share and B's own options — never A's ids, gym, block, or numbers", async () => {
+        const { a, b, plan, bGym } = await twoAccounts(lib);
+        const aDone = await getTestPrisma().loggedSession.findFirstOrThrow({
+          where: { userId: a.userId, status: "complete" },
+        });
+        const t = await shareWorkout(a, {
+          kind: "template",
+          sessionId: plan.session.id,
+        });
+        const s = await shareWorkout(a, {
+          kind: "structure",
+          loggedSessionId: aDone.id,
+        });
+        const aSnap = await snapshotAccount(a.userId);
+        const rt = await call(sharedPreviewRoute as Handler, {
+          token: tokenFor(b.userId),
+          params: { code: t.code },
+        });
+        const rs = await call(sharedPreviewRoute as Handler, {
+          token: tokenFor(b.userId),
+          params: { code: s.code },
+        });
+        expect(rt.status).toBe(200);
+        expect(rs.status).toBe(200);
+        expect(rs.body).toMatchObject({
+          status: "live",
+          kind: "structure",
+          isOwn: false,
+        });
+        expect(rs.body.options.gyms).toEqual([
+          { id: bGym.id, name: bGym.name },
+        ]);
+        for (const text of [rt.text, rs.text]) {
+          for (const marker of [
+            a.userId,
+            plan.gym.id,
+            plan.gym.name,
+            plan.meso.id,
+            "Alpha Block",
+            plan.session.id,
+            plan.custom.id,
+            aDone.id,
+            t.id,
+            s.id,
+            "135",
+          ]) {
+            expect([marker, text.includes(marker)]).toEqual([marker, false]);
+          }
+        }
+        expect(await snapshotAccount(a.userId)).toEqual(aSnap);
+        expect(await snapshotAccount(b.userId)).toEqual(
+          await snapshotAccount(b.userId),
+        );
+      });
+
+      it("an unknown, malformed, or revoked code reveals nothing", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const share = await shareWorkout(a, {
+          kind: "template",
+          sessionId: plan.session.id,
+        });
+        const get = (code: string) =>
+          call(sharedPreviewRoute as Handler, {
+            token: tokenFor(b.userId),
+            params: { code },
+          });
+        const unknown = await get("ZZZZZZZZZZZZZZZZZZZZ");
+        const malformed = await get("%27%20OR%201%3D1");
+        expect([unknown.status, malformed.status]).toEqual([404, 404]);
+        expect(malformed.body).toEqual(unknown.body);
+        await getTestPrisma().workoutShare.update({
+          where: { id: share.id },
+          data: { revokedAt: new Date() },
+        });
+        const revoked = await get(share.code);
+        expect(revoked.body).toEqual({ status: "unavailable" });
+      });
+    });
+  },
+
+  "POST api/mobile/v1/shared/[code]/plan": () => {
+    accountEndpointMatrix(
+      "POST /shared/{code}/plan",
+      sharedPlanRoute as Handler,
+      {
+        params: { code: "ZZZZZZZZZZZZZZZZZZZZ" },
+        headers: { "Idempotency-Key": "matrix-key-0001" },
+        json: {
+          version: "0123456789abcdef",
+          mesocycleId: null,
+          dayOfWeek: null,
+        },
+      },
+      404,
+    );
+    describe("POST /shared/{code}/plan: isolation and retry", () => {
+      it("B's import creates only B's rows; A's block can't be a destination; a retry returns the first copy", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const share = await shareWorkout(a, {
+          kind: "template",
+          sessionId: plan.session.id,
+        });
+        const preview = await call(sharedPreviewRoute as Handler, {
+          token: tokenFor(b.userId),
+          params: { code: share.code },
+        });
+        const version = preview.body.version;
+        const aSnap = await snapshotAccount(a.userId);
+        const post = (json: unknown, key: string) =>
+          call(sharedPlanRoute as Handler, {
+            token: tokenFor(b.userId),
+            params: { code: share.code },
+            headers: { "Idempotency-Key": key },
+            json,
+          });
+        const intoA = await post(
+          { version, mesocycleId: plan.meso.id, dayOfWeek: null },
+          "key-into-a-0001",
+        );
+        expect(intoA.status).toBe(404);
+        const one = await post(
+          { version, mesocycleId: null, dayOfWeek: null },
+          "key-import-0001",
+        );
+        const two = await post(
+          { version, mesocycleId: null, dayOfWeek: null },
+          "key-import-0001",
+        );
+        expect(one.status).toBe(200);
+        expect(two.body).toEqual(one.body);
+        const reused = await post(
+          { version, mesocycleId: null, dayOfWeek: 3 },
+          "key-import-0001",
+        );
+        expect(reused.status).toBe(409);
+        const p = getTestPrisma();
+        expect(await p.session.count({ where: { userId: b.userId } })).toBe(1);
+        const slots = await p.sessionExercise.findMany({
+          where: { sessionId: one.body.sessionId },
+          include: { exercise: true },
+        });
+        for (const slot of slots) {
+          expect(slot.userId).toBe(b.userId);
+          expect(
+            slot.exercise.userId === null || slot.exercise.userId === b.userId,
+          ).toBe(true);
+        }
+        expect(await snapshotAccount(a.userId)).toEqual(aSnap);
+      });
+    });
+  },
+
+  "POST api/mobile/v1/shared/[code]/workout": () => {
+    accountEndpointMatrix(
+      "POST /shared/{code}/workout",
+      sharedWorkoutRoute as Handler,
+      {
+        params: { code: "ZZZZZZZZZZZZZZZZZZZZ" },
+        json: {
+          version: "0123456789abcdef",
+          date: "2026-01-01",
+          gymId: randomUUID(),
+        },
+      },
+      404,
+    );
+    describe("POST /shared/{code}/workout: isolation and retry", () => {
+      it("B records with its own gym only; A's gym reads as unavailable; no set is created; a retry returns the same workout", async () => {
+        const { a, b, plan, bGym } = await twoAccounts(lib);
+        const aDone = await getTestPrisma().loggedSession.findFirstOrThrow({
+          where: { userId: a.userId, status: "complete" },
+        });
+        const share = await shareWorkout(a, {
+          kind: "structure",
+          loggedSessionId: aDone.id,
+        });
+        const preview = await call(sharedPreviewRoute as Handler, {
+          token: tokenFor(b.userId),
+          params: { code: share.code },
+        });
+        const version = preview.body.version;
+        const aSnap = await snapshotAccount(a.userId);
+        const post = (gymId: string) =>
+          call(sharedWorkoutRoute as Handler, {
+            token: tokenFor(b.userId),
+            params: { code: share.code },
+            json: { version, date: todayIso(), gymId },
+          });
+        const foreign = await post(plan.gym.id);
+        const missing = await post(randomUUID());
+        expect([foreign.status, foreign.body]).toEqual([
+          missing.status,
+          missing.body,
+        ]);
+        const one = await post(bGym.id);
+        const two = await post(bGym.id);
+        expect(one.status).toBe(200);
+        expect(two.body).toEqual(one.body);
+        const p = getTestPrisma();
+        expect(await p.loggedSet.count({ where: { userId: b.userId } })).toBe(
+          0,
+        );
+        const ls = await p.loggedSession.findUniqueOrThrow({
+          where: { id: one.body.loggedSessionId },
+        });
+        expect([ls.userId, ls.gymId, ls.status]).toEqual([
+          b.userId,
+          bGym.id,
+          "in_progress",
+        ]);
+        expect(await snapshotAccount(a.userId)).toEqual(aSnap);
+      });
+    });
+  },
   "GET api/mobile/v1/app-config": () =>
     describe("GET /app-config", () => {
       it("is public, never version-gated, and carries no secret", async () => {

@@ -72,6 +72,7 @@ export default async function PlanHomePage() {
         <h1 className="text-lg font-semibold" {...tourAnchor("page-plan")}>
           Plan
         </h1>
+        <OpenSharedLink />
         <EmptyState
           title="No mesocycle yet. Create your first one."
           action={
@@ -92,6 +93,7 @@ export default async function PlanHomePage() {
       <h1 className="text-lg font-semibold" {...tourAnchor("page-plan")}>
         Plan
       </h1>
+      <OpenSharedLink />
 
       {active ? (
         <Link
@@ -186,5 +188,19 @@ export default async function PlanHomePage() {
         <ImportEntry account={account} />
       </div>
     </section>
+  );
+}
+
+/** Friends & Workout Sharing (Pitch 27): the way in to a pasted link or code. */
+function OpenSharedLink() {
+  return (
+    <p className="-mt-4 text-sm">
+      <Link
+        href="/share"
+        className="text-primary underline-offset-4 hover:underline"
+      >
+        Open a shared workout
+      </Link>
+    </p>
   );
 }

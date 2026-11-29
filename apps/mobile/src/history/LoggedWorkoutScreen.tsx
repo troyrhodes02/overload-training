@@ -20,6 +20,8 @@ import { haptic } from "../ui/haptics";
 import { setValueLabel } from "../workout/labels";
 import { changeFailureMessage } from "../workout/messages";
 import { editSetHref, workoutHref } from "../workout/routes";
+import { shareWorkoutHref } from "../sharing/share-model";
+import { SHARE_COPY } from "@overload/shared/sharing/copy";
 
 /** The section header: the performed name, and what changed about it. */
 export function exerciseHeader(
@@ -170,6 +172,18 @@ export function LoggedWorkoutScreen({
               <Button
                 label="Resume workout"
                 onPress={() => router.push(workoutHref(loggedSessionId))}
+              />
+            ) : null}
+            {/* Pitch 27: a finished workout's structure, never its numbers. */}
+            {detail.finished === true &&
+            detail.exercises.some((e) => e.sets.length > 0) ? (
+              <Button
+                label={SHARE_COPY.shareStructure}
+                variant="secondary"
+                accessibilityHint="Shares the exercises and set counts. Your weights, reps, and RIR aren't shared."
+                onPress={() =>
+                  router.push(shareWorkoutHref("structure", loggedSessionId))
+                }
               />
             ) : null}
             {detail.exercises.map((e) => {

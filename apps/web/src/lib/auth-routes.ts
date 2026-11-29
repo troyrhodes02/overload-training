@@ -135,3 +135,21 @@ export function routeRedirect(
   // public path (recovery, support, the auth callback, verify) stays open.
   return isSignedOutDoor(pathname) ? "/" : null;
 }
+
+/**
+ * Friends & Workout Sharing (Pitch 27 RD-28): the one place a signed-out
+ * visitor is sent back to after signing in — a share link. Anything else
+ * (another path, a full URL, a protocol-relative "//host") is refused, so
+ * `?next=` can never become an open redirect.
+ */
+const SHARE_RETURN = /^\/share\/[0-9A-HJKMNP-TV-Z]{20}$/;
+
+export function safeReturnPath(raw: unknown): string | null {
+  return typeof raw === "string" && SHARE_RETURN.test(raw) ? raw : null;
+}
+
+/** The login URL for a signed-out request: a share link comes back to itself. */
+export function loginRedirectFor(pathname: string): string {
+  const back = safeReturnPath(pathname);
+  return back ? `/login?next=${encodeURIComponent(back)}` : "/login";
+}

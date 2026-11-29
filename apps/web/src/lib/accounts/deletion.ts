@@ -43,6 +43,10 @@ export type { AccountInventoryDto } from "@overload/shared/contracts/account";
  */
 
 export const ACCOUNT_DELETION_ORDER = [
+  // Friends & Workout Sharing (Pitch 27): the account's share links. First,
+  // because they reference its sessions and logged sessions (SET NULL). A
+  // copy another account already took holds no reference and is untouched.
+  "WorkoutShare",
   "LoggedSet",
   "LoggedExercise",
   "GymExerciseBaseline",
@@ -87,6 +91,7 @@ export type AccountDeletionModel = (typeof ACCOUNT_DELETION_ORDER)[number];
 export const ACCOUNT_DELETION_STEPS: Readonly<
   Record<AccountDeletionModel, (tx: AccountTx) => Promise<{ count: number }>>
 > = {
+  WorkoutShare: (tx) => tx.workoutShare.deleteMany({}),
   LoggedSet: (tx) => tx.loggedSet.deleteMany({}),
   LoggedExercise: (tx) => tx.loggedExercise.deleteMany({}),
   GymExerciseBaseline: (tx) => tx.gymExerciseBaseline.deleteMany({}),

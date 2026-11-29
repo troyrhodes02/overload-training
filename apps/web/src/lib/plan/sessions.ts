@@ -4,6 +4,9 @@ import type { Account } from "@/lib/data/account";
 import { dayName } from "@overload/shared/plan/calendar";
 import {
   copyName,
+  DEFAULT_DELOAD_EVERY_WEEKS,
+  DEFAULT_LENGTH_WEEKS,
+  PLAN_NAME_MAX,
   parseDayOfWeek,
   parseName,
   parsePlannedExercise,
@@ -20,6 +23,7 @@ import {
   requireEditableMesocycle,
   type Db,
 } from "./write-support";
+import { createMesocycle } from "./mesocycles";
 
 /**
  * The Session / SessionExercise write module (Split & Mesocycle Builder).
@@ -531,3 +535,106 @@ export async function moveSessionExercise(
     return { id: slot.id };
   });
 }
+
+/* ------------------------------------------------------------------------ */
+/* Shared templates (Friends & Workout Sharing, Pitch 27 spec §7.4)          */
+/* ------------------------------------------------------------------------ */
+
+export type SharedSessionInput = {
+  /** One of the account's draft or active blocks; null = a new draft block. */
+  mesocycleId: string | null;
+  /** 1..7, or null for "Not on the schedule". */
+  dayOfWeek: unknown;
+  name: string;
+  /** Exercise ids the account can use (resolveSharedExercises), in order. */
+  exercises: {
+    exerciseId: string;
+    plannedSets: number;
+    targetRepMin: number;
+    targetRepMax: number;
+  }[];
+};
+
+/**
+ * A shared workout template becomes a NEW, independent session in the acting
+ * account's own plan. Runs inside the caller's transaction (the import's).
+ *
+ *  - Destination: a draft or active block of the account (archived refused),
+ *    or a new draft block (default length and cadence, custom split, no
+ *    start date) that the lifter finishes and activates later.
+ *  - Day: a free weekday or not on the schedule. An occupied day is a
+ *    `conflict` naming the session there — `replace` is NEVER used here, so
+ *    nothing in the plan is moved, replaced, or edited (RD-23). On an active
+ *    block, the new session counts from the day it was created (existing
+ *    rule), so no trained week becomes missed.
+ *  - Each slot is validated with the builder's own planned-exercise rules.
+ * Reads or writes nothing of logged history, goals, or gym baselines, and
+ * nothing of any other account.
+ */
+export async function importSharedSession(
+  account: Account,
+  input: SharedSessionInput,
+  tx: Db,
+): Promise<{
+  mesocycleId: string;
+  sessionId: string;
+  createdMesocycle: boolean;
+}> {
+  const details: Record<string, string> = {};
+  const name = parseName(input.name, details);
+  if (Object.keys(details).length > 0) throw invalid(details);
+  const dayOfWeek = parseDay(input.dayOfWeek);
+  if (input.exercises.length === 0) {
+    throw new DomainError("validation_error", "This workout has no exercises.");
+  }
+  const seen = new Set<string>();
+  const slots = input.exercises.map((e) => {
+    if (seen.has(e.exerciseId)) {
+      throw new DomainError(
+        "validation_error",
+        "An exercise appears twice in this workout.",
+      );
+    }
+    seen.add(e.exerciseId);
+    return { exerciseId: e.exerciseId, ...parsePlan(e) };
+  });
+
+  let mesocycleId: string;
+  let createdMesocycle = false;
+  if (input.mesocycleId === null) {
+    const created = await createMesocycle(
+      account,
+      {
+        name: `${name.slice(0, PLAN_NAME_MAX - BLOCK_SUFFIX.length).trimEnd()}${BLOCK_SUFFIX}`,
+        lengthWeeks: DEFAULT_LENGTH_WEEKS,
+        deloadEveryWeeks: DEFAULT_DELOAD_EVERY_WEEKS,
+        startDate: null,
+        splitType: "custom",
+      },
+      tx,
+    );
+    mesocycleId = created.id;
+    createdMesocycle = true;
+  } else {
+    mesocycleId = (
+      await requireEditableMesocycle(account, input.mesocycleId, tx)
+    ).id;
+  }
+  await clearDayFor({ mesocycleId, dayOfWeek, replace: false }, tx);
+  const session = await tx.session.create({
+    data: {
+      userId: account.userId,
+      mesocycleId,
+      name,
+      dayOfWeek,
+      position: await nextSessionPosition(mesocycleId, tx),
+    },
+    select: { id: true },
+  });
+  await tx.sessionExercise.createMany({
+    data: plannedExerciseCopies(account, session.id, slots),
+  });
+  return { mesocycleId, sessionId: session.id, createdMesocycle };
+}
+
+const BLOCK_SUFFIX = " block";

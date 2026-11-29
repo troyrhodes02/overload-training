@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthCard } from "@/components/auth/auth-card";
 import { LoginForm } from "./login-form";
+import { safeReturnPath } from "@/lib/auth-routes";
 
 export const metadata: Metadata = {
   title: "Sign in — Overload",
@@ -22,7 +23,9 @@ type PageProps = {
 };
 
 export default async function LoginPage({ searchParams }: PageProps) {
-  const { notice } = await searchParams;
+  const { notice, next } = await searchParams;
+  // Pitch 27: a share link the visitor was opening comes back after sign-in.
+  const returnTo = safeReturnPath(next);
   const message = typeof notice === "string" ? (NOTICES[notice] ?? null) : null;
   return (
     <AuthCard
@@ -48,7 +51,15 @@ export default async function LoginPage({ searchParams }: PageProps) {
         </div>
       }
     >
-      <LoginForm notice={message} />
+      <LoginForm
+        notice={
+          message ??
+          (returnTo
+            ? "Sign in to open the workout someone shared with you."
+            : null)
+        }
+        next={returnTo}
+      />
     </AuthCard>
   );
 }

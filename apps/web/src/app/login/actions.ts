@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
+import { safeReturnPath } from "@/lib/auth-routes";
 import {
   parseCredentials,
   SIGN_IN_UNAVAILABLE,
@@ -41,7 +42,8 @@ export async function signInAction(
     return { error: failure, email: parsed.email };
   }
 
-  redirect("/");
+  // Pitch 27 RD-28: only a share link is ever a return target.
+  redirect(safeReturnPath(formData.get("next")) ?? "/");
 }
 
 export async function signOutAction(): Promise<void> {

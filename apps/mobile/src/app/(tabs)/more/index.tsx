@@ -169,6 +169,22 @@ export default function MoreScreen() {
             />
           </GroupedList>
 
+          {/* Pitch 27: Friends & Workout Sharing. */}
+          <GroupedList header="Sharing">
+            <ListRow
+              title="Open a shared workout"
+              subtitle="Paste a link or code someone sent you"
+              accessory="chevron"
+              onPress={() => router.push("/more/open-share")}
+            />
+            <ListRow
+              title="Shared workouts"
+              subtitle="Links you've shared"
+              accessory="chevron"
+              onPress={() => router.push("/more/shares")}
+            />
+          </GroupedList>
+
           <GroupedList header="Updates & help">
             <ListRow
               title="What's New"
