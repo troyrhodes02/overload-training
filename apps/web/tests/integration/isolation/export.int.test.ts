@@ -23,6 +23,7 @@ import {
 import type { AccountExport } from "@/lib/accounts/export";
 import { getTestPrisma } from "../support/db";
 import { createTestAccount } from "../support/accounts";
+import { shareWorkout } from "@/lib/sharing/shares";
 import { activePlan, library, startToday, today, type Lib } from "./fixtures";
 import { RELEASE_NOTES_FIXTURE } from "../support/release-notes";
 
@@ -81,6 +82,8 @@ async function populate(account: Account, lib: Lib, label: string) {
     }
   }
   await completeWorkout(account, { loggedSessionId });
+  // Friends & Workout Sharing (Pitch 27): the account's own share link.
+  await shareWorkout(account, { kind: "structure", loggedSessionId });
   await resolveMissedDay(account, {
     mesocycleId: plan.meso.id,
     missedOn: addDays(today(), -7),
