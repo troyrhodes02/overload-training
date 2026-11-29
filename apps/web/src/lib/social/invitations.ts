@@ -46,7 +46,12 @@ import {
 } from "@overload/shared/sharing/snapshot";
 import { SOCIAL_COPY } from "@overload/shared/social/copy";
 import { INVITATIONS_PENDING_MAX } from "@overload/shared/social/limits";
-import { personDto, requireUsername, throttle } from "./shared";
+import {
+  personDto,
+  requireOwnUsername,
+  requireUsername,
+  throttle,
+} from "./shared";
 
 /**
  * Direct share invitations (Pitch 27B spec §5, RD-12, RD-13, RD-25, RD-30,
@@ -95,6 +100,7 @@ export async function sendInvitation(
     loggedSessionId: o.sourceId,
     mesocycleId: o.sourceId,
   });
+  await requireOwnUsername(account);
   await throttle(account, "social_send");
   const run = () =>
     account.db.$transaction(async (t) => {

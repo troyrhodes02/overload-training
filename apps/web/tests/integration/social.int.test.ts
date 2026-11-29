@@ -891,3 +891,78 @@ describe("no account id on the wire", () => {
     expect(json).not.toContain(upper.id);
   });
 });
+
+/* ------------------------------------------- independent review fixes */
+
+describe("review fixes", () => {
+  it("B1: a hidden sender can still be blocked by the person they sent to", async () => {
+    const x = await person("rv_x1", { discoverable: false });
+    const y = await person("rv_y1");
+    const { upper } = await senderPlan(x);
+    const sent = await sendUpper(x, "rv_y1", upper.id);
+    // Y can open X's profile (X named themselves by sending) and block them.
+    expect((await getProfile(y, "rv_x1")).relationship).toBe("none");
+    await block(y, "rv_x1");
+    expect(
+      (
+        await db().shareInvitation.findUniqueOrThrow({
+          where: { id: sent.invitation.id },
+        })
+      ).status,
+    ).toBe("declined");
+    await expect(sendUpper(x, "rv_y1", upper.id)).rejects.toMatchObject({
+      code: "not_found",
+    });
+    // A stranger still can't find X.
+    const z = await person("rv_z1");
+    await expect(getProfile(z, "rv_x1")).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+
+  it("B2: '_' is a username character, never a wildcard", async () => {
+    const a = await person("rv_a2");
+    await person("sxm_one");
+    await person("s_m_two");
+    expect((await findPeople(a, "___")).results).toEqual([]);
+    expect((await findPeople(a, "s_m")).results.map((r) => r.username)).toEqual(
+      ["s_m_two"],
+    );
+  });
+
+  it("NB3: an account without a username can't send requests or workouts", async () => {
+    const a = await createTestAccount();
+    await person("rv_b3");
+    const { upper } = await senderPlan(a);
+    await expect(sendFriendRequest(a, "rv_b3")).rejects.toMatchObject({
+      code: "validation_error",
+    });
+    await expect(sendUpper(a, "rv_b3", upper.id)).rejects.toMatchObject({
+      code: "validation_error",
+    });
+  });
+
+  it("NB1: a request left beside a block can't be accepted and isn't listed", async () => {
+    const a = await person("rv_a4");
+    const b = await person("rv_b4");
+    await sendFriendRequest(a, "rv_b4");
+    // A block written outside the request's lock (the race's end state).
+    await db().userBlock.create({
+      data: { userId: b.userId, blockedUserId: a.userId },
+    });
+    expect((await listFriends(b)).incoming).toEqual([]);
+    expect((await getSocialCounts(b)).incomingRequests).toBe(0);
+    await expect(acceptFriendRequest(b, "rv_a4")).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+
+  it("NB5: a display name can't pass for Overload or its staff", async () => {
+    const a = await person("rv_a5");
+    await expect(
+      updateMySocial(a, { displayName: "Overload Support" }),
+    ).rejects.toMatchObject({
+      code: "validation_error",
+    });
+  });
+});

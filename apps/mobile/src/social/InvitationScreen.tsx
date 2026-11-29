@@ -4,7 +4,11 @@ import { Stack, router } from "expo-router";
 import { SOCIAL_COPY, personLabel } from "@overload/shared/social/copy";
 import { ApiError } from "../api/errors";
 import { useTargetPreview } from "../api/sharing";
-import { useDeclineInvitation, useInvitation } from "../api/social";
+import {
+  useDeclineInvitation,
+  useInvitation,
+  useRelationship,
+} from "../api/social";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
 import { haptic } from "../ui/haptics";
@@ -31,6 +35,7 @@ export function InvitationScreen({ id }: { id: string }) {
   const inv = useInvitation(id);
   const preview = useTargetPreview({ invitationId: id });
   const decline = useDeclineInvitation();
+  const rel = useRelationship();
   const [failure, setFailure] = useState<string | null>(null);
   const status = inv.data?.status;
   const p = preview.data?.status === "live" ? preview.data : null;
@@ -54,6 +59,33 @@ export function InvitationScreen({ id }: { id: string }) {
                 e instanceof ApiError
                   ? e.message
                   : "Couldn't decline it. Try again.",
+              );
+            });
+        },
+      },
+    ]);
+  }
+
+  /** Review B1: the sender can always be blocked from their invitation. */
+  function confirmBlock(username: string) {
+    Alert.alert(SOCIAL_COPY.blockTitle(username), SOCIAL_COPY.blockBody, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Block",
+        style: "destructive",
+        onPress: () => {
+          rel
+            .mutateAsync({ op: "block", username })
+            .then(() => {
+              void haptic.light();
+              router.back();
+            })
+            .catch((e: unknown) => {
+              void haptic.warning();
+              setFailure(
+                e instanceof ApiError
+                  ? e.message
+                  : "Couldn't block. Try again.",
               );
             });
         },
@@ -88,13 +120,27 @@ export function InvitationScreen({ id }: { id: string }) {
           }
         />
         {failure ? <Banner message={failure} /> : null}
-        <View style={{ alignItems: "flex-start" }}>
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+          }}
+        >
           <Button
             label={SOCIAL_COPY.decline}
             variant="text"
             disabled={decline.isPending}
             onPress={confirmDecline}
           />
+          {inv.data ? (
+            <Button
+              label={SOCIAL_COPY.block(inv.data.from.username)}
+              variant="destructive-text"
+              disabled={rel.isPending}
+              onPress={() => confirmBlock(inv.data!.from.username)}
+            />
+          ) : null}
         </View>
       </>
     );

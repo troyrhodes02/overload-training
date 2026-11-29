@@ -3791,7 +3791,8 @@ const CASES: Record<string, () => void> = {
       "POST /friends",
       friendsPost as Handler,
       { json: { username: "nobody_zz" } },
-      404,
+      // A fresh account has no username: sending is refused first (review NB3).
+      400,
     );
     describe("POST /friends: isolation", () => {
       it("a blocked account's request is a missing-person 404 and writes nothing", async () => {
@@ -3997,7 +3998,8 @@ const CASES: Record<string, () => void> = {
           sourceId: randomUUID(),
         },
       },
-      404,
+      // A fresh account has no username: sending is refused first (review NB3).
+      400,
     );
     describe("POST /invitations: isolation", () => {
       it("another account's workout can't be sent: not found, nothing written", async () => {

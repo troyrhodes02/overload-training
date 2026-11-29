@@ -57,7 +57,8 @@ export function FriendsScreen() {
       label={label}
       variant={variant}
       disabled={rel.isPending}
-      accessibilityHint={`@${username}`}
+      // Review NB5: each inline action names its person for VoiceOver.
+      accessibilityLabel={`${label} @${username}`}
       onPress={() => run(op, username)}
     />
   );

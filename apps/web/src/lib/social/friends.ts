@@ -19,7 +19,12 @@ import type {
 import { SOCIAL_COPY } from "@overload/shared/social/copy";
 import { FRIEND_REQUESTS_PENDING_MAX } from "@overload/shared/social/limits";
 import type { AccountTx } from "@/lib/data/account-db";
-import { personDto, requireUsername, throttle } from "./shared";
+import {
+  personDto,
+  requireOwnUsername,
+  requireUsername,
+  throttle,
+} from "./shared";
 
 /**
  * Friends and blocks (Pitch 27B spec §5, RD-5, RD-26, RD-27, RD-37). Each
@@ -70,6 +75,7 @@ export async function sendFriendRequest(
   rawUsername: unknown,
 ): Promise<PersonResponseDto> {
   requireUsername(rawUsername);
+  await requireOwnUsername(account);
   await throttle(account, "social_send");
   return account.db.$transaction(async (t) => {
     const p = await other(account, t, rawUsername);
@@ -86,7 +92,15 @@ export async function sendFriendRequest(
     ) {
       throw new DomainError("validation_error", SOCIAL_COPY.requestCap);
     }
-    await requestFriendship(t, account.userId, p.personId, new Date());
+    const r = await requestFriendship(
+      t,
+      account.userId,
+      p.personId,
+      new Date(),
+    );
+    // A block that landed between the lookup and the write (review NB1).
+    if (r === "blocked")
+      throw new DomainError("not_found", SOCIAL_COPY.notFound);
     return answer(account, t, p.username);
   });
 }

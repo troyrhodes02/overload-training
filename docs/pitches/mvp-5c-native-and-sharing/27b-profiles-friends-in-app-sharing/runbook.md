@@ -89,7 +89,32 @@ VoiceOver on the new screens, the largest Dynamic Type sizes, the system share s
 
 ## 8. Independent review record
 
-Filled in by the run (see below).
+An independent reviewer audited the whole diff across the 13 areas in the run prompt §17.
+
+**Blocking (both fixed, with regression tests):**
+
+| | Finding | Fix |
+| --- | --- | --- |
+| B1 | A sender who turned off "discoverable" couldn't be blocked by the person they sent to. | Someone who sent you an invitation counts as related, so you can open their profile and block them. Invitations also have a Block action on the web and the iPhone. |
+| B2 | In username search, `_` acted as a `LIKE` wildcard, so `___` listed everyone. | Search now uses an exact prefix comparison. `___` finds nothing. |
+
+**Non-blocking, fixed:**
+
+| | Finding | Fix |
+| --- | --- | --- |
+| NB1 | A block could race a friend request. | A per-pair advisory lock is shared by request, accept, and block. Accept refuses when a block exists, and lists and counts filter blocks. |
+| NB2 | Every web page render read invitation snapshots to count them. | A lean pending-only count, with no snapshot. |
+| NB3 | An account with no username could send requests or invitations that nobody could see the sender of. | Sending is refused until the account chooses a username. |
+| NB5 (part) | Display names could pass for Overload or its staff, and the inline buttons on Friends had the same VoiceOver label. | Display names that start with Overload or staff words are refused, and each inline button's label names its person. |
+
+**Non-blocking, recorded:**
+
+| | Finding | Note |
+| --- | --- | --- |
+| NB4 | An older staging over-the-air JS build would show a block link as a workout to Record. | The server refuses that safely by kind. The updated over-the-air update fixes the display. |
+| NB5 (rest) | A keyed accept of a structure loses the unkeyed path's unique-violation retry. | The worst case is a 500 on a rare concurrent Wing-It race, and a retry with the same key succeeds. |
+
+Promotion note from the review: 9v requires 9u, so they ship together and in order (§4).
 
 ## 9. Staging delivery record
 

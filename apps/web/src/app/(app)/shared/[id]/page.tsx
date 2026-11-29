@@ -13,6 +13,7 @@ import {
 import { AddBlockForm } from "@/components/social/add-block-form";
 import { BlockPreview } from "@/components/social/block-preview";
 import { InvitationButton } from "@/components/social/invitation-buttons";
+import { RelationshipButton } from "@/components/social/relationship-actions";
 import { SHARE_COPY } from "@overload/shared/sharing/copy";
 import {
   INVITATION_KIND_LABEL,
@@ -132,7 +133,19 @@ export default async function InvitationPage({
               }
             />
           )}
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Review B1: the sender can always be blocked from here. */}
+            <RelationshipButton
+              username={inv.from.username}
+              op="block"
+              variant="ghost"
+              label={SOCIAL_COPY.block(inv.from.username)}
+              confirm={{
+                title: SOCIAL_COPY.blockTitle(inv.from.username),
+                body: SOCIAL_COPY.blockBody,
+                action: "Block",
+              }}
+            />
             <InvitationButton id={inv.invitationId} op="decline" />
           </div>
         </>

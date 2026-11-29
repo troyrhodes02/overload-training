@@ -12,6 +12,9 @@ import { BIO_MAX, DISPLAY_NAME_MAX } from "./limits";
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f]/;
 
+const RESERVED_NAME =
+  /^(overload|admin|support|staff|official|moderator|system)/;
+
 export type SocialProfileInput = {
   displayName?: string | null;
   bio?: string | null;
@@ -45,6 +48,15 @@ function optionalText(
   }
   if ([...value].length > max) {
     details[field] = `Keep it to ${max} characters or fewer.`;
+    return undefined;
+  }
+  // A display name can't pass for Overload itself or its staff (review NB5),
+  // ignoring case and separators, like reserved usernames.
+  if (
+    field === "displayName" &&
+    RESERVED_NAME.test(value.toLowerCase().replace(/[^a-z]/g, ""))
+  ) {
+    details[field] = "That name isn't available.";
     return undefined;
   }
   return value;
@@ -89,8 +101,9 @@ export function parseSocialProfileInput(
 
 /**
  * A search query as a username prefix: trimmed, a leading "@" dropped,
- * lowercased, and only the username alphabet kept (so it can never carry a
- * LIKE wildcard). Capped at the username length.
+ * lowercased, and only the username alphabet kept. Capped at the username
+ * length. The server compares it as an exact prefix (never LIKE, where "_"
+ * would match any character; review B2).
  */
 export function normalizeUsernameQuery(raw: unknown): string {
   const s = (typeof raw === "string" ? raw.trim() : "")

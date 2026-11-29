@@ -100,6 +100,8 @@ type ProfileRow = {
   requestedBy: string | null;
   iBlocked: boolean;
   blockedMe: boolean;
+  /** They sent the actor an invitation (review B1: so the actor can block them). */
+  sentMe: boolean;
 };
 
 async function profileRow(
@@ -113,7 +115,8 @@ async function profileRow(
       (p."status"::text = 'active') AS "active",
       f."status"::text AS "fstatus", f."requested_by"::text AS "requestedBy",
       EXISTS (SELECT 1 FROM "user_blocks" b WHERE b."user_id" = ${me}::uuid AND b."blocked_user_id" = p."user_id") AS "iBlocked",
-      EXISTS (SELECT 1 FROM "user_blocks" b WHERE b."user_id" = p."user_id" AND b."blocked_user_id" = ${me}::uuid) AS "blockedMe"
+      EXISTS (SELECT 1 FROM "user_blocks" b WHERE b."user_id" = p."user_id" AND b."blocked_user_id" = ${me}::uuid) AS "blockedMe",
+      EXISTS (SELECT 1 FROM "share_invitations" i WHERE i."user_id" = p."user_id" AND i."recipient_id" = ${me}::uuid) AS "sentMe"
     FROM "profiles" p
     LEFT JOIN "friendships" f
       ON f."user_low" = LEAST(p."user_id", ${me}::uuid) AND f."user_high" = GREATEST(p."user_id", ${me}::uuid)
@@ -148,7 +151,9 @@ export async function resolvePerson(
   }
   if (!row.active || row.blockedMe) return null;
   // Someone the actor blocked stays openable by the actor (to unblock).
-  const related = row.fstatus !== null || row.iBlocked;
+  // Someone who already sent the actor something is related too (review B1):
+  // their invitation named them, so the actor can always open and block them.
+  const related = row.fstatus !== null || row.iBlocked || row.sentMe;
   if (!row.discoverable && !related) return null;
   const { allowed } = eligibleToSend({
     toActive: row.active,
@@ -202,7 +207,7 @@ export async function searchPeople(
     LEFT JOIN "friendships" f
       ON f."user_low" = LEAST(p."user_id", ${me}::uuid) AND f."user_high" = GREATEST(p."user_id", ${me}::uuid)
     WHERE p."discoverable" AND p."status"::text = 'active'
-      AND p."username" LIKE ${prefix + "%"}
+      AND left(p."username", char_length(${prefix})) = ${prefix}
       AND p."user_id" <> ${me}::uuid
       AND NOT EXISTS (
         SELECT 1 FROM "user_blocks" b
@@ -224,6 +229,33 @@ type PairRow = {
   status: "pending" | "accepted";
   requestedBy: string;
 };
+
+/**
+ * One transaction-scoped lock per PAIR of accounts (review NB1), taken by
+ * every write that changes how two accounts relate (request, accept, block),
+ * so a block can't interleave with a request or an accept.
+ */
+export async function lockRelationship(
+  db: AccountDb,
+  a: string,
+  b: string,
+): Promise<void> {
+  const [low, high] = pair(a, b);
+  await db.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${low + ":" + high}, 0))::text AS "locked"`;
+}
+
+async function blockedEitherWay(
+  db: AccountDb,
+  a: string,
+  b: string,
+): Promise<boolean> {
+  const rows = await db.$queryRaw<{ x: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1 FROM "user_blocks"
+      WHERE ("user_id" = ${a}::uuid AND "blocked_user_id" = ${b}::uuid)
+         OR ("user_id" = ${b}::uuid AND "blocked_user_id" = ${a}::uuid)) AS "x"`;
+  return rows[0]?.x === true;
+}
 
 async function lockPair(
   db: AccountDb,
@@ -258,7 +290,9 @@ export async function requestFriendship(
   me: string,
   other: string,
   now: Date,
-): Promise<"requested" | "accepted" | "unchanged"> {
+): Promise<"requested" | "accepted" | "unchanged" | "blocked"> {
+  await lockRelationship(db, me, other);
+  if (await blockedEitherWay(db, me, other)) return "blocked";
   const [low, high] = pair(me, other);
   const inserted = await db.$queryRaw<{ id: string }[]>`
     INSERT INTO "friendships" ("id", "user_low", "user_high", "requested_by", "status", "created_at", "updated_at")
@@ -288,6 +322,8 @@ export async function acceptFriendship(
   other: string,
   now: Date,
 ): Promise<"accepted" | "already" | false> {
+  await lockRelationship(db, me, other);
+  if (await blockedEitherWay(db, me, other)) return false;
   const row = await lockPair(db, me, other);
   if (!row) return false;
   if (row.status === "accepted") return "already";
@@ -347,6 +383,10 @@ export async function listRelationships(
     JOIN "profiles" p ON p."user_id" = CASE WHEN f."user_low" = ${me}::uuid THEN f."user_high" ELSE f."user_low" END
     WHERE (f."user_low" = ${me}::uuid OR f."user_high" = ${me}::uuid)
       AND p."status"::text = 'active' AND p."username" IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM "user_blocks" b
+        WHERE (b."user_id" = ${me}::uuid AND b."blocked_user_id" = p."user_id")
+           OR (b."user_id" = p."user_id" AND b."blocked_user_id" = ${me}::uuid))
     ORDER BY lower(coalesce(p."display_name", p."username")), p."username"`;
   const blocked = await account.db.$queryRaw<
     { username: string; displayName: string | null }[]
@@ -390,6 +430,7 @@ export async function blockPerson(
   other: string,
   now: Date,
 ): Promise<void> {
+  await lockRelationship(db, me, other);
   await db.$executeRaw`
     INSERT INTO "user_blocks" ("id", "user_id", "blocked_user_id", "created_at")
     VALUES (${randomUUID()}::uuid, ${me}::uuid, ${other}::uuid, ${now})
@@ -674,16 +715,42 @@ export async function socialCounts(
   account: Account,
 ): Promise<{ pendingInvitations: number; incomingRequests: number }> {
   const me = account.userId;
-  const pending = (await invitationRows(account.db, me, "in", { limit: 200 }))
-    .filter((r) => r.status === "pending")
-    .map((r) => toInvitation(me, r))
-    .filter((r): r is InvitationRow => r !== null && r.eligible).length;
+  // Pending only, no snapshot: the same eligibility as the inbox (RD-31),
+  // decided by eligibleToSend on a handful of small columns (review NB2).
+  const pendingRows = await account.db.$queryRaw<
+    {
+      otherActive: boolean;
+      blockedEither: boolean;
+      fstatus: FriendStatus;
+      toDiscoverable: boolean;
+      toPolicy: IncomingSharePolicyValue;
+      toActive: boolean;
+    }[]
+  >`
+    SELECT (o."status"::text = 'active' AND o."username" IS NOT NULL) AS "otherActive",
+      EXISTS (SELECT 1 FROM "user_blocks" b WHERE (b."user_id" = i."user_id" AND b."blocked_user_id" = i."recipient_id") OR (b."user_id" = i."recipient_id" AND b."blocked_user_id" = i."user_id")) AS "blockedEither",
+      f."status"::text AS "fstatus",
+      r."discoverable" AS "toDiscoverable", r."incoming_shares"::text AS "toPolicy", (r."status"::text = 'active') AS "toActive"
+    FROM "share_invitations" i
+    JOIN "profiles" o ON o."user_id" = i."user_id"
+    JOIN "profiles" r ON r."user_id" = i."recipient_id"
+    LEFT JOIN "friendships" f ON f."user_low" = LEAST(i."user_id", i."recipient_id") AND f."user_high" = GREATEST(i."user_id", i."recipient_id")
+    WHERE i."recipient_id" = ${me}::uuid AND i."status" = 'pending'
+    LIMIT 500`;
+  const pending = pendingRows.filter(
+    (r) =>
+      r.otherActive && eligibleToSend({ ...r, toHasUsername: true }).allowed,
+  ).length;
   const requests = await account.db.$queryRaw<{ n: number }[]>`
     SELECT count(*)::int AS "n" FROM "friendships" f
     JOIN "profiles" p ON p."user_id" = f."requested_by"
     WHERE f."status" = 'pending' AND f."requested_by" <> ${me}::uuid
       AND (f."user_low" = ${me}::uuid OR f."user_high" = ${me}::uuid)
-      AND p."status"::text = 'active'`;
+      AND p."status"::text = 'active' AND p."username" IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM "user_blocks" b
+        WHERE (b."user_id" = ${me}::uuid AND b."blocked_user_id" = p."user_id")
+           OR (b."user_id" = p."user_id" AND b."blocked_user_id" = ${me}::uuid))`;
   return { pendingInvitations: pending, incomingRequests: requests[0]?.n ?? 0 };
 }
 

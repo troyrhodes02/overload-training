@@ -24,6 +24,20 @@ export function requireUsername(raw: unknown): string {
 }
 
 /**
+ * Sending needs a username of one's own (review NB3): without one, nobody
+ * could see who a request or invitation came from, so it would sit forever.
+ */
+export async function requireOwnUsername(account: Account): Promise<void> {
+  const me = await account.db.profile.findUnique({
+    where: { userId: account.userId },
+    select: { username: true },
+  });
+  if (!me?.username) {
+    throw new DomainError("validation_error", SOCIAL_COPY.needUsername);
+  }
+}
+
+/**
  * The per-account throttles (spec §5): a tripped limit is `rate_limited`; a
  * counter that can't be written refuses too (fail closed), as an outage.
  */
