@@ -124,6 +124,14 @@ export type ExerciseCardDto = {
    * Absent from an older server: treat as false.
    */
   openEnded?: boolean;
+  /**
+   * Pitch 27: on an open-ended exercise of a workout prepared from a shared
+   * workout's structure, how many set rows it starts with. While the workout
+   * is open the server already sends rows up to max(preparedSets, saved + 1),
+   * all but the saved ones empty; this is a layout fact, never a target.
+   * Null or absent otherwise (and from an older server).
+   */
+  preparedSets?: number | null;
   /** Planned rows 1..plannedSets, then any logged extra sets. */
   sets: {
     setNumber: number;
@@ -225,6 +233,14 @@ export type LoggedWorkoutDetailDto = {
   loggedSessionId: string;
   /** Pitch 25; absent from an older server: "planned". */
   kind?: LoggedSessionKind;
+  /**
+   * Pitch 27: the workout is finished (only a finished workout's structure
+   * can be shared). Absent from an older server. Deliberately NOT named
+   * `status`: TestFlight 1.0.0 (2) tells this record from a workout by
+   * `"status" in` (edit-set-model), so a `status` key here would break its
+   * set corrections from History.
+   */
+  finished?: boolean;
   sessionName: string;
   dateIso: string;
   dateLabel: string;

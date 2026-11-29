@@ -7,6 +7,7 @@ import { EditPlannedSetsDialog } from "@/components/logging/edit-planned-sets-di
 import { requireAccount } from "@/lib/data/account";
 import { rirSuffix } from "@overload/shared/logging/rir";
 import { historyBackHref } from "@/components/history/calendar-links";
+import { ShareWorkoutButton } from "@/components/sharing/share-workout-button";
 
 export const metadata = { title: "Workout · Overload" };
 
@@ -37,6 +38,17 @@ export default async function LoggedWorkoutPage({
           {detail.gymName ? ` · ${detail.gymName}` : ""}
         </p>
       </div>
+      {/* Friends & Workout Sharing (Pitch 27): only a finished workout with a
+          saved set; the structure carries no numbers. */}
+      {detail.finished === true &&
+      detail.exercises.some((e) => e.sets.length > 0) ? (
+        <ShareWorkoutButton
+          source={{
+            kind: "structure",
+            loggedSessionId: detail.loggedSessionId,
+          }}
+        />
+      ) : null}
 
       {detail.exercises.map((ex, i) => {
         const workingSets = ex.sets.filter((s) => !s.extra).length;

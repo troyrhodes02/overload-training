@@ -269,7 +269,7 @@ A `CardioLog` stores type and duration, assigned to a split day. No tag, no tren
 Permanent non-goals from the Brief. These are "never" for this product:
 
 - **No program generation.** The lifter designs every split and mesocycle. The app tracks and adjusts load inside the plan; it never authors one.
-- **No social network.** No feed, following, comments, messaging, or leaderboards, and no account ever reads another account's data live. Limited, user-initiated sharing is planned (a workout template shared by copy, and progress cards through the phone's share sheet). Until those pitches ship, none exists. A shared template arrives as a copy the recipient confirms and owns.
+- **No social network.** No feed, following, comments, messaging, or leaderboards, and no account ever reads another account's data live. Limited, user-initiated sharing exists (Pitch 27): a workout template shared by copy, or a finished workout's structure (exercise identities, order, and set counts only, never weights, reps, RIR, records, or recommendations) so a training partner prepares and logs their own workout. Shares are private, revocable codes over a frozen snapshot; `src/lib/data/workout-share-access.ts` is the only code that reads another account's share, and it returns the snapshot only. A shared workout arrives as a copy the recipient confirms and owns, and imported rows never reference the sender's. Progress cards (Pitch 28) are still planned.
 - **No social login.** Signup is open with email and password only.
 - **No ads, ever.** The Free plan has no ads.
 - **No AI coach.** AI is used only to parse a plan the lifter wrote (plan import). It never generates programs or coaches. A chat-style coach would be a separate, much later tier, and is not planned.

@@ -101,6 +101,8 @@ export type AccountExport = {
   importUsageDays: unknown[];
   /** Mobile API retry records (Pitch 21c): the account's own stored responses. */
   apiIdempotencyKeys: unknown[];
+  /** The account's own share links and their snapshots (Pitch 27). */
+  workoutShares: unknown[];
 };
 
 /**
@@ -143,6 +145,7 @@ export async function buildAccountExport(
     importSourceParts,
     importUsageDays,
     apiIdempotencyKeys,
+    workoutShares,
   ] = await Promise.all([
     db.profile.findUnique({ where: { userId: account.userId } }),
     db.mesocycle.findMany(),
@@ -196,6 +199,7 @@ export async function buildAccountExport(
     db.importSourcePart.findMany(),
     db.importUsageDay.findMany(),
     db.apiIdempotencyKey.findMany(),
+    db.workoutShare.findMany(),
   ]);
 
   return {
@@ -230,6 +234,7 @@ export async function buildAccountExport(
     importSourceParts,
     importUsageDays,
     apiIdempotencyKeys,
+    workoutShares,
   };
 }
 
