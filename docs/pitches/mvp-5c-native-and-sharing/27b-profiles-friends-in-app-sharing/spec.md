@@ -378,6 +378,8 @@ Decided in this run:
 | RD-41 | Linear is at the free-plan issue limit: a milestone only, with workstreams tracked in this folder's runbook. | 27A RD-29. |
 | RD-42 | The web adds shadcn `switch` on the existing `radix-ui` package. Cards use the app's existing card classes. No new dependency. | CLAUDE.md stack rule. |
 | RD-43 | The backdated-baseline question from 27A stays a separate owner decision. 27B doesn't change it. | Prompt §12. |
+| RD-44 | Sending starts from the workout or block (Share → Send in Overload). A profile has no "Send a workout" picker. | Keeps one send path with the snapshot built from the source the sender is looking at; the owner's flow (prompt §4, §20) starts there (judgment; supersedes design W2/N4 "Send a workout"). |
+| RD-45 | On the iPhone, an accepted block ends on a confirmation with Open Plan: the native plan is read-only, and the draft is finished and started on the web. | Mobile parity rule (CLAUDE.md: the plan builder is web-only for now). |
 
 ## Open Questions
 

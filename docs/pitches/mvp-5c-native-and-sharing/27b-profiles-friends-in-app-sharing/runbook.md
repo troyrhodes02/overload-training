@@ -1,0 +1,96 @@
+# Pitch 27B — Runbook (owner steps outside the codebase)
+
+## 1. Status
+
+| Workstream (Linear milestone "Pitch 27B — Profiles, Friends & In-App Sharing"; no issues, at the free-plan limit) | State |
+| --- | --- |
+| 1. Profiles and discovery | Done |
+| 2. Friend relationships and privacy | Done |
+| 3. Direct invitation infrastructure | Done |
+| 4. Whole-block snapshot and import | Done |
+| 5. Web experience | Done |
+| 6. Native experience | Done |
+| 7. External sharing UX cleanup | Done |
+| 8. Verification and staging delivery | See §8 and §9 |
+| Owner Check 1 | Pending |
+| Owner Check 2 | Not yet presented (after Check 1 passes) |
+| Production | Not started; needs separate owner approval (§4) |
+
+## 2. Owner checks
+
+Two accounts stay signed in the whole time. There is no switching.
+
+| | Where | Account | Username |
+| --- | --- | --- | --- |
+| **A** | Overload Dev on the iPhone | `p27-owner-a@example.com` | `p27_owner_a` |
+| **B** | Staging website on the Mac | `p27-owner-b@example.com` | `p27_owner_b` |
+
+Both accounts are on `overload-dev`, and their passwords are in `~/.overload-dev/accounts/`. To copy one without showing it:
+```sh
+sed -n 's/^PASSWORD=//p' ~/.overload-dev/accounts/p27-owner-a@example.com.txt | tr -d '\n' | pbcopy
+```
+
+### Check 1: find a friend and share a workout
+
+1. **iPhone (A):** More → **Find people** → type `p27_owner_b` → open the result.
+2. **iPhone (A):** tap **Add friend**. The button changes to Cancel request.
+3. **Web (B):** open **People** in the sidebar's account group (it shows a count) → under Requests, **Accept** `p27_owner_a`.
+4. **iPhone (A):** Plan → **Upper A** → **Share** → **Send in Overload** → choose `p27_owner_b` under Friends → check the confirmation names `@p27_owner_b` → **Send**. You see "Sent to @p27_owner_b."
+5. **Web (B):** open **Shared with me** (it shows a count) → open **Upper A**.
+6. **Web (B):** check the exercises, sets, and rep ranges → **Add to my plan** (a block, or A new draft block; Not on the schedule).
+7. **Web (B):** the new copy opens in B's plan.
+
+**Pass:** you can find each other, become friends, and share a workout entirely inside Overload.
+
+### Check 2: share an entire block
+
+Presented after Check 1 passes.
+
+## 3. Test accounts
+
+`p27-owner-a` and `p27-owner-b` carry over from Pitch 27A, each with two blocks. The run made no data changes to them. Its integration and isolation suites run on a disposable local database.
+
+## 4. Production plan (not authorized; for the owner's later release)
+
+- Migrations are ordered: `9u_workout_sharing` (27A) must reach Production before `9v_profiles_friends_invitations` (27B). Both are additive.
+- Apply them with a backup taken immediately before (`npx prisma migrate deploy` against the Production `DIRECT_URL`, by the owner). Then verify:
+  - row-level security is on `friendships`, `user_blocks`, and `share_invitations`, with no policies;
+  - the three new triggers exist;
+  - the anon Data API returns `[]` for each new table.
+- The web and API code must ship **after** 9v, because Profile reads select the new columns.
+- **Mobile API:** every 27B route is new. No existing response changed shape, so the installed TestFlight 1.0.0 (2) is unaffected. Its native screens need a native release with Pitch 25 and 26's screens, which needs a separate owner decision.
+- **Discoverability defaults to on (RD-21).** Existing Production accounts become findable by username when 9v lands. If you'd rather default existing accounts to off, say so before the release; it's a one-line migration default plus an `UPDATE` in the same migration.
+
+## 5. Decisions on the owner's behalf
+
+All are in `spec.md` → Resolved Decisions:
+
+| RD | Decision |
+| --- | --- |
+| RD-21 | Findable by default, with a 3-character prefix search, 10 results, and 30 searches a minute. |
+| RD-22 | Anyone who can see you can send to you, by default. |
+| RD-25 | An invitation carries its own snapshot, so Withdraw and Stop sharing stay independent. |
+| RD-29 | Neutral not-found responses. |
+| RD-34 | Copy link uses React Native core's Clipboard, so no new build is needed (supersedes 27A RD-30). |
+| RD-44 | Sending starts from the workout or block, so the profile has no workout picker. |
+
+- The backdated-baseline question from 27A is still open, and 27B doesn't change it (RD-43).
+- Blocking marks the blocked person's pending sends as "declined", the same word as an ordinary decline, so a block is never revealed (RD-37).
+
+## 6. Device-only checks (unverified by the run)
+
+VoiceOver on the new screens, the largest Dynamic Type sizes, the system share sheet, Copy link on the device clipboard, and the iOS 26 rendering of the new screens. Owner Check 1 covers the main flow.
+
+## 7. Follow-ups (not built)
+
+- Notifications for new invitations (V1 shows counts only).
+- Profile photos.
+- A web tab-bar badge (RD-36 uses counts in the account group).
+
+## 8. Independent review record
+
+Filled in by the run (see below).
+
+## 9. Staging delivery record
+
+Filled in by the run (see below).

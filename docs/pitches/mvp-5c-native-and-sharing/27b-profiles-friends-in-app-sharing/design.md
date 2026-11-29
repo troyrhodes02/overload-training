@@ -36,14 +36,16 @@ Reads with `pitch.md`. The visual system is unchanged: `overload-ui-design` on t
 
 | Relationship | Actions |
 | --- | --- |
-| None | Add friend (primary), Send a workout |
+| None | Add friend (primary) |
 | Request sent | Cancel request |
 | Wants to be friends | Accept (primary), Decline |
-| Friends | Send a workout (primary), Remove friend (behind a confirm) |
+| Friends | Remove friend (behind a confirm) |
 | Always (under a "More" divider) | Block (destructive, behind a confirm) |
 | You blocked them | "You blocked @x." and Unblock |
 
 A user who can't be seen gets the standard not-found page. Your own profile shows "This is how others see you" and Edit profile.
+
+Sending a workout starts from the workout or block itself (spec RD-44).
 
 **W3 Settings → Profile & privacy** (a section in `/settings`, below the name and username):
 - Display name and Bio (160 characters, with a counter).
