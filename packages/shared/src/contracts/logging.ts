@@ -124,6 +124,14 @@ export type ExerciseCardDto = {
    * Absent from an older server: treat as false.
    */
   openEnded?: boolean;
+  /**
+   * Pitch 27: on an open-ended exercise of a workout prepared from a shared
+   * workout's structure, how many set rows it starts with. While the workout
+   * is open the server already sends rows up to max(preparedSets, saved + 1),
+   * all but the saved ones empty; this is a layout fact, never a target.
+   * Null or absent otherwise (and from an older server).
+   */
+  preparedSets?: number | null;
   /** Planned rows 1..plannedSets, then any logged extra sets. */
   sets: {
     setNumber: number;

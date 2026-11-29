@@ -1,3 +1,4 @@
+import { shareWorkout } from "@/lib/sharing/shares";
 import fs from "node:fs";
 import path from "node:path";
 import type { Account } from "@/lib/data/account";
@@ -73,6 +74,9 @@ async function fullAccount(account: Account, lib: Lib, label: string) {
     reps: 5,
   });
   await completeWorkout(account, { loggedSessionId });
+  // Friends & Workout Sharing (Pitch 27): one share of each kind.
+  await shareWorkout(account, { kind: "structure", loggedSessionId });
+  await shareWorkout(account, { kind: "template", sessionId: plan.session.id });
   await createGoal(account, {
     exerciseId: lib.chestPress.id,
     gymId: plan.gym.id,
@@ -305,7 +309,8 @@ describe("same-owner triggers (database second layer)", () => {
   it("covers every owned relation (26 triggers)", async () => {
     const triggers = await installedTriggers();
     // 26 since Pitch 25: logged_sessions.gym_id (a Wing-It workout's gym).
-    expect(triggers).toHaveLength(26);
+    // 28 since Pitch 27: workout_shares' two source references.
+    expect(triggers).toHaveLength(28);
     // Every foreign key from an owned table to an owned or exercise parent.
     const fks = await raw().$queryRawUnsafe<
       { tbl: string; col: string; ref: string }[]

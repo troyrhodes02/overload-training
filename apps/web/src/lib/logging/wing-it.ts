@@ -4,7 +4,15 @@ import { accountToday, type Account } from "@/lib/data/account";
 import type { AccountDb, AccountTx } from "@/lib/data/account-db";
 import { lockWorkoutForUpdate } from "@/lib/data/locks";
 import { favoriteExerciseIds } from "@/lib/exercises/queries";
-import { parseIsoDate, toIsoDate } from "@overload/shared/plan/calendar";
+import {
+  addDays,
+  parseIsoDate,
+  toIsoDate,
+} from "@overload/shared/plan/calendar";
+import {
+  SHARE_MAX_SETS,
+  SHARED_WORKOUT_DAYS_BACK,
+} from "@overload/shared/sharing/limits";
 import {
   isMuscleGroup,
   muscleGroupLabel,
@@ -133,6 +141,156 @@ export async function startWingItWorkout(
     select: { id: true },
   });
   return { loggedSessionId: created.id, resumed: false };
+}
+
+/**
+ * Record my workout (Friends & Workout Sharing, Pitch 27 spec §7.5, RD-20 to
+ * RD-22): a Wing-It workout PREPARED from a shared workout's structure, in the
+ * acting account, on the date and at the gym the lifter chose. Each shared
+ * exercise becomes an open-ended exercise with `preparedSets` empty rows.
+ *
+ * It writes NO LoggedSet (RD-3, RD-10): every weight, rep, and RIR starts
+ * empty, and the workout is complete only when the lifter logs their own sets
+ * through logged-sets.ts and finishes it. It reads nothing of another account.
+ *
+ *  - The account's open Wing-It workout with a saved set, or another workout
+ *    in progress with saved sets → `conflict` naming it (the start rule).
+ *  - An open Wing-It draft with no saved set is reused (RD-22): moved to the
+ *    chosen date and gym, its other exercises removed (the not-done mark;
+ *    none has a set), the shared ones added or kept. So a retry with the same
+ *    choices answers with the same workout, unchanged.
+ *  - A past date (up to SHARED_WORKOUT_DAYS_BACK) dates the workout that day,
+ *    as logging a missed day late does (RD-21).
+ * Runs inside the caller's transaction (the import's).
+ */
+export async function prepareSharedWorkout(
+  account: Account,
+  input: {
+    gymId: string;
+    date: string;
+    exercises: { exerciseId: string; sets: number }[];
+  },
+  tx: Db,
+): Promise<{ loggedSessionId: string }> {
+  const today = accountToday(account);
+  const earliest = addDays(today, -SHARED_WORKOUT_DAYS_BACK);
+  const date = parseIsoDate(input.date);
+  if (!date || input.date > today || input.date < earliest) {
+    throw new DomainError(
+      "validation_error",
+      `Choose a date from the last ${SHARED_WORKOUT_DAYS_BACK} days.`,
+      { date: "Choose today or a recent day." },
+    );
+  }
+  if (
+    input.exercises.length === 0 ||
+    input.exercises.length > WING_IT_MAX_EXERCISES
+  ) {
+    throw new DomainError("validation_error", "This workout has no exercises.");
+  }
+  await requireActiveGym(input.gymId, tx);
+
+  const open = await tx.loggedSession.findFirst({
+    where: { kind: "wing_it", status: "in_progress" },
+    select: { id: true },
+  });
+  let loggedSessionId: string;
+  if (open) {
+    await lockWorkoutForUpdate(account, tx, { loggedSessionId: open.id });
+    const sets = await tx.loggedSet.count({
+      where: { loggedExercise: { loggedSessionId: open.id } },
+    });
+    if (sets > 0) {
+      throw new DomainError(
+        "conflict",
+        `Finish your ${WING_IT_NAME} first. It's still in progress with sets saved.`,
+        { loggedSessionId: open.id, sessionName: WING_IT_NAME },
+      );
+    }
+    loggedSessionId = open.id;
+    await tx.loggedSession.update({
+      where: { id: open.id },
+      data: { gymId: input.gymId, performedOn: date, scheduledFor: date },
+    });
+  } else {
+    const active = await activeWorkout(tx);
+    if (active) {
+      throw new DomainError(
+        "conflict",
+        `Finish ${active.sessionName} first. It's still in progress with sets saved.`,
+        {
+          loggedSessionId: active.loggedSessionId,
+          sessionName: active.sessionName,
+        },
+      );
+    }
+    const created = await tx.loggedSession.create({
+      data: {
+        userId: account.userId,
+        kind: "wing_it",
+        gymId: input.gymId,
+        performedOn: date,
+        scheduledFor: date,
+        status: "in_progress",
+      },
+      select: { id: true },
+    });
+    loggedSessionId = created.id;
+  }
+
+  const existing = await tx.loggedExercise.findMany({
+    where: { loggedSessionId },
+    select: { id: true, exerciseId: true },
+  });
+  const wanted = new Map(input.exercises.map((e, i) => [e.exerciseId, i]));
+  // The draft's other exercises (no sets: checked above) leave the workout.
+  const others = existing.filter((e) => !wanted.has(e.exerciseId));
+  if (others.length > 0) {
+    await tx.loggedExercise.updateMany({
+      where: { id: { in: others.map((e) => e.id) } },
+      data: { skippedAt: new Date() },
+    });
+  }
+  const byExercise = new Map(existing.map((e) => [e.exerciseId, e.id]));
+  for (const [i, e] of input.exercises.entries()) {
+    const preparedSets = Math.max(1, Math.min(SHARE_MAX_SETS, e.sets));
+    const id = byExercise.get(e.exerciseId);
+    if (id) {
+      await tx.loggedExercise.update({
+        where: { id },
+        data: {
+          gymId: input.gymId,
+          position: i,
+          preparedSets,
+          skippedAt: null,
+        },
+      });
+    } else {
+      await tx.loggedExercise.create({
+        data: {
+          userId: account.userId,
+          loggedSessionId,
+          exerciseId: e.exerciseId,
+          plannedExerciseId: e.exerciseId,
+          gymId: input.gymId,
+          position: i,
+          plannedSets: null,
+          targetRepMin: null,
+          targetRepMax: null,
+          preparedSets,
+        },
+        select: { id: true },
+      });
+    }
+  }
+  // Positions of removed exercises follow the shared ones, in their order.
+  for (const [j, e] of others.entries()) {
+    await tx.loggedExercise.update({
+      where: { id: e.id },
+      data: { position: input.exercises.length + j },
+    });
+  }
+  return { loggedSessionId };
 }
 
 /**

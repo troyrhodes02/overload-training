@@ -7,6 +7,10 @@ import {
   parseCustomExerciseInput,
   type RawCustomExerciseInput,
 } from "@overload/shared/exercises/validation";
+import {
+  shareRefKey,
+  type ShareExerciseRef,
+} from "@overload/shared/sharing/snapshot";
 
 /**
  * The Exercise write module (Library & Gyms Setup; Multi-User Foundation).
@@ -145,4 +149,79 @@ export async function restoreExercise(
     data: { deletedAt: null },
   });
   return { id: row.id };
+}
+
+/**
+ * A shared workout's exercise references → exercise ids the ACTING account
+ * can use (Friends & Workout Sharing, spec §7.4, RD-24). Never the sender's
+ * rows:
+ *  - a library reference resolves to that shared library row, while it exists
+ *    and is not archived (else a validation error naming it);
+ *  - a custom definition resolves to the account's own ACTIVE custom
+ *    exercise with the same name (ignoring case and surrounding spaces),
+ *    primary muscle, and equipment, or a new custom exercise of the account's
+ *    own, created here with the custom-exercise rules.
+ * Runs in the caller's transaction, so an import that fails creates nothing.
+ */
+export async function resolveSharedExercises(
+  account: Account,
+  refs: readonly ShareExerciseRef[],
+  tx: Db,
+): Promise<string[]> {
+  const ids: string[] = [];
+  const created = new Map<string, string>();
+  for (const ref of refs) {
+    if ("library" in ref) {
+      const row = isUuid(ref.library)
+        ? await tx.exercise.findFirst({
+            where: { id: ref.library, isCustom: false, deletedAt: null },
+            select: { id: true },
+          })
+        : null;
+      if (!row) {
+        throw new DomainError(
+          "validation_error",
+          "One exercise in this workout isn't available anymore, so it can't be added.",
+        );
+      }
+      ids.push(row.id);
+      continue;
+    }
+    const def = ref.custom;
+    const key = shareRefKey(ref);
+    const seen = created.get(key);
+    if (seen) {
+      ids.push(seen);
+      continue;
+    }
+    const candidates = await tx.exercise.findMany({
+      where: {
+        isCustom: true,
+        deletedAt: null,
+        primaryMuscle: def.primaryMuscle,
+        equipmentType: def.equipmentType,
+        name: { equals: def.name.trim(), mode: "insensitive" },
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true },
+      take: 1,
+    });
+    const id =
+      candidates[0]?.id ??
+      (
+        await createCustomExercise(
+          account,
+          {
+            name: def.name,
+            primaryMuscle: def.primaryMuscle,
+            equipmentType: def.equipmentType,
+            secondaryMuscles: [],
+          },
+          tx,
+        )
+      ).id;
+    created.set(key, id);
+    ids.push(id);
+  }
+  return ids;
 }

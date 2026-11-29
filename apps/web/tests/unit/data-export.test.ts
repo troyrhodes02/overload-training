@@ -61,6 +61,7 @@ function fakeAccount(): {
     importSourcePart: { findMany: list("importSourcePart") },
     importUsageDay: { findMany: list("importUsageDay") },
     apiIdempotencyKey: { findMany: list("apiIdempotencyKey") },
+    workoutShare: { findMany: list("workoutShare") },
   };
   const account = {
     userId: "11111111-1111-1111-1111-111111111111",
@@ -134,6 +135,7 @@ const OWNED_MODEL_EXPORT: Record<
     dbModel: "apiIdempotencyKey",
   },
   ScheduleMove: { exportKey: "scheduleMoves", dbModel: "scheduleMove" },
+  WorkoutShare: { exportKey: "workoutShares", dbModel: "workoutShare" },
 };
 
 /** The owned models the export must cover: deletion order minus the Profile. */
