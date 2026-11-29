@@ -35,6 +35,20 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    // Pitch 27 (overload-onboarding): Friends & Workout Sharing, on staging.
+    // Worded for both clients because the staging app has it; at its
+    // Production release the note is re-dated to that day and worded for the
+    // clients that release actually reaches (web-only if the iPhone screens
+    // wait for a native release, the Pitch 25/26 pattern). Not significant:
+    // a quiet entry, no dialog. No tour step (design.md §13).
+    id: "2026-11-28-share-a-workout",
+    date: "2026-11-28",
+    title: "Share a workout with a friend",
+    body: "Share a session from your plan, or the structure of a workout you finished, as a private link or code. Your friend adds their own copy or logs their own numbers. Your weights, reps, and history are never shared, and you can stop sharing a link at any time.",
+    significant: false,
+    audience: "internal",
+  },
+  {
     // Pitch 26 (OVE-279, overload-onboarding): History Calendar reaches
     // Production on the WEB only; the approved TestFlight build keeps its
     // History screen until the owner authorizes native distribution (with
