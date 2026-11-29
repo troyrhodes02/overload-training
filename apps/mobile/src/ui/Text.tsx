@@ -31,8 +31,9 @@ export function Text({
   const color = {
     default: colors.foreground,
     muted: colors.mutedForeground,
-    primary: colors.primary,
-    destructive: colors.destructive,
+    // Derived text colors: AA on every surface in both appearances.
+    primary: colors.primaryText,
+    destructive: colors.destructiveText,
     inverse: colors.primaryForeground,
   }[tone];
   return (

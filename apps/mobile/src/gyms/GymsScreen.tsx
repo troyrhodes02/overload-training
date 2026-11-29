@@ -11,6 +11,7 @@ import { SkeletonCard } from "../ui/Skeleton";
 import { StateView } from "../ui/StateView";
 import { useTheme } from "../ui/ThemeProvider";
 import { GYMS_FOOTNOTE, gymHref } from "./gym-model";
+import { headerActions } from "../ui/stackOptions";
 
 /**
  * G1 Gyms (Pitch 21h design §6, §15): the account's active gyms — the same
@@ -68,14 +69,16 @@ export function GymsScreen() {
       <Stack.Screen
         options={{
           title: "Gyms",
-          headerRight: () => (
-            <Button
-              label="+"
-              variant="text"
-              accessibilityLabel="Add a gym"
-              onPress={add}
-            />
-          ),
+          ...headerActions({
+            right: (
+              <Button
+                label="+"
+                variant="text"
+                accessibilityLabel="Add a gym"
+                onPress={add}
+              />
+            ),
+          }),
         }}
       />
       <ScrollView

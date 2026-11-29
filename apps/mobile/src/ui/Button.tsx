@@ -7,6 +7,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Text } from "./Text";
+import { mix, tint, type Theme } from "./theme";
 import { useTheme } from "./ThemeProvider";
 
 export type ButtonVariant =
@@ -26,6 +27,50 @@ export type ButtonProps = Omit<PressableProps, "children" | "style"> & {
   style?: StyleProp<ViewStyle>;
 };
 
+/**
+ * The colors of one button state (dark-mode button contrast chore). Pure, so
+ * a test measures every variant's label against its effective background in
+ * both appearances. Pressing deepens the fill (or, for a text button, lays a
+ * quiet accent wash behind a slightly stronger label) instead of fading the
+ * whole button, so the label stays at AA while a finger is on it. Disabled stays a 50% fade:
+ * clearly inactive, and outside the contrast rule for inactive controls.
+ */
+export function buttonAppearance(
+  theme: Theme,
+  variant: ButtonVariant,
+  state: { pressed?: boolean; disabled?: boolean } = {},
+): { background: string; label: string; opacity: number } {
+  const { colors } = theme;
+  const pressed = !!state.pressed && !state.disabled;
+  const opacity = state.disabled ? 0.5 : 1;
+  switch (variant) {
+    case "primary":
+      return {
+        background: pressed ? colors.primaryPressed : colors.primary,
+        label: colors.primaryForeground,
+        opacity,
+      };
+    case "secondary":
+      return {
+        background: pressed ? colors.secondaryPressed : colors.secondary,
+        label: colors.secondaryForeground,
+        opacity,
+      };
+    case "text":
+    case "destructive-text": {
+      const label =
+        variant === "text" ? colors.primaryText : colors.destructiveText;
+      return {
+        background: pressed ? tint(label, 0.08) : "transparent",
+        // Toward the foreground: deeper in light, brighter in dark, so the
+        // label gains contrast as the wash goes down behind it.
+        label: pressed ? mix(label, colors.foreground, 0.2) : label,
+        opacity,
+      };
+    }
+  }
+}
+
 /** One button for the app: primary, secondary, and text variants (design §10). */
 export function Button({
   label,
@@ -41,20 +86,6 @@ export function Button({
   const { colors, radius } = theme;
   const isDisabled = disabled || loading;
   const filled = variant === "primary" || variant === "secondary";
-  const background =
-    variant === "primary"
-      ? colors.primary
-      : variant === "secondary"
-        ? colors.secondary
-        : "transparent";
-  const tone =
-    variant === "primary"
-      ? "inverse"
-      : variant === "destructive-text"
-        ? "destructive"
-        : variant === "text"
-          ? "primary"
-          : "default";
   const height =
     size === "lg" && filled
       ? theme.primaryButtonHeight
@@ -66,48 +97,63 @@ export function Button({
       accessibilityState={{ disabled: !!isDisabled, busy: loading }}
       disabled={isDisabled}
       hitSlop={filled ? undefined : 4}
-      style={({ pressed }) => [
-        {
-          minHeight: height,
-          borderRadius: radius.lg,
-          backgroundColor: background,
-          paddingHorizontal: filled ? 16 : 4,
-          alignItems: "center",
-          justifyContent: "center",
-          opacity: isDisabled ? 0.5 : pressed ? 0.75 : 1,
-        },
-        style,
-      ]}
+      style={({ pressed }) => {
+        const look = buttonAppearance(theme, variant, {
+          pressed,
+          disabled: !!isDisabled,
+        });
+        return [
+          {
+            minHeight: height,
+            borderRadius: radius.lg,
+            backgroundColor: look.background,
+            paddingHorizontal: filled ? 16 : 4,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: look.opacity,
+          },
+          style,
+        ];
+      }}
       {...rest}
     >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 8,
-          maxWidth: "100%",
-        }}
-      >
-        {loading ? (
-          <ActivityIndicator
-            size="small"
-            color={
-              variant === "primary"
-                ? colors.primaryForeground
-                : colors.mutedForeground
-            }
-          />
-        ) : null}
-        <Text
-          weight="medium"
-          tone={tone}
-          numberOfLines={numberOfLines}
-          ellipsizeMode="tail"
-          style={numberOfLines ? { flexShrink: 1 } : undefined}
+      {({ pressed }) => (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            maxWidth: "100%",
+          }}
         >
-          {label}
-        </Text>
-      </View>
+          {loading ? (
+            <ActivityIndicator
+              size="small"
+              color={
+                variant === "primary"
+                  ? colors.primaryForeground
+                  : colors.mutedForeground
+              }
+            />
+          ) : null}
+          <Text
+            weight="medium"
+            numberOfLines={numberOfLines}
+            ellipsizeMode="tail"
+            style={[
+              {
+                color: buttonAppearance(theme, variant, {
+                  pressed,
+                  disabled: !!isDisabled,
+                }).label,
+              },
+              numberOfLines ? { flexShrink: 1 } : undefined,
+            ]}
+          >
+            {label}
+          </Text>
+        </View>
+      )}
     </Pressable>
   );
 }

@@ -7,14 +7,26 @@ import { buildTheme, resolveScheme, tint } from "../src/ui/theme";
 
 describe("native theme", () => {
   it("uses the shared tokens exactly, in both appearances", () => {
-    expect(buildTheme("light").colors).toEqual({
-      ...colors.light,
-      ...statusColors.light,
-    });
-    expect(buildTheme("dark").colors).toEqual({
-      ...colors.dark,
-      ...statusColors.dark,
-    });
+    // Plus only the derived control colors (button contrast chore), each a
+    // blend of tokens (tests/button-contrast.test.tsx); no token is changed.
+    const DERIVED = [
+      "primaryText",
+      "destructiveText",
+      "primaryPressed",
+      "secondaryPressed",
+      "segmentSelected",
+    ];
+    for (const scheme of ["light", "dark"] as const) {
+      const c = buildTheme(scheme).colors;
+      expect(c).toMatchObject({ ...colors[scheme], ...statusColors[scheme] });
+      expect(Object.keys(c).sort()).toEqual(
+        [
+          ...Object.keys(colors[scheme]),
+          ...Object.keys(statusColors[scheme]),
+          ...DERIVED,
+        ].sort(),
+      );
+    }
   });
 
   it("the account preference overrides the device; system follows it", () => {

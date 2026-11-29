@@ -31,6 +31,7 @@ import { Text } from "../ui/Text";
 import { useModalClose } from "../ui/use-modal-close";
 import { useTheme } from "../ui/ThemeProvider";
 import { changeFailureMessage } from "../workout/messages";
+import { headerActions } from "../ui/stackOptions";
 
 /**
  * M1 Share workout (Pitch 27 design §15): a modal. Opening it creates the
@@ -113,14 +114,16 @@ export function ShareWorkoutScreen({
     <Stack.Screen
       options={{
         title: "Share workout",
-        headerLeft: () => (
-          <Button
-            label={SHARE_COPY.done}
-            variant="text"
-            accessibilityHint="Closes this screen"
-            onPress={close}
-          />
-        ),
+        ...headerActions({
+          left: (
+            <Button
+              label={SHARE_COPY.done}
+              variant="text"
+              accessibilityHint="Closes this screen"
+              onPress={close}
+            />
+          ),
+        }),
       }}
     />
   );

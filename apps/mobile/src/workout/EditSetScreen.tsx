@@ -27,6 +27,7 @@ import {
 } from "./edit-set-model";
 import { changeFailureMessage } from "./messages";
 import { RirPicker } from "./RirPicker";
+import { headerActions } from "../ui/stackOptions";
 
 /**
  * E1 Edit set (Pitch 21f design §6, §15; RD-9, RD-10, RD-13): correct one
@@ -83,7 +84,7 @@ export function EditSetScreen({
     return (
       <>
         <Stack.Screen
-          options={{ title: "Edit set", headerLeft: () => cancel }}
+          options={{ title: "Edit set", ...headerActions({ left: cancel }) }}
         />
         <View style={{ padding: spacing.lg }}>
           {!source ? (
@@ -134,7 +135,7 @@ function EditSetForm({
 }: {
   loggedSessionId: string;
   original: EditableSet;
-  cancel: React.ReactNode;
+  cancel: React.ReactElement;
   /** Goes back once, and only while this modal is still open. */
   close: () => void;
 }) {
@@ -226,17 +227,19 @@ function EditSetForm({
       <Stack.Screen
         options={{
           title: `Edit set ${original.setNumber}`,
-          headerLeft: () => cancel,
-          headerRight: () => (
-            <Button
-              label="Save"
-              variant="text"
-              loading={editSet.isPending}
-              disabled={!changed}
-              accessibilityHint="Saves this correction"
-              onPress={() => void save()}
-            />
-          ),
+          ...headerActions({
+            left: cancel,
+            right: (
+              <Button
+                label="Save"
+                variant="text"
+                loading={editSet.isPending}
+                disabled={!changed}
+                accessibilityHint="Saves this correction"
+                onPress={() => void save()}
+              />
+            ),
+          }),
         }}
       />
       <ScrollView

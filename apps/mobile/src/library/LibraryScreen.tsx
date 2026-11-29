@@ -30,6 +30,7 @@ import {
   emptyStateFor,
   nextLimit,
 } from "./library-model";
+import { headerActions } from "../ui/stackOptions";
 
 /** How long typing pauses before the search is sent. */
 export const SEARCH_DEBOUNCE_MS = 300;
@@ -52,7 +53,7 @@ export function LibraryScreen({
   title = "Exercises",
   detailHref,
   trailing,
-  headerRight,
+  headerAction,
   notice,
   onAddOwn,
 }: {
@@ -60,7 +61,8 @@ export function LibraryScreen({
   title?: string;
   detailHref: (exerciseId: string) => string;
   trailing?: RowTrailing;
-  headerRight?: () => React.ReactNode;
+  /** A header action (the library's "+"), placed with headerActions. */
+  headerAction?: React.ReactElement;
   /** An inline banner at the top (the "Added X." notice, OVE-234). */
   notice?: React.ReactNode;
   /** Offered on an empty search (OVE-234); null hides it. */
@@ -147,7 +149,9 @@ export function LibraryScreen({
 
   return (
     <>
-      <Stack.Screen options={{ title, headerRight }} />
+      <Stack.Screen
+        options={{ title, ...headerActions({ right: headerAction }) }}
+      />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"

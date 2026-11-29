@@ -1,6 +1,7 @@
 import { Pressable, View } from "react-native";
 import { Symbol } from "./Symbol";
 import { Text } from "./Text";
+import { buttonAppearance } from "./Button";
 import { useTheme } from "./ThemeProvider";
 
 /** An inline message above an action (design §8): never a floating toast. */
@@ -14,7 +15,8 @@ export function Banner({
   /** One text action at the end ("Undo", "View"; Pitch 21h). */
   action?: { label: string; onPress: () => void; hint?: string };
 }) {
-  const { colors, radius, spacing } = useTheme();
+  const theme = useTheme();
+  const { colors, radius, spacing } = theme;
   const error = tone === "error";
   return (
     <View
@@ -50,11 +52,27 @@ export function Banner({
           accessibilityHint={action.hint}
           hitSlop={12}
           onPress={action.onPress}
-          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          // The shared text-button press: a quiet wash, the label at AA.
+          style={({ pressed }) => ({
+            borderRadius: radius.md,
+            // Room for the pressed wash, without moving the label.
+            paddingHorizontal: spacing.xs,
+            marginHorizontal: -spacing.xs,
+            backgroundColor: buttonAppearance(theme, "text", { pressed })
+              .background,
+          })}
         >
-          <Text size="sm" weight="semibold" tone="primary">
-            {action.label}
-          </Text>
+          {({ pressed }) => (
+            <Text
+              size="sm"
+              weight="semibold"
+              style={{
+                color: buttonAppearance(theme, "text", { pressed }).label,
+              }}
+            >
+              {action.label}
+            </Text>
+          )}
         </Pressable>
       ) : null}
     </View>

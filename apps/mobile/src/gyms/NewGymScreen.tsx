@@ -14,6 +14,7 @@ import { useModalClose } from "../ui/use-modal-close";
 import { useTheme } from "../ui/ThemeProvider";
 import { changeFailureMessage } from "../workout/messages";
 import { GYM_LOCATION_HINT } from "./gym-model";
+import { headerActions } from "../ui/stackOptions";
 
 type Errors = { name?: string; address?: string };
 
@@ -81,23 +82,25 @@ export function NewGymScreen({
       <Stack.Screen
         options={{
           title: "New gym",
-          headerLeft: () => (
-            <Button
-              label="Cancel"
-              variant="text"
-              accessibilityHint="Closes without saving"
-              onPress={close}
-            />
-          ),
-          headerRight: () => (
-            <Button
-              label="Save"
-              variant="text"
-              loading={pending}
-              accessibilityHint="Adds this gym"
-              onPress={() => void save()}
-            />
-          ),
+          ...headerActions({
+            left: (
+              <Button
+                label="Cancel"
+                variant="text"
+                accessibilityHint="Closes without saving"
+                onPress={close}
+              />
+            ),
+            right: (
+              <Button
+                label="Save"
+                variant="text"
+                loading={pending}
+                accessibilityHint="Adds this gym"
+                onPress={() => void save()}
+              />
+            ),
+          }),
         }}
       />
       <ScrollView

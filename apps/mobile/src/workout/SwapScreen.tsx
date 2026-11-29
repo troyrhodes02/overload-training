@@ -23,6 +23,7 @@ import { fontFamily, inputTextSize } from "../ui/theme";
 import { useModalClose } from "../ui/use-modal-close";
 import { useTheme } from "../ui/ThemeProvider";
 import { changeFailureMessage } from "./messages";
+import { headerActions } from "../ui/stackOptions";
 
 /**
  * The muscle-group chips: the planned exercise's group first, so the list the
@@ -99,14 +100,16 @@ export function SwapScreen({
     <Stack.Screen
       options={{
         title: "Swap exercise",
-        headerLeft: () => (
-          <Button
-            label="Cancel"
-            variant="text"
-            accessibilityHint="Closes without changing the workout"
-            onPress={close}
-          />
-        ),
+        ...headerActions({
+          left: (
+            <Button
+              label="Cancel"
+              variant="text"
+              accessibilityHint="Closes without changing the workout"
+              onPress={close}
+            />
+          ),
+        }),
       }}
     />
   );
