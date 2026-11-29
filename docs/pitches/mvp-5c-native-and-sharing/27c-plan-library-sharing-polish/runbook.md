@@ -116,7 +116,25 @@ VoiceOver on the Plan Library, block screen, You, and Settings; the largest Dyna
 
 ## 8. Independent review record
 
-Filled in when the review completes.
+An independent reviewer audited the whole diff across the eleven areas in the run prompt §15. **Blocking: none.**
+
+**Non-blocking, fixed (with tests):**
+
+| | Finding | Fix |
+| --- | --- | --- |
+| NB1 | On the iPhone, a second Duplicate from the same screen replayed the first copy, because the key never changed. | Each finished copy starts a new key. |
+| NB2 | Two activations racing through the mobile API could return a 500, because the unique index surfaced inside the keyed transaction. | They now answer 409 conflict, like the web. A test races them. |
+| NB3 | An imported draft read "1 item to finish on the web", though the missing start date is chosen while activating. | The count leaves out the start date, on both clients. |
+| NB4 | Saving the profile form stamped `privacy_chosen_at` even when only the bio changed, because both clients send every field. | Only an actual change of a privacy value stamps it. |
+| NB5 | The native tour still said "More" in its locations. | They now say "You". |
+| NB6 | The web dialog's start date could go stale after editing the details on the same page. | It re-reads the draft's date each time it opens. |
+| — | The import banner was a live region around buttons, and Activate now could open a block with no Plan underneath. | The status is on the title only, and the Plan stack has `index` as its initial route. |
+
+**Recorded, not changed:**
+- **Partial privacy choices on staging:** a staging row that changed only one privacy value keeps 9v's value for the other. That only arises on staging, because on Production every row lands private.
+- **Web Duplicate has no idempotency key:** only the pending state prevents a double click, which is harmless (an extra draft).
+- **Replacing the active block mid-workout:** a workout in progress from today on the replaced block may not show on Today. Its logged sets are intact and it is in History. This is the same as the web today, and the iPhone now allows it too.
+- **Owner note:** after 9w, staging test accounts (including new `npm run dev:test-account` accounts) start hidden and friends-only. Turn discovery on first for any friend-finding test.
 
 ## 9. Staging delivery record
 

@@ -1,5 +1,6 @@
 import "server-only";
 import type { Account } from "@/lib/data/account";
+import { isUniqueViolation } from "@/lib/actions/result";
 import {
   activateMesocycle,
   archiveDraftMesocycle,
@@ -81,6 +82,9 @@ export async function activateBlockFromRequest(
   const input = parseActivateBody(
     await readJsonObject(request, RESOURCE_BODY_LIMIT),
   );
+  // Review NB2: inside withIdempotency's transaction the per-account unique
+  // index (two activations racing) surfaces raw; answer it as the conflict
+  // the web path gives, never an internal error. Nothing was written.
   return withIdempotency(
     account,
     {
@@ -96,7 +100,15 @@ export async function activateBlockFromRequest(
       );
       return { status: 200, body: r };
     },
-  );
+  ).catch((error: unknown) => {
+    if (isUniqueViolation(error)) {
+      throw new ApiFailure(
+        "conflict",
+        "Another block became active. Review and try again.",
+      );
+    }
+    throw error;
+  });
 }
 
 /** `POST /mesocycles/{id}/duplicate` (keyed; RD-4, RD-5): a new draft. */

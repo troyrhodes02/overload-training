@@ -11,8 +11,15 @@ import { PLAN_LIBRARY_COPY } from "@overload/shared/plan/library";
  */
 export function ImportedBanner({ children }: { children: ReactNode }) {
   return (
-    <div role="status" className="rounded-xl border border-border bg-card p-4">
-      <p className="flex items-center gap-2 font-semibold">
+    <section
+      aria-labelledby="imported-banner-title"
+      className="rounded-xl border border-border bg-card p-4"
+    >
+      <p
+        id="imported-banner-title"
+        role="status"
+        className="flex items-center gap-2 font-semibold"
+      >
         <CircleCheck aria-hidden className="size-4 text-progress" />
         {PLAN_LIBRARY_COPY.addedTitle}
       </p>
@@ -25,6 +32,6 @@ export function ImportedBanner({ children }: { children: ReactNode }) {
         </Button>
         {children}
       </div>
-    </div>
+    </section>
   );
 }

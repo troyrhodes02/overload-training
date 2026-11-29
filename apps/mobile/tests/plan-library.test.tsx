@@ -189,7 +189,13 @@ describe("L1 Plan Library", () => {
     expect(screen.getByText("Archived")).toBeTruthy();
     expect(
       screen.getByRole("button", {
-        name: "Upper/Lower — 4 Days, draft, 1 item to finish on the web",
+        // Review NB3: a missing start date is chosen while activating.
+        name: "Upper/Lower — 4 Days, draft, Ready to activate",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "Summer Hypertrophy, draft, 2 items to finish on the web",
       }),
     ).toBeTruthy();
     await fireEvent.press(
@@ -386,6 +392,28 @@ describe("L2 duplicate, use again, archive", () => {
     expect(writes()[0].headers?.["Idempotency-Key"]).toEqual(
       expect.any(String),
     );
+  });
+
+  it("review NB1: Duplicate again after coming back makes a second copy (a new key)", async () => {
+    let n = 0;
+    serve(
+      blockRoutes(week(), {
+        "POST /mesocycles/d1/duplicate": () => ({
+          id: `c${++n}`,
+          name: "Upper/Lower — 4 Days Copy",
+        }),
+      }),
+    );
+    await renderBlock("d1");
+    for (const id of ["c1", "c2"]) {
+      await fireEvent.press(screen.getByRole("button", { name: "Duplicate" }));
+      await waitFor(() =>
+        expect(mockRouter.push).toHaveBeenLastCalledWith(`/plan/block/${id}`),
+      );
+    }
+    const keys = writes().map((w) => w.headers?.["Idempotency-Key"]);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).not.toBe(keys[1]);
   });
 
   it("Archive draft asks first; Cancel sends nothing", async () => {

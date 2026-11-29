@@ -410,6 +410,28 @@ describe("activation", () => {
     ).toBe(1);
   });
 
+  it("review NB2: two racing activations through the mobile API answer 200 and 409, never 500", async () => {
+    const { account, a, b } = await trainedAccount();
+    const c = await activePlan(account, lib, "Third", { activate: false });
+    const json = { expectedActiveId: a.meso.id, startDate: today() };
+    const results = await Promise.all(
+      [b.meso.id, c.meso.id].map((mesocycleId) =>
+        call(activateRoute, {
+          userId: account.userId,
+          params: { mesocycleId },
+          json,
+          key: `k-${randomUUID()}`,
+        }),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(
+      await prisma().mesocycle.count({
+        where: { userId: account.userId, status: "active" },
+      }),
+    ).toBe(1);
+  });
+
   it("cancelling is no request: listing and reading change nothing", async () => {
     const { account, b } = await trainedAccount();
     const before = await prisma().mesocycle.findMany({

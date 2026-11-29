@@ -22,15 +22,25 @@ export const STATUS_LABEL = {
 /** The one line under a library row's name. */
 export function libraryRowMeta(m: MesocycleSummaryDto): string {
   if (m.status === "draft") {
+    const n = draftBlockerCount(m);
     const state =
-      m.issueCount === 0
+      n === 0
         ? "Ready to activate"
-        : `${m.issueCount} ${m.issueCount === 1 ? "item" : "items"} to finish on the web`;
+        : `${n} ${n === 1 ? "item" : "items"} to finish on the web`;
     return m.startDate
       ? `${state} · starts ${formatPlanDate(m.startDate)}`
       : state;
   }
   return dateRangeLine(m) ?? (m.status === "archived" ? "Never activated" : "");
+}
+
+/**
+ * Review NB3 (RD-8): a missing start date is chosen while activating, so it
+ * isn't an item to finish. Readiness counts it exactly once when there is no
+ * start date.
+ */
+export function draftBlockerCount(m: MesocycleSummaryDto): number {
+  return Math.max(0, m.issueCount - (m.startDate ? 0 : 1));
 }
 
 export function libraryRowLabel(m: MesocycleSummaryDto): string {

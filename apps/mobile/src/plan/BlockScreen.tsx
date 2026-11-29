@@ -223,10 +223,13 @@ function Actions({ block, today }: { block: MesocycleWeekDto; today: string }) {
   const archive = useArchiveBlock();
   const [chosen, setChosen] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  // Review NB1: one key per copy intent; a finished copy starts a new one,
+  // so Duplicate again (after coming back) makes a second draft.
+  const [copies, setCopies] = useState(0);
   const start = chosen ?? defaultStartDate(today, block.startDate);
   const expectedActiveId = block.activeOther?.id ?? null;
   const activateKey = useIntentKey({ a: block.id, expectedActiveId, start });
-  const duplicateKey = useIntentKey({ d: block.id });
+  const duplicateKey = useIntentKey({ d: block.id, copies });
   const archiveKey = useIntentKey({ x: block.id });
   const blocked = activationBlockedLine(block);
   const busy = activate.isPending || duplicate.isPending || archive.isPending;
@@ -281,6 +284,7 @@ function Actions({ block, today }: { block: MesocycleWeekDto; today: string }) {
         id: block.id,
         key: duplicateKey,
       });
+      setCopies((n) => n + 1);
       void haptic.success();
       AccessibilityInfo.announceForAccessibility(
         block.status === "archived"

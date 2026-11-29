@@ -28,10 +28,13 @@ function dateRange(m: MesocycleSummaryDto): string | null {
 }
 
 function draftMeta(m: MesocycleSummaryDto): string {
+  // Pitch 27C RD-8 (review NB3): the start date is chosen while activating,
+  // so it isn't an item to finish.
+  const n = Math.max(0, m.issueCount - (m.startDate ? 0 : 1));
   const state =
-    m.issueCount === 0
+    n === 0
       ? "Ready to activate"
-      : `${m.issueCount} ${m.issueCount === 1 ? "item" : "items"} to finish`;
+      : `${n} ${n === 1 ? "item" : "items"} to finish`;
   return m.startDate
     ? `${state} · starts ${formatPlanDate(m.startDate)}`
     : state;

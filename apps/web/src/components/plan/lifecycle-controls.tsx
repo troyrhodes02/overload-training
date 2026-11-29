@@ -124,7 +124,12 @@ export function ActivateButton({
       <Button
         className={className}
         variant={variant}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          // Review NB6: re-read the draft's date on every open, so a date
+          // saved in the details form since this page loaded is the default.
+          setStart(defaultStartDate(today, startDate));
+          setOpen(true);
+        }}
       >
         {label}
       </Button>

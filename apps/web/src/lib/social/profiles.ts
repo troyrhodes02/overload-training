@@ -51,10 +51,18 @@ export async function updateMySocial(
       parsed.details,
     );
   }
-  // Pitch 27C RD-14: saving a privacy choice records that it was chosen.
+  // Pitch 27C RD-14: changing a privacy choice records that it was chosen.
+  // Both clients send every field on each save, so only a value that differs
+  // from the stored one counts (review NB4): editing the bio chooses nothing.
+  const current = await account.db.profile.findUnique({
+    where: { userId: account.userId },
+    select: { discoverable: true, incomingShares: true },
+  });
   const choosesPrivacy =
-    parsed.value.discoverable !== undefined ||
-    parsed.value.incomingShares !== undefined;
+    (parsed.value.discoverable !== undefined &&
+      parsed.value.discoverable !== current?.discoverable) ||
+    (parsed.value.incomingShares !== undefined &&
+      parsed.value.incomingShares !== current?.incomingShares);
   return account.db.profile.update({
     where: { userId: account.userId },
     data: {

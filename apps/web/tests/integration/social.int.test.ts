@@ -456,9 +456,15 @@ describe("privacy defaults (Pitch 27C)", () => {
     });
   });
 
-  it("saving a privacy choice records it; saving only the bio doesn't", async () => {
+  it("changing a privacy choice records it; saving the form unchanged doesn't (review NB4)", async () => {
     const a = await untouched("d_save1");
     await updateMySocial(a, { bio: "Lifting since 2019." });
+    // Both clients send every field on each save: the same values choose nothing.
+    await updateMySocial(a, {
+      bio: "Lifting since 2020.",
+      discoverable: false,
+      incomingShares: "friends",
+    });
     expect(
       (await db().profile.findUniqueOrThrow({ where: { userId: a.userId } }))
         .privacyChosenAt,
