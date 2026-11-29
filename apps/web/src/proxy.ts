@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import {
   isAdminPath,
+  loginRedirectFor,
   isMobileApiPath,
   routeRedirect,
   routeRewrite,
@@ -61,7 +62,10 @@ export async function proxy(request: NextRequest) {
   // client with a stale refresh token and bouncing it back to /login next time.
   const redirectTo = (path: string) => {
     const url = request.nextUrl.clone();
-    url.pathname = path;
+    // A target may carry its own query (the login return to a share link).
+    const [pathname, search] = path.split("?");
+    url.pathname = pathname;
+    if (search !== undefined) url.search = `?${search}`;
     const redirect = NextResponse.redirect(url);
     for (const cookie of response.cookies.getAll()) {
       redirect.cookies.set(cookie);
@@ -70,7 +74,10 @@ export async function proxy(request: NextRequest) {
   };
 
   const target = routeRedirect(request.nextUrl.pathname, Boolean(user));
-  if (target) return redirectTo(target);
+  if (target)
+    return redirectTo(
+      target === "/login" ? loginRedirectFor(request.nextUrl.pathname) : target,
+    );
 
   const landing = routeRewrite(request.nextUrl.pathname, Boolean(user));
   if (landing) {

@@ -128,3 +128,25 @@ describe("signOutAction", () => {
     expect(redirect).toHaveBeenCalledWith("/login");
   });
 });
+
+describe("signInAction return to a share link (Pitch 27)", () => {
+  afterEach(() => jest.clearAllMocks());
+
+  it("returns to a share link, and to Today for anything else", async () => {
+    signInWithPassword.mockResolvedValue({ error: null });
+    const code = "7K3QMZ8DXW2P4RTB9HJC";
+    await expect(
+      signInAction(
+        initial,
+        form({ email: "a@b.co", password: "pw", next: `/share/${code}` }),
+      ),
+    ).rejects.toThrow(`NEXT_REDIRECT:/share/${code}`);
+    await expect(
+      signInAction(
+        initial,
+        form({ email: "a@b.co", password: "pw", next: "//evil.example" }),
+      ),
+    ).rejects.toThrow("NEXT_REDIRECT:/");
+    expect(redirect).toHaveBeenLastCalledWith("/");
+  });
+});

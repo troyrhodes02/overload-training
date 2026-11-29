@@ -9,6 +9,8 @@ import { DataExportSection } from "@/components/settings/data-export-section";
 import { AppearanceSetting } from "@/components/settings/appearance-setting";
 import { Button } from "@/components/ui/button";
 import { ReplayTourButton } from "@/components/settings/replay-tour-button";
+import { SharedWorkoutsSection } from "@/components/sharing/shared-workouts-section";
+import { listShares } from "@/lib/sharing/shares";
 
 export const metadata = { title: "Settings · Overload" };
 
@@ -52,6 +54,11 @@ export default async function SettingsPage() {
       {/* Public Accounts: the complete, private, Free data export (R7). It sits
           below the profile (which carries Timezone) and above the one
           irreversible action. */}
+      {/* Friends & Workout Sharing (Pitch 27): live share links. */}
+      <SharedWorkoutsSection
+        shares={await listShares(account)}
+        timeZone={account.timeZone}
+      />
       <DataExportSection />
       <div className="space-y-2 border-t border-border pt-6">
         <h2 className="text-base font-semibold">Delete account</h2>
