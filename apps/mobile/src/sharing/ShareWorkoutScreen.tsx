@@ -6,7 +6,7 @@ import {
   Share,
   View,
 } from "react-native";
-import { Stack } from "expo-router";
+import { Stack, router } from "expo-router";
 import {
   formatShareCode,
   spokenShareCode,
@@ -32,6 +32,8 @@ import { useModalClose } from "../ui/use-modal-close";
 import { useTheme } from "../ui/ThemeProvider";
 import { changeFailureMessage } from "../workout/messages";
 import { headerActions } from "../ui/stackOptions";
+import { copyText } from "./clipboard";
+import { shareSendHref } from "./share-model";
 
 /**
  * M1 Share workout (Pitch 27 design §15): a modal. Opening it creates the
@@ -61,7 +63,9 @@ export function ShareWorkoutScreen({
       .mutateAsync(
         kind === "template"
           ? { kind, sessionId: id }
-          : { kind, loggedSessionId: id },
+          : kind === "structure"
+            ? { kind, loggedSessionId: id }
+            : { kind, mesocycleId: id },
       )
       .then((r) => setShare(r.share))
       .catch((error: unknown) => {
@@ -77,18 +81,33 @@ export function ShareWorkoutScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function send(s: ShareDto) {
+  const [copied, setCopied] = useState(false);
+
+  /** Share via…: the system sheet with the three-line message (RD-35). */
+  async function shareVia(s: ShareDto) {
     try {
       await Share.share({
-        message: shareSheetMessage(s.url, formatShareCode(s.code)),
+        message: shareSheetMessage(s.url, formatShareCode(s.code), s.kind),
       });
     } catch {
-      setFailure("Couldn't open the share sheet. Copy the code instead.");
+      setFailure("Couldn't open the share sheet. Use Copy link instead.");
     }
   }
 
+  /** Copy link: the URL only, announced, and shown for a moment (RD-34). */
+  function copyLink(s: ShareDto) {
+    if (!copyText(s.url)) {
+      setFailure(SHARE_COPY.copyFailed);
+      return;
+    }
+    void haptic.light();
+    setCopied(true);
+    AccessibilityInfo.announceForAccessibility(SHARE_COPY.linkCopied);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
   function confirmStop(s: ShareDto) {
-    Alert.alert(SHARE_COPY.stopConfirmTitle, SHARE_COPY.stopConfirmBody, [
+    Alert.alert(SHARE_COPY.stopConfirmTitle, SHARE_COPY.stopSharingHelp, [
       { text: SHARE_COPY.keep, style: "cancel" },
       {
         text: SHARE_COPY.stop,
@@ -113,7 +132,7 @@ export function ShareWorkoutScreen({
   const header = (
     <Stack.Screen
       options={{
-        title: "Share workout",
+        title: kind === "block" ? SHARE_COPY.blockDialogTitle : "Share workout",
         ...headerActions({
           left: (
             <Button
@@ -170,7 +189,9 @@ export function ShareWorkoutScreen({
             {share.title}
           </Text>
           <Text size="sm" tone="muted">
-            {shareSummaryLine(share.kind, share.exerciseCount)}
+            {share.kind === "block"
+              ? `${share.exerciseCount} exercises across the block`
+              : shareSummaryLine(share.kind, share.exerciseCount)}
           </Text>
         </View>
         <Surface>
@@ -196,18 +217,40 @@ export function ShareWorkoutScreen({
                 {code}
               </Text>
             </View>
-            <Button
-              label={SHARE_COPY.shareLink}
-              size="lg"
-              accessibilityHint="Opens the share sheet to send or copy the link"
-              onPress={() => void send(share)}
-            />
-            <Button
-              label={SHARE_COPY.stop}
-              variant="destructive-text"
-              loading={revoke.isPending}
-              onPress={() => confirmStop(share)}
-            />
+            <View style={{ gap: spacing.sm }}>
+              <Button
+                label={SHARE_COPY.sendInOverload}
+                size="lg"
+                accessibilityHint="Choose someone on Overload to send it to"
+                onPress={() =>
+                  router.push(shareSendHref(share.kind, id, share.title))
+                }
+              />
+              <Button
+                label={copied ? SHARE_COPY.linkCopied : SHARE_COPY.copyLink}
+                variant="secondary"
+                accessibilityHint="Copies only the link"
+                onPress={() => copyLink(share)}
+              />
+              <Button
+                label={SHARE_COPY.shareVia}
+                variant="secondary"
+                accessibilityHint="Opens the share sheet"
+                onPress={() => void shareVia(share)}
+              />
+            </View>
+            <View style={{ gap: spacing.xs }}>
+              <Button
+                label={SHARE_COPY.stop}
+                variant="destructive-text"
+                loading={revoke.isPending}
+                onPress={() => confirmStop(share)}
+                style={{ alignSelf: "flex-start" }}
+              />
+              <Text size="sm" tone="muted">
+                {SHARE_COPY.stopSharingHelp}
+              </Text>
+            </View>
           </>
         )}
         {failure ? <Banner message={failure} /> : null}

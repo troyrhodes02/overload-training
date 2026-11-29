@@ -11,12 +11,12 @@ import {
   SHARE_MAX_LIVE_PER_ACCOUNT,
 } from "@overload/shared/sharing/limits";
 import {
-  parseShareSnapshot,
-  type ShareSnapshot,
+  parseAnySnapshot,
+  snapshotExercises,
 } from "@overload/shared/sharing/snapshot";
 import type { ShareDto } from "@overload/shared/contracts/sharing";
 import type { WorkoutShareKindValue } from "@overload/shared/enums";
-import { structureSnapshot, templateSnapshot } from "./snapshots";
+import { buildSnapshot, type ShareSource } from "./snapshots";
 
 /**
  * The sender's side of Friends & Workout Sharing (Pitch 27 spec §5, §7.3).
@@ -30,9 +30,8 @@ import { structureSnapshot, templateSnapshot } from "./snapshots";
  * or expired share is never revived; sharing again issues a new code.
  */
 
-export type ShareSource =
-  | { kind: "template"; sessionId: string }
-  | { kind: "structure"; loggedSessionId: string };
+export type { ShareSource } from "./snapshots";
+export { parseShareSource } from "./snapshots";
 
 const NOT_FOUND = "That shared link doesn't exist.";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -65,34 +64,17 @@ const shareSelect = {
 } as const;
 
 function toDto(row: ShareRow): ShareDto {
-  const snapshot = parseShareSnapshot(row.snapshot);
+  const snapshot = parseAnySnapshot(row.snapshot);
   return {
     id: row.id,
     kind: row.kind,
     title: row.title,
     code: row.code,
     url: shareUrl(row.code),
-    exerciseCount: snapshot?.exercises.length ?? 0,
+    exerciseCount: snapshot ? snapshotExercises(snapshot).length : 0,
     expiresAt: row.expiresAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
   };
-}
-
-/** Parse untrusted input (a form or a request body) into a share source. */
-export function parseShareSource(raw: unknown): ShareSource {
-  const o = (typeof raw === "object" && raw !== null ? raw : {}) as Record<
-    string,
-    unknown
-  >;
-  if (o.kind === "template" && typeof o.sessionId === "string") {
-    return { kind: "template", sessionId: o.sessionId };
-  }
-  if (o.kind === "structure" && typeof o.loggedSessionId === "string") {
-    return { kind: "structure", loggedSessionId: o.loggedSessionId };
-  }
-  throw new DomainError("validation_error", "Choose a workout to share.", {
-    kind: "Send template with sessionId, or structure with loggedSessionId.",
-  });
 }
 
 /** Share a workout: the live link for it, refreshed, or a new one. */
@@ -118,20 +100,15 @@ async function shareWorkoutInTx(
   source: ShareSource,
   tx: AccountTx,
 ): Promise<ShareDto> {
-  let snapshot: ShareSnapshot;
-  let where: Prisma.WorkoutShareWhereInput;
-  let link: { sourceSessionId?: string; sourceLoggedSessionId?: string };
-  if (source.kind === "template") {
-    const built = await templateSnapshot(tx, source.sessionId);
-    snapshot = built.snapshot;
-    where = { sourceSessionId: built.sourceSessionId };
-    link = { sourceSessionId: built.sourceSessionId };
-  } else {
-    const built = await structureSnapshot(tx, source.loggedSessionId);
-    snapshot = built.snapshot;
-    where = { sourceLoggedSessionId: built.sourceLoggedSessionId };
-    link = { sourceLoggedSessionId: built.sourceLoggedSessionId };
-  }
+  const built = await buildSnapshot(tx, source);
+  const snapshot = built.snapshot;
+  const link =
+    source.kind === "template"
+      ? { sourceSessionId: built.sourceId }
+      : source.kind === "structure"
+        ? { sourceLoggedSessionId: built.sourceId }
+        : { sourceMesocycleId: built.sourceId };
+  const where: Prisma.WorkoutShareWhereInput = link;
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SHARE_LIFETIME_DAYS * DAY_MS);
   const json = snapshot as unknown as Prisma.InputJsonValue;
@@ -218,7 +195,8 @@ export async function liveShareFor(
 ): Promise<ShareDto | null> {
   if (
     (source.kind === "template" && !isUuid(source.sessionId)) ||
-    (source.kind === "structure" && !isUuid(source.loggedSessionId))
+    (source.kind === "structure" && !isUuid(source.loggedSessionId)) ||
+    (source.kind === "block" && !isUuid(source.mesocycleId))
   ) {
     return null;
   }
@@ -228,7 +206,9 @@ export async function liveShareFor(
       expiresAt: { gt: new Date() },
       ...(source.kind === "template"
         ? { sourceSessionId: source.sessionId }
-        : { sourceLoggedSessionId: source.loggedSessionId }),
+        : source.kind === "structure"
+          ? { sourceLoggedSessionId: source.loggedSessionId }
+          : { sourceMesocycleId: source.mesocycleId }),
     },
     select: shareSelect,
   });

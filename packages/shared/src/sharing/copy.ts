@@ -11,6 +11,7 @@ import { SHARE_LIFETIME_DAYS, SHARE_MAX_LIVE_PER_ACCOUNT } from "./limits";
 export const SHARE_KIND_LABEL: Record<WorkoutShareKindValue, string> = {
   template: "Template",
   structure: "Structure",
+  block: "Training block",
 };
 
 export const SHARE_COPY = {
@@ -68,10 +69,41 @@ export const SHARE_COPY = {
   listEmpty: "You haven't shared any workouts.",
   addedNotice: (block: string) => `Added to ${block}.`,
   capReached: `You have ${SHARE_MAX_LIVE_PER_ACCOUNT} shared links. Stop sharing one to share another.`,
+  // Pitch 27B: the three share actions (design W4/N9) and blocks.
+  sendInOverload: "Send in Overload",
+  shareVia: "Share via…",
+  linkCopied: "Link copied",
+  messageCopied: "Message copied",
+  copyFailed: "Couldn't copy. Use Share via… instead.",
+  stopSharingHelp:
+    "Stops this link from working. Copies people already added stay theirs.",
+  shareBlock: "Share block",
+  blockDialogTitle: "Share this block",
+  previewBlock:
+    "Someone shared a training block: its days, workouts, exercises, sets, and rep ranges. Their numbers aren't included.",
+  addBlock: "Add block to my plan",
+  addBlockHelp: "Adds a new draft block. Your current block isn't changed.",
+  blockAdded: (name: string) => `Added ${name} as a draft block.`,
+  openBlock: "Open the block",
+  emptyBlock: "Add a workout with exercises to share this block.",
+  notScheduledDay: "Not on the schedule",
+  cardioLine: (type: string, minutes: number) =>
+    `Cardio · ${type} · ${minutes} min`,
 } as const;
+
+/** "4 workouts · 5 weeks". */
+export function blockSummaryLine(block: {
+  sessions: { exercises: unknown[] }[];
+  lengthWeeks: number;
+}): string {
+  const n = block.sessions.length;
+  return `${n} ${n === 1 ? "workout" : "workouts"} · ${block.lengthWeeks} ${block.lengthWeeks === 1 ? "week" : "weeks"}`;
+}
 
 /** The dialog's explanation, by kind. */
 export function shareExplanation(kind: WorkoutShareKindValue): string {
+  if (kind === "block")
+    return `Anyone you send this to can preview the whole block and add it as their own draft block. They can't see your plan, history, or numbers. The link works for ${SHARE_LIFETIME_DAYS} days.`;
   const lead =
     kind === "structure" ? "Your weights, reps, and RIR aren't shared. " : "";
   const action =
@@ -117,9 +149,17 @@ export function sharedRowLabel(e: {
   return `${e.name}${e.custom ? ", custom exercise" : ""}, ${sets}${reps}`;
 }
 
-/** The message the iPhone share sheet carries. */
-export function shareSheetMessage(url: string, formattedCode: string): string {
-  return `Here's a workout from Overload: ${url} (code ${formattedCode})`;
+/**
+ * The message Share via… carries (Pitch 27B RD-35): the intro, the link, and
+ * the code on their own lines, so a messaging app shows a tappable link.
+ */
+export function shareSheetMessage(
+  url: string,
+  formattedCode: string,
+  kind: WorkoutShareKindValue = "template",
+): string {
+  const what = kind === "block" ? "a training block" : "a workout";
+  return `Here's ${what} from Overload:\n\n${url}\n\nCode: ${formattedCode}`;
 }
 
 /** "Expires Dec 28" from an ISO timestamp, in the viewer's zone. */

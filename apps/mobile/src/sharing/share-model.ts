@@ -29,6 +29,33 @@ export function sharedRecordHref(code: string): string {
   return `${sharedWorkoutHref(code)}/workout`;
 }
 
+/** Pitch 27B N6: Send in Overload, a modal over the share screen. */
+export function shareSendHref(
+  kind: WorkoutShareKindValue,
+  id: string,
+  title: string,
+): string {
+  return `/share-send?kind=${kind}&id=${encodeURIComponent(id)}&title=${encodeURIComponent(title)}`;
+}
+
+/** Pitch 27B N8: one invitation addressed to this account. */
+export function invitationHref(id: string): string {
+  return `/invitation/${encodeURIComponent(id)}`;
+}
+
+export function invitationPlanHref(id: string): string {
+  return `${invitationHref(id)}/plan`;
+}
+
+export function invitationRecordHref(id: string): string {
+  return `${invitationHref(id)}/workout`;
+}
+
+/** Pitch 27B N4: a person's profile, on the More stack. */
+export function personHref(username: string): string {
+  return `/more/person/${encodeURIComponent(username)}`;
+}
+
 const MONTHS = [
   "Jan",
   "Feb",

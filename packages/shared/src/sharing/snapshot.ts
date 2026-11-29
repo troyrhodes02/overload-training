@@ -14,9 +14,16 @@
 import { isEquipment, isMuscleGroup } from "../exercises/taxonomy";
 import type { EquipmentValue, MuscleGroupValue } from "../exercises/taxonomy";
 import { EXERCISE_NAME_MAX } from "../exercises/validation";
-import { PLAN_NAME_MAX, REPS_MAX } from "../plan/validation";
-import type { WorkoutShareKindValue } from "../enums";
-import { SHARE_MAX_EXERCISES, SHARE_MAX_SETS } from "./limits";
+import { CARDIO_MINUTES_MAX, CARDIO_TYPE_MAX } from "../cardio/validation";
+import { SPLIT_TYPES, type SplitTypeValue } from "../plan/presets";
+import { LENGTH_WEEKS_MAX, PLAN_NAME_MAX, REPS_MAX } from "../plan/validation";
+import {
+  SHARE_BLOCK_MAX_CARDIO,
+  SHARE_BLOCK_MAX_ENTRIES,
+  SHARE_BLOCK_MAX_SESSIONS,
+  SHARE_MAX_EXERCISES,
+  SHARE_MAX_SETS,
+} from "./limits";
 
 export const SHARE_SNAPSHOT_VERSION = 1;
 
@@ -43,9 +50,12 @@ export type ShareSnapshotExercise = {
   repMax?: number;
 };
 
+/** One workout's kinds (27A). A block (27B) has its own shape below. */
+export type WorkoutSnapshotKind = "template" | "structure";
+
 export type ShareSnapshot = {
   v: typeof SHARE_SNAPSHOT_VERSION;
-  kind: WorkoutShareKindValue;
+  kind: WorkoutSnapshotKind;
   title: string;
   exercises: ShareSnapshotExercise[];
 };
@@ -104,7 +114,7 @@ function parseRef(raw: unknown): ShareExerciseRef | null {
 
 function parseExercise(
   raw: unknown,
-  kind: WorkoutShareKindValue,
+  kind: WorkoutSnapshotKind,
 ): ShareSnapshotExercise | null {
   if (!isObject(raw)) return null;
   const keys = ["ref", "name", "primaryMuscle", "equipmentType", "sets"];
@@ -158,7 +168,149 @@ export function parseShareSnapshot(raw: unknown): ShareSnapshot | null {
 }
 
 /** Stable JSON of a snapshot (keys sorted), the input of its version hash. */
-export function canonicalSnapshot(snapshot: ShareSnapshot): string {
+/**
+ * Pitch 27B: a whole training block's structure (spec §3, RD-32). Plan
+ * content only: the block's name, length, deload cadence, and split label;
+ * each session with its weekday (null = not on the schedule) and its
+ * exercises as template entries; and planned cardio. Never a start date,
+ * status, gym, logged value, or any id of the sender's.
+ */
+export type BlockSnapshotSession = {
+  name: string;
+  /** Monday (1) … Sunday (7); null = not on the schedule. */
+  dayOfWeek: number | null;
+  exercises: ShareSnapshotExercise[];
+};
+
+export type BlockSnapshotCardio = {
+  dayOfWeek: number;
+  type: string;
+  durationMin: number;
+};
+
+export type BlockSnapshot = {
+  v: typeof SHARE_SNAPSHOT_VERSION;
+  kind: "block";
+  title: string;
+  lengthWeeks: number;
+  deloadEveryWeeks: number;
+  splitType: SplitTypeValue;
+  sessions: BlockSnapshotSession[];
+  cardio: BlockSnapshotCardio[];
+};
+
+export type AnySnapshot = ShareSnapshot | BlockSnapshot;
+
+/** Monday (1) … Sunday (7), as Session.dayOfWeek and PlannedCardio store it. */
+function day(v: unknown): number | null {
+  return whole(v, 1, 7);
+}
+
+function parseBlockSession(raw: unknown): BlockSnapshotSession | null {
+  if (!isObject(raw) || !onlyKeys(raw, ["name", "dayOfWeek", "exercises"]))
+    return null;
+  const name = text(raw.name, PLAN_NAME_MAX);
+  const dayOfWeek = raw.dayOfWeek === null ? null : day(raw.dayOfWeek);
+  if (!name || (raw.dayOfWeek !== null && dayOfWeek === null)) return null;
+  if (!Array.isArray(raw.exercises)) return null;
+  if (raw.exercises.length > SHARE_MAX_EXERCISES) return null;
+  const exercises: ShareSnapshotExercise[] = [];
+  for (const e of raw.exercises) {
+    const parsed = parseExercise(e, "template");
+    if (!parsed) return null;
+    exercises.push(parsed);
+  }
+  return { name, dayOfWeek, exercises };
+}
+
+function parseBlockCardio(raw: unknown): BlockSnapshotCardio | null {
+  if (!isObject(raw) || !onlyKeys(raw, ["dayOfWeek", "type", "durationMin"]))
+    return null;
+  const dayOfWeek = day(raw.dayOfWeek);
+  const type = text(raw.type, CARDIO_TYPE_MAX);
+  const durationMin = whole(raw.durationMin, 1, CARDIO_MINUTES_MAX);
+  if (dayOfWeek === null || !type || durationMin === null) return null;
+  return { dayOfWeek, type, durationMin };
+}
+
+/** Strict, like parseShareSnapshot: any unknown key or bad value refuses it. */
+export function parseBlockSnapshot(raw: unknown): BlockSnapshot | null {
+  if (
+    !isObject(raw) ||
+    !onlyKeys(raw, [
+      "v",
+      "kind",
+      "title",
+      "lengthWeeks",
+      "deloadEveryWeeks",
+      "splitType",
+      "sessions",
+      "cardio",
+    ])
+  )
+    return null;
+  if (raw.v !== SHARE_SNAPSHOT_VERSION || raw.kind !== "block") return null;
+  const title = text(raw.title, PLAN_NAME_MAX);
+  const lengthWeeks = whole(raw.lengthWeeks, 1, LENGTH_WEEKS_MAX);
+  const deloadEveryWeeks = whole(raw.deloadEveryWeeks, 1, LENGTH_WEEKS_MAX);
+  const splitType = (SPLIT_TYPES as readonly unknown[]).includes(raw.splitType)
+    ? (raw.splitType as SplitTypeValue)
+    : null;
+  if (!title || lengthWeeks === null || deloadEveryWeeks === null || !splitType)
+    return null;
+  if (!Array.isArray(raw.sessions) || !Array.isArray(raw.cardio)) return null;
+  if (raw.sessions.length < 1 || raw.sessions.length > SHARE_BLOCK_MAX_SESSIONS)
+    return null;
+  if (raw.cardio.length > SHARE_BLOCK_MAX_CARDIO) return null;
+  const sessions: BlockSnapshotSession[] = [];
+  const days = new Set<number>();
+  let entries = 0;
+  for (const r of raw.sessions) {
+    const parsed = parseBlockSession(r);
+    if (!parsed) return null;
+    // One session per weekday, as in every plan (Pitch 3).
+    if (parsed.dayOfWeek !== null) {
+      if (days.has(parsed.dayOfWeek)) return null;
+      days.add(parsed.dayOfWeek);
+    }
+    entries += parsed.exercises.length;
+    sessions.push(parsed);
+  }
+  if (entries < 1 || entries > SHARE_BLOCK_MAX_ENTRIES) return null;
+  const cardio: BlockSnapshotCardio[] = [];
+  for (const r of raw.cardio) {
+    const parsed = parseBlockCardio(r);
+    if (!parsed) return null;
+    cardio.push(parsed);
+  }
+  return {
+    v: SHARE_SNAPSHOT_VERSION,
+    kind: "block",
+    title,
+    lengthWeeks,
+    deloadEveryWeeks,
+    splitType,
+    sessions,
+    cardio,
+  };
+}
+
+/** Any share's snapshot: a workout (27A) or a block (27B). */
+export function parseAnySnapshot(raw: unknown): AnySnapshot | null {
+  if (isObject(raw) && raw.kind === "block") return parseBlockSnapshot(raw);
+  return parseShareSnapshot(raw);
+}
+
+/** Every exercise entry of a snapshot, in order (a block's across sessions). */
+export function snapshotExercises(
+  snapshot: AnySnapshot,
+): ShareSnapshotExercise[] {
+  return snapshot.kind === "block"
+    ? snapshot.sessions.flatMap((s) => s.exercises)
+    : snapshot.exercises;
+}
+
+export function canonicalSnapshot(snapshot: AnySnapshot): string {
   const sort = (v: unknown): unknown => {
     if (Array.isArray(v)) return v.map(sort);
     if (isObject(v))

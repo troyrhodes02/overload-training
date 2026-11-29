@@ -15,6 +15,11 @@ export type ShellAccount = {
   lastName: string;
   username: string;
   email: string;
+  /**
+   * Pitch 27B (RD-36): the inbox indicator — pending invitations (Shared with
+   * me) and incoming friend requests (People). Counts only, never who.
+   */
+  socialCounts?: { pendingInvitations: number; incomingRequests: number };
 };
 
 /** "JS" from Jamie Smith; else the username's or email's first letter. */

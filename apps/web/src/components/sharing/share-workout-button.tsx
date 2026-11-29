@@ -1,11 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Check, Copy, Share2 } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
+import { Check, Copy, Send, Share2 } from "lucide-react";
 import {
   revokeShareAction,
   shareWorkoutAction,
 } from "@/app/(app)/share/actions";
+import {
+  recipientFriendsAction,
+  sendInvitationAction,
+} from "@/app/(app)/shared/actions";
+import { PeopleSearch } from "@/components/social/people-search";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,8 +22,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   formatShareCode,
   spokenShareCode,
@@ -27,27 +30,43 @@ import {
   SHARE_COPY,
   SHARE_KIND_LABEL,
   shareExplanation,
+  shareSheetMessage,
   shareSummaryLine,
 } from "@overload/shared/sharing/copy";
+import { SOCIAL_COPY, personLabel } from "@overload/shared/social/copy";
 import type { ShareDto } from "@overload/shared/contracts/sharing";
+import type { PersonDto } from "@overload/shared/contracts/social";
 
 type Source =
   | { kind: "template"; sessionId: string }
-  | { kind: "structure"; loggedSessionId: string };
+  | { kind: "structure"; loggedSessionId: string }
+  | { kind: "block"; mesocycleId: string };
+
+function sourceId(source: Source): string {
+  return source.kind === "template"
+    ? source.sessionId
+    : source.kind === "structure"
+      ? source.loggedSessionId
+      : source.mesocycleId;
+}
 
 /**
- * Pitch 27 S1: the Share action and its dialog (preview.tsx, ShareDialog).
- * Opening it creates the link — or returns the live one, refreshed — so a
- * repeat is harmless. Copy is in-place feedback ("Copied", announced), Stop
- * sharing confirms inline, and nothing about who opened or used the link is
- * ever shown.
+ * Pitch 27 S1, updated by Pitch 27B (design W4): the Share action and its
+ * dialog, for a session, a finished workout, or a whole block. Opening it
+ * creates the link (or returns the live one, refreshed). Three actions:
+ * Send in Overload (primary; pick a person, confirm, send), Copy link (the
+ * URL only, announced), and Share via… (the system sheet with the three-line
+ * message, or a copy of it where the browser has none).
  */
 export function ShareWorkoutButton({
   source,
+  title,
   disabledReason,
   className,
 }: {
   source: Source;
+  /** The workout or block name, for the confirmation line. */
+  title?: string;
   /** When set, the button is disabled and the reason is its hint. */
   disabledReason?: string;
   className?: string;
@@ -59,7 +78,9 @@ export function ShareWorkoutButton({
   const label =
     source.kind === "template"
       ? SHARE_COPY.shareTemplate
-      : SHARE_COPY.shareStructure;
+      : source.kind === "structure"
+        ? SHARE_COPY.shareStructure
+        : SHARE_COPY.shareBlock;
 
   function create() {
     setError(null);
@@ -101,35 +122,94 @@ export function ShareWorkoutButton({
         </p>
       ) : null}
       {share ? (
-        <ShareDialog share={share} open={open} onOpenChange={setOpen} />
+        <ShareDialog
+          key={share.id}
+          share={share}
+          source={source}
+          title={title ?? share.title}
+          open={open}
+          onOpenChange={setOpen}
+        />
       ) : null}
     </div>
   );
 }
 
+type Stage = "actions" | "pick" | "confirm" | "sent" | "stop" | "stopped";
+
 function ShareDialog({
   share,
+  source,
+  title,
   open,
   onOpenChange,
 }: {
   share: ShareDto;
+  source: Source;
+  title: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [copied, setCopied] = useState<"link" | "code" | null>(null);
-  const [stage, setStage] = useState<"live" | "confirm" | "stopped">("live");
+  const [stage, setStage] = useState<Stage>("actions");
+  const [notice, setNotice] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
+  const [recipient, setRecipient] = useState<PersonDto | null>(null);
+  const [sentLine, setSentLine] = useState<string>("");
   const [pending, start] = useTransition();
   const code = formatShareCode(share.code);
+  const message = shareSheetMessage(share.url, code, share.kind);
 
-  async function copy(what: "link" | "code") {
+  function flash(text: string) {
+    setNotice(text);
+    setTimeout(() => setNotice(""), 2500);
+  }
+
+  async function copyLink() {
+    setError(null);
     try {
-      await navigator.clipboard.writeText(what === "link" ? share.url : code);
-      setCopied(what);
-      setTimeout(() => setCopied(null), 2000);
+      await navigator.clipboard.writeText(share.url);
+      flash(SHARE_COPY.linkCopied);
     } catch {
-      setError("Couldn't copy. Select the text and copy it instead.");
+      setError(SHARE_COPY.copyFailed);
     }
+  }
+
+  async function shareVia() {
+    setError(null);
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ text: message });
+        return;
+      }
+      await navigator.clipboard.writeText(message);
+      flash(SHARE_COPY.messageCopied);
+    } catch (e) {
+      // Dismissing the system sheet is not an error.
+      if (e instanceof DOMException && e.name === "AbortError") return;
+      setError(SHARE_COPY.copyFailed);
+    }
+  }
+
+  function send() {
+    if (!recipient) return;
+    setError(null);
+    start(async () => {
+      const r = await sendInvitationAction({
+        username: recipient.username,
+        kind: source.kind,
+        sourceId: sourceId(source),
+      });
+      if (r.ok) {
+        setSentLine(
+          r.data.refreshed
+            ? SOCIAL_COPY.refreshed(recipient.username)
+            : SOCIAL_COPY.sent(recipient.username),
+        );
+        setStage("sent");
+      } else {
+        setError(r.error.message);
+      }
+    });
   }
 
   function stop() {
@@ -146,12 +226,19 @@ function ShareDialog({
       open={open}
       onOpenChange={(next) => {
         onOpenChange(next);
-        if (!next) setStage((s) => (s === "confirm" ? "live" : s));
+        if (!next) {
+          setStage((s) => (s === "stopped" ? s : "actions"));
+          setError(null);
+        }
       }}
     >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{SHARE_COPY.dialogTitle}</DialogTitle>
+          <DialogTitle>
+            {share.kind === "block"
+              ? SHARE_COPY.blockDialogTitle
+              : SHARE_COPY.dialogTitle}
+          </DialogTitle>
           <DialogDescription asChild>
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-foreground">
@@ -160,47 +247,47 @@ function ShareDialog({
                 </Badge>
                 <span className="font-medium">{share.title}</span>
               </div>
-              <p>{shareSummaryLine(share.kind, share.exerciseCount)}</p>
+              <p>
+                {share.kind === "block"
+                  ? `${share.exerciseCount} exercises across the block`
+                  : shareSummaryLine(share.kind, share.exerciseCount)}
+              </p>
             </div>
           </DialogDescription>
         </DialogHeader>
 
-        {stage === "stopped" ? (
-          <p
-            role="status"
-            className="rounded-md border bg-muted/40 p-3 text-sm"
-          >
-            {SHARE_COPY.stopped}
-          </p>
-        ) : (
+        {stage === "actions" ? (
           <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="share-link">{SHARE_COPY.linkLabel}</Label>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Input
-                  id="share-link"
-                  readOnly
-                  value={share.url}
-                  onFocus={(e) => e.currentTarget.select()}
-                  className="font-mono text-xs"
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="shrink-0"
-                  onClick={() => copy("link")}
-                >
-                  {copied === "link" ? (
-                    <Check aria-hidden />
-                  ) : (
-                    <Copy aria-hidden />
-                  )}
-                  {copied === "link" ? SHARE_COPY.copied : SHARE_COPY.copyLink}
-                </Button>
-              </div>
+            <div className="grid gap-2">
+              <Button type="button" onClick={() => setStage("pick")}>
+                <Send aria-hidden />
+                {SHARE_COPY.sendInOverload}
+              </Button>
+              <Button type="button" variant="outline" onClick={copyLink}>
+                {notice === SHARE_COPY.linkCopied ? (
+                  <Check aria-hidden />
+                ) : (
+                  <Copy aria-hidden />
+                )}
+                {SHARE_COPY.copyLink}
+              </Button>
+              <Button type="button" variant="outline" onClick={shareVia}>
+                <Share2 aria-hidden />
+                {SHARE_COPY.shareVia}
+              </Button>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm">
+            <p
+              role="status"
+              aria-live="polite"
+              className="min-h-5 text-sm text-muted-foreground"
+            >
+              {notice}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {shareExplanation(share.kind)}
+            </p>
+            <div className="space-y-1 border-t border-border pt-4 text-sm">
+              <p>
                 <span className="text-muted-foreground">
                   {SHARE_COPY.codeLabel}{" "}
                 </span>
@@ -212,37 +299,56 @@ function ShareDialog({
                 </span>
                 <span className="sr-only">{spokenShareCode(share.code)}</span>
               </p>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => copy("code")}
-              >
-                {copied === "code" ? (
-                  <Check aria-hidden />
-                ) : (
-                  <Copy aria-hidden />
-                )}
-                {copied === "code" ? SHARE_COPY.copied : SHARE_COPY.copyCode}
-              </Button>
+              <p className="break-all font-mono text-xs text-muted-foreground">
+                {share.url}
+              </p>
             </div>
-            <p className="sr-only" aria-live="polite">
-              {copied ? SHARE_COPY.copied : ""}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {shareExplanation(share.kind)}
+          </div>
+        ) : null}
+
+        {stage === "pick" ? (
+          <RecipientPicker
+            onPick={(p) => {
+              setRecipient(p);
+              setStage("confirm");
+            }}
+          />
+        ) : null}
+
+        {stage === "confirm" && recipient ? (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-border bg-card p-4">
+              <p className="text-sm text-muted-foreground">
+                {SOCIAL_COPY.pickRecipient}
+              </p>
+              <p className="font-medium">{personLabel(recipient)}</p>
+            </div>
+            <p className="text-sm">
+              {SOCIAL_COPY.confirmBody(
+                recipient.displayName ?? `@${recipient.username}`,
+                title,
+              )}
             </p>
           </div>
-        )}
+        ) : null}
 
-        {stage === "confirm" ? (
+        {stage === "sent" ? (
+          <div role="status" className="space-y-1">
+            <p className="font-medium">{sentLine}</p>
+            <p className="text-sm text-muted-foreground">
+              {SOCIAL_COPY.sentHelp}
+            </p>
+          </div>
+        ) : null}
+
+        {stage === "stop" ? (
           <div
             role="alertdialog"
             aria-labelledby="stop-sharing-title"
             className="rounded-md border p-3"
           >
             <p id="stop-sharing-title" className="text-sm">
-              {SHARE_COPY.stopConfirmTitle} {SHARE_COPY.stopConfirmBody}
+              {SHARE_COPY.stopConfirmTitle} {SHARE_COPY.stopSharingHelp}
             </p>
             <div className="mt-3 flex gap-2">
               <Button
@@ -258,12 +364,21 @@ function ShareDialog({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setStage("live")}
+                onClick={() => setStage("actions")}
               >
                 {SHARE_COPY.keep}
               </Button>
             </div>
           </div>
+        ) : null}
+
+        {stage === "stopped" ? (
+          <p
+            role="status"
+            className="rounded-md border bg-muted/40 p-3 text-sm"
+          >
+            {SHARE_COPY.stopped}
+          </p>
         ) : null}
 
         {error ? (
@@ -273,23 +388,82 @@ function ShareDialog({
         ) : null}
 
         <DialogFooter className="flex-row items-center justify-between sm:justify-between">
-          {stage === "live" ? (
+          {stage === "actions" ? (
             <Button
               type="button"
               variant="ghost"
               className="text-destructive hover:text-destructive"
-              onClick={() => setStage("confirm")}
+              onClick={() => setStage("stop")}
             >
               {SHARE_COPY.stop}
+            </Button>
+          ) : stage === "pick" || stage === "confirm" ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setStage(stage === "confirm" ? "pick" : "actions")}
+            >
+              Back
             </Button>
           ) : (
             <span />
           )}
-          <Button type="button" onClick={() => onOpenChange(false)}>
-            {SHARE_COPY.done}
-          </Button>
+          {stage === "confirm" ? (
+            <Button type="button" disabled={pending} onClick={send}>
+              <Send aria-hidden />
+              {SOCIAL_COPY.send}
+            </Button>
+          ) : (
+            <Button type="button" onClick={() => onOpenChange(false)}>
+              {SHARE_COPY.done}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Friends first, then a username search (design W4). */
+function RecipientPicker({ onPick }: { onPick: (p: PersonDto) => void }) {
+  const [friends, setFriends] = useState<PersonDto[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    recipientFriendsAction().then((r) => {
+      if (live) setFriends(r.ok ? r.data.friends : []);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <div className="space-y-4">
+      {friends && friends.length > 0 ? (
+        <section className="space-y-2">
+          <h3 className="px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            {SOCIAL_COPY.friends}
+          </h3>
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+            {friends.map((p) => (
+              <li key={p.username}>
+                <button
+                  type="button"
+                  onClick={() => onPick(p)}
+                  className="flex min-h-14 w-full flex-col justify-center px-4 py-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
+                  <span className="truncate text-sm font-medium">
+                    {p.displayName ?? `@${p.username}`}
+                  </span>
+                  <span className="truncate text-sm text-muted-foreground">
+                    @{p.username}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      <PeopleSearch id="share-recipient-q" onPick={onPick} />
+    </div>
   );
 }

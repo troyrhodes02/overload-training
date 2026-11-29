@@ -7,6 +7,10 @@ import type {
   ShareResponseDto,
   SharesResponseDto,
 } from "@overload/shared/contracts/sharing";
+import type {
+  AddSharedBlockResponseDto,
+  InvitationPreviewDto,
+} from "@overload/shared/contracts/social";
 import { useApi } from "./ApiProvider";
 import type { ApiError } from "./errors";
 import { RESOURCE_KEYS } from "./resources";
@@ -26,7 +30,57 @@ const enc = encodeURIComponent;
 
 export type ShareSourceBody =
   | { kind: "template"; sessionId: string }
-  | { kind: "structure"; loggedSessionId: string };
+  | { kind: "structure"; loggedSessionId: string }
+  | { kind: "block"; mesocycleId: string };
+
+/**
+ * Pitch 27B: what an import screen acts on — a 27A link's code, or a direct
+ * invitation addressed to this account.
+ */
+export type ShareTarget = { code: string } | { invitationId: string };
+
+/** The live preview body for a link or an invitation (27A's shape). */
+export function useTargetPreview(target: ShareTarget) {
+  const api = useApi();
+  const isCode = "code" in target;
+  const id = isCode ? target.code : target.invitationId;
+  return useQuery<SharePreviewDto, ApiError>({
+    queryKey: isCode
+      ? SHARE_KEYS.preview(id)
+      : (["social", "invitation", id, "preview"] as const),
+    enabled: id !== "",
+    queryFn: async ({ signal }) =>
+      isCode
+        ? api.request<SharePreviewDto>(`/shared/${enc(id)}`, { signal })
+        : (
+            await api.request<InvitationPreviewDto>(`/invitations/${enc(id)}`, {
+              signal,
+            })
+          ).preview,
+  });
+}
+
+/** Pitch 27B: Add block to my plan from a link, keyed (RD-33). */
+export function useAddSharedBlock() {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation<
+    AddSharedBlockResponseDto,
+    ApiError,
+    { code: string; key: string; body: { version: string } }
+  >({
+    mutationFn: ({ code, key, body }) =>
+      api.request<AddSharedBlockResponseDto>(`/shared/${enc(code)}/block`, {
+        method: "POST",
+        body,
+        headers: { "Idempotency-Key": key },
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["plan"] });
+      void client.invalidateQueries({ queryKey: RESOURCE_KEYS.exercisesAll });
+    },
+  });
+}
 
 /** E1: the live link for a workout (a repeat returns the same one). */
 export function useShareWorkout() {

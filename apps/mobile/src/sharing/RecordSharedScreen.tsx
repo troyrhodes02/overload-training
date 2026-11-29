@@ -2,7 +2,14 @@ import { useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { Stack, router } from "expo-router";
 import { SHARE_COPY } from "@overload/shared/sharing/copy";
-import { useRecordSharedWorkout, useSharePreview } from "../api/sharing";
+import {
+  useRecordSharedWorkout,
+  useTargetPreview,
+  type ShareTarget,
+} from "../api/sharing";
+import { useAcceptInvitation } from "../api/social";
+import { useIntentKey } from "../api/idempotency";
+import type { RecordSharedWorkoutResponseDto } from "@overload/shared/contracts/sharing";
 import { useGyms } from "../api/resources";
 import { ApiError } from "../api/errors";
 import { askAboutBlocked, blockedFrom } from "../today/useStartWingIt";
@@ -24,10 +31,19 @@ import { recordDateOptions } from "./share-model";
  * it. A workout already in progress with saved sets is named, Resume first
  * (the Wing-It pattern); a repeat answers with the same prepared workout.
  */
-export function RecordSharedScreen({ code }: { code: string }) {
+export function RecordSharedScreen({
+  code = "",
+  invitationId,
+}: {
+  code?: string;
+  /** Pitch 27B: accept a direct invitation instead of a link. */
+  invitationId?: string;
+}) {
   const { colors, spacing } = useTheme();
-  const query = useSharePreview(code);
+  const target: ShareTarget = invitationId ? { invitationId } : { code };
+  const query = useTargetPreview(target);
   const record = useRecordSharedWorkout();
+  const accept = useAcceptInvitation();
   const p = query.data?.status === "live" ? query.data : null;
   // The account's gyms under the start flow's key, so a gym added from here
   // (New gym) is offered at once.
@@ -39,16 +55,21 @@ export function RecordSharedScreen({ code }: { code: string }) {
   const saving = useRef(false);
   const chosenDate = date ?? p?.options.today ?? "";
   const chosenGym = gymId ?? gyms[0]?.id ?? null;
+  const key = useIntentKey({ invitationId, chosenDate, chosenGym });
 
   async function save() {
     if (saving.current || !p || !chosenGym) return;
     saving.current = true;
     setFailure(null);
     try {
-      const r = await record.mutateAsync({
-        code,
-        body: { version: p.version, date: chosenDate, gymId: chosenGym },
-      });
+      const body = { version: p.version, date: chosenDate, gymId: chosenGym };
+      const r = invitationId
+        ? ((await accept.mutateAsync({
+            id: invitationId,
+            key,
+            body,
+          })) as RecordSharedWorkoutResponseDto)
+        : await record.mutateAsync({ code, body });
       void haptic.light();
       router.replace(workoutHref(r.loggedSessionId));
     } catch (error) {
@@ -82,7 +103,7 @@ export function RecordSharedScreen({ code }: { code: string }) {
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
       >
         {!p ? (
-          previewState(code, query)
+          previewState(target, query)
         ) : (
           <>
             <Text size="sm" tone="muted">

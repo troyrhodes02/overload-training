@@ -35,6 +35,17 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    // Pitch 27B (overload-onboarding, design §7): people and in-app sharing.
+    // Staging only, internal, not significant: a quiet entry, no dialog, and
+    // no tour step (people live in the account area; the tour covers training).
+    id: "2026-11-29-find-friends-share-in-overload",
+    date: "2026-11-29",
+    title: "Find friends and share inside Overload",
+    body: "Find people by username, add friends, and send a workout, the structure of one you finished, or a whole training block straight to someone's Shared with me. They add their own copy or decline. Only your username and the name and bio you choose are visible, never your training.",
+    significant: false,
+    audience: "internal",
+  },
+  {
     // Pitch 27 (overload-onboarding): Friends & Workout Sharing, on staging.
     // Worded for both clients because the staging app has it; at its
     // Production release the note is re-dated to that day and worded for the

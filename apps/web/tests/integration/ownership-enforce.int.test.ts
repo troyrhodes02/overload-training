@@ -306,11 +306,12 @@ describe("same-owner triggers (database second layer)", () => {
     });
   }
 
-  it("covers every owned relation (26 triggers)", async () => {
+  it("covers every owned relation (29 triggers)", async () => {
     const triggers = await installedTriggers();
     // 26 since Pitch 25: logged_sessions.gym_id (a Wing-It workout's gym).
     // 28 since Pitch 27: workout_shares' two source references.
-    expect(triggers).toHaveLength(28);
+    // 29 since Pitch 27B: workout_shares.source_mesocycle_id (a block link).
+    expect(triggers).toHaveLength(29);
     // Every foreign key from an owned table to an owned or exercise parent.
     const fks = await raw().$queryRawUnsafe<
       { tbl: string; col: string; ref: string }[]

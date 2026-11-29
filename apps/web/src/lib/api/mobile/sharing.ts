@@ -1,7 +1,9 @@
 import "server-only";
 import type { Account } from "@/lib/data/account";
 import {
+  addSharedBlock,
   addSharedToPlan,
+  parseAddBlockInput,
   parseAddToPlanInput,
   parseRecordInput,
   recordSharedWorkout,
@@ -128,4 +130,35 @@ export async function recordSharedFromRequest(
     code: shareCode,
     ...parseRecordInput(body),
   });
+}
+
+/** Pitch 27B: `POST /shared/{code}/block` (Add block to my plan), keyed. */
+export async function addSharedBlockFromRequest(
+  account: Account,
+  rawCode: string,
+  request: Request,
+): Promise<Response> {
+  const key = requireIdempotencyKey(request);
+  const shareCode = code(rawCode);
+  const body = await readJsonObject(request, SHARING_BODY_LIMIT);
+  return addSharedBlockWithKey(account, { key, code: shareCode, body });
+}
+
+export function addSharedBlockWithKey(
+  account: Account,
+  args: { key: string; code: string; body: unknown },
+): Promise<Response> {
+  const input = parseAddBlockInput(args.body);
+  return withIdempotency(
+    account,
+    {
+      key: args.key,
+      scope: "POST /v1/shared/{code}/block",
+      body: { code: args.code, ...input },
+    },
+    async (tx) => ({
+      status: 200,
+      body: await addSharedBlock(account, { code: args.code, ...input }, tx),
+    }),
+  );
 }
