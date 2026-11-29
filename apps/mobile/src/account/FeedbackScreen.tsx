@@ -25,6 +25,7 @@ import {
   updateFeedbackDraft,
   useFeedbackDraft,
 } from "./feedback-model";
+import { headerActions } from "../ui/stackOptions";
 
 /**
  * A6 Send feedback (Pitch 21j design §6 A6, §15; RD-10, RD-11): a category
@@ -121,9 +122,9 @@ export function FeedbackScreen({
           options={{
             title: "Send feedback",
             headerLeft: () => null,
-            headerRight: () => (
-              <Button label="Done" variant="text" onPress={close} />
-            ),
+            ...headerActions({
+              right: <Button label="Done" variant="text" onPress={close} />,
+            }),
           }}
         />
         <FormScreen>
@@ -143,14 +144,16 @@ export function FeedbackScreen({
       <Stack.Screen
         options={{
           title: "Send feedback",
-          headerLeft: () => (
-            <Button
-              label="Cancel"
-              variant="text"
-              accessibilityHint="Closes the form"
-              onPress={cancel}
-            />
-          ),
+          ...headerActions({
+            left: (
+              <Button
+                label="Cancel"
+                variant="text"
+                accessibilityHint="Closes the form"
+                onPress={cancel}
+              />
+            ),
+          }),
         }}
       />
       <FormScreen>

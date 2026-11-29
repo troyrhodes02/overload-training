@@ -51,6 +51,13 @@ jest.mock("expo-router", () => {
         options?: {
           headerLeft?: () => import("react").ReactNode;
           headerRight?: () => import("react").ReactNode;
+          // headerActions (src/ui/stackOptions.ts): one custom item a side.
+          unstable_headerLeftItems?: (
+            p: object,
+          ) => { element?: import("react").ReactNode }[];
+          unstable_headerRightItems?: (
+            p: object,
+          ) => { element?: import("react").ReactNode }[];
         };
       }) =>
         createElement(
@@ -58,6 +65,8 @@ jest.mock("expo-router", () => {
           null,
           options?.headerLeft?.(),
           options?.headerRight?.(),
+          options?.unstable_headerLeftItems?.({})[0]?.element,
+          options?.unstable_headerRightItems?.({})[0]?.element,
         ),
     },
     get router() {

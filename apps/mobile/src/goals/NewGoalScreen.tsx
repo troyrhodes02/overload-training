@@ -21,6 +21,7 @@ import { useModalClose } from "../ui/use-modal-close";
 import { useTheme } from "../ui/ThemeProvider";
 import { changeFailureMessage } from "../workout/messages";
 import { goalHref } from "./GoalsScreen";
+import { headerActions } from "../ui/stackOptions";
 
 type Field = "exerciseId" | "gymId" | "targetWeightLbs" | "targetReps";
 type Errors = Partial<Record<Field, string>>;
@@ -88,14 +89,16 @@ export function NewGoalScreen({
       <Stack.Screen
         options={{
           title: "New goal",
-          headerLeft: () => (
-            <Button
-              label="Cancel"
-              variant="text"
-              accessibilityHint="Closes without setting a goal"
-              onPress={close}
-            />
-          ),
+          ...headerActions({
+            left: (
+              <Button
+                label="Cancel"
+                variant="text"
+                accessibilityHint="Closes without setting a goal"
+                onPress={close}
+              />
+            ),
+          }),
         }}
       />
       <ScrollView

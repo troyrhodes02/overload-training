@@ -81,7 +81,14 @@ export function Chip({
           tone === "muted" ? colors.secondary : tint(color, 0.14),
       }}
     >
-      <Text size="xs" weight="medium" style={{ color }}>
+      <Text
+        size="xs"
+        weight="medium"
+        // The accent as text uses its derived text color (AA in dark mode);
+        // the wash stays primary. Light-mode status chips are a recorded
+        // follow-up (chore runbook §6).
+        style={{ color: tone === "primary" ? colors.primaryText : color }}
+      >
         {label}
       </Text>
     </View>

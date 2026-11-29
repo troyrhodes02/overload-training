@@ -89,12 +89,83 @@ export function inputTextSize(
   return opts.multiline ? { fontSize, lineHeight } : { fontSize };
 }
 
-/** The shared color tokens plus the status colors kept outside tokens.ts. */
-export type ThemeColors = ColorTokens & StatusColorTokens;
+/**
+ * Two token colors blended: `t` of the way from `from` toward `to` (0–1),
+ * opaque. Like `tint`, it derives from tokens and never adds a color.
+ */
+export function mix(from: string, to: string, t: number): string {
+  const a = /^#([0-9a-f]{6})$/i.exec(from);
+  const b = /^#([0-9a-f]{6})$/i.exec(to);
+  if (!a || !b) return from;
+  const k = Math.min(1, Math.max(0, t));
+  let out = "#";
+  for (let i = 0; i < 6; i += 2) {
+    const x = parseInt(a[1].slice(i, i + 2), 16);
+    const y = parseInt(b[1].slice(i, i + 2), 16);
+    out += Math.round(x + (y - x) * k)
+      .toString(16)
+      .padStart(2, "0");
+  }
+  return out;
+}
+
+/**
+ * Colors the native controls derive from the tokens (dark-mode button
+ * contrast chore, 2026-11-28). The shared tokens stay the visual authority
+ * and tokens.ts is not edited (it is a native fingerprint input, OVE-209).
+ *
+ * Dark mode's primary (#1a66ff) is right as a fill under white text (4.8:1)
+ * but measures 3.6–4.1:1 as TEXT on the dark surfaces, under the 4.5:1 a
+ * label needs; destructive measures 4.3:1 on a gray surface. Light mode
+ * already passes, so its values are the tokens unchanged.
+ */
+export type DerivedColors = {
+  /** The accent as text: text buttons, links, header actions, the tab tint. */
+  primaryText: string;
+  /** Destructive as text: destructive text buttons and error copy. */
+  destructiveText: string;
+  /** A primary button while pressed: a deeper fill, so its label stays AA. */
+  primaryPressed: string;
+  /** A secondary button while pressed. */
+  secondaryPressed: string;
+  /** The selected segment's fill, raised off the segmented control's track. */
+  segmentSelected: string;
+};
+
+/** The shared color tokens, the status colors kept outside tokens.ts, and
+ * the derived control colors. */
+export type ThemeColors = ColorTokens & StatusColorTokens & DerivedColors;
+
+function derive(scheme: Scheme, c: ColorTokens): DerivedColors {
+  if (scheme === "light") {
+    return {
+      primaryText: c.primary,
+      destructiveText: c.destructive,
+      primaryPressed: mix(c.primary, c.foreground, 0.15),
+      secondaryPressed: mix(c.secondary, c.foreground, 0.08),
+      segmentSelected: c.card,
+    };
+  }
+  return {
+    primaryText: mix(c.primary, c.foreground, 0.25),
+    destructiveText: mix(c.destructive, c.foreground, 0.15),
+    primaryPressed: mix(c.primary, c.background, 0.15),
+    secondaryPressed: mix(c.secondary, c.foreground, 0.08),
+    segmentSelected: mix(c.secondary, c.foreground, 0.2),
+  };
+}
 
 const THEME_COLORS: Record<Scheme, ThemeColors> = {
-  light: { ...tokenColors.light, ...statusColors.light },
-  dark: { ...tokenColors.dark, ...statusColors.dark },
+  light: {
+    ...tokenColors.light,
+    ...statusColors.light,
+    ...derive("light", tokenColors.light),
+  },
+  dark: {
+    ...tokenColors.dark,
+    ...statusColors.dark,
+    ...derive("dark", tokenColors.dark),
+  },
 };
 
 export type Theme = {
