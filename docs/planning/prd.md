@@ -368,11 +368,12 @@ The admin center, public accounts, plans and billing, the landing page, and plan
   - Every logged day appears and opens its workout, and the calendar and the list agree.
 
 #### Friends & Workout Sharing
-- **What it does:** Send a workout template to a friend by link or code. The recipient reviews it and adds their own copy.
+- **What it does:** Send a workout template to a friend by link or code. The recipient reviews it and adds their own copy. A lifter can also share the structure of a workout they finished (the exercises, their order, and how many sets of each, never the numbers), so a friend who trained alongside can record their own workout with every weight, rep, and RIR left for them to enter (owner-approved amendment, 2026-11-28).
 - **Why:** Lifters swap plans with each other, and this does it without any account reading another's data.
 - **Acceptance criteria:**
   - A shared template arrives as a copy the recipient confirms, and the sender's account is never readable by the recipient.
-  - Sharing is user-initiated and revocable, and logged history is never shared this way.
+  - Sharing is user-initiated and revocable. Logged history is never shared: a completed workout is shared only as a standalone structure snapshot (exercise identities, order, set counts), never its weights, reps, RIR, records, or recommendations, and never as access to the sender's records.
+  - A shared structure prepares the recipient's own workout with empty performance fields; nothing counts as logged until the recipient logs it.
 - **Edge cases / failure states:**
   - What a friend is, and the share mechanism, are settled in the pitch's planning step.
 
