@@ -193,7 +193,8 @@ describe("Add block to my plan (W6)", () => {
         requestKey: expect.stringMatching(/^web:/),
       }),
     );
-    expect(mockPush).toHaveBeenCalledWith("/plan/m1");
+    // Pitch 27C RD-20: the block page then says it was added as a draft.
+    expect(mockPush).toHaveBeenCalledWith("/plan/m1?added=1");
   });
 });
 

@@ -56,28 +56,12 @@ export function attentionLine(summary: MesocycleSummaryDto): string | null {
   return `${n} ${n === 1 ? "item needs" : "items need"} attention on the web`;
 }
 
-/** "1 draft and 2 earlier blocks are on the web." (null when there are none). */
-export function otherBlocksLine(
-  other: PlanOverviewDto["otherBlocks"],
-): string | null {
-  const parts: string[] = [];
-  if (other.drafts > 0)
-    parts.push(`${other.drafts} ${other.drafts === 1 ? "draft" : "drafts"}`);
-  if (other.previous > 0)
-    parts.push(
-      `${other.previous} earlier ${other.previous === 1 ? "block" : "blocks"}`,
-    );
-  if (parts.length === 0) return null;
-  const verb = other.drafts + other.previous === 1 ? "is" : "are";
-  return `${parts.join(" and ")} ${verb} on the web.`;
-}
-
-/** The no-plan message: names drafts when there are some. */
+/** The no-plan message: names drafts when there are some (Pitch 27C: in the Plan Library). */
 export function noPlanMessage(other: PlanOverviewDto["otherBlocks"]): string {
   if (other.drafts > 0) {
-    return `You have ${other.drafts} ${other.drafts === 1 ? "draft" : "drafts"} on the web. Activate one to train it.`;
+    return `You have ${other.drafts} ${other.drafts === 1 ? "draft" : "drafts"} in your Plan Library. Activate one to train it.`;
   }
-  return "Build a block on the web and activate it. Today and History follow it here.";
+  return "Build a block on the web, or add one a friend shares. Activate it, and Today and History follow it here.";
 }
 
 export type DayRowLine = {

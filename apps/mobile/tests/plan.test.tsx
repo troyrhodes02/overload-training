@@ -19,12 +19,7 @@ import type {
 import { ApiError } from "../src/api/errors";
 import { PlanScreen } from "../src/plan/PlanScreen";
 import { SessionScreen } from "../src/plan/SessionScreen";
-import {
-  cadenceLine,
-  dayRow,
-  otherBlocksLine,
-  positionLine,
-} from "../src/plan/plan-model";
+import { cadenceLine, dayRow, positionLine } from "../src/plan/plan-model";
 import { plannedRow, sessionContextLine } from "../src/plan/session-model";
 import { Providers } from "./harness";
 
@@ -195,13 +190,6 @@ describe("plan words", () => {
     expect(cadenceLine(block({ deloadWeeks: [] }))).toBe(
       "No deload week in this block",
     );
-    expect(otherBlocksLine({ drafts: 1, previous: 2 })).toBe(
-      "1 draft and 2 earlier blocks are on the web.",
-    );
-    expect(otherBlocksLine({ drafts: 0, previous: 1 })).toBe(
-      "1 earlier block is on the web.",
-    );
-    expect(otherBlocksLine({ drafts: 0, previous: 0 })).toBeNull();
   });
 
   it("a day row uses History's words and says rest and today", () => {
@@ -245,10 +233,10 @@ describe.each(["light", "dark"] as const)("P1 Plan in %s", (scheme) => {
     ).toBeTruthy();
     expect(screen.getAllByText("Rest")).toHaveLength(5);
     expect(screen.getByLabelText("Monday · Upper A, 5")).toBeTruthy();
+    expect(screen.getByText("Edit this plan on the web.")).toBeTruthy();
+    // Pitch 27C: the Plan Library row, from the counts GET /plan carries.
     expect(
-      screen.getByText(
-        "Edit this plan on the web. 1 earlier block is on the web.",
-      ),
+      screen.getByRole("button", { name: "Plan Library, 1 archived" }),
     ).toBeTruthy();
     // Only reads were sent.
     for (const [, opts] of mockApi.request.mock.calls)
@@ -357,12 +345,14 @@ describe("P1 interactions", () => {
     expect(await screen.findByText("No active plan")).toBeTruthy();
     expect(
       screen.getByText(
-        "You have 2 drafts on the web. Activate one to train it.",
+        "You have 2 drafts in your Plan Library. Activate one to train it.",
       ),
     ).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: "Open Plan on the web" }),
-    ).toBeTruthy();
+    // Pitch 27C: drafts are activated on the phone now, from the library.
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Open Plan Library" }),
+    );
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/plan/library");
   });
 
   it("a failed load is described, never shown as empty", async () => {

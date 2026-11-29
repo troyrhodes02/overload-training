@@ -49,14 +49,16 @@ export default function TabsLayout() {
           <NativeTabs.Trigger.Icon sf="target" />
           <NativeTabs.Trigger.Label>Goals</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
+        {/* Pitch 27C RD-16: the fifth tab is You (profile, friends, sharing,
+            settings). Same slot and route (`more`), so nothing else moves. */}
         <NativeTabs.Trigger name="more">
           <NativeTabs.Trigger.Icon
             sf={{
-              default: "ellipsis.circle",
-              selected: "ellipsis.circle.fill",
+              default: "person.crop.circle",
+              selected: "person.crop.circle.fill",
             }}
           />
-          <NativeTabs.Trigger.Label>More</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>You</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       </NativeTabs>
     </TourProvider>

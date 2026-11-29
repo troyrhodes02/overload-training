@@ -8,6 +8,8 @@
  * deletion on both sides, and that no response carries an account id.
  */
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { addDays, isoWeekday, todayIso } from "@overload/shared/plan/calendar";
 import type { Account } from "@/lib/data/account";
 import { deleteAccount } from "@/lib/accounts/deletion";
@@ -52,11 +54,21 @@ import {
 const db = () => getTestPrisma();
 const TODAY = todayIso("UTC");
 
+/**
+ * An account that chose a username and, unless `over` says otherwise, opted
+ * into being found by anyone (Pitch 27C: accounts start hidden and
+ * friends-only; the defaults have their own tests below).
+ */
 async function person(username: string, over: Record<string, unknown> = {}) {
   const a = await createTestAccount();
   await db().profile.update({
     where: { userId: a.userId },
-    data: { username, ...over },
+    data: {
+      username,
+      discoverable: true,
+      incomingShares: "anyone",
+      ...over,
+    },
   });
   return a;
 }
@@ -388,6 +400,157 @@ describe("blocking (case 7, RD-37)", () => {
     expect((await getProfile(b, "k_a1")).relationship).toBe("blocked");
     await unblock(b, "k_a1");
     expect((await getProfile(a, "k_b1")).relationship).toBe("none");
+  });
+});
+
+/* --------------------------------- Pitch 27C: private by default (RD-12–14) */
+
+/** An account with a username and the database's defaults: no choice made. */
+async function untouched(username: string) {
+  const a = await createTestAccount();
+  await db().profile.update({
+    where: { userId: a.userId },
+    data: { username },
+  });
+  return a;
+}
+
+describe("privacy defaults (Pitch 27C)", () => {
+  it("a new account starts hidden from search and accepting workouts from friends only, with no choice recorded", async () => {
+    const a = await untouched("d_new1");
+    expect(await getMySocial(a)).toMatchObject({
+      discoverable: false,
+      incomingShares: "friends",
+    });
+    expect(
+      (await db().profile.findUniqueOrThrow({ where: { userId: a.userId } }))
+        .privacyChosenAt,
+    ).toBeNull();
+  });
+
+  it("username search never shows an account that hasn't opted in", async () => {
+    const seeker = await person("d_seek");
+    await untouched("d_quiet");
+    await person("d_quiet_open");
+    const found = (await findPeople(seeker, "d_quiet")).results.map(
+      (r) => r.username,
+    );
+    expect(found).toEqual(["d_quiet_open"]);
+    await expect(getProfile(seeker, "d_quiet")).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+
+  it("friends only is enforced by default, and friendship still works without discovery", async () => {
+    const a = await person("d_a1");
+    const b = await untouched("d_b1");
+    const { upper } = await senderPlan(a);
+    // B is hidden: A can't find B, but B can find A and send the request.
+    await sendFriendRequest(b, "d_a1");
+    await acceptFriendRequest(a, "d_b1");
+    await expect(sendUpper(a, "d_b1", upper.id)).resolves.toBeTruthy();
+    const c = await person("d_c1");
+    const { upper: cUpper } = await senderPlan(c);
+    await expect(sendUpper(c, "d_b1", cUpper.id)).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+
+  it("changing a privacy choice records it; saving the form unchanged doesn't (review NB4)", async () => {
+    const a = await untouched("d_save1");
+    await updateMySocial(a, { bio: "Lifting since 2019." });
+    // Both clients send every field on each save: the same values choose nothing.
+    await updateMySocial(a, {
+      bio: "Lifting since 2020.",
+      discoverable: false,
+      incomingShares: "friends",
+    });
+    expect(
+      (await db().profile.findUniqueOrThrow({ where: { userId: a.userId } }))
+        .privacyChosenAt,
+    ).toBeNull();
+    await updateMySocial(a, { discoverable: true });
+    const row = await db().profile.findUniqueOrThrow({
+      where: { userId: a.userId },
+    });
+    expect(row.discoverable).toBe(true);
+    expect(row.privacyChosenAt).toBeInstanceOf(Date);
+  });
+
+  it("the 9w rollout makes untouched 9v rows private and keeps every row a person changed", async () => {
+    const sql = readFileSync(
+      join(
+        __dirname,
+        "../../prisma/migrations/9w_privacy_defaults/migration.sql",
+      ),
+      "utf8",
+    );
+    const updates = sql
+      .split(";")
+      .map((part) =>
+        part
+          .split("\n")
+          .filter((line) => !line.trim().startsWith("--"))
+          .join("\n")
+          .trim(),
+      )
+      .filter((stmt) => stmt.startsWith("UPDATE"));
+    expect(updates).toHaveLength(2);
+    // 9v-shaped rows: the old defaults, and three explicit choices.
+    const rows = {
+      atOldDefaults: await untouched("w_default"),
+      hidden: await untouched("w_hidden"),
+      friendsOnly: await untouched("w_friends"),
+      openButNobody: await untouched("w_nobody"),
+    };
+    const set = (a: Account, data: Record<string, unknown>) =>
+      db().profile.update({
+        where: { userId: a.userId },
+        data: { privacyChosenAt: null, ...data },
+      });
+    await set(rows.atOldDefaults, {
+      discoverable: true,
+      incomingShares: "anyone",
+    });
+    await set(rows.hidden, { discoverable: false, incomingShares: "anyone" });
+    await set(rows.friendsOnly, {
+      discoverable: true,
+      incomingShares: "friends",
+    });
+    await set(rows.openButNobody, {
+      discoverable: true,
+      incomingShares: "nobody",
+    });
+    for (const stmt of updates) await db().$executeRawUnsafe(stmt);
+    const read = async (a: Account) => {
+      const p = await db().profile.findUniqueOrThrow({
+        where: { userId: a.userId },
+      });
+      return [p.discoverable, p.incomingShares, p.privacyChosenAt !== null];
+    };
+    expect(await read(rows.atOldDefaults)).toEqual([false, "friends", false]);
+    expect(await read(rows.hidden)).toEqual([false, "anyone", true]);
+    expect(await read(rows.friendsOnly)).toEqual([true, "friends", true]);
+    expect(await read(rows.openButNobody)).toEqual([true, "nobody", true]);
+    // (Prisma applies a migration once; the backfill is not meant to re-run.)
+  });
+
+  it("the database defaults match the schema (fresh installs)", async () => {
+    const cols = await db().$queryRawUnsafe<
+      { column_name: string; column_default: string | null }[]
+    >(
+      `SELECT column_name, column_default FROM information_schema.columns
+        WHERE table_name = 'profiles' AND column_name IN ('discoverable', 'incoming_shares', 'privacy_chosen_at')
+        ORDER BY column_name`,
+    );
+    expect(cols).toEqual([
+      { column_name: "discoverable", column_default: "false" },
+      {
+        column_name: "incoming_shares",
+        column_default: `'friends'::"IncomingSharePolicy"`,
+      },
+      { column_name: "privacy_chosen_at", column_default: null },
+    ]);
   });
 });
 

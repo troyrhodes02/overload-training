@@ -90,13 +90,13 @@ const PLACEMENT: Record<TourStepId, NativePlacement | null> = {
     tab: "more",
     kind: "anchored",
     targets: [{ anchor: "more-exercises", label: "the Exercises row" }],
-    where: "More",
+    where: "You",
   },
   gyms: {
     tab: "more",
     kind: "anchored",
     targets: [{ anchor: "more-gyms", label: "the Gyms row" }],
-    where: "More",
+    where: "You",
   },
   // No billing path on the phone; the plan is one read-only row (RD-2).
   "plan-billing": null,
@@ -104,7 +104,7 @@ const PLACEMENT: Record<TourStepId, NativePlacement | null> = {
     tab: "more",
     kind: "anchored",
     targets: [{ anchor: "more-tour", label: "the Take a tour row" }],
-    where: "More",
+    where: "You",
   },
 };
 

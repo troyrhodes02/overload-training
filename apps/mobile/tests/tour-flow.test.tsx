@@ -578,7 +578,7 @@ describe("interruptions", () => {
     expect(started).toBe(false);
     expect(alert).toHaveBeenCalledWith(
       "Finish what you're doing first",
-      "Then open Take a tour from More.",
+      "Then open Take a tour from You.",
     );
     expect(overlay()).toBeNull();
     // Back on More, with nothing over the tabs, it starts.

@@ -5,8 +5,10 @@ import { Button } from "@/components/ui/button";
 import { CreatedToast } from "@/components/feedback/created-toast";
 import {
   ActivateButton,
+  DuplicateButton,
   MesocycleMenu,
 } from "@/components/plan/lifecycle-controls";
+import { ImportedBanner } from "@/components/plan/imported-banner";
 import {
   BackLink,
   MesocycleStatusBadge,
@@ -25,7 +27,11 @@ import {
   PlannedCardioLine,
   type CardioDayDto,
 } from "@/components/plan/cardio-controls";
-import { formatPlanDate } from "@overload/shared/plan/calendar";
+import { formatPlanDate, todayIso } from "@overload/shared/plan/calendar";
+import {
+  activationBlockers,
+  PLAN_LIBRARY_COPY,
+} from "@overload/shared/plan/library";
 import { NamedWeekdays } from "@/components/plan/named-weekdays";
 import { weekdaysFromNames } from "@overload/shared/plan/weekday-names";
 import {
@@ -52,6 +58,8 @@ export default async function MesocyclePage({
   if (!m) notFound();
 
   const archived = m.status === "archived";
+  const today = todayIso(account.timeZone);
+  const blockerCount = activationBlockers(m.readiness).length;
   const occupancy = occupancyOf(
     m.week.filter((s): s is SessionSummaryDto => s !== null),
   );
@@ -95,10 +103,25 @@ export default async function MesocyclePage({
         show={sp.cloned === "1"}
         message="Clone created as a draft"
       />
+      {/* Pitch 27C RD-20: a shared block was imported; nothing is active yet. */}
+      {sp.added === "1" && m.status === "draft" && (
+        <ImportedBanner>
+          <ActivateButton
+            mesocycleId={m.id}
+            name={m.name}
+            startDate={m.startDate}
+            today={today}
+            blockerCount={blockerCount}
+            activeOther={m.activeOther}
+            label={PLAN_LIBRARY_COPY.activateNow}
+            className="h-9"
+          />
+        </ImportedBanner>
+      )}
 
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <BackLink href="/plan" label="Plan" />
+          <BackLink href="/plan" label={PLAN_LIBRARY_COPY.title} />
           <MesocycleMenu mesocycleId={m.id} status={m.status} canClone />
         </div>
         <div className="space-y-1">
@@ -117,11 +140,9 @@ export default async function MesocyclePage({
             {m.lengthWeeks} {m.lengthWeeks === 1 ? "week" : "weeks"} · deload
             every {m.deloadEveryWeeks} weeks · {m.splitLabel}
           </MetaLine>
-          {archived && (
-            <p className="text-sm text-muted-foreground">
-              Archived. Clone it forward to train it again.
-            </p>
-          )}
+          <p className="text-sm text-muted-foreground">
+            {PLAN_LIBRARY_COPY.stateNote[m.status]}
+          </p>
         </div>
         <div className="flex flex-wrap items-start gap-2">
           {!archived && (
@@ -190,17 +211,21 @@ export default async function MesocyclePage({
             mesocycleId={m.id}
             name={m.name}
             startDate={m.startDate}
-            ready={m.readiness.ready}
-            issueCount={m.readiness.issues.length}
+            today={today}
+            blockerCount={blockerCount}
             activeOther={m.activeOther}
           />
         </StickyActions>
       )}
       {archived && (
         <StickyActions>
-          <Button asChild variant="outline" className="h-11 w-full">
-            <Link href={`/plan/clone/${m.id}`}>Clone forward</Link>
-          </Button>
+          {/* Pitch 27C RD-5: a new draft; this block never changes. */}
+          <DuplicateButton
+            mesocycleId={m.id}
+            sourceName={m.name}
+            label={PLAN_LIBRARY_COPY.useAgain}
+            className="h-11 w-full"
+          />
         </StickyActions>
       )}
     </section>

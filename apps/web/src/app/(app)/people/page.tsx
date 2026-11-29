@@ -6,7 +6,7 @@ import { getMySocial } from "@/lib/social/profiles";
 import { PeopleSearch } from "@/components/social/people-search";
 import { PeopleList, PersonRow } from "@/components/social/person-row";
 import { RelationshipButton } from "@/components/social/relationship-actions";
-import { SOCIAL_COPY } from "@overload/shared/social/copy";
+import { privacyLine, SOCIAL_COPY } from "@overload/shared/social/copy";
 
 export const metadata = { title: "People · Overload" };
 
@@ -35,6 +35,9 @@ export default async function PeoplePage() {
           <p className="truncate text-sm text-muted-foreground">
             {me.username ? `@${me.username}` : SOCIAL_COPY.needUsername}
           </p>
+          <p className="truncate text-xs text-muted-foreground">
+            {privacyLine(me.discoverable, me.incomingShares)}
+          </p>
         </div>
         <Button asChild variant="outline" size="sm">
           <Link href="/settings#profile-privacy">
@@ -42,6 +45,18 @@ export default async function PeoplePage() {
           </Link>
         </Button>
       </div>
+      {/* Pitch 27C RD-15: private by default, so say how to be found. */}
+      {!me.discoverable && (
+        <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+          {SOCIAL_COPY.hiddenNotice}{" "}
+          <Link
+            href="/settings#profile-privacy"
+            className="text-primary underline-offset-4 hover:underline"
+          >
+            {SOCIAL_COPY.turnOnDiscovery}
+          </Link>
+        </p>
+      )}
       <PeopleSearch />
       {lists.incoming.length + lists.outgoing.length > 0 ? (
         <PeopleList title={SOCIAL_COPY.requests}>
