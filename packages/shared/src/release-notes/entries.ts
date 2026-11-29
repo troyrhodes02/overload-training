@@ -48,7 +48,7 @@ export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
     id: "2026-11-29-friends-sharing-plan-library",
     date: "2026-11-29",
     title: "Friends, workout sharing & Plan Library on the web",
-    body: "On the website, add friends by username and send them a workout or a whole training block, or share one with a private link. They review it and add their own copy, and your training history is never shared. Your Plan Library keeps your active, draft, and archived blocks, and Overload asks before replacing the one you're training.",
+    body: "On the website, add friends by username (profiles stay hidden from search until you turn it on) and send them a workout or a whole training block, or share one with a private link. They review it and add their own copy; your weights, reps, and history are never shared. Your Plan Library keeps your active, draft, and archived blocks, and asks before replacing the one you're training.",
     significant: false,
     audience: "internal",
   },
