@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { getSocialCounts } from "@/lib/social/invitations";
 import { requireAccount } from "@/lib/data/account";
 import { currentUser } from "@/lib/auth";
 import { getSettingsProfile } from "@/lib/accounts/profile";
@@ -56,6 +57,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         lastName: profile.lastName,
         username: profile.username,
         email: user.email ?? "",
+        // Pitch 27B: the inbox indicator (counts only). A failure here never
+        // breaks the page: it just shows no count.
+        socialCounts: await getSocialCounts(account).catch(() => undefined),
       }}
     >
       {children}

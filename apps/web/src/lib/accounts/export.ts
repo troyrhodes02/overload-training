@@ -213,22 +213,9 @@ export async function buildAccountExport(
     db.importUsageDay.findMany(),
     db.apiIdempotencyKey.findMany(),
     db.workoutShare.findMany(),
-    db.shareInvitation.findMany({
-      select: {
-        id: true,
-        userId: true,
-        kind: true,
-        title: true,
-        snapshot: true,
-        status: true,
-        createdAt: true,
-        respondedAt: true,
-        updatedAt: true,
-      },
-    }),
-    db.userBlock.findMany({
-      select: { id: true, userId: true, createdAt: true },
-    }),
+    // Another account's id never leaves in an export (spec §9).
+    db.shareInvitation.findMany({ omit: { recipientId: true } }),
+    db.userBlock.findMany({ omit: { blockedUserId: true } }),
     exportSocial(account),
   ]);
 

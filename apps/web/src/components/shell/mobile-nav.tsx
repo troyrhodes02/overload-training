@@ -22,6 +22,7 @@ import {
   isActive,
   isInMoreGroup,
   moreNavItems,
+  navCount,
   type NavItem,
 } from "./nav-items";
 
@@ -90,6 +91,12 @@ export function MobileNav({
         >
           <Icon aria-hidden className="size-5" />
           {navItem.label}
+          {navCount(navItem.href, account.socialCounts) > 0 ? (
+            <span className="ml-auto rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">
+              {navCount(navItem.href, account.socialCounts)}
+              <span className="sr-only"> new</span>
+            </span>
+          ) : null}
         </Link>
       </li>
     );

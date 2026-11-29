@@ -29,11 +29,11 @@ export function PeopleSearch({
   const [pending, start] = useTransition();
   const query = normalizeUsernameQuery(q);
 
+  // A query too short to search shows no results (derived, not stored).
+  const shown = query.length < PEOPLE_QUERY_MIN ? null : results;
+
   useEffect(() => {
-    if (query.length < PEOPLE_QUERY_MIN) {
-      setResults(null);
-      return;
-    }
+    if (query.length < PEOPLE_QUERY_MIN) return;
     const t = setTimeout(() => {
       start(async () => {
         const r = await searchPeopleAction(query);
@@ -79,13 +79,13 @@ export function PeopleSearch({
             ? SOCIAL_COPY.searchHint
             : pending
               ? "Searching…"
-              : results && results.length === 0
+              : shown && shown.length === 0
                 ? SOCIAL_COPY.noResults
                 : ""}
       </p>
-      {results && results.length > 0 ? (
+      {shown && shown.length > 0 ? (
         <PeopleList>
-          {results.map((p) =>
+          {shown.map((p) =>
             onPick ? (
               <li key={p.username}>
                 <button

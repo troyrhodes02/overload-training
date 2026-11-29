@@ -1,5 +1,7 @@
 import {
   Building2,
+  Inbox,
+  Users,
   CalendarRange,
   CreditCard,
   Dumbbell,
@@ -53,6 +55,10 @@ export const NAV_ITEMS: readonly NavItem[] = [
 ];
 
 const MORE_NAV_ITEMS: readonly NavItem[] = [
+  // Pitch 27B (RD-36): people and direct sharing live with the account pages,
+  // never as a training destination.
+  { href: "/people", label: "People", icon: Users },
+  { href: "/shared", label: "Shared with me", icon: Inbox },
   { href: "/settings", label: "Settings", icon: Settings },
   {
     href: "/settings/billing",
@@ -100,4 +106,15 @@ export function isActive(
 /** True when the current page is one of the group's destinations. */
 export function isInMoreGroup(pathname: string, isAdmin: boolean): boolean {
   return moreNavItems(isAdmin).some((i) => isActive(pathname, i.href));
+}
+
+/** Pitch 27B: the count a nav item shows, if any (0 shows nothing). */
+export function navCount(
+  href: string,
+  counts?: { pendingInvitations: number; incomingRequests: number },
+): number {
+  if (!counts) return 0;
+  if (href === "/shared") return counts.pendingInvitations;
+  if (href === "/people") return counts.incomingRequests;
+  return 0;
 }
