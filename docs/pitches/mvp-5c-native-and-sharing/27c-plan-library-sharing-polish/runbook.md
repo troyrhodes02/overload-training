@@ -10,7 +10,7 @@
 | 4. Privacy rollout defaults (migration 9w) | Done |
 | 5. Native navigation redesign (the You tab) | Done |
 | 6. Web navigation and accessibility | Done |
-| 7. Tests, review, and staging delivery | See §8, §9 |
+| 7. Tests, review, and staging delivery | Done 2026-11-29 (§8, §9) |
 | Owner Check 1 | Pending |
 | Owner Check 2 | Not yet presented (after Check 1 passes) |
 | Production | Not started; needs separate owner approval (§4) |
@@ -138,4 +138,31 @@ An independent reviewer audited the whole diff across the eleven areas in the ru
 
 ## 9. Staging delivery record
 
-Filled in at delivery.
+| Item | Value |
+| --- | --- |
+| Feature PR | #399, squash-merged into `staging` as `b911b64` |
+| Contains | Pitch 27A (`4e9109a`, 9u), the dark-mode button chore (`fbfb795`), Pitch 27B (`d4423cf`, 9v), and Pitch 27C, all ancestors of `staging` |
+| Migration | `9w_privacy_defaults`, applied to `overload-dev` with the guarded `migrate-dev` wrapper. The order on disk is 9u → 9v → 9w |
+| Database checks | Defaults `false` and `'friends'`, `privacy_chosen_at` timestamptz. All 70 staging profiles are hidden and friends-only, with none holding an explicit choice to keep. Row-level security is still on `profiles` |
+| Web | Staging deployment for `b911b64` Ready |
+| API smoke on staging (`p27-smoke-a/b`) | 21/21 checks (detail below). Smoke A's logged history (32 workouts, 264 sets) is byte-identical before and after |
+| Check 1 data | §3: B's "Upper/Lower — 4 Days" sent to A (pending) |
+| Expo channel | `staging` only |
+| Update group | `86d3bfae-c2e1-4599-a233-e87fe5bf6850` |
+| iOS update ID | `01a2288e-fed6-7173-a112-4745467e28a1` |
+| Runtime | `2e4a65d9cda7675d9e8a7f1725dcc6b64468ac6c` (unchanged), received by Overload Dev build `c22ac9a0` |
+
+The 21 smoke checks:
+- 9w left the account hidden and friends-only, and a hidden account can't be found;
+- the library reads, with no account ids in them;
+- another account gets 404 on a read and on a duplicate;
+- a keyed duplicate replays;
+- the copy is a draft with no start date;
+- a stale confirmation is a 409 and writes nothing;
+- activation archives the confirmed block, and a keyed retry replays it;
+- exactly one block is active afterwards;
+- `GET /plan` keeps its shape;
+- Use again makes a new draft, and that draft can be activated;
+- Archive draft works, and the active block can't be archived on its own (400 `invalid_state_transition`).
+
+Nothing went to Production: no Production migration, web or API deploy, `production`-channel update, iOS build, or TestFlight change.
