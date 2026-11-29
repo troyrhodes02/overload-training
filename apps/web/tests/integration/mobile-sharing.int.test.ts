@@ -33,6 +33,7 @@ import { GET as workoutRoute } from "@/app/api/mobile/v1/workouts/[loggedSession
 import { POST as completeRoute } from "@/app/api/mobile/v1/workouts/[loggedSessionId]/complete/route";
 import { PUT as setRoute } from "@/app/api/mobile/v1/logged-exercises/[loggedExerciseId]/sets/[setNumber]/route";
 import { GET as calendarRoute } from "@/app/api/mobile/v1/history/calendar/route";
+import { GET as historyWorkoutRoute } from "@/app/api/mobile/v1/history/[loggedSessionId]/route";
 import type { WorkoutViewDto } from "@overload/shared/contracts/views";
 import type { HistoryMonthDto } from "@overload/shared/contracts/history";
 import type {
@@ -294,5 +295,16 @@ describe("sharing through the mobile API", () => {
       }),
     ]);
     expect(await db().loggedSet.count({ where: { userId: b.userId } })).toBe(1);
+    // The logged-workout record says it is finished WITHOUT a `status` key:
+    // TestFlight 1.0.0 (2) tells it from a workout by `"status" in`.
+    const detail = await call<{ detail: Record<string, unknown> }>(
+      historyWorkoutRoute,
+      b,
+      {
+        params: { loggedSessionId: id },
+      },
+    );
+    expect(detail.body.detail.finished).toBe(true);
+    expect("status" in detail.body.detail).toBe(false);
   });
 });
