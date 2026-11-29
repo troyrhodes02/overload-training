@@ -46,6 +46,15 @@
  * notice state is never read, moved, or revealed by another.
  */
 export const ISOLATION_COVERAGE: Record<string, string[]> = {
+  // Friends & Workout Sharing (Pitch 27): sharing.int.test.ts proves another
+  // account can't list, revoke, refresh, or detect a share by id, that a code
+  // reveals only its snapshot, and that imports create only the recipient's
+  // own rows; mobile-api.int.test.ts covers every share endpoint.
+  WorkoutShare: [
+    "sharing.int.test.ts",
+    "mobile-api.int.test.ts",
+    "account-deletion.int.test.ts",
+  ],
   Mesocycle: ["plan.int.test.ts", "account-deletion.int.test.ts"],
   Session: ["plan.int.test.ts", "account-deletion.int.test.ts"],
   SessionExercise: ["plan.int.test.ts", "account-deletion.int.test.ts"],

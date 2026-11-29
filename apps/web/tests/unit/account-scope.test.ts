@@ -57,6 +57,7 @@ const OWNED = [
   "Session",
   "SessionExercise",
   "TourProgress",
+  "WorkoutShare", // Pitch 27: share links (the sender's)
 ];
 
 const mine = { userId: ME };

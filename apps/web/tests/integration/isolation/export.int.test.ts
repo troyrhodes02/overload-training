@@ -220,6 +220,7 @@ const LIST_SECTION_KEY: Record<
   ImportSourcePart: "importSourceParts",
   ImportUsageDay: "importUsageDays",
   ApiIdempotencyKey: "apiIdempotencyKeys",
+  WorkoutShare: "workoutShares",
 };
 
 const LIST_SECTIONS = ACCOUNT_DELETION_ORDER.filter(

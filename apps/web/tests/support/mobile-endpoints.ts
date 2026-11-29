@@ -190,6 +190,25 @@ export const MOBILE_ENDPOINTS: readonly MobileEndpoint[] = [
   // Pitch 21k
   { method: "PUT", route: "api/mobile/v1/me/tour/outcome", auth: "account" },
   { method: "POST", route: "api/mobile/v1/me/tour/offered", auth: "account" },
+  // Pitch 27
+  { method: "POST", route: "api/mobile/v1/shares", auth: "account" },
+  { method: "GET", route: "api/mobile/v1/shares", auth: "account" },
+  {
+    method: "DELETE",
+    route: "api/mobile/v1/shares/[shareId]",
+    auth: "account",
+  },
+  { method: "GET", route: "api/mobile/v1/shared/[code]", auth: "account" },
+  {
+    method: "POST",
+    route: "api/mobile/v1/shared/[code]/plan",
+    auth: "account",
+  },
+  {
+    method: "POST",
+    route: "api/mobile/v1/shared/[code]/workout",
+    auth: "account",
+  },
   // Pitch 25
   { method: "POST", route: "api/mobile/v1/wing-it-workouts", auth: "account" },
   {

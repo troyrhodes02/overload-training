@@ -553,9 +553,16 @@ export async function getWorkout(
         }
       } else {
         // Open-ended (Pitch 25): the saved sets, then — while the workout is
-        // open — one open row for the next set number.
+        // open — one open row for the next set number. A workout prepared
+        // from a shared structure (Pitch 27 RD-20) starts with `preparedSets`
+        // rows: open rows run up to max(preparedSets, saved + 1). Empty rows
+        // are layout only; none is a set.
         rows = le.sets.map((s) => savedRow(s, false));
-        if (open && !le.skippedAt) rows.push(openRow(le.sets.length + 1));
+        if (open && !le.skippedAt) {
+          const last = Math.max(le.preparedSets ?? 0, le.sets.length + 1);
+          for (let n = le.sets.length + 1; n <= last; n++)
+            rows.push(openRow(n));
+        }
       }
       const context = plan
         ? // This recurring workout's comparable history only (Prescription-
@@ -602,6 +609,7 @@ export async function getWorkout(
           ? { min: plan.repMin, max: plan.repMax }
           : { ...LEGACY_OPEN_REP_RANGE },
         openEnded: !plan,
+        preparedSets: plan ? null : le.preparedSets,
         skipped: le.skippedAt !== null,
         suggestedWeightLbs: context.suggestedWeightLbs,
         workingWeightFromBaseline: false,

@@ -172,6 +172,7 @@ model Session {
   loggedSessions       LoggedSession[]
   missedDayResolutions MissedDayResolution[]
   scheduleMoves        ScheduleMove[]
+  shares               WorkoutShare[]
   profile              Profile               @relation(fields: [userId], references: [userId], onDelete: Restrict, onUpdate: Restrict)
 
   // Zero or one session per weekday (NULLs are distinct: any number unscheduled).
@@ -331,6 +332,7 @@ model LoggedSession {
   session         Session?         @relation(fields: [sessionId], references: [id], onDelete: Restrict)
   gym             Gym?             @relation(fields: [gymId], references: [id], onDelete: Restrict)
   loggedExercises LoggedExercise[]
+  shares          WorkoutShare[]
   profile         Profile          @relation(fields: [userId], references: [userId], onDelete: Restrict, onUpdate: Restrict)
 
   // One LoggedSession per planned occurrence (sessionId, scheduledFor). Postgres
@@ -371,6 +373,10 @@ model LoggedExercise {
   /// logged). A completed workout also stamps it on any exercise left with no
   /// sets. A fact about the day — never a derived or progression value.
   skippedAt         DateTime? @map("skipped_at") @db.Timestamptz
+  /// How many empty set rows a prepared (shared-structure) Wing-It exercise
+  /// shows (Pitch 27 RD-20). A layout fact, never a target or plan snapshot:
+  /// only on open-ended exercises (CHECK logged_exercises_prepared_sets_check, 9u).
+  preparedSets      Int?      @map("prepared_sets")
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -664,6 +670,7 @@ model Profile {
   cardioLogs           CardioLog[]
   tourProgress         TourProgress?
   apiIdempotencyKeys   ApiIdempotencyKey[]
+  workoutShares        WorkoutShare[]
   releaseSeen          ReleaseSeen?
   feedback             Feedback[]
   feedbackAttachments  FeedbackAttachment[]
@@ -1230,4 +1237,44 @@ model ApiIdempotencyKey {
   @@unique([userId, key])
   @@index([userId])
   @@map("api_idempotency_keys")
+}
+
+/// Friends & Workout Sharing (Pitch 27): what a share is.
+enum WorkoutShareKind {
+  /// A planned session: exercises, planned sets, and rep ranges.
+  template
+  /// A finished workout's structure: exercises and set counts, never numbers.
+  structure
+}
+
+/// A private, revocable share code over a frozen, minimal snapshot of one of
+/// the sender's workouts (Pitch 27). Owned by the sender and reached through
+/// the account-scoped client for create, list, and revoke. The ONLY read of
+/// another account's row is src/lib/data/workout-share-access.ts, by code,
+/// returning the snapshot alone. One live (unrevoked) share per source:
+/// partial unique indexes workout_shares_one_live_per_session and
+/// workout_shares_one_live_per_logged_session (9u; not expressible here).
+model WorkoutShare {
+  id                    String           @id @default(uuid()) @db.Uuid
+  /// The sender. Required and immutable (shared trigger).
+  userId                String           @map("user_id") @db.Uuid
+  kind                  WorkoutShareKind
+  /// 20 Crockford base32 symbols (100 random bits); also the link path.
+  code                  String           @unique
+  title                 String
+  /// Versioned snapshot, validated by @overload/shared/sharing/snapshot.
+  snapshot              Json
+  sourceSessionId       String?          @map("source_session_id") @db.Uuid
+  sourceLoggedSessionId String?          @map("source_logged_session_id") @db.Uuid
+  expiresAt             DateTime         @map("expires_at") @db.Timestamptz
+  revokedAt             DateTime?        @map("revoked_at") @db.Timestamptz
+  createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  sourceSession       Session?       @relation(fields: [sourceSessionId], references: [id], onDelete: SetNull)
+  sourceLoggedSession LoggedSession? @relation(fields: [sourceLoggedSessionId], references: [id], onDelete: SetNull)
+  profile             Profile        @relation(fields: [userId], references: [userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId])
+  @@map("workout_shares")
 }

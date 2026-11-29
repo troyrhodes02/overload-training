@@ -37,6 +37,8 @@ describe("ownership backfill coverage", () => {
       "api_idempotency_keys",
       // Week schedule adjustments (9s, OVE-240): born owned.
       "schedule_moves",
+      // Friends & Workout Sharing (9u, Pitch 27): born owned.
+      "workout_shares",
     ];
     expect([...LEGACY_OWNED_TABLES].sort()).toEqual(
       owned
