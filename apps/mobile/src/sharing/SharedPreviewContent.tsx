@@ -14,7 +14,9 @@ import type {
   SharePreviewDto,
 } from "@overload/shared/contracts/sharing";
 import type { AddSharedBlockResponseDto } from "@overload/shared/contracts/social";
+import { PLAN_LIBRARY_COPY } from "@overload/shared/plan/library";
 import { ApiError } from "../api/errors";
+import { blockHref } from "../plan/PlanLibraryScreen";
 import { useIntentKey } from "../api/idempotency";
 import { useAddSharedBlock, type ShareTarget } from "../api/sharing";
 import { useAcceptInvitation } from "../api/social";
@@ -92,7 +94,9 @@ export function SharedPreviewContent({
             })) as AddSharedBlockResponseDto)
           : await addBlock.mutateAsync({ code: target.code, key, body });
       void haptic.success();
-      AccessibilityInfo.announceForAccessibility(SHARE_COPY.blockAdded(r.name));
+      AccessibilityInfo.announceForAccessibility(
+        `${PLAN_LIBRARY_COPY.addedTitle}. ${PLAN_LIBRARY_COPY.addedBody}`,
+      );
       setAdded(r);
     } catch (error) {
       void haptic.warning();
@@ -105,12 +109,21 @@ export function SharedPreviewContent({
   }
 
   if (added) {
+    // Pitch 27C RD-20: imported as a draft; activating is a separate,
+    // confirmed step in the block's own screen.
     return (
       <StateView
         icon="checkmark.circle"
-        title={SHARE_COPY.blockAdded(added.name)}
-        message="Review it and start it on the web when you're ready."
-        action={{ label: "Open Plan", onPress: () => router.replace("/plan") }}
+        title={PLAN_LIBRARY_COPY.addedTitle}
+        message={PLAN_LIBRARY_COPY.addedBody}
+        action={{
+          label: PLAN_LIBRARY_COPY.viewLibrary,
+          onPress: () => router.replace("/plan/library"),
+        }}
+        secondaryAction={{
+          label: PLAN_LIBRARY_COPY.activateNow,
+          onPress: () => router.replace(blockHref(added.mesocycleId)),
+        }}
       />
     );
   }

@@ -1,15 +1,13 @@
 import {
   Alert,
-  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
   View,
 } from "react-native";
-import { useSocialCounts } from "../../../api/social";
+import { useMySocial, useSocialCounts } from "../../../api/social";
+import { privacyLine, SOCIAL_COPY } from "@overload/shared/social/copy";
 import { router, Stack } from "expo-router";
-import { billingCopy } from "@overload/shared/billing/copy";
-import { PRIVACY_POLICY_URL } from "@overload/shared/legal/privacy";
 import { useMe } from "../../../api/queries";
 import { useSession } from "../../../auth/session";
 import { APP_VERSION, BUILD_NUMBER, ENV } from "../../../config/env";
@@ -23,35 +21,25 @@ import { SkeletonCard } from "../../../ui/Skeleton";
 import { ScreenHeader } from "../../../ui/ScreenHeader";
 import { Symbol } from "../../../ui/Symbol";
 import { Text } from "../../../ui/Text";
-import { useTheme, useThemeContext } from "../../../ui/ThemeProvider";
-
-const APPEARANCE_LABEL = {
-  system: "System",
-  light: "Light",
-  dark: "Dark",
-} as const;
+import { useTheme } from "../../../ui/ThemeProvider";
 
 /**
- * M1 More (21d design §6; Pitch 21j design §6 M1, §15; RD-1): the account
- * card (→ Profile), the plan (→ Plan & access, read-only, no purchase path),
- * the app, updates and help, and sign-out with a confirmation.
+ * Y1 You (Pitch 27C design §3.3, RD-16; was M1 More, 21d design §6 and 21j
+ * design §6 M1): the profile card (→ Profile & privacy), friends and
+ * sharing, the training library, Settings (account, plan, appearance, your
+ * data, deletion: RD-17), updates and help, and sign-out with a confirmation.
+ * The route stays `more`, so links, the tour, and navigation state hold.
  */
 export default function MoreScreen() {
   const { colors, radius, spacing } = useTheme();
   // Pitch 27B: pending invitations and incoming requests (counts only).
   const counts = useSocialCounts();
-  const { preference } = useThemeContext();
+  const social = useMySocial();
   const { signOut } = useSession();
   const tour = useTour();
   const tourScroll = useTourScroll();
   const me = useMe(true);
   const profile = me.data?.profile;
-  const plan = me.data
-    ? billingCopy(me.data.entitlement.displayState, {
-        trialDaysLeft: me.data.entitlement.trialDaysLeft,
-        endsOn: null,
-      }).shortLabel
-    : "—";
 
   const confirmSignOut = () =>
     Alert.alert("Sign out of Overload on this iPhone?", undefined, [
@@ -61,7 +49,7 @@ export default function MoreScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: "More", headerShown: false }} />
+      <Stack.Screen options={{ title: "You", headerShown: false }} />
       <ScrollView
         {...tourScroll.scrollProps}
         contentInsetAdjustmentBehavior="automatic"
@@ -80,12 +68,26 @@ export default function MoreScreen() {
         }
       >
         <TourScrollProvider scroller={tourScroll.scroller}>
-          <ScreenHeader eyebrow="Account and settings" title="More" />
+          <ScreenHeader eyebrow="Profile, friends, and settings" title="You" />
           {profile && me.data ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${profile.firstName} ${profile.lastName}, ${profile.username ? `@${profile.username}, ` : ""}${me.data.email}${me.data.emailVerified ? ", email verified" : ""}, Profile`}
-              onPress={() => router.push("/more/profile")}
+              accessibilityLabel={[
+                social.data?.displayName ??
+                  `${profile.firstName} ${profile.lastName}`,
+                profile.username ? `@${profile.username}` : null,
+                social.data
+                  ? privacyLine(
+                      social.data.discoverable,
+                      social.data.incomingShares,
+                    )
+                  : null,
+                SOCIAL_COPY.profileAndPrivacy,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              accessibilityHint="Opens your profile and privacy choices"
+              onPress={() => router.push("/more/profile-social")}
               style={({ pressed }) => ({
                 opacity: pressed ? 0.7 : 1,
                 backgroundColor: colors.card,
@@ -100,29 +102,22 @@ export default function MoreScreen() {
             >
               <View style={{ flex: 1, gap: spacing.xs }}>
                 <Text size="lg" weight="semibold">
-                  {`${profile.firstName} ${profile.lastName}`}
+                  {social.data?.displayName ??
+                    `${profile.firstName} ${profile.lastName}`}
                 </Text>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: spacing.xs,
-                    flexWrap: "wrap",
-                  }}
-                >
+                <Text size="sm" tone="muted">
+                  {profile.username
+                    ? `@${profile.username}`
+                    : SOCIAL_COPY.needUsername}
+                </Text>
+                {social.data ? (
                   <Text size="sm" tone="muted">
-                    {profile.username
-                      ? `@${profile.username} · ${me.data.email}`
-                      : me.data.email}
+                    {privacyLine(
+                      social.data.discoverable,
+                      social.data.incomingShares,
+                    )}
                   </Text>
-                  {me.data.emailVerified ? (
-                    <Symbol
-                      name="checkmark.seal.fill"
-                      size={14}
-                      color={colors.progress}
-                    />
-                  ) : null}
-                </View>
+                ) : null}
               </View>
               <Symbol
                 name="chevron.right"
@@ -142,22 +137,36 @@ export default function MoreScreen() {
             <SkeletonCard rows={2} />
           )}
 
-          <GroupedList header="Plan">
+          {/* Pitch 27C RD-16: people first (27B RD-36: counts, no badge). */}
+          <GroupedList header="Friends & sharing">
             <ListRow
-              title="Plan"
-              value={plan}
+              title={SOCIAL_COPY.friends}
+              value={
+                (counts.data?.incomingRequests ?? 0) > 0
+                  ? `${counts.data?.incomingRequests} new`
+                  : undefined
+              }
               accessory="chevron"
-              onPress={() => router.push("/more/plan")}
+              onPress={() => router.push("/more/friends")}
+            />
+            <ListRow
+              title={SOCIAL_COPY.sharedWithMe}
+              value={
+                (counts.data?.pendingInvitations ?? 0) > 0
+                  ? `${counts.data?.pendingInvitations} new`
+                  : undefined
+              }
+              accessory="chevron"
+              onPress={() => router.push("/more/shared-with-me")}
+            />
+            <ListRow
+              title={SOCIAL_COPY.findPeople}
+              accessory="chevron"
+              onPress={() => router.push("/more/people")}
             />
           </GroupedList>
 
-          <GroupedList header="App">
-            <ListRow
-              title="Appearance"
-              value={APPEARANCE_LABEL[preference]}
-              accessory="chevron"
-              onPress={() => router.push("/more/appearance")}
-            />
+          <GroupedList header="Training">
             <ListRow
               title="Exercises"
               accessory="chevron"
@@ -172,55 +181,13 @@ export default function MoreScreen() {
             />
           </GroupedList>
 
-          {/* Pitch 27 + 27B: people and sharing (RD-36: counts, no badge). */}
-          <GroupedList header="People & sharing">
+          {/* Pitch 27C RD-17: account, plan, appearance, data, deletion. */}
+          <GroupedList>
             <ListRow
-              title="My profile"
-              subtitle="Your name, bio, and privacy"
+              title="Settings"
+              subtitle="Account, plan, appearance, and your data"
               accessory="chevron"
-              onPress={() => router.push("/more/profile-social")}
-            />
-            <ListRow
-              title="Find people"
-              accessory="chevron"
-              onPress={() => router.push("/more/people")}
-            />
-            <ListRow
-              title="Friends"
-              value={
-                (counts.data?.incomingRequests ?? 0) > 0
-                  ? `${counts.data?.incomingRequests} new`
-                  : undefined
-              }
-              accessory="chevron"
-              onPress={() => router.push("/more/friends")}
-            />
-            <ListRow
-              title="Shared with me"
-              value={
-                (counts.data?.pendingInvitations ?? 0) > 0
-                  ? `${counts.data?.pendingInvitations} new`
-                  : undefined
-              }
-              accessory="chevron"
-              onPress={() => router.push("/more/shared-with-me")}
-            />
-            <ListRow
-              title="Shared by me"
-              accessory="chevron"
-              onPress={() => router.push("/more/shared-with-me?tab=by")}
-            />
-            <ListRow
-              title="Open a shared workout"
-              subtitle="Paste a link or code someone sent you"
-              accessory="chevron"
-              onPress={() => router.push("/more/open-share")}
-            />
-            <ListRow
-              title="Shared links"
-              subtitle="Links you've shared"
-              accessory="chevron"
-              onPress={() => router.push("/more/shares")}
+              onPress={() => router.push("/more/settings")}
             />
           </GroupedList>
 
@@ -249,20 +216,6 @@ export default function MoreScreen() {
             />
           </GroupedList>
 
-          <GroupedList header="Your data">
-            <ListRow
-              title="Export your data"
-              accessory="chevron"
-              onPress={() => router.push("/more/export")}
-            />
-            {/* OVE-265: the one public policy, in every build (Apple 5.1.1(i)). */}
-            <ListRow
-              title="Privacy Policy"
-              accessory="external"
-              onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)}
-            />
-          </GroupedList>
-
           <GroupedList>
             <ListRow
               title="Sign out"
@@ -270,19 +223,6 @@ export default function MoreScreen() {
               onPress={confirmSignOut}
             />
           </GroupedList>
-
-          {/* Apart and last (design M1; RD-1): discoverable, never adjacent
-            to a routine row. */}
-          <View style={{ marginTop: spacing.md }}>
-            <GroupedList>
-              <ListRow
-                title="Delete account"
-                tone="destructive"
-                accessory="chevron"
-                onPress={() => router.push("/more/delete-account")}
-              />
-            </GroupedList>
-          </View>
 
           <View style={{ gap: spacing.sm, alignItems: "center" }}>
             <Text size="xs" tone="muted" align="center">

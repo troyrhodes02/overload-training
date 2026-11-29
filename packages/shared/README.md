@@ -14,7 +14,7 @@ Tests for this package live in the web's unit project (`apps/web/tests/unit`), w
 | `logging/` | RIR scale, logging-card rules, the weight rule and the one weight formatter, the reps rule, effective schedule and missed days |
 | `sharing/` | Friends & Workout Sharing (Pitch 27): share codes (generate, normalize, parse a pasted link), the strict snapshot shape (a workout, or a whole block since 27B), limits, and the shared words |
 | `social/` | Profiles, Friends & In-App Sharing (Pitch 27B): limits, the profile and username-query parsers, and the shared words |
-| `plan/` | rep targets, calendar and "today" in a time zone, presets, weekday names, plan validation and readiness |
+| `plan/` | rep targets, calendar and "today" in a time zone, presets, weekday names, plan validation and readiness, and the Plan Library words and activation rules (27C) |
 | `cardio/`, `exercises/`, `goals/`, `gyms/`, `accounts/`, `feedback/` | validation parsers and limits, taxonomy, `isGymVariable`, loading mode, goal progress, the exercise image URL builder |
 | `billing/plans.ts`, `entitlements/types.ts` | plan and capability names and the plan-capability map (data only; the server resolves and enforces) |
 | `release-notes/`, `tour/content.ts`, `appearance/` | release notes, tour copy and order, appearance values |

@@ -218,6 +218,12 @@ import { POST as invitationAccept } from "@/app/api/mobile/v1/invitations/[id]/a
 import { POST as invitationDecline } from "@/app/api/mobile/v1/invitations/[id]/decline/route";
 import { POST as sharedBlockRoute } from "@/app/api/mobile/v1/shared/[code]/block/route";
 import { sendFriendRequest, block as blockPerson } from "@/lib/social/friends";
+import { GET as libraryRoute } from "@/app/api/mobile/v1/mesocycles/route";
+import { GET as libraryBlockRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/route";
+import { POST as activateBlockRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/activate/route";
+import { POST as duplicateBlockRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/duplicate/route";
+import { POST as archiveBlockRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/archive/route";
+import { duplicateMesocycle } from "@/lib/plan/mesocycles";
 import { sendInvitation } from "@/lib/social/invitations";
 
 /** Any route method: a static route's params are `{}`, a dynamic one's its segments. */
@@ -2496,7 +2502,8 @@ async function socialWorld() {
   ] as const) {
     await getTestPrisma().profile.update({
       where: { userId: acc.userId },
-      data: { username },
+      // Opted in (Pitch 27C: accounts start hidden and friends-only).
+      data: { username, discoverable: true, incomingShares: "anyone" },
     });
   }
   await sendFriendRequest(a, names.b);
@@ -4186,6 +4193,144 @@ const CASES: Record<string, () => void> = {
             })
           ).userId,
         ).toBe(b.userId);
+        expect(await snapshotAccount(a.userId)).toEqual(aSnap);
+      });
+    });
+  },
+
+  // Pitch 27C: the Plan Library. Another account's block is a 404 on every
+  // route, and nothing of A's changes, whatever B sends.
+  "GET api/mobile/v1/mesocycles": () => {
+    accountEndpointMatrix("GET /mesocycles", libraryRoute as Handler);
+    describe("GET /mesocycles: isolation", () => {
+      it("lists only the acting account's blocks", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        await duplicateMesocycle(a, { sourceMesocycleId: plan.meso.id });
+        const own = await activePlan(b, lib, "Bravo");
+        const res = await call(libraryRoute as Handler, {
+          token: tokenFor(b.userId),
+        });
+        expect(res.status).toBe(200);
+        expect(res.body.active.id).toBe(own.meso.id);
+        expect(res.body.drafts).toEqual([]);
+        expect(res.body.archived).toEqual([]);
+        expect(res.text).not.toContain(plan.meso.id);
+        expect(res.text).not.toContain(a.userId);
+      });
+    });
+  },
+  "GET api/mobile/v1/mesocycles/[mesocycleId]": () => {
+    accountEndpointMatrix(
+      "GET /mesocycles/{id}",
+      libraryBlockRoute as Handler,
+      { params: { mesocycleId: randomUUID() } },
+      404,
+    );
+    describe("GET /mesocycles/{id}: isolation", () => {
+      it("B can't read A's active, draft, or archived block: a 404 like a missing one", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const draft = await duplicateMesocycle(a, {
+          sourceMesocycleId: plan.meso.id,
+        });
+        const missing = await call(libraryBlockRoute as Handler, {
+          token: tokenFor(b.userId),
+          params: { mesocycleId: randomUUID() },
+        });
+        for (const mesocycleId of [plan.meso.id, draft.id, "not-a-uuid"]) {
+          const res = await call(libraryBlockRoute as Handler, {
+            token: tokenFor(b.userId),
+            params: { mesocycleId },
+          });
+          expect(res.status).toBe(404);
+          expect(res.body).toEqual(missing.body);
+        }
+      });
+    });
+  },
+  "POST api/mobile/v1/mesocycles/[mesocycleId]/activate": () => {
+    accountEndpointMatrix(
+      "POST /mesocycles/{id}/activate",
+      activateBlockRoute as Handler,
+      {
+        params: { mesocycleId: randomUUID() },
+        headers: { "Idempotency-Key": `k-${randomUUID()}` },
+        json: { expectedActiveId: null },
+      },
+      404,
+    );
+    describe("POST /mesocycles/{id}/activate: isolation", () => {
+      it("B can't activate A's draft, even naming A's active block; nothing of A's changes", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const draft = await duplicateMesocycle(a, {
+          sourceMesocycleId: plan.meso.id,
+        });
+        const aSnap = await snapshotAccount(a.userId);
+        for (const expectedActiveId of [null, plan.meso.id]) {
+          const res = await call(activateBlockRoute as Handler, {
+            token: tokenFor(b.userId),
+            params: { mesocycleId: draft.id },
+            headers: { "Idempotency-Key": `k-${randomUUID()}` },
+            json: { expectedActiveId, startDate: todayIso() },
+          });
+          expect(res.status).toBe(404);
+        }
+        expect(await snapshotAccount(a.userId)).toEqual(aSnap);
+      });
+    });
+  },
+  "POST api/mobile/v1/mesocycles/[mesocycleId]/duplicate": () => {
+    accountEndpointMatrix(
+      "POST /mesocycles/{id}/duplicate",
+      duplicateBlockRoute as Handler,
+      {
+        params: { mesocycleId: randomUUID() },
+        headers: { "Idempotency-Key": `k-${randomUUID()}` },
+        json: {},
+      },
+      404,
+    );
+    describe("POST /mesocycles/{id}/duplicate: isolation", () => {
+      it("B can't copy A's block into either account", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const aSnap = await snapshotAccount(a.userId);
+        const bSnap = await snapshotAccount(b.userId);
+        const res = await call(duplicateBlockRoute as Handler, {
+          token: tokenFor(b.userId),
+          params: { mesocycleId: plan.meso.id },
+          headers: { "Idempotency-Key": `k-${randomUUID()}` },
+          json: {},
+        });
+        expect(res.status).toBe(404);
+        expect(await snapshotAccount(a.userId)).toEqual(aSnap);
+        expect(await snapshotAccount(b.userId)).toEqual(bSnap);
+      });
+    });
+  },
+  "POST api/mobile/v1/mesocycles/[mesocycleId]/archive": () => {
+    accountEndpointMatrix(
+      "POST /mesocycles/{id}/archive",
+      archiveBlockRoute as Handler,
+      {
+        params: { mesocycleId: randomUUID() },
+        headers: { "Idempotency-Key": `k-${randomUUID()}` },
+        json: {},
+      },
+      404,
+    );
+    describe("POST /mesocycles/{id}/archive: isolation", () => {
+      it("B can't archive A's draft", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const draft = await duplicateMesocycle(a, {
+          sourceMesocycleId: plan.meso.id,
+        });
+        const aSnap = await snapshotAccount(a.userId);
+        const res = await call(archiveBlockRoute as Handler, {
+          token: tokenFor(b.userId),
+          params: { mesocycleId: draft.id },
+          headers: { "Idempotency-Key": `k-${randomUUID()}` },
+          json: {},
+        });
+        expect(res.status).toBe(404);
         expect(await snapshotAccount(a.userId)).toEqual(aSnap);
       });
     });

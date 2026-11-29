@@ -38,7 +38,8 @@ async function world() {
   ] as const) {
     await getTestPrisma().profile.update({
       where: { userId: acc.userId },
-      data: { username },
+      // Opted in (Pitch 27C: accounts start hidden and friends-only).
+      data: { username, discoverable: true, incomingShares: "anyone" },
     });
   }
   const plan = await activePlan(a, lib, "Iso");

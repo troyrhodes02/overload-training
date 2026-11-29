@@ -16,6 +16,8 @@ import {
 } from "@/lib/plan/queries";
 import { requireAccount } from "@/lib/data/account";
 import { ImportEntry } from "@/components/plan/import-entry";
+import { PLAN_LIBRARY_COPY } from "@overload/shared/plan/library";
+import { formatPlanDate } from "@overload/shared/plan/calendar";
 
 export const metadata = { title: "Plan · Overload" };
 
@@ -26,9 +28,13 @@ function dateRange(m: MesocycleSummaryDto): string | null {
 }
 
 function draftMeta(m: MesocycleSummaryDto): string {
-  return m.issueCount === 0
-    ? "Ready to activate"
-    : `${m.issueCount} ${m.issueCount === 1 ? "item" : "items"} to finish`;
+  const state =
+    m.issueCount === 0
+      ? "Ready to activate"
+      : `${m.issueCount} ${m.issueCount === 1 ? "item" : "items"} to finish`;
+  return m.startDate
+    ? `${state} · starts ${formatPlanDate(m.startDate)}`
+    : state;
 }
 
 function MesocycleRow({ m, meta }: { m: MesocycleSummaryDto; meta: string }) {
@@ -95,6 +101,15 @@ export default async function PlanHomePage() {
       </h1>
       <OpenSharedLink />
 
+      {/* Pitch 27C RD-19: this page is the Plan Library. */}
+      <div className="space-y-1">
+        <h2 className="text-base font-semibold">{PLAN_LIBRARY_COPY.title}</h2>
+        <p className="text-sm text-muted-foreground">
+          {PLAN_LIBRARY_COPY.intro}
+        </p>
+      </div>
+
+      <SectionHeading level={3}>{PLAN_LIBRARY_COPY.active}</SectionHeading>
       {active ? (
         <Link
           href={`/plan/${active.id}`}
@@ -136,13 +151,16 @@ export default async function PlanHomePage() {
         </Link>
       ) : (
         <p className="text-sm text-muted-foreground">
-          Nothing is active. Finish a draft and activate it.
+          {PLAN_LIBRARY_COPY.nothingActive}
         </p>
       )}
 
       {drafts.length > 0 && (
         <div>
-          <SectionHeading>Drafts</SectionHeading>
+          <SectionHeading level={3}>{PLAN_LIBRARY_COPY.drafts}</SectionHeading>
+          <p className="-mt-1 mb-2 text-xs text-muted-foreground">
+            {PLAN_LIBRARY_COPY.draftsHelp}
+          </p>
           <ul className="divide-y divide-border rounded-lg border border-border bg-card">
             {drafts.map((m) => (
               <MesocycleRow key={m.id} m={m} meta={draftMeta(m)} />
@@ -153,7 +171,12 @@ export default async function PlanHomePage() {
 
       {previous.length > 0 && (
         <div>
-          <SectionHeading>Previous</SectionHeading>
+          <SectionHeading level={3}>
+            {PLAN_LIBRARY_COPY.archived}
+          </SectionHeading>
+          <p className="-mt-1 mb-2 text-xs text-muted-foreground">
+            {PLAN_LIBRARY_COPY.archivedHelp}
+          </p>
           <ul className="divide-y divide-border rounded-lg border border-border bg-card">
             {previous.map((m) => (
               <MesocycleRow

@@ -35,6 +35,18 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    // Pitch 27C (overload-onboarding, RD-22): the Plan Library, safer
+    // activation, private-by-default profiles, and the You tab. Staging only,
+    // internal, not significant: a quiet entry, no dialog. The native tour's
+    // wording names You (tour/content.ts); no new tour step.
+    id: "2026-11-29-plan-library",
+    date: "2026-11-29",
+    title: "Your Plan Library",
+    body: "Your Plan Library keeps every block: the active one, drafts (including blocks friends send you), and archived ones. Duplicate a block or reuse an archived one as a draft, and Overload always asks before replacing your current block. Profiles start hidden from search and open to friends only, and on the iPhone your profile and friends are under You.",
+    significant: false,
+    audience: "internal",
+  },
+  {
     // Pitch 27B (overload-onboarding, design §7): people and in-app sharing.
     // Staging only, internal, not significant: a quiet entry, no dialog, and
     // no tour step (people live in the account area; the tour covers training).

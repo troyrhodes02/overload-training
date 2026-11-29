@@ -51,9 +51,16 @@ export async function updateMySocial(
       parsed.details,
     );
   }
+  // Pitch 27C RD-14: saving a privacy choice records that it was chosen.
+  const choosesPrivacy =
+    parsed.value.discoverable !== undefined ||
+    parsed.value.incomingShares !== undefined;
   return account.db.profile.update({
     where: { userId: account.userId },
-    data: parsed.value,
+    data: {
+      ...parsed.value,
+      ...(choosesPrivacy ? { privacyChosenAt: new Date() } : {}),
+    },
     select: mySelect,
   });
 }

@@ -44,7 +44,7 @@ export function AddBlockForm({
           })
         : await addSharedBlockAction({ code: code ?? "", requestKey, version });
       if (r.ok && "mesocycleId" in r.data) {
-        router.push(`/plan/${r.data.mesocycleId}`);
+        router.push(`/plan/${r.data.mesocycleId}?added=1`);
         return;
       }
       if (!r.ok) {

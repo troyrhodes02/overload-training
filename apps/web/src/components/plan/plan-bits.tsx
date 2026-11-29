@@ -47,11 +47,19 @@ export function BackLink({ href, label }: { href: string; label: string }) {
   );
 }
 
-export function SectionHeading({ children }: { children: ReactNode }) {
+export function SectionHeading({
+  children,
+  level = 2,
+}: {
+  children: ReactNode;
+  /** Pitch 27C: the Plan Library's groups sit under its own h2. */
+  level?: 2 | 3;
+}) {
+  const Tag = level === 3 ? "h3" : "h2";
   return (
-    <h2 className="mb-2 text-sm font-medium text-muted-foreground">
+    <Tag className="mb-2 text-sm font-medium text-muted-foreground">
       {children}
-    </h2>
+    </Tag>
   );
 }
 

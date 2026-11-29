@@ -209,6 +209,28 @@ export const MOBILE_ENDPOINTS: readonly MobileEndpoint[] = [
     route: "api/mobile/v1/shared/[code]/workout",
     auth: "account",
   },
+  // Pitch 27C: the Plan Library.
+  { method: "GET", route: "api/mobile/v1/mesocycles", auth: "account" },
+  {
+    method: "GET",
+    route: "api/mobile/v1/mesocycles/[mesocycleId]",
+    auth: "account",
+  },
+  {
+    method: "POST",
+    route: "api/mobile/v1/mesocycles/[mesocycleId]/activate",
+    auth: "account",
+  },
+  {
+    method: "POST",
+    route: "api/mobile/v1/mesocycles/[mesocycleId]/duplicate",
+    auth: "account",
+  },
+  {
+    method: "POST",
+    route: "api/mobile/v1/mesocycles/[mesocycleId]/archive",
+    auth: "account",
+  },
   // Pitch 27B: profiles, friends, blocks, invitations, block links.
   { method: "GET", route: "api/mobile/v1/me/social", auth: "account" },
   { method: "PATCH", route: "api/mobile/v1/me/social", auth: "account" },

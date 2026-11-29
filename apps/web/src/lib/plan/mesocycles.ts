@@ -11,6 +11,7 @@ import {
 import { planInclude, toReadinessInput } from "./snapshot";
 import {
   parseMesocycleDetails,
+  copyName,
   parseSplitType,
   type RawMesocycleDetails,
 } from "@overload/shared/plan/validation";
@@ -153,6 +154,13 @@ export async function updateMesocycleDetails(
   });
 }
 
+function parseChosenStart(raw: unknown): Date | null {
+  if (raw === undefined || raw === null || raw === "") return null;
+  const date = typeof raw === "string" ? parseIsoDate(raw) : null;
+  if (!date) throw invalid({ startDate: "Enter a valid date." });
+  return date;
+}
+
 /**
  * Draft → active. One transaction: the target is locked and must be a draft,
  * must be ready when re-checked here, and the currently active block must be
@@ -161,9 +169,15 @@ export async function updateMesocycleDetails(
  */
 export async function activateMesocycle(
   account: Account,
-  input: { mesocycleId: string; expectedActiveId: string | null },
+  input: {
+    mesocycleId: string;
+    expectedActiveId: string | null;
+    /** Pitch 27C RD-2: the start date chosen while activating (optional). */
+    startDate?: string | null;
+  },
   tx?: Db,
 ): Promise<{ id: string; archivedId: string | null }> {
+  const chosenStart = parseChosenStart(input.startDate);
   return mapDbErrors(
     tx,
     () =>
@@ -176,6 +190,14 @@ export async function activateMesocycle(
               ? "This mesocycle is already active."
               : READ_ONLY,
           );
+        }
+        // Pitch 27C RD-2: written under the lock, in this transaction, so a
+        // refusal below rolls it back with everything else.
+        if (chosenStart) {
+          await t.mesocycle.update({
+            where: { id: locked.id },
+            data: { startDate: chosenStart },
+          });
         }
         const plan = await t.mesocycle.findUniqueOrThrow({
           where: { id: locked.id },
@@ -280,67 +302,120 @@ export async function cloneMesocycle(
         "Only an active or archived mesocycle can be cloned.",
       );
     }
+    return copyPlan(account, t, locked.id, {
+      name: v.name,
+      startDate: toDbDate(v.startDate),
+      lengthWeeks: v.lengthWeeks,
+      deloadEveryWeeks: v.deloadEveryWeeks,
+    });
+  });
+}
+
+/**
+ * Pitch 27C RD-4 / RD-5: Duplicate (any block) and Use again (an archived
+ * block) — a NEW draft copied by the same routine as clone forward, named
+ * "… Copy", with the source's length and cadence and NO start date, so an
+ * old block's calendar never comes back: the date is chosen when it is
+ * activated. The source is only read. Plan-forward, never history-forward.
+ */
+export async function duplicateMesocycle(
+  account: Account,
+  input: { sourceMesocycleId: string },
+  tx?: Db,
+): Promise<{ id: string; name: string }> {
+  return inTx(account, tx, async (t) => {
+    const locked = await lockMesocycle(account, input.sourceMesocycleId, t);
     const source = await t.mesocycle.findUniqueOrThrow({
       where: { id: locked.id },
-      select: {
-        splitType: true,
-        sessions: {
-          orderBy: sessionOrder,
-          select: {
-            name: true,
-            dayOfWeek: true,
-            // The recurring-workout identity carries forward (Prescription-
-            // Aware Intelligence RD-4), read from the account's own source.
-            lineageId: true,
-            sessionExercises: {
-              orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-              select: plannedExerciseSourceSelect,
-            },
+      select: { name: true, lengthWeeks: true, deloadEveryWeeks: true },
+    });
+    const name = copyName(source.name);
+    const { id } = await copyPlan(account, t, locked.id, {
+      name,
+      startDate: null,
+      lengthWeeks: source.lengthWeeks,
+      deloadEveryWeeks: source.deloadEveryWeeks,
+    });
+    return { id, name };
+  });
+}
+
+/**
+ * The one plan copy (clone forward and duplicate): split type, every
+ * session's name, day, order, and lineage, every planned exercise, and each
+ * day's planned cardio, into a new draft with the given details.
+ */
+async function copyPlan(
+  account: Account,
+  t: Db,
+  sourceId: string,
+  details: {
+    name: string;
+    startDate: Date | null;
+    lengthWeeks: number;
+    deloadEveryWeeks: number;
+  },
+): Promise<{ id: string }> {
+  const source = await t.mesocycle.findUniqueOrThrow({
+    where: { id: sourceId },
+    select: {
+      splitType: true,
+      sessions: {
+        orderBy: sessionOrder,
+        select: {
+          name: true,
+          dayOfWeek: true,
+          // The recurring-workout identity carries forward (Prescription-
+          // Aware Intelligence RD-4), read from the account's own source.
+          lineageId: true,
+          sessionExercises: {
+            orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+            select: plannedExerciseSourceSelect,
           },
         },
-        plannedCardio: {
-          orderBy: { dayOfWeek: "asc" },
-          select: plannedCardioSourceSelect,
-        },
       },
-    });
+      plannedCardio: {
+        orderBy: { dayOfWeek: "asc" },
+        select: plannedCardioSourceSelect,
+      },
+    },
+  });
 
-    const clone = await t.mesocycle.create({
+  const clone = await t.mesocycle.create({
+    data: {
+      userId: account.userId,
+      name: details.name,
+      startDate: details.startDate,
+      lengthWeeks: details.lengthWeeks,
+      deloadEveryWeeks: details.deloadEveryWeeks,
+      splitType: source.splitType,
+      status: "draft",
+    },
+    select: { id: true },
+  });
+  for (const [i, s] of source.sessions.entries()) {
+    const session = await t.session.create({
       data: {
         userId: account.userId,
-        name: v.name,
-        startDate: toDbDate(v.startDate),
-        lengthWeeks: v.lengthWeeks,
-        deloadEveryWeeks: v.deloadEveryWeeks,
-        splitType: source.splitType,
-        status: "draft",
+        mesocycleId: clone.id,
+        name: s.name,
+        dayOfWeek: s.dayOfWeek,
+        // Keep the source's order (createdAt is identical within one tx).
+        position: i,
+        lineageId: s.lineageId,
       },
       select: { id: true },
     });
-    for (const [i, s] of source.sessions.entries()) {
-      const session = await t.session.create({
-        data: {
-          userId: account.userId,
-          mesocycleId: clone.id,
-          name: s.name,
-          dayOfWeek: s.dayOfWeek,
-          // Keep the source's order (createdAt is identical within one tx).
-          position: i,
-          lineageId: s.lineageId,
-        },
-        select: { id: true },
-      });
-      if (s.sessionExercises.length > 0) {
-        await t.sessionExercise.createMany({
-          data: plannedExerciseCopies(account, session.id, s.sessionExercises),
-        });
-      }
-    }
-    if (source.plannedCardio.length > 0) {
-      await t.plannedCardio.createMany({
-        data: plannedCardioCopies(account, clone.id, source.plannedCardio),
+    if (s.sessionExercises.length > 0) {
+      await t.sessionExercise.createMany({
+        data: plannedExerciseCopies(account, session.id, s.sessionExercises),
       });
     }
-    return { id: clone.id };
-  });
+  }
+  if (source.plannedCardio.length > 0) {
+    await t.plannedCardio.createMany({
+      data: plannedCardioCopies(account, clone.id, source.plannedCardio),
+    });
+  }
+  return { id: clone.id };
 }

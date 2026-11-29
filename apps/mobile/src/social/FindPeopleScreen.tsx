@@ -5,7 +5,8 @@ import { SOCIAL_COPY, relationshipHint } from "@overload/shared/social/copy";
 import { PEOPLE_QUERY_MIN } from "@overload/shared/social/limits";
 import { normalizeUsernameQuery } from "@overload/shared/social/validate";
 import { ApiError } from "../api/errors";
-import { usePeopleSearch } from "../api/social";
+import { useMySocial, usePeopleSearch } from "../api/social";
+import { Banner } from "../ui/Banner";
 import { GroupedList, ListRow } from "../ui/GroupedList";
 import { Text } from "../ui/Text";
 import { TextField } from "../ui/TextField";
@@ -20,6 +21,9 @@ export function FindPeopleScreen() {
   const search = usePeopleSearch(query);
   const results = search.data?.results ?? [];
   const ready = query.length >= PEOPLE_QUERY_MIN;
+  // Pitch 27C RD-15: private by default, so say how to be found.
+  const me = useMySocial();
+  const hidden = me.data ? !me.data.discoverable : false;
   return (
     <>
       <Stack.Screen options={{ title: SOCIAL_COPY.findPeople }} />
@@ -29,6 +33,16 @@ export function FindPeopleScreen() {
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
       >
+        {hidden ? (
+          <Banner
+            tone="info"
+            message={SOCIAL_COPY.hiddenNotice}
+            action={{
+              label: SOCIAL_COPY.turnOnDiscovery,
+              onPress: () => router.push("/more/profile-social"),
+            }}
+          />
+        ) : null}
         <TextField
           label={SOCIAL_COPY.findPeople}
           value={q}

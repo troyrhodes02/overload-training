@@ -157,3 +157,35 @@ export type PlanSessionDto = Omit<SessionDetailDto, "occupancy"> & {
   /** The planned cardio on the session's weekday; null when unscheduled. */
   cardio: PlannedCardioDto | null;
 };
+
+/** Pitch 27C `GET /mesocycles`: the Plan Library, grouped (spec §4). */
+export type PlanLibraryDto = {
+  /** The account's today (its time zone), for start-date choices. */
+  today: string;
+  active: MesocycleSummaryDto | null;
+  drafts: MesocycleSummaryDto[];
+  archived: MesocycleSummaryDto[];
+};
+
+/** Pitch 27C `GET /mesocycles/{id}`: one block's full structure. */
+export type PlanLibraryBlockDto = {
+  today: string;
+  block: MesocycleWeekDto;
+};
+
+/** `POST /mesocycles/{id}/activate` (keyed). */
+export type ActivateBlockRequestDto = {
+  /** The active block the lifter confirmed replacing, or null for none. */
+  expectedActiveId: string | null;
+  startDate?: string | null;
+};
+export type ActivateBlockResponseDto = {
+  id: string;
+  archivedId: string | null;
+};
+
+/** `POST /mesocycles/{id}/duplicate` (keyed): a new draft. */
+export type DuplicateBlockResponseDto = { id: string; name: string };
+
+/** `POST /mesocycles/{id}/archive` (keyed; drafts only). */
+export type ArchiveBlockResponseDto = { id: string };
