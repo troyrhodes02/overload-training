@@ -10,9 +10,9 @@ import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
 import { GroupedList, ListRow } from "../ui/GroupedList";
 import { haptic } from "../ui/haptics";
-import { SkeletonCard } from "../ui/Skeleton";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
+import { previewState } from "./PreviewStates";
 import { changeFailureMessage } from "../workout/messages";
 import { workoutHref } from "../workout/routes";
 import { recordDateOptions } from "./share-model";
@@ -82,7 +82,7 @@ export function RecordSharedScreen({ code }: { code: string }) {
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
       >
         {!p ? (
-          <SkeletonCard rows={4} />
+          previewState(code, query)
         ) : (
           <>
             <Text size="sm" tone="muted">

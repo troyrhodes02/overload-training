@@ -726,6 +726,23 @@ describe("Add to my plan", () => {
     ).toBe(3);
   });
 
+  it("imports a session with two same-named custom exercises as two distinct exercises (review #6)", async () => {
+    const twin = await createTestExercise({
+      userId: f.a.userId,
+      name: "Cable Fly (low to high)",
+      equipmentType: "cable",
+      primaryMuscle: "chest",
+    });
+    await createTestSessionExercise(f.push.id, twin.id, { userId: f.a.userId, plannedSets: 1, targetRepMin: 15, targetRepMax: 20, position: 2 });
+    const again = await shareWorkout(f.a, { kind: "template", sessionId: f.push.id });
+    const v = (await livePreview(b, again.code)).version;
+    const out = await addSharedToPlan(b, { code: again.code, version: v, mesocycleId: null, dayOfWeek: null });
+    const slots = await db().sessionExercise.findMany({ where: { sessionId: out.sessionId }, orderBy: { position: "asc" } });
+    expect(slots).toHaveLength(3);
+    expect(new Set(slots.map((x) => x.exerciseId)).size).toBe(3);
+    expect(await db().exercise.count({ where: { userId: b.userId } })).toBe(2);
+  });
+
   it("creates a new draft block when the recipient has no plan", async () => {
     const out = await addSharedToPlan(b, {
       code,
@@ -1150,6 +1167,29 @@ describe("Record my workout", () => {
         where: { id: imported.loggedSessionId },
       }),
     ).not.toBeNull();
+  });
+
+  it("a draft is not reused while another workout has saved sets (review #5)", async () => {
+    const meso = await createActiveTestMesocycle({
+      userId: b.userId,
+      name: "B Block",
+      startDate: new Date(`${addDays(TODAY, -7)}T00:00:00Z`),
+      lengthWeeks: 5,
+      deloadEveryWeeks: 5,
+    });
+    const today = await createTestSession(meso.id, { userId: b.userId, name: "Pull Day 1", dayOfWeek: isoWeekday(TODAY) });
+    const own = await createTestExercise({ userId: b.userId, name: "Row" });
+    await createTestSessionExercise(today.id, own.id, { userId: b.userId, plannedSets: 3, targetRepMin: 8, targetRepMax: 10 });
+    const draft = await startWingItWorkout(b, { gymId: bGym.id });
+    const { startOrResumeWorkout } = await import("@/lib/logging/sessions");
+    const planned = await startOrResumeWorkout(b, { sessionId: today.id, scheduledFor: TODAY, gymId: bGym.id });
+    const le = await db().loggedExercise.findFirstOrThrow({ where: { loggedSessionId: planned.loggedSessionId } });
+    await logSet(b, { loggedExerciseId: le.id, setNumber: 1, weightLbs: 100, reps: 8 });
+    await expect(recordSharedWorkout(b, { code, version, date: TODAY, gymId: bGym.id })).rejects.toMatchObject({
+      code: "conflict",
+      details: { loggedSessionId: planned.loggedSessionId, sessionName: "Pull Day 1" },
+    });
+    expect(await db().loggedExercise.count({ where: { loggedSessionId: draft.loggedSessionId } })).toBe(0);
   });
 
   it("merges a repeated exercise into one card with the sets summed", async () => {

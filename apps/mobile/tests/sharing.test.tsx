@@ -334,6 +334,17 @@ describe("M4b Record my workout", () => {
   });
 });
 
+describe("import screens without a live preview (review #2)", () => {
+  it("say the share is no longer available instead of loading forever", async () => {
+    serve({ [`GET /shared/${CODE}`]: { status: "unavailable" }, "GET /gyms": { gyms: [] } });
+    const { unmount } = await render(<Providers><AddSharedScreen code={CODE} /></Providers>);
+    expect(await screen.findByText("This shared workout is no longer available.")).toBeTruthy();
+    await unmount();
+    await render(<Providers><RecordSharedScreen code={CODE} /></Providers>);
+    expect(await screen.findByText("This shared workout is no longer available.")).toBeTruthy();
+  });
+});
+
 describe("Open a shared workout and links opened signed out", () => {
   it("parses a pasted web link and refuses junk", async () => {
     await render(

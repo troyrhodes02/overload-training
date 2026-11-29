@@ -7,10 +7,7 @@ import {
   parseCustomExerciseInput,
   type RawCustomExerciseInput,
 } from "@overload/shared/exercises/validation";
-import {
-  shareRefKey,
-  type ShareExerciseRef,
-} from "@overload/shared/sharing/snapshot";
+import type { ShareExerciseRef } from "@overload/shared/sharing/snapshot";
 
 /**
  * The Exercise write module (Library & Gyms Setup; Multi-User Foundation).
@@ -169,7 +166,10 @@ export async function resolveSharedExercises(
   tx: Db,
 ): Promise<string[]> {
   const ids: string[] = [];
-  const created = new Map<string, string>();
+  // Every shared exercise resolves to a DIFFERENT exercise of the account, so
+  // a session the sender built with two same-named custom exercises still
+  // imports (one may match, the other is created).
+  const used = new Set<string>();
   for (const ref of refs) {
     if ("library" in ref) {
       const row = isUuid(ref.library)
@@ -185,15 +185,10 @@ export async function resolveSharedExercises(
         );
       }
       ids.push(row.id);
+      used.add(row.id);
       continue;
     }
     const def = ref.custom;
-    const key = shareRefKey(ref);
-    const seen = created.get(key);
-    if (seen) {
-      ids.push(seen);
-      continue;
-    }
     const candidates = await tx.exercise.findMany({
       where: {
         isCustom: true,
@@ -201,6 +196,7 @@ export async function resolveSharedExercises(
         primaryMuscle: def.primaryMuscle,
         equipmentType: def.equipmentType,
         name: { equals: def.name.trim(), mode: "insensitive" },
+        ...(used.size > 0 ? { id: { notIn: [...used] } } : {}),
       },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       select: { id: true },
@@ -220,7 +216,7 @@ export async function resolveSharedExercises(
           tx,
         )
       ).id;
-    created.set(key, id);
+    used.add(id);
     ids.push(id);
   }
   return ids;

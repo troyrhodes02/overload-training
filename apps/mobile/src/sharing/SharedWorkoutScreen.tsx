@@ -8,15 +8,12 @@ import {
   sharedSchemeLine,
 } from "@overload/shared/sharing/copy";
 import { useSharePreview } from "../api/sharing";
-import { ApiError } from "../api/errors";
 import { Button } from "../ui/Button";
 import { GroupedList, ListRow } from "../ui/GroupedList";
-import { LoadErrorState } from "../ui/LoadErrorState";
-import { SkeletonCard } from "../ui/Skeleton";
-import { StateView } from "../ui/StateView";
 import { Chip } from "../ui/Surface";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
+import { previewState } from "./PreviewStates";
 import { sharedPlanHref, sharedRecordHref } from "./share-model";
 
 /**
@@ -28,37 +25,11 @@ import { sharedPlanHref, sharedRecordHref } from "./share-model";
 export function SharedWorkoutScreen({ code }: { code: string }) {
   const { colors, spacing } = useTheme();
   const query = useSharePreview(code);
-  const p = query.data;
-  const invalid =
-    code === "" ||
-    (query.error instanceof ApiError && query.error.code === "not_found");
+  const p = query.data?.status === "live" ? query.data : null;
 
   const body = (() => {
-    if (invalid || p?.status === "unavailable") {
-      return (
-        <StateView
-          icon="link"
-          title={invalid ? SHARE_COPY.invalid : SHARE_COPY.unavailable}
-          action={{
-            label: SHARE_COPY.openTitle,
-            onPress: () => router.replace("/more/open-share"),
-          }}
-        />
-      );
-    }
-    if (!p) {
-      return query.isError ? (
-        <LoadErrorState
-          error={query.error}
-          subject="This shared workout"
-          request={`GET /shared/${code}`}
-          onRetry={() => void query.refetch()}
-          retrying={query.isFetching}
-        />
-      ) : (
-        <SkeletonCard rows={5} />
-      );
-    }
+    const state = previewState(code, query);
+    if (state || !p) return state;
     const blocked = p.exercises.some((e) => !e.available);
     return (
       <>

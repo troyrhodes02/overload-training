@@ -13,15 +13,22 @@ import {
  * the link is remembered here (in memory, for this app session) and opened
  * once the lifter has signed in. Signed in, Expo Router opens the link itself.
  */
+let launchUrlRead = false;
+
 export function usePendingShare(signedIn: boolean): void {
   useEffect(() => {
     if (signedIn) return;
     let active = true;
-    void Linking.getInitialURL()
-      .then((url) => {
-        if (active) rememberPendingShare(url);
-      })
-      .catch(() => {});
+    // The URL that launched the app, once per app session: after a later
+    // sign-out it must not reopen an old link.
+    if (!launchUrlRead) {
+      launchUrlRead = true;
+      void Linking.getInitialURL()
+        .then((url) => {
+          if (active) rememberPendingShare(url);
+        })
+        .catch(() => {});
+    }
     const sub = Linking.addEventListener("url", ({ url }) => {
       rememberPendingShare(url);
     });

@@ -11,9 +11,9 @@ import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
 import { GroupedList, ListRow } from "../ui/GroupedList";
 import { haptic } from "../ui/haptics";
-import { SkeletonCard } from "../ui/Skeleton";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
+import { previewState } from "./PreviewStates";
 import { changeFailureMessage } from "../workout/messages";
 
 const NEW_BLOCK = "new";
@@ -78,7 +78,7 @@ export function AddSharedScreen({ code }: { code: string }) {
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
       >
         {!p ? (
-          <SkeletonCard rows={4} />
+          previewState(code, query)
         ) : (
           <>
             <Text size="sm" tone="muted">
