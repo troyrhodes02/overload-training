@@ -67,9 +67,11 @@ function obj(raw: unknown): Record<string, unknown> {
 
 function version(raw: unknown): string {
   if (typeof raw === "string" && /^[0-9a-f]{16}$/.test(raw)) return raw;
-  throw new DomainError("validation_error", SHARE_COPY.changed, {
-    version: "Send the version the preview returned.",
-  });
+  throw new DomainError(
+    "validation_error",
+    "Open the shared workout again and try again. Nothing was changed.",
+    { version: "Send the version the preview returned." },
+  );
 }
 
 export type AddToPlanInput = {
@@ -147,8 +149,9 @@ export async function addSharedToPlan(
   try {
     return await run();
   } catch (error) {
-    // The chosen day was taken by another tab between the check and the
-    // write (unique per block and weekday): the same answer as a taken day.
+    // Defensive only: the block's row lock (requireEditableMesocycle) already
+    // serializes every session write in a block, so the day check and the
+    // insert can't interleave. Kept so a bare call answers like a taken day.
     if (isUniqueViolation(error)) {
       throw new DomainError(
         "conflict",

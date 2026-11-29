@@ -70,6 +70,9 @@ When the owner approves the Production release:
 - Backward compatibility: every mobile change is additive (six new endpoints; `preparedSets` on a card; `finished` on a logged workout). TestFlight 1.0.0 (2) never calls the new endpoints. Its card reads a prepared workout's `plannedSets` (the row count) as before. The new record field is deliberately not called `status`, because 1.0.0 (2) uses `"status" in` to tell a record from a workout.
 - Deep links: the Production build's scheme is `overload`, so `overload://share/<code>` will work there with no native change. Universal Links (`https://…/share/<code>` opening the app) need an associated-domains entitlement and a new build; they are not part of this pitch.
 - Pitch 27 is **not** part of the combined Pitch 25 + 26 native release unless the owner says so.
+- **Native dependency:** the iPhone's Record my workout opens the native Wing-It workout screen, and native Wing-It (Pitch 25) is not distributed yet. Pitch 27's iPhone screens can ship only with or after the Pitch 25 native release.
+- **Owner decision to confirm (independent review #3):** a recorded workout dated in the past applies a machine's gym baseline when its set is saved, exactly as logging a missed day late does (spec RD-21), so a backdated log can replace a newer baseline at that gym. The run kept the existing baseline rule (changing it would change baseline semantics, which the pitch excludes). If you'd rather a backdated shared workout never touch a baseline, say so and it becomes a small follow-up.
+- **Small follow-up (review nit):** `workout_shares` has only partial indexes on its two source columns, so deleting a session or a logged workout scans that table for the SET NULL. Negligible at today's size; a plain index can go in a later migration.
 
 ## 6. Device-only verification (owner, not verifiable by the run)
 
@@ -93,6 +96,20 @@ For external testers, later:
 
 V1 ships option 1 (spec RD-2 to RD-4). An answer does not change V1: showing another person's numbers would need its own decision and its own privacy review.
 
-## 8. Staging delivery record
+## 8. Independent review record
+
+An independent review of the whole feature diff found **no blocking defect**. What it found, and what happened:
+
+| # | Finding | Outcome |
+| --- | --- | --- |
+| 1 | Web Share dialog kept saying "stopped" after Stop sharing and Share again (a new live link) | Fixed: the dialog remounts per link |
+| 2 | iPhone import screens showed a skeleton forever when the preview failed or the share was revoked | Fixed: one shared preview-state rule for M3, M4a, M4b; test added |
+| 3 | A backdated recorded workout applies the gym baseline (like logging late) | Kept (RD-21); owner decision listed in §5 |
+| 4 | Day-race error mapping unreachable with a caller transaction | No change needed: the block's row lock serializes every session write; comment corrected |
+| 5 | Reusing an open Wing-It draft skipped the "another workout has saved sets" refusal | Fixed; test added |
+| 6 | Two same-named custom exercises in a template made the import impossible | Fixed: each resolves to a distinct exercise; test added |
+| 7 | Nits: stale comment, pending link re-queued after sign-out, two messages, screen-reader text for the code, cap race, partial indexes, localhost fallback | Comment, re-queue, messages, and screen-reader text fixed; the cap race is harmless (at most one extra link), the index is a §5 follow-up, and the URL fallback matches the existing Stripe link helper |
+
+## 9. Staging delivery record
 
 Filled in by the run after delivery.

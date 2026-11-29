@@ -205,11 +205,12 @@ function ShareDialog({
                   {SHARE_COPY.codeLabel}{" "}
                 </span>
                 <span
+                  aria-hidden
                   className="font-mono font-medium tracking-wide tabular-nums"
-                  aria-label={`${SHARE_COPY.codeLabel} ${spokenShareCode(share.code)}`}
                 >
                   {code}
                 </span>
+                <span className="sr-only">{spokenShareCode(share.code)}</span>
               </p>
               <Button
                 type="button"

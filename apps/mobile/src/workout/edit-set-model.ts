@@ -28,8 +28,8 @@ export function findEditableSet(
   source: WorkoutDto | LoggedWorkoutDetailDto,
   loggedSetId: string,
 ): EditableSet | null {
-  // The workout read (cards) — told apart by a field only it carries; the
-  // logged-workout record also has `status` since Pitch 27.
+  // The workout read (cards), told apart by a field only it carries. (The
+  // record deliberately has no `status`: TestFlight 1.0.0 (2) tests for it.)
   if ("gymLocked" in source) {
     for (const card of source.exercises) {
       const set = card.sets.find(

@@ -207,6 +207,19 @@ export async function prepareSharedWorkout(
         { loggedSessionId: open.id, sessionName: WING_IT_NAME },
       );
     }
+    // Another workout in progress with saved sets blocks it, as it blocks a
+    // new one (spec §7.5): the lifter finishes or resumes that one first.
+    const active = await activeWorkout(tx);
+    if (active) {
+      throw new DomainError(
+        "conflict",
+        `Finish ${active.sessionName} first. It's still in progress with sets saved.`,
+        {
+          loggedSessionId: active.loggedSessionId,
+          sessionName: active.sessionName,
+        },
+      );
+    }
     loggedSessionId = open.id;
     await tx.loggedSession.update({
       where: { id: open.id },

@@ -80,7 +80,10 @@ export async function addSharedToPlanAction(input: {
   const result = await toActionResult(async () => {
     const key = parseIdempotencyKey(input.requestKey);
     if (key instanceof ApiFailure) {
-      throw new DomainError("validation_error", SHARE_COPY.changed);
+      throw new DomainError(
+        "validation_error",
+        "Reload the page and try again. Nothing was added.",
+      );
     }
     const res = await addSharedToPlanWithKey(account, {
       key,
