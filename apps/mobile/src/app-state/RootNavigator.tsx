@@ -1,5 +1,6 @@
 import { Stack } from "expo-router";
 import type { stackScreenOptions } from "../ui/stackOptions";
+import { usePendingShare } from "../sharing/use-pending-share";
 
 /** Where a signed-in lifter lands: the Today tab. */
 export const SIGNED_IN_HOME = "/today";
@@ -26,6 +27,8 @@ export function RootNavigator({
   /** The themed native header (the root layout passes stackScreenOptions). */
   headerOptions?: ReturnType<typeof stackScreenOptions>;
 }) {
+  // Pitch 27: a share link opened signed out opens after sign-in.
+  usePendingShare(signedIn);
   // The workout and its summary sit on this stack, over the tabs (Pitch 21e
   // RD-6), with the standard native header and back to the opening tab.
   const workoutHeader = { ...headerOptions, headerShown: true };
@@ -81,6 +84,12 @@ export function RootNavigator({
         <Stack.Screen name="goal-new" options={modalHeader} />
         {/* Pitch 21j: A6 Send feedback, from More and Get help. */}
         <Stack.Screen name="feedback" options={modalHeader} />
+        {/* Pitch 27: share a workout (a modal), and a shared workout with its
+            two imports, pushed over the tabs (the deep link lands here). */}
+        <Stack.Screen name="share-workout" options={modalHeader} />
+        <Stack.Screen name="share/[code]/index" options={workoutHeader} />
+        <Stack.Screen name="share/[code]/plan" options={workoutHeader} />
+        <Stack.Screen name="share/[code]/workout" options={workoutHeader} />
         {/* Pitch 21h (RD-13): an exercise's detail over the workout. */}
         <Stack.Screen name="exercise/[exerciseId]" options={workoutHeader} />
         {/* Pitch 21i: an exercise's history over the workout (RD-12). */}

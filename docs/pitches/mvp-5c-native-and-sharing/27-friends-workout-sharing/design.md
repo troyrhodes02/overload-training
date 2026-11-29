@@ -261,11 +261,11 @@ Route `share/[code]`, reached from the deep link, the code entry, or a pasted li
 
 ### M4b Record my workout (form screen)
 
-`FormScreen` titled "Record my workout": the explanation line, section "Date" (check list: Today, Yesterday, then the five days before by weekday and date; "Earlier date" opens the inline iOS date picker limited to 14 days back), section "Gym" (check list of active gyms; none → `Banner` "Add a gym first" with a button to New gym). Primary "Record my workout" → replaces the screen with the workout runner. Conflict → system alert naming the workout with "Resume <name>" first (the Wing-It pattern).
+`FormScreen` titled "Record my workout": the explanation line, section "Date" (check list: "Today, Nov 28", "Yesterday, Nov 27", then each earlier day by weekday and date back to 14 days; no date picker, which would need a native module and a new build), section "Gym" (check list of active gyms; none → `Banner` "Add a gym first" with a button to New gym). Primary "Record my workout" → replaces the screen with the workout runner. Conflict → system alert naming the workout with "Resume <name>" first (the Wing-It pattern).
 
 ### M5 Shared workouts (More)
 
-More → "Shared workouts" (list) and "Open a shared workout" (code entry). The list shows each live link: title, kind, "Expires Dec 28"; a row's swipe action and its detail both offer Stop sharing (alert-confirmed). Empty: "You haven't shared any workouts."
+More gains a "Sharing" group: "Open a shared workout" (code entry) and "Shared workouts" (list). The list shows each live link: title, kind, "Expires Dec 28"; tapping a row offers "Share link…" (the system sheet) and Stop sharing (alert-confirmed). Empty: "You haven't shared any workouts."
 
 **Patterns.** Modal for creating (a short task with a clear end), push for preview and forms, system share sheet for sending, system alerts for confirmation, check lists for choice (no custom pickers).
 

@@ -1005,7 +1005,7 @@ export async function getLoggedWorkoutDetail(
   return {
     loggedSessionId: ls.id,
     kind: ls.kind,
-    status: ls.status,
+    finished: ls.status === "complete",
     sessionName: loggedWorkoutName(ls),
     dateIso,
     dateLabel: formatPlanDate(dateIso),

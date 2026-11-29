@@ -40,7 +40,7 @@ export default async function LoggedWorkoutPage({
       </div>
       {/* Friends & Workout Sharing (Pitch 27): only a finished workout with a
           saved set; the structure carries no numbers. */}
-      {detail.status === "complete" &&
+      {detail.finished === true &&
       detail.exercises.some((e) => e.sets.length > 0) ? (
         <ShareWorkoutButton
           source={{

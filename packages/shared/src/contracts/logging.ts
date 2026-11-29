@@ -235,10 +235,13 @@ export type LoggedWorkoutDetailDto = {
   /** Pitch 25; absent from an older server: "planned". */
   kind?: LoggedSessionKind;
   /**
-   * Pitch 27: whether it is finished (only a finished workout's structure
-   * can be shared). Absent from an older server.
+   * Pitch 27: the workout is finished (only a finished workout's structure
+   * can be shared). Absent from an older server. Deliberately NOT named
+   * `status`: TestFlight 1.0.0 (2) tells this record from a workout by
+   * `"status" in` (edit-set-model), so a `status` key here would break its
+   * set corrections from History.
    */
-  status?: LoggedSessionStatusValue;
+  finished?: boolean;
   sessionName: string;
   dateIso: string;
   dateLabel: string;
