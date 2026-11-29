@@ -90,6 +90,12 @@ export function RootNavigator({
         <Stack.Screen name="share/[code]/index" options={workoutHeader} />
         <Stack.Screen name="share/[code]/plan" options={workoutHeader} />
         <Stack.Screen name="share/[code]/workout" options={workoutHeader} />
+        {/* Pitch 27B: Send in Overload (a modal over the share modal), and
+            one invitation with its imports, pushed over the tabs. */}
+        <Stack.Screen name="share-send" options={modalHeader} />
+        <Stack.Screen name="invitation/[id]/index" options={workoutHeader} />
+        <Stack.Screen name="invitation/[id]/plan" options={workoutHeader} />
+        <Stack.Screen name="invitation/[id]/workout" options={workoutHeader} />
         {/* Pitch 21h (RD-13): an exercise's detail over the workout. */}
         <Stack.Screen name="exercise/[exerciseId]" options={workoutHeader} />
         {/* Pitch 21i: an exercise's history over the workout (RD-12). */}

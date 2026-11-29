@@ -26,6 +26,10 @@ jest.mock("@/app/(app)/share/actions", () => ({
   shareWorkoutAction: jest.fn(),
   revokeShareAction: jest.fn(),
 }));
+// Pitch 27B: the forms also accept a direct invitation.
+jest.mock("@/app/(app)/shared/actions", () => ({
+  acceptInvitationAction: jest.fn(),
+}));
 
 import { loginRedirectFor, safeReturnPath } from "@/lib/auth-routes";
 import { OpenSharedForm } from "@/components/sharing/open-shared-form";

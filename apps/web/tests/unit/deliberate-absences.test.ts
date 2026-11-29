@@ -138,9 +138,11 @@ describe("no workout logging, plan building, or progression", () => {
       "gyms",
       "history",
       "log",
+      "people",
       "plan",
       "settings",
       "share",
+      "shared",
     ]);
   });
 });

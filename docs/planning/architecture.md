@@ -178,5 +178,5 @@ The third risk is billing and entitlement correctness, together with the admin b
 - Paid-Launch Safeguards (Pitch 23): error monitoring provider, the backup and restore drill, and the hosting and database plan changes.
 - Store billing paths: how paid access works inside each app (US link-out in the external browser, in-app purchase, or sign-in only), decided in the store release pitches.
 - Android equivalents: what replaces the Live Activity, and what Health Connect covers.
-- Sharing: decided in Pitch 27 (a friend is anyone holding a code; `WorkoutShare` snapshots; revocation and a 30-day expiry). See its spec.
+- Sharing: decided in Pitch 27 (a friend is anyone holding a code; `WorkoutShare` snapshots; revocation and a 30-day expiry). Pitch 27B adds `Friendship` (un-owned, one row per pair), `UserBlock` (owned by the blocker), and `ShareInvitation` (owned by the sender, addressed to one recipient, carrying its own frozen snapshot), plus profile fields (display name, bio, discoverable, incoming-share preference), all reached across accounts only through `src/lib/data/social-access.ts`. See both specs.
 - Advanced cardio and video attachments: each begins with a discovery step before any build.

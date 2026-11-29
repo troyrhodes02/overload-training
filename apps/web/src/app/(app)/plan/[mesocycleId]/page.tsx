@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ShareWorkoutButton } from "@/components/sharing/share-workout-button";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { CreatedToast } from "@/components/feedback/created-toast";
@@ -122,11 +123,18 @@ export default async function MesocyclePage({
             </p>
           )}
         </div>
-        {!archived && (
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/plan/${m.id}/details`}>Edit details</Link>
-          </Button>
-        )}
+        <div className="flex flex-wrap items-start gap-2">
+          {!archived && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/plan/${m.id}/details`}>Edit details</Link>
+            </Button>
+          )}
+          {/* Pitch 27B (RD-7, RD-33): share the whole block. */}
+          <ShareWorkoutButton
+            source={{ kind: "block", mesocycleId: m.id }}
+            title={m.name}
+          />
+        </div>
       </div>
 
       <ReadinessPanel

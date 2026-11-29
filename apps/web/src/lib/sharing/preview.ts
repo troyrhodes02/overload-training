@@ -6,11 +6,14 @@ import { addDays } from "@overload/shared/plan/calendar";
 import { SHARED_WORKOUT_DAYS_BACK } from "@overload/shared/sharing/limits";
 import {
   canonicalSnapshot,
-  parseShareSnapshot,
-  type ShareSnapshot,
+  parseAnySnapshot,
+  snapshotExercises,
+  type AnySnapshot,
+  type ShareSnapshotExercise,
 } from "@overload/shared/sharing/snapshot";
 import type {
   ShareBlockOptionDto,
+  SharedExerciseDto,
   SharePreviewDto,
 } from "@overload/shared/contracts/sharing";
 
@@ -27,7 +30,7 @@ import type {
  */
 
 /** The version a preview hands out and an import must send back. */
-export function snapshotVersion(snapshot: ShareSnapshot): string {
+export function snapshotVersion(snapshot: AnySnapshot): string {
   return createHash("sha256")
     .update(canonicalSnapshot(snapshot))
     .digest("hex")
@@ -40,12 +43,26 @@ export async function getSharePreview(
 ): Promise<SharePreviewDto | null> {
   const share = await readShareByCode(account, rawCode);
   if (!share) return null;
-  const snapshot = parseShareSnapshot(share.snapshot);
+  const snapshot = parseAnySnapshot(share.snapshot);
   if (!share.live || !snapshot || snapshot.kind !== share.kind) {
     return { status: "unavailable" };
   }
+  return previewFromSnapshot(account, snapshot, { isOwn: share.isOwn });
+}
 
-  const libraryIds = snapshot.exercises.flatMap((e) =>
+/**
+ * The live preview body for any snapshot (a 27A link or a 27B invitation):
+ * the snapshot as the recipient sees it, plus the ACTING account's own
+ * options (blocks and days for a template, gyms and dates for a structure).
+ * Read only.
+ */
+export async function previewFromSnapshot(
+  account: Account,
+  snapshot: AnySnapshot,
+  context: { isOwn: boolean },
+): Promise<SharePreviewDto> {
+  const entries = snapshotExercises(snapshot);
+  const libraryIds = entries.flatMap((e) =>
     "library" in e.ref ? [e.ref.library] : [],
   );
   const today = accountToday(account);
@@ -66,31 +83,45 @@ export async function getSharePreview(
       : Promise.resolve([]),
   ]);
   const names = new Map(library.map((l) => [l.id, l.name]));
+  const withRanges = snapshot.kind !== "structure";
+  const dto = (e: ShareSnapshotExercise, i: number): SharedExerciseDto => {
+    const libraryId = "library" in e.ref ? e.ref.library : null;
+    return {
+      position: i + 1,
+      name: (libraryId && names.get(libraryId)) || e.name,
+      primaryMuscle: e.primaryMuscle,
+      equipmentType: e.equipmentType,
+      custom: libraryId === null,
+      sets: e.sets,
+      repRange:
+        withRanges && e.repMin !== undefined && e.repMax !== undefined
+          ? { min: e.repMin, max: e.repMax }
+          : null,
+      available: libraryId === null || names.has(libraryId),
+    };
+  };
 
   return {
     status: "live",
     kind: snapshot.kind,
     title: snapshot.title,
     version: snapshotVersion(snapshot),
-    isOwn: share.isOwn,
-    exercises: snapshot.exercises.map((e, i) => {
-      const libraryId = "library" in e.ref ? e.ref.library : null;
-      return {
-        position: i + 1,
-        name: (libraryId && names.get(libraryId)) || e.name,
-        primaryMuscle: e.primaryMuscle,
-        equipmentType: e.equipmentType,
-        custom: libraryId === null,
-        sets: e.sets,
-        repRange:
-          snapshot.kind === "template" &&
-          e.repMin !== undefined &&
-          e.repMax !== undefined
-            ? { min: e.repMin, max: e.repMax }
-            : null,
-        available: libraryId === null || names.has(libraryId),
-      };
-    }),
+    isOwn: context.isOwn,
+    exercises: entries.map(dto),
+    ...(snapshot.kind === "block"
+      ? {
+          block: {
+            lengthWeeks: snapshot.lengthWeeks,
+            deloadEveryWeeks: snapshot.deloadEveryWeeks,
+            sessions: snapshot.sessions.map((sn) => ({
+              name: sn.name,
+              dayOfWeek: sn.dayOfWeek,
+              exercises: sn.exercises.map(dto),
+            })),
+            cardio: snapshot.cardio,
+          },
+        }
+      : {}),
     options: {
       blocks,
       gyms,

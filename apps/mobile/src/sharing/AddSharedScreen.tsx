@@ -3,7 +3,13 @@ import { AccessibilityInfo, ScrollView, View } from "react-native";
 import { Stack, router } from "expo-router";
 import { dayName } from "@overload/shared/plan/calendar";
 import { SHARE_COPY } from "@overload/shared/sharing/copy";
-import { useAddSharedToPlan, useSharePreview } from "../api/sharing";
+import {
+  useAddSharedToPlan,
+  useTargetPreview,
+  type ShareTarget,
+} from "../api/sharing";
+import { useAcceptInvitation } from "../api/social";
+import type { AddSharedToPlanResponseDto } from "@overload/shared/contracts/sharing";
 import { ApiError } from "../api/errors";
 import { useIntentKey } from "../api/idempotency";
 import { sessionHref } from "../plan/plan-model";
@@ -24,10 +30,19 @@ const NEW_BLOCK = "new";
  * session and can't be chosen, so nothing is ever replaced. One save intent
  * is one Idempotency-Key, so a retry answers with the first copy.
  */
-export function AddSharedScreen({ code }: { code: string }) {
+export function AddSharedScreen({
+  code = "",
+  invitationId,
+}: {
+  code?: string;
+  /** Pitch 27B: accept a direct invitation instead of a link. */
+  invitationId?: string;
+}) {
   const { colors, spacing } = useTheme();
-  const query = useSharePreview(code);
+  const target: ShareTarget = invitationId ? { invitationId } : { code };
+  const query = useTargetPreview(target);
   const add = useAddSharedToPlan();
+  const accept = useAcceptInvitation();
   const p = query.data?.status === "live" ? query.data : null;
   const blocks = p?.options.blocks ?? [];
   const [blockId, setBlockId] = useState<string | null>(null);
@@ -41,14 +56,20 @@ export function AddSharedScreen({ code }: { code: string }) {
     mesocycleId: chosenBlock === NEW_BLOCK ? null : chosenBlock,
     dayOfWeek: day,
   };
-  const key = useIntentKey({ code, ...body });
+  const key = useIntentKey({ code, invitationId, ...body });
 
   async function save() {
     if (saving.current || !p) return;
     saving.current = true;
     setFailure(null);
     try {
-      const r = await add.mutateAsync({ code, key, body });
+      const r = invitationId
+        ? ((await accept.mutateAsync({
+            id: invitationId,
+            key,
+            body,
+          })) as AddSharedToPlanResponseDto)
+        : await add.mutateAsync({ code, key, body });
       void haptic.light();
       const name =
         block?.name ?? (r.createdMesocycle ? "a new draft block" : "your plan");
@@ -78,7 +99,7 @@ export function AddSharedScreen({ code }: { code: string }) {
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
       >
         {!p ? (
-          previewState(code, query)
+          previewState(target, query)
         ) : (
           <>
             <Text size="sm" tone="muted">
@@ -140,7 +161,7 @@ export function AddSharedScreen({ code }: { code: string }) {
               <Button
                 label={SHARE_COPY.addToPlan}
                 size="lg"
-                loading={add.isPending}
+                loading={add.isPending || accept.isPending}
                 onPress={() => void save()}
               />
             </View>

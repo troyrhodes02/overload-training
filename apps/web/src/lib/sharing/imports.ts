@@ -5,10 +5,13 @@ import type { AccountTx } from "@/lib/data/account-db";
 import { readShareByCode } from "@/lib/data/workout-share-access";
 import { resolveSharedExercises } from "@/lib/exercises/exercises";
 import { prepareSharedWorkout } from "@/lib/logging/wing-it";
-import { importSharedSession } from "@/lib/plan/sessions";
+import { importSharedBlock, importSharedSession } from "@/lib/plan/sessions";
 import { SHARE_COPY } from "@overload/shared/sharing/copy";
 import {
-  parseShareSnapshot,
+  parseAnySnapshot,
+  shareRefKey,
+  type AnySnapshot,
+  type BlockSnapshot,
   type ShareSnapshot,
 } from "@overload/shared/sharing/snapshot";
 import type { WorkoutShareKindValue } from "@overload/shared/enums";
@@ -16,6 +19,7 @@ import type {
   AddSharedToPlanResponseDto,
   RecordSharedWorkoutResponseDto,
 } from "@overload/shared/contracts/sharing";
+import type { AddSharedBlockResponseDto } from "@overload/shared/contracts/social";
 import { snapshotVersion } from "./preview";
 
 /**
@@ -28,33 +32,49 @@ import { snapshotVersion } from "./preview";
  * sender's (RD-8). A failure leaves nothing behind.
  */
 
-async function liveSnapshot(
+async function liveSnapshot<K extends WorkoutShareKindValue>(
   account: Account,
   input: { code: string; version: string },
-  kind: WorkoutShareKindValue,
+  kind: K,
   tx: AccountTx,
-): Promise<ShareSnapshot> {
+): Promise<Extract<AnySnapshot, { kind: K }>> {
   const share = await readShareByCode(account, input.code, {
     db: tx,
     lock: true,
   });
   if (!share) throw new DomainError("not_found", SHARE_COPY.invalid);
-  const snapshot = parseShareSnapshot(share.snapshot);
+  const snapshot = parseAnySnapshot(share.snapshot);
   if (!share.live || !snapshot || snapshot.kind !== share.kind) {
     throw new DomainError("not_found", SHARE_COPY.unavailable);
   }
+  return checkSnapshot(snapshot, kind, input.version);
+}
+
+/**
+ * The kind and version checks every import makes, for a link (27A) or a
+ * direct invitation (27B): the right action for the kind, and the exact
+ * snapshot the preview showed.
+ */
+export function checkSnapshot<K extends WorkoutShareKindValue>(
+  snapshot: AnySnapshot,
+  kind: K,
+  version: string,
+): Extract<AnySnapshot, { kind: K }> {
   if (snapshot.kind !== kind) {
-    throw new DomainError(
-      "validation_error",
-      kind === "template"
-        ? "This shared workout can be recorded, not added to a plan."
-        : "This shared workout can be added to a plan, not recorded.",
-    );
+    throw new DomainError("validation_error", wrongAction(snapshot.kind));
   }
-  if (snapshotVersion(snapshot) !== input.version) {
+  if (snapshotVersion(snapshot) !== version) {
     throw new DomainError("conflict", SHARE_COPY.changed);
   }
-  return snapshot;
+  return snapshot as Extract<AnySnapshot, { kind: K }>;
+}
+
+function wrongAction(actual: WorkoutShareKindValue): string {
+  return actual === "template"
+    ? "This shared workout can be added to a plan, not recorded."
+    : actual === "structure"
+      ? "This shared workout can be recorded, not added to a plan."
+      : "This is a whole block. Add it as a block.";
 }
 
 /* ----------------------------------------------------------- inputs ---- */
@@ -104,6 +124,12 @@ export function parseAddToPlanInput(raw: unknown): AddToPlanInput {
 
 export type RecordInput = { version: string; date: string; gymId: string };
 
+export type AddBlockInput = { version: string };
+
+export function parseAddBlockInput(raw: unknown): AddBlockInput {
+  return { version: version(obj(raw).version) };
+}
+
 export function parseRecordInput(raw: unknown): RecordInput {
   const o = obj(raw);
   return {
@@ -115,6 +141,115 @@ export function parseRecordInput(raw: unknown): RecordInput {
 
 /* ---------------------------------------------------------- imports ---- */
 
+/* ------------------------------------------- snapshot-in importers ---- */
+
+/** A template snapshot → the account's own session (27A RD-23). */
+export async function importTemplateSnapshot(
+  account: Account,
+  snapshot: ShareSnapshot,
+  input: Pick<AddToPlanInput, "mesocycleId" | "dayOfWeek">,
+  t: AccountTx,
+): Promise<AddSharedToPlanResponseDto> {
+  const ids = await resolveSharedExercises(
+    account,
+    snapshot.exercises.map((e) => e.ref),
+    t,
+  );
+  return importSharedSession(
+    account,
+    {
+      mesocycleId: input.mesocycleId,
+      dayOfWeek: input.dayOfWeek,
+      name: snapshot.title,
+      exercises: snapshot.exercises.map((e, i) => ({
+        exerciseId: ids[i],
+        plannedSets: e.sets,
+        targetRepMin: e.repMin ?? 1,
+        targetRepMax: e.repMax ?? 1,
+      })),
+    },
+    t,
+  );
+}
+
+/** A structure snapshot → a prepared workout with empty sets (27A RD-20). */
+export async function importStructureSnapshot(
+  account: Account,
+  snapshot: ShareSnapshot,
+  input: Pick<RecordInput, "date" | "gymId">,
+  t: AccountTx,
+): Promise<RecordSharedWorkoutResponseDto> {
+  const ids = await resolveSharedExercises(
+    account,
+    snapshot.exercises.map((e) => e.ref),
+    t,
+  );
+  return prepareSharedWorkout(
+    account,
+    {
+      gymId: input.gymId,
+      date: input.date,
+      exercises: snapshot.exercises.map((e, i) => ({
+        exerciseId: ids[i],
+        sets: e.sets,
+      })),
+    },
+    t,
+  );
+}
+
+/**
+ * A block snapshot → a new draft block (27B RD-9, RD-32). Every DISTINCT
+ * exercise across the block is resolved once (RD-10): the same exercise in
+ * several workouts maps to one row, and two different custom exercises that
+ * share a name stay two (the ref key includes muscle and equipment).
+ */
+export async function importBlockSnapshot(
+  account: Account,
+  snapshot: BlockSnapshot,
+  t: AccountTx,
+): Promise<AddSharedBlockResponseDto> {
+  const distinct = new Map<
+    string,
+    BlockSnapshot["sessions"][number]["exercises"][number]["ref"]
+  >();
+  for (const sn of snapshot.sessions)
+    for (const e of sn.exercises) {
+      const key = shareRefKey(e.ref);
+      if (!distinct.has(key)) distinct.set(key, e.ref);
+    }
+  const keys = [...distinct.keys()];
+  const resolved = await resolveSharedExercises(
+    account,
+    [...distinct.values()],
+    t,
+  );
+  const idOf = new Map(keys.map((k, i) => [k, resolved[i]]));
+  return importSharedBlock(
+    account,
+    {
+      name: snapshot.title,
+      lengthWeeks: snapshot.lengthWeeks,
+      deloadEveryWeeks: snapshot.deloadEveryWeeks,
+      splitType: snapshot.splitType,
+      sessions: snapshot.sessions.map((sn) => ({
+        name: sn.name,
+        dayOfWeek: sn.dayOfWeek,
+        exercises: sn.exercises.map((e) => ({
+          exerciseId: idOf.get(shareRefKey(e.ref)) as string,
+          plannedSets: e.sets,
+          targetRepMin: e.repMin ?? 1,
+          targetRepMax: e.repMax ?? 1,
+        })),
+      })),
+      cardio: snapshot.cardio,
+    },
+    t,
+  );
+}
+
+/* -------------------------------------------------- link imports (27A) - */
+
 /** Add to my plan: an independent copy of a shared template. */
 export async function addSharedToPlan(
   account: Account,
@@ -124,26 +259,7 @@ export async function addSharedToPlan(
   const run = () =>
     inAccountTx(account, tx, async (t) => {
       const snapshot = await liveSnapshot(account, input, "template", t);
-      const ids = await resolveSharedExercises(
-        account,
-        snapshot.exercises.map((e) => e.ref),
-        t,
-      );
-      return importSharedSession(
-        account,
-        {
-          mesocycleId: input.mesocycleId,
-          dayOfWeek: input.dayOfWeek,
-          name: snapshot.title,
-          exercises: snapshot.exercises.map((e, i) => ({
-            exerciseId: ids[i],
-            plannedSets: e.sets,
-            targetRepMin: e.repMin ?? 1,
-            targetRepMax: e.repMax ?? 1,
-          })),
-        },
-        t,
-      );
+      return importTemplateSnapshot(account, snapshot, input, t);
     });
   if (tx) return run();
   try {
@@ -170,23 +286,7 @@ export async function recordSharedWorkout(
   const run = () =>
     account.db.$transaction(async (t) => {
       const snapshot = await liveSnapshot(account, input, "structure", t);
-      const ids = await resolveSharedExercises(
-        account,
-        snapshot.exercises.map((e) => e.ref),
-        t,
-      );
-      return prepareSharedWorkout(
-        account,
-        {
-          gymId: input.gymId,
-          date: input.date,
-          exercises: snapshot.exercises.map((e, i) => ({
-            exerciseId: ids[i],
-            sets: e.sets,
-          })),
-        },
-        t,
-      );
+      return importStructureSnapshot(account, snapshot, input, t);
     });
   try {
     return await run();
@@ -196,4 +296,16 @@ export async function recordSharedWorkout(
     if (isUniqueViolation(error)) return run();
     throw error;
   }
+}
+
+/** Pitch 27B: Add block to my plan, from a link. */
+export async function addSharedBlock(
+  account: Account,
+  input: { code: string } & AddBlockInput,
+  tx?: AccountTx,
+): Promise<AddSharedBlockResponseDto> {
+  return inAccountTx(account, tx, async (t) => {
+    const snapshot = await liveSnapshot(account, input, "block", t);
+    return importBlockSnapshot(account, snapshot, t);
+  });
 }

@@ -287,6 +287,15 @@ From here on, every feature is built for web and mobile in one run and left for 
   - A shared completed workout arrives as structure only, and the recipient's own workout starts with every performance field empty.
   - The cross-account isolation suite still passes.
 
+### Pitch 27B: Profiles, Friends & In-App Sharing
+- **Type:** Feature
+- **Status:** On staging (owner acceptance pending)
+- **Value delivered:** Lifters find each other by username, become friends, and send a workout or a whole block directly inside Overload; the recipient accepts an independent copy.
+- **Includes:** Minimal profiles on the existing username (optional display name and bio), username search with discoverability, friend requests, blocking, an incoming-share preference, direct invitations with an inbox (template, finished-workout structure, whole block), whole-block import as a draft, and Copy link / Share via… for links. Owner-approved amendment, 2026-11-28: one account may see another's username, display name, and bio, and the relationship between them; never training content.
+- **Defers:** Feeds, following, messaging, comments, likes, avatars, and notifications.
+- **Depends on:** Pitch 27.
+- **Definition of done:** two accounts become friends and share a workout and a block inside the app; privacy, blocking, withdraw, and revocation hold; the isolation suite covers the new tables.
+
 ### Pitch 28: Shareable Progress Cards
 - **Type:** Feature
 - **Status:** Planned

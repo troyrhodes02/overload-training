@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { shareWorkoutHref } from "../sharing/share-model";
+import { SHARE_COPY } from "@overload/shared/sharing/copy";
 import { ActivityIndicator, Linking, Pressable, View } from "react-native";
 import { router } from "expo-router";
 import type {
@@ -186,6 +188,17 @@ function ActivePlan({
           </Text>
         ) : null}
       </Surface>
+
+      {/* Pitch 27B (RD-7, RD-33): share the whole block — Send in Overload,
+          Copy link, or Share via… on the share screen. */}
+      <Button
+        label={SHARE_COPY.shareBlock}
+        variant="secondary"
+        size="md"
+        accessibilityHint="Send this block to someone, or share a link"
+        style={{ alignSelf: "flex-start" }}
+        onPress={() => router.push(shareWorkoutHref("block", summary.id))}
+      />
 
       <View style={{ gap: spacing.sm }}>
         <WeekHeader block={block} loading={moving} onWeek={onWeek} />

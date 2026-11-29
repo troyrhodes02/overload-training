@@ -11,6 +11,8 @@ import {
   AddToPlanForm,
   RecordWorkoutForm,
 } from "@/components/sharing/share-import-forms";
+import { AddBlockForm } from "@/components/social/add-block-form";
+import { BlockPreview } from "@/components/social/block-preview";
 
 export const metadata = { title: "Shared workout · Overload" };
 
@@ -61,14 +63,26 @@ export default async function SharedWorkoutPage({
         <p className="mt-1 text-sm text-muted-foreground">
           {preview.kind === "template"
             ? SHARE_COPY.previewTemplate
-            : SHARE_COPY.previewStructure}
+            : preview.kind === "structure"
+              ? SHARE_COPY.previewStructure
+              : SHARE_COPY.previewBlock}
         </p>
         {preview.isOwn ? (
           <p className="mt-1 text-sm text-muted-foreground">{SHARE_COPY.own}</p>
         ) : null}
       </header>
-      <SharedExerciseList exercises={preview.exercises} />
-      {preview.kind === "template" ? (
+      {preview.kind === "block" && preview.block ? (
+        <BlockPreview block={preview.block} />
+      ) : (
+        <SharedExerciseList exercises={preview.exercises} />
+      )}
+      {preview.kind === "block" ? (
+        <AddBlockForm
+          code={code!}
+          version={preview.version}
+          blockedReason={blocked ? SHARE_COPY.exerciseUnavailable : null}
+        />
+      ) : preview.kind === "template" ? (
         <AddToPlanForm
           code={code!}
           version={preview.version}

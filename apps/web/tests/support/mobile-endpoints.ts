@@ -209,6 +209,58 @@ export const MOBILE_ENDPOINTS: readonly MobileEndpoint[] = [
     route: "api/mobile/v1/shared/[code]/workout",
     auth: "account",
   },
+  // Pitch 27B: profiles, friends, blocks, invitations, block links.
+  { method: "GET", route: "api/mobile/v1/me/social", auth: "account" },
+  { method: "PATCH", route: "api/mobile/v1/me/social", auth: "account" },
+  { method: "GET", route: "api/mobile/v1/people", auth: "account" },
+  { method: "GET", route: "api/mobile/v1/people/[username]", auth: "account" },
+  { method: "GET", route: "api/mobile/v1/friends", auth: "account" },
+  { method: "POST", route: "api/mobile/v1/friends", auth: "account" },
+  {
+    method: "DELETE",
+    route: "api/mobile/v1/friends/[username]",
+    auth: "account",
+  },
+  {
+    method: "POST",
+    route: "api/mobile/v1/friends/[username]/accept",
+    auth: "account",
+  },
+  {
+    method: "POST",
+    route: "api/mobile/v1/friends/[username]/decline",
+    auth: "account",
+  },
+  { method: "POST", route: "api/mobile/v1/blocks", auth: "account" },
+  {
+    method: "DELETE",
+    route: "api/mobile/v1/blocks/[username]",
+    auth: "account",
+  },
+  { method: "GET", route: "api/mobile/v1/social/counts", auth: "account" },
+  { method: "GET", route: "api/mobile/v1/invitations", auth: "account" },
+  { method: "POST", route: "api/mobile/v1/invitations", auth: "account" },
+  { method: "GET", route: "api/mobile/v1/invitations/[id]", auth: "account" },
+  {
+    method: "DELETE",
+    route: "api/mobile/v1/invitations/[id]",
+    auth: "account",
+  },
+  {
+    method: "POST",
+    route: "api/mobile/v1/invitations/[id]/accept",
+    auth: "account",
+  },
+  {
+    method: "POST",
+    route: "api/mobile/v1/invitations/[id]/decline",
+    auth: "account",
+  },
+  {
+    method: "POST",
+    route: "api/mobile/v1/shared/[code]/block",
+    auth: "account",
+  },
   // Pitch 25
   { method: "POST", route: "api/mobile/v1/wing-it-workouts", auth: "account" },
   {

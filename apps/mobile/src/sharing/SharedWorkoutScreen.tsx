@@ -1,20 +1,9 @@
-import { ScrollView, View } from "react-native";
-import { Stack, router } from "expo-router";
-import { muscleGroupLabel } from "@overload/shared/exercises/taxonomy";
-import {
-  SHARE_COPY,
-  SHARE_KIND_LABEL,
-  sharedRowLabel,
-  sharedSchemeLine,
-} from "@overload/shared/sharing/copy";
-import { useSharePreview } from "../api/sharing";
-import { Button } from "../ui/Button";
-import { GroupedList, ListRow } from "../ui/GroupedList";
-import { Chip } from "../ui/Surface";
-import { Text } from "../ui/Text";
+import { ScrollView } from "react-native";
+import { Stack } from "expo-router";
+import { useTargetPreview } from "../api/sharing";
 import { useTheme } from "../ui/ThemeProvider";
 import { previewState } from "./PreviewStates";
-import { sharedPlanHref, sharedRecordHref } from "./share-model";
+import { SharedPreviewContent } from "./SharedPreviewContent";
 
 /**
  * M3 Shared workout (Pitch 27 design §15): what someone sent — the kind in
@@ -24,76 +13,13 @@ import { sharedPlanHref, sharedRecordHref } from "./share-model";
  */
 export function SharedWorkoutScreen({ code }: { code: string }) {
   const { colors, spacing } = useTheme();
-  const query = useSharePreview(code);
+  const query = useTargetPreview({ code });
   const p = query.data?.status === "live" ? query.data : null;
 
   const body = (() => {
     const state = previewState(code, query);
     if (state || !p) return state;
-    const blocked = p.exercises.some((e) => !e.available);
-    return (
-      <>
-        <View style={{ gap: spacing.xs, alignItems: "flex-start" }}>
-          <Text size="xs" tone="muted" weight="medium">
-            {SHARE_COPY.previewEyebrow.toUpperCase()}
-          </Text>
-          <Text size="xl" weight="semibold" accessibilityRole="header">
-            {p.title}
-          </Text>
-          <Chip label={SHARE_KIND_LABEL[p.kind]} />
-          <Text size="sm" tone="muted">
-            {p.kind === "template"
-              ? SHARE_COPY.previewTemplate
-              : SHARE_COPY.previewStructure}
-          </Text>
-          {p.isOwn ? (
-            <Text size="sm" tone="muted">
-              {SHARE_COPY.own}
-            </Text>
-          ) : null}
-        </View>
-        <GroupedList header="Exercises">
-          {p.exercises.map((e) => (
-            <ListRow
-              key={e.position}
-              title={e.name}
-              subtitle={[
-                muscleGroupLabel(e.primaryMuscle),
-                e.custom ? "Custom" : null,
-                e.available ? null : "Not available",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-              value={sharedSchemeLine(e)}
-              accessibilityHint={sharedRowLabel(e)}
-            />
-          ))}
-        </GroupedList>
-        <View style={{ gap: spacing.sm }}>
-          <Text size="sm" tone="muted">
-            {blocked
-              ? SHARE_COPY.exerciseUnavailable
-              : p.kind === "template"
-                ? SHARE_COPY.addToPlanHelp
-                : SHARE_COPY.recordHelp}
-          </Text>
-          <Button
-            label={
-              p.kind === "template" ? SHARE_COPY.addToPlan : SHARE_COPY.record
-            }
-            size="lg"
-            disabled={blocked}
-            onPress={() =>
-              router.push(
-                p.kind === "template"
-                  ? sharedPlanHref(code)
-                  : sharedRecordHref(code),
-              )
-            }
-          />
-        </View>
-      </>
-    );
+    return <SharedPreviewContent target={{ code }} p={p} />;
   })();
 
   return (
