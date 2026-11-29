@@ -11,7 +11,7 @@
 | 5. Web experience | Done |
 | 6. Native experience | Done |
 | 7. External sharing UX cleanup | Done |
-| 8. Verification and staging delivery | See §8 and §9 |
+| 8. Verification and staging delivery | Done 2026-11-29 (§8, §9) |
 | Owner Check 1 | Pending |
 | Owner Check 2 | Not yet presented (after Check 1 passes) |
 | Production | Not started; needs separate owner approval (§4) |
@@ -118,4 +118,17 @@ Promotion note from the review: 9v requires 9u, so they ship together and in ord
 
 ## 9. Staging delivery record
 
-Filled in by the run (see below).
+| Item | Value |
+| --- | --- |
+| Feature PR | #397, squash-merged into `staging` as `d4423cf` |
+| Contains | Pitch 27A (`4e9109a`, migration 9u), the dark-mode button chore (`fbfb795`, record `33dff26`), and Pitch 27B |
+| Migration | `9v_profiles_friends_invitations`, applied to `overload-dev` with the guarded `migrate-dev` wrapper |
+| Database checks | Row-level security on all three new tables with 0 policies, the three triggers present, `WorkoutShareKind` gains `block`, anon REST returns `[]` |
+| Web | Staging deployment for `d4423cf` Ready |
+| API smoke on staging (`p27-smoke-a/b`) | 16/16 checks: find, `___` matches nobody, request and accept, send, inbox, the sender gets 404 on the recipient's preview, preview with no ids, accept as a new draft, keyed replay, block link and its preview, counts |
+| Expo channel | `staging` only |
+| Update group | `f8bc11af-0923-46ee-ab0a-b7d29b5dac1c` |
+| iOS update ID | `01a22829-ad41-7ad3-920e-0b077707dbca` |
+| Runtime | `2e4a65d9cda7675d9e8a7f1725dcc6b64468ac6c` (unchanged), received by Overload Dev build `c22ac9a0` |
+
+Nothing went to Production: no Production migration, web or API deploy, `production`-channel update, iOS build, or TestFlight change.
