@@ -38,25 +38,36 @@ export async function lockMesocycleForUpdate(
 }
 
 /**
- * Start-of-workout lock (OVE-240): lockMesocycleForUpdate, plus, in the SAME
- * statement, whether this occurrence was moved this week and how it was
- * resolved. A workout start and a skip or move of the same occurrence then
- * run one after the other, and the common start pays one statement (the
- * OVE-212 seed budget). Every row is filtered by the acting account.
+ * Start-of-workout lock (OVE-240): lockMesocycleForUpdate, then whether this
+ * occurrence was moved this week and how it was resolved. A workout start and
+ * a skip, move, or missed-day answer of the same occurrence then run one
+ * after the other. Every row is filtered by the acting account.
+ *
+ * The read MUST be its own statement, after the lock is held. Under READ
+ * COMMITTED a statement reads from a snapshot taken when it starts, BEFORE it
+ * waits for a row lock. When the lock and the read were one statement, a
+ * start that waited for a skip read the week as it was before the skip
+ * committed, and the day ended up both skipped and trained (post-TestFlight
+ * cleanup; tests/integration/schedule-start-serialization.int.test.ts). The
+ * second statement starts after the lock is granted, so it sees every write
+ * the lock was waiting for. Its cost is one statement per NEW workout, which
+ * the OVE-212 seed budget absorbs. The same read returns the block's status,
+ * start date, and length as they are under the lock, so a start that waited
+ * behind an archive or an edit is checked against the block as it now is.
  */
 export async function lockMesocycleForStart(
   account: Account,
   tx: AccountTx,
   input: { mesocycleId: string; sessionId: string; authoredOn: Date },
-): Promise<{
-  movedTo: Date | null;
-  resolution: string | null;
-} | null> {
+): Promise<HeldForStart | null> {
   if (!isUuid(input.mesocycleId) || !isUuid(input.sessionId)) return null;
-  const rows = await tx.$queryRaw<
-    { movedTo: Date | null; resolution: string | null }[]
-  >`
+  const locked = await lockMesocycleForUpdate(account, tx, input.mesocycleId);
+  if (!locked) return null;
+  const rows = await tx.$queryRaw<HeldForStart[]>`
     SELECT
+      m."status"::text AS "status",
+      m."start_date" AS "startDate",
+      m."length_weeks" AS "lengthWeeks",
       (SELECT sm."moved_to" FROM "schedule_moves" sm
         WHERE sm."session_id" = ${input.sessionId}::uuid
           AND sm."authored_on" = ${input.authoredOn}::date
@@ -66,10 +77,18 @@ export async function lockMesocycleForStart(
           AND r."missed_on" = ${input.authoredOn}::date
           AND r."user_id" = ${account.userId}::uuid) AS "resolution"
     FROM "mesocycles" m
-    WHERE m."id" = ${input.mesocycleId}::uuid AND m."user_id" = ${account.userId}::uuid
-    FOR UPDATE OF m`;
+    WHERE m."id" = ${input.mesocycleId}::uuid AND m."user_id" = ${account.userId}::uuid`;
   return rows[0] ?? null;
 }
+
+/** The block and this occurrence's week state, read under the block lock. */
+export type HeldForStart = {
+  status: MesocycleStatusValue;
+  startDate: Date | null;
+  lengthWeeks: number;
+  movedTo: Date | null;
+  resolution: string | null;
+};
 
 type HeldLocks = { sessions: Set<string>; exercises: Set<string> };
 /** Workouts (and their exercises) already locked, per open transaction. */
