@@ -35,6 +35,27 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    // Pitch 21l (OVE-260, overload-onboarding), the reserved "Overload on
+    // iPhone" note, released with TestFlight build 1.0.0 (3): the first
+    // Production iPhone build with Pitches 25, 26, 27A-27C and the dark-mode
+    // contrast chore. Significant (21l RD-24): it opens the dialog once, on the
+    // web and in the app. Internal, not public: an invite-only beta, not a
+    // store launch (RD-14), worded so a web reader who isn't invited
+    // understands it. It names the iPhone screens only; the web-only notes
+    // below (Wing-It, History calendar, Pitch 27) already covered the website.
+    // It says sharing never sends weights, reps, or history, and that a
+    // profile stays hidden from search and friends-only until the lifter
+    // changes it (9w), so no reader thinks anything was made public. Re-dated
+    // and moved to the top when it reached Production (RD-25): merged only
+    // once build 1.0.0 (3) is available to the external testers. No tour step.
+    id: "2026-11-30-overload-on-iphone",
+    date: "2026-11-30",
+    title: "Overload on iPhone",
+    body: "The private iPhone beta for invited testers now has Wing-It workouts, the History calendar, friends and workout sharing (a workout or a whole block), and the Plan Library under You, plus clearer dark-mode buttons. Sharing sends a copy of a plan, never your weights, reps, or history, and your profile stays hidden from search and friends-only until you change it. Testers can update in TestFlight.",
+    significant: true,
+    audience: "internal",
+  },
+  {
     // Pitch 27A + 27B + 27C (overload-onboarding): sharing, friends and
     // profiles, in-app sharing, and the Plan Library reach Production on the
     // WEB only (with migrations 9u, 9v, 9w). The approved TestFlight build
