@@ -14,7 +14,7 @@
 | 8. Verification and staging delivery | Done 2026-11-29 (§8, §9) |
 | Owner Check 1 | Passed (owner, 2026-11-29) |
 | Owner Check 2 | Passed (owner, 2026-11-29): a whole block shared and imported as an independent draft |
-| Production | Not started; needs separate owner approval (§4) |
+| Production | **Released 2026-11-29** together with 27A–27C (web + API): the owner applied migrations 9u → 9v → 9w, then #401 merged into `main` as `c2f3eb6`. Record: `docs/releases/2026-11-pitch-27-sharing-friends-plan-library-production.md` (§10). Native distribution pending (separate approval) |
 
 ## 2. Owner checks
 

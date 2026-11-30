@@ -10,9 +10,9 @@ What the owner does outside the codebase. Staging only: **no Production release,
 | Migration `9u_workout_sharing` on `overload-dev` | Applied by the run through `scripts/operator/migrate-dev`; RLS on, no policy, anon Data API returns `[]` |
 | Staging web deployment | `dpl_2V3r6yDXW3oJwsZhShWRrbnpqayD` Ready on the stable staging alias |
 | Expo **staging** update (runtime `2e4a65d9cd…`, unchanged) | Published: group `54b2801d-faa2-40c9-a926-83ba550b0bef`, iOS `01a224f0-331d-78f8-a44f-15a38f0a5f39`; build c22ac9a0 receives it (no new build) |
-| Owner iPhone Check 1 (share a planned workout) | **Waiting for the owner** |
-| Owner iPhone Check 2 (share a finished workout's structure) | After Check 1 passes |
-| Production web/API release + Production migration 9u | Not authorized; a separate promotion run |
+| Owner iPhone Check 1 (share a planned workout) | Passed (owner): shared from the iPhone, then reviewed and imported as an independent copy on the website |
+| Owner iPhone Check 2 (share a finished workout's structure) | **Not performed** by the owner. Covered by integration tests and the two-account staging smoke (§9); not a blocker for the web/API release (see the release record) |
+| Production web/API release + Production migration 9u | **Released 2026-11-29** together with 27A–27C (web + API): the owner applied migrations 9u → 9v → 9w, then #401 merged into `main` as `c2f3eb6`. Record: `docs/releases/2026-11-pitch-27-sharing-friends-plan-library-production.md` (§10). Native distribution pending (separate approval) |
 | Native Production distribution | Not authorized; never bundled into the Pitch 25 + 26 native release without approval |
 | Linear | Milestone "Pitch 27 — Friends & Workout Sharing" only: the workspace is at the free-plan issue limit, so no tickets could be created |
 
