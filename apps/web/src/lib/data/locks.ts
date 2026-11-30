@@ -38,11 +38,20 @@ export async function lockMesocycleForUpdate(
 }
 
 /**
- * Start-of-workout lock (OVE-240): lockMesocycleForUpdate, plus, in the SAME
- * statement, whether this occurrence was moved this week and how it was
- * resolved. A workout start and a skip or move of the same occurrence then
- * run one after the other, and the common start pays one statement (the
- * OVE-212 seed budget). Every row is filtered by the acting account.
+ * Start-of-workout lock (OVE-240): lockMesocycleForUpdate, then whether this
+ * occurrence was moved this week and how it was resolved. A workout start and
+ * a skip, move, or missed-day answer of the same occurrence then run one
+ * after the other. Every row is filtered by the acting account.
+ *
+ * The read MUST be its own statement, after the lock is held. Under READ
+ * COMMITTED a statement reads from a snapshot taken when it starts, BEFORE it
+ * waits for a row lock. When the lock and the read were one statement, a
+ * start that waited for a skip read the week as it was before the skip
+ * committed, and the day ended up both skipped and trained (post-TestFlight
+ * cleanup; tests/integration/schedule-start-serialization.int.test.ts). The
+ * second statement starts after the lock is granted, so it sees every write
+ * the lock was waiting for. Its cost is one statement per NEW workout, which
+ * the OVE-212 seed budget absorbs.
  */
 export async function lockMesocycleForStart(
   account: Account,
@@ -53,6 +62,8 @@ export async function lockMesocycleForStart(
   resolution: string | null;
 } | null> {
   if (!isUuid(input.mesocycleId) || !isUuid(input.sessionId)) return null;
+  const locked = await lockMesocycleForUpdate(account, tx, input.mesocycleId);
+  if (!locked) return null;
   const rows = await tx.$queryRaw<
     { movedTo: Date | null; resolution: string | null }[]
   >`
@@ -62,13 +73,10 @@ export async function lockMesocycleForStart(
           AND sm."authored_on" = ${input.authoredOn}::date
           AND sm."user_id" = ${account.userId}::uuid) AS "movedTo",
       (SELECT r."outcome"::text FROM "missed_day_resolutions" r
-        WHERE r."mesocycle_id" = m."id"
+        WHERE r."mesocycle_id" = ${input.mesocycleId}::uuid
           AND r."missed_on" = ${input.authoredOn}::date
-          AND r."user_id" = ${account.userId}::uuid) AS "resolution"
-    FROM "mesocycles" m
-    WHERE m."id" = ${input.mesocycleId}::uuid AND m."user_id" = ${account.userId}::uuid
-    FOR UPDATE OF m`;
-  return rows[0] ?? null;
+          AND r."user_id" = ${account.userId}::uuid) AS "resolution"`;
+  return rows[0] ?? { movedTo: null, resolution: null };
 }
 
 type HeldLocks = { sessions: Set<string>; exercises: Set<string> };
