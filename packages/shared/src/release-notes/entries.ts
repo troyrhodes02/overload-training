@@ -95,8 +95,8 @@ export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
     // PROVISIONAL date: written 2026-11-26. It reaches Production alone, in
     // release B at the start of the beta; change the id and date to that
     // day BEFORE release B merges (21l RD-25), and move it to the TOP of
-    // this list then: Wing-It and History calendar (both 2026-11-28) are
-    // already published above it.
+    // this list then: Wing-It and History calendar (both 2026-11-28) and the
+    // Pitch 27 web note (2026-11-29) are already published above it.
     id: "2026-11-26-overload-on-iphone",
     date: "2026-11-26",
     title: "Overload on iPhone",

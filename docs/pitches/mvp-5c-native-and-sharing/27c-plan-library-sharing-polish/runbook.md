@@ -13,7 +13,7 @@
 | 7. Tests, review, and staging delivery | Done 2026-11-29 (§8, §9) |
 | Owner Check 1 | Passed (owner, 2026-11-29): import into the Plan Library, cancel changed nothing, activation archived the previous block, History intact |
 | Owner Check 2 | Passed (owner, 2026-11-29): the You tab, Friends, Profile, and Shared with me easy to find; hidden from search and Friends only by default; readable in dark mode. The five-fixed-tabs navigation decision is accepted |
-| Production | Release prepared together with 27A–27C (web + API, migrations 9u → 9v → 9w): `docs/releases/2026-11-pitch-27-sharing-friends-plan-library-production.md`. The owner applies the migrations; the release PR merges only after they are verified. Native distribution pending (separate approval) |
+| Production | **Released 2026-11-29** together with 27A–27C (web + API): the owner applied migrations 9u → 9v → 9w, then #401 merged into `main` as `c2f3eb6`. Record: `docs/releases/2026-11-pitch-27-sharing-friends-plan-library-production.md` (§10). Native distribution pending (separate approval) |
 
 ## 2. Owner checks
 

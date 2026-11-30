@@ -269,3 +269,48 @@ No Production test account is authorized for writes, so the run makes no signed-
 3. **People and sharing:** People → Find people says you're hidden until you turn search on; Shared with me and Shared by me open.
 
 Optional: share a workout link from Plan and open it signed out, which asks you to sign in.
+
+## 10. Release result (2026-11-29)
+
+- **Migrations (owner):**
+  - The owner took a fresh Supabase backup of `overload-prod` (`ycxvdiklpefyhdclxyau`), then ran `npx prisma migrate deploy`, which applied `9u_workout_sharing`, `9v_profiles_friends_invitations`, and `9w_privacy_defaults`.
+  - `migrate status` then reported all 33 migrations applied and the schema up to date.
+  - The owner's before and after `baseline` files were identical ("TRAINING DATA IDENTICAL"), and `verify` was green.
+  - The owner then cleared `DIRECT_URL` and `DATABASE_URL` from the shell.
+- **Independent check before the merge (run, read-only, `vercel env run` with `prod-audit.cjs`):**
+  - Postgres 17.11.
+  - 33 migrations applied and 0 unfinished; `9t`, `9u`, `9v`, `9w` present.
+  - 37 public tables, 0 without RLS, 0 policies; the 4 new tables have RLS.
+  - New columns and defaults as specified (`discoverable` `false`, `incoming_shares` `'friends'`, `privacy_chosen_at` null).
+  - **Privacy: one row.** All 11 profiles are hidden from search, Friends only, with no recorded choice.
+  - 0 shares, friendships, blocks, or invitations; `prepared_sets` null everywhere; no display name or bio.
+  - 15/15 constraints, 10 foreign keys (RESTRICT on account links, SET NULL on share sources), 8/8 indexes, 6/6 triggers. Enums match the specification, including `auth_throttle_action` with `people_search` and `social_send`.
+- **Training data:**
+  - Since the 20:52 UTC pre-check, one account started a workout (02:38 UTC) and logged 7 sets: 648 sets, 55 workouts (50 complete), 339 logged exercises, 73 baselines.
+  - The rows that existed at the pre-check, re-hashed alone, are unchanged: 641 sets (`961a1fff2430d2908b719062c8d78c56`, links `061f16e5fbb0b94fe22714c9de4c087c`, 0 edited since), 54 workouts (`aa9cfdea…`), 333 logged exercises (`d229d4c2…`), 72 baselines (0 updated since).
+  - Mesocycles: 13 (5 active, 3 drafts, 5 archived), never two active for one account; hash `454e9e11…` unchanged.
+  - Other counts: 11 profiles, 11 gyms, 8 goals, 2 cardio logs, 0 billing accounts, 4 open comps.
+- **Gates re-run on `429fd3c` before the merge:**
+  - Format and typecheck pass; lint 0 errors.
+  - Web unit 2,962/2,962; mobile unit 920/920.
+  - The full integration suite was not re-run, because the code tree is identical to the one gated in §8 (2,114/2,115, the known race test).
+- **Release:**
+  - #401 squash-merged into `main` as `c2f3eb6c87fab89759ce2105f972f2603bf64f41`; its tree is identical to the release head `429fd3c`.
+  - Production deployment `dpl_AyfQKxJhHyuR4ya7hQFoaV5ZdSX2` is Ready (build 1m 18s), aliased to `www.overloadtraining.app` and `overloadtraining.app`. The apex answers 308 to `www`.
+- **Verified by the run (non-destructive, no token, no writes):**
+  - `app-config` 200 and unchanged: `minimumAppVersion` `0.0.0`, `tourAutoStart: false`, signup public, plan import off, maintenance off.
+  - All 25 new mobile API route files answer a JSON 401 `unauthorized` on their own methods (GET, POST, or DELETE): people, friends, blocks, invitations, shares, shared, `me/social`, `social/counts`, and the mesocycle list, detail, activate, archive, and duplicate routes.
+  - Existing routes (`/me`, `/today`, `/history`, `/exercises`, `/gyms`, `/goals`) answer a JSON 401, including with a bad token.
+  - App version `1.0.0` and `0.9.0` get 401, not 426. A missing version header gets 400; an unknown mobile path gets a JSON 404.
+  - `/`, `/pricing`, `/privacy`, `/changelog`, `/login`, `/signup`, `/support` answer 200.
+  - Signed out, `/people`, `/people/blocked`, `/people/<name>`, `/share`, `/share/<code>`, `/shared`, `/shared/<id>`, `/mesocycles`, `/today`, `/history` redirect to `/login`.
+  - `/pricing` still says Pro is included for everyone at no charge.
+  - Production switches (booleans only): free-Pro period `true`, Stripe billing not `true`, tour auto-start not `true`, no minimum app version set. Five Secret-type values can't be pulled by the CLI, so they weren't read.
+  - The audits re-run after the deploy were unchanged: schema, privacy (one row, 11), 0 social rows, and the pre-check rows' hashes.
+- **Release note:** `2026-11-29-friends-sharing-plan-library`, `internal`, not significant: in-app What's New only, with no dialog. The public `/changelog` still shows its pre-launch state, as intended for internal notes; the reserved "Overload on iPhone" note is absent from it and from `main`.
+- **Logs:** the CLI query for the new deployment, by deployment and by environment, returned 0 records despite about 60 requests the run had just made. That is inconclusive, not proof of zero errors.
+- **Not verified by the run:** any signed-in check on Production. No Production test account is authorized, and the run used no tester credentials. The owner checks are §9.
+- **Native:** no Production Expo update, iOS build, TestFlight submission, tester or group change, channel remap, minimum-version change, or tour auto-start. Testers stay on 1.0.0 (2). The 27A–27C iPhone screens, and the dark-mode chore (which has no standalone device sign-off), wait for a separately approved native release.
+- **27A Check 2** (a finished workout's structure, on the iPhone) was not performed, and stays recorded that way.
+- **Sync:** `main` merged into `staging` with a merge commit. Staging adopts the combined web note and keeps the reserved "Overload on iPhone" note, the 21l docs, and the Pitch 25/26 result sections.
+- **Follow-up:** the `schedule-adjustments` skip/start race (§8) is a small, separate chore.
