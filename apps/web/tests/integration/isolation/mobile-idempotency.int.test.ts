@@ -237,6 +237,53 @@ describe("retention (OVE-182)", () => {
     expect(await keyRows(a.userId)).toHaveLength(1);
   });
 
+  it("if the prune fails, an expired key is still never replayed, and the create still runs for a fresh key", async () => {
+    const a = await createTestAccount();
+    await createGymOnce(a, "key-stale-0001", { name: "Downtown" });
+    await age(a.userId, IDEMPOTENCY_RETENTION_MS + DAY);
+    // The prune's statement fails; everything else works.
+    const keys = a.db.apiIdempotencyKey;
+    const failingPrune = new Proxy(keys, {
+      get: (target, prop) =>
+        prop === "deleteMany"
+          ? () => Promise.reject(new Error("prune unavailable"))
+          : Reflect.get(target, prop),
+    });
+    const broken = {
+      ...a,
+      db: new Proxy(a.db, {
+        get: (target, prop) =>
+          prop === "apiIdempotencyKey"
+            ? failingPrune
+            : Reflect.get(target, prop),
+      }),
+    } as Account;
+    const logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      // The expired row still holds the key: the request fails as itself,
+      // never as a replay of the old answer or a 409.
+      await expect(
+        createGymOnce(broken, "key-stale-0001", { name: "Campus Rec" }),
+      ).rejects.toBeDefined();
+      // A fresh key is unaffected by the failed prune.
+      const fresh = await createGymOnce(broken, "key-fresh-0001", {
+        name: "Campus Rec",
+      });
+      expect(fresh.status).toBe(201);
+      expect(logged).toHaveBeenCalledWith(
+        "mobile api: idempotency prune failed; will retry",
+      );
+    } finally {
+      logged.mockRestore();
+    }
+    // The next healthy create prunes it.
+    await createGymOnce(a, "key-later-0001", { name: "Later" });
+    expect((await keyRows(a.userId)).map((r) => r.key).sort()).toEqual([
+      "key-fresh-0001",
+      "key-later-0001",
+    ]);
+  });
+
   it("pruning never touches another account's records", async () => {
     const a = await createTestAccount();
     const b = await createTestAccount();

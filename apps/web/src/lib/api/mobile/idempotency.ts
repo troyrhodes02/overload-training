@@ -66,7 +66,22 @@ export async function pruneExpiredIdempotencyKeys(
         createdAt: { lt: new Date(now.getTime() - IDEMPOTENCY_RETENTION_MS) },
       },
     })
-    .catch(() => undefined);
+    .catch(() => {
+      // Never the account, key, or error text: just that it happened.
+      console.error("mobile api: idempotency prune failed; will retry");
+    });
+}
+
+/**
+ * The lookup for a committed record of `key`: expired records are unused
+ * (OVE-182), even before a create prunes them. Shared by findReplay and
+ * withIdempotency's failure path so the two can't disagree.
+ */
+function liveKey(key: string, now: number = Date.now()) {
+  return {
+    key,
+    createdAt: { gte: new Date(now - IDEMPOTENCY_RETENTION_MS) },
+  };
 }
 const TRANSACTION_TIMEOUT_MS = 15_000;
 
@@ -129,12 +144,8 @@ export async function findReplay(
   args: { key: string; scope: string; body: unknown },
 ): Promise<Response | null> {
   const requestHash = requestFingerprint(args.scope, args.body);
-  // An expired key is unused, even before a create prunes it (OVE-182).
   const stored = await account.db.apiIdempotencyKey.findFirst({
-    where: {
-      key: args.key,
-      createdAt: { gte: new Date(Date.now() - IDEMPOTENCY_RETENTION_MS) },
-    },
+    where: liveKey(args.key),
     select: {
       scope: true,
       requestHash: true,
@@ -215,7 +226,7 @@ export async function withIdempotency<T extends IdempotentBody>(
     // ORIGINAL failure, never the lookup's (release review #6).
     const stored = await account.db.apiIdempotencyKey
       .findFirst({
-        where: { key: args.key },
+        where: liveKey(args.key),
         select: {
           scope: true,
           requestHash: true,
