@@ -7,6 +7,8 @@ import {
   withIdempotency,
   requestFingerprint,
   canonicalJson,
+  findReplay,
+  IDEMPOTENCY_RETENTION_MS,
 } from "@/lib/api/mobile/idempotency";
 import { createGym } from "@/lib/gyms/gyms";
 import { DomainError } from "@/lib/actions/result";
@@ -171,5 +173,123 @@ describe("withIdempotency", () => {
     ).rejects.toThrow();
     expect(await gymCount(a.userId)).toBe(0);
     expect(await keyRows(a.userId)).toHaveLength(0);
+  });
+});
+
+describe("retention (OVE-182)", () => {
+  /** Backdate an account's records by `ms` (what time would do). */
+  async function age(userId: string, ms: number) {
+    const rows = await keyRows(userId);
+    for (const r of rows) {
+      await getTestPrisma().apiIdempotencyKey.update({
+        where: { id: r.id },
+        data: { createdAt: new Date(r.createdAt.getTime() - ms) },
+      });
+    }
+  }
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it("a create deletes this account's records older than the window, and keeps recent ones", async () => {
+    const a = await createTestAccount();
+    await createGymOnce(a, "key-old-00001", { name: "Old" });
+    await age(a.userId, IDEMPOTENCY_RETENTION_MS + DAY);
+    await createGymOnce(a, "key-new-00001", { name: "Recent" });
+    await age(a.userId, DAY); // both a day older: the recent one is in the window
+    await createGymOnce(a, "key-new-00002", { name: "Newest" });
+    expect((await keyRows(a.userId)).map((r) => r.key).sort()).toEqual([
+      "key-new-00001",
+      "key-new-00002",
+    ]);
+    // Pruning a record never touches what it created.
+    expect(await gymCount(a.userId)).toBe(3);
+  });
+
+  it("a retry inside the window still replays", async () => {
+    const a = await createTestAccount();
+    await createGymOnce(a, "key-in-window", { name: "Downtown" });
+    await age(a.userId, IDEMPOTENCY_RETENTION_MS - DAY);
+    const retry = await createGymOnce(a, "key-in-window", {
+      name: "Downtown",
+    });
+    expect(retry.headers.get("idempotent-replayed")).toBe("true");
+    expect(await gymCount(a.userId)).toBe(1);
+  });
+
+  it("a key older than the window is unused: it runs as a new request", async () => {
+    const a = await createTestAccount();
+    await createGymOnce(a, "key-expired-1", { name: "Downtown" });
+    await age(a.userId, IDEMPOTENCY_RETENTION_MS + DAY);
+    // findReplay (the read-only pre-check) already treats it as unused...
+    expect(
+      await findReplay(a, {
+        key: "key-expired-1",
+        scope: SCOPE,
+        body: { name: "Downtown" },
+      }),
+    ).toBeNull();
+    // ...and a create with it runs, even with a different body.
+    const again = await createGymOnce(a, "key-expired-1", {
+      name: "Campus Rec",
+    });
+    expect(again.status).toBe(201);
+    expect(again.headers.get("idempotent-replayed")).toBeNull();
+    expect(await gymCount(a.userId)).toBe(2);
+    expect(await keyRows(a.userId)).toHaveLength(1);
+  });
+
+  it("if the prune fails, an expired key is still never replayed, and the create still runs for a fresh key", async () => {
+    const a = await createTestAccount();
+    await createGymOnce(a, "key-stale-0001", { name: "Downtown" });
+    await age(a.userId, IDEMPOTENCY_RETENTION_MS + DAY);
+    // The prune's statement fails; everything else works.
+    const keys = a.db.apiIdempotencyKey;
+    const failingPrune = new Proxy(keys, {
+      get: (target, prop) =>
+        prop === "deleteMany"
+          ? () => Promise.reject(new Error("prune unavailable"))
+          : Reflect.get(target, prop),
+    });
+    const broken = {
+      ...a,
+      db: new Proxy(a.db, {
+        get: (target, prop) =>
+          prop === "apiIdempotencyKey"
+            ? failingPrune
+            : Reflect.get(target, prop),
+      }),
+    } as Account;
+    const logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      // The expired row still holds the key: the request fails as itself,
+      // never as a replay of the old answer or a 409.
+      await expect(
+        createGymOnce(broken, "key-stale-0001", { name: "Campus Rec" }),
+      ).rejects.toBeDefined();
+      // A fresh key is unaffected by the failed prune.
+      const fresh = await createGymOnce(broken, "key-fresh-0001", {
+        name: "Campus Rec",
+      });
+      expect(fresh.status).toBe(201);
+      expect(logged).toHaveBeenCalledWith(
+        "mobile api: idempotency prune failed; will retry",
+      );
+    } finally {
+      logged.mockRestore();
+    }
+    // The next healthy create prunes it.
+    await createGymOnce(a, "key-later-0001", { name: "Later" });
+    expect((await keyRows(a.userId)).map((r) => r.key).sort()).toEqual([
+      "key-fresh-0001",
+      "key-later-0001",
+    ]);
+  });
+
+  it("pruning never touches another account's records", async () => {
+    const a = await createTestAccount();
+    const b = await createTestAccount();
+    await createGymOnce(b, "key-b-old-0001", { name: "B's gym" });
+    await age(b.userId, IDEMPOTENCY_RETENTION_MS + DAY);
+    await createGymOnce(a, "key-a-new-0001", { name: "A's gym" });
+    expect(await keyRows(b.userId)).toHaveLength(1);
   });
 });
