@@ -118,11 +118,11 @@ The reserved 21l note, re-dated and moved to the top:
 1. **Processing.** In App Store Connect → Overload → TestFlight → iOS builds, wait until **1.0.0 (3)** has finished processing. Apple emails when it's done.
    - If asked about export compliance, answer: no non-exempt encryption (the build already declares it).
    - Optionally paste "What to Test" (EAS can't set it on this plan): *New in this build: Wing-It workouts (start a workout from Today without a plan), History → Calendar, You → Friends, Shared with me and your profile, and the Plan Library under Plan. Sharing sends a copy of a plan, never your weights, reps or history; your profile stays hidden from search and friends-only unless you change it.*
-2. **External group.** In TestFlight → External Testing → **Friends** → Builds, add **1.0.0 (3)**.
+2. **External group.** In TestFlight → External Testing → the existing external group (it is named **iOS Overload Beta**; the 21l runbook planned "Friends") → Builds, add **1.0.0 (3)**.
    - If App Store Connect asks to submit it for Beta App Review, confirm. Test Information and the reviewer account are unchanged from build (2).
    - Don't remove testers, don't add a public link, and don't touch build (2).
-3. **Check that it's live.** The build shows **Testing** (or "Ready to Test") in the Friends group, and the group still lists its two testers.
-4. **Send back:** "1.0.0 (3) available to Friends" with the status App Store Connect shows, or "in Beta App Review", or Apple's exact rejection reason.
+3. **Check that it's live.** The build shows **Testing** (or "Ready to Test") in that group, and the group still lists its two testers.
+4. **Send back:** "1.0.0 (3) available" with the status App Store Connect shows, or "in Beta App Review", or Apple's exact rejection reason.
 
 **After that, the run:**
 - merges the note release (re-dated if needed);
@@ -162,10 +162,10 @@ The reserved 21l note, re-dated and moved to the top:
 | Gates | Done (§2). Integration 2,114/2,115, the known race |
 | EAS build | **Done**: `4dd33648-ea6f-4a45-a2ec-c0914880cfe6`, 1.0.0 (3) |
 | Upload to App Store Connect | **Done**: EAS submission `aeabc07f-5bfb-4dc9-b882-6cfc33f98810`, FINISHED 2026-11-30 14:46 UTC, app `6839827459` |
-| Apple processing | Waiting. Not visible to the run |
-| Friends group / Beta App Review | Waiting for the owner (§7) |
-| Available to the two external testers | **Not yet confirmed** |
-| Native release note on Production | Prepared; merges after availability |
+| Apple processing | **Done.** Confirmed by the owner in App Store Connect on 2026-11-30 |
+| External group | **Available.** Build 1.0.0 (3) shows green **Testing** in the external group **iOS Overload Beta**, which still has its **2 testers**. Build (2) remains available as Testing. Build 3 is assigned to both the internal and the external groups. Confirmed by the owner; this Mac has no App Store Connect access |
+| Tester preservation | No tester or group was added, removed, or changed by the run |
+| Native release note on Production | Merged with this record (#404) on 2026-11-30, after the owner confirmed availability |
 
 **Owner check on the installed build** (one pass, your own account, no workout needed): update Overload in TestFlight and open it.
 1. **You → About this app** shows version 1.0.0 and build 3, Environment Production, and channel `production`.
