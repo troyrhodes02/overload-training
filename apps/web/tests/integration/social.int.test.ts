@@ -477,6 +477,22 @@ describe("privacy defaults (Pitch 27C)", () => {
     expect(row.privacyChosenAt).toBeInstanceOf(Date);
   });
 
+  it("a save that sends only the bio keeps a privacy choice made on another device since (post-TestFlight cleanup)", async () => {
+    const a = await untouched("d_stale1");
+    // The web turns discovery on and opens incoming shares...
+    await updateMySocial(a, { discoverable: true, incomingShares: "anyone" });
+    // ...then the phone, opened before that, saves a bio: only the field the
+    // lifter changed is sent.
+    await updateMySocial(a, { bio: "Edited on the phone." });
+    // An unchanged form sends nothing and changes nothing.
+    await updateMySocial(a, {});
+    expect(await getMySocial(a)).toMatchObject({
+      bio: "Edited on the phone.",
+      discoverable: true,
+      incomingShares: "anyone",
+    });
+  });
+
   it("the 9w rollout makes untouched 9v rows private and keeps every row a person changed", async () => {
     const sql = readFileSync(
       join(
