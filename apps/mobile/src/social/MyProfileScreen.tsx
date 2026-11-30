@@ -10,6 +10,10 @@ import {
   SOCIAL_COPY,
 } from "@overload/shared/social/copy";
 import { BIO_MAX, DISPLAY_NAME_MAX } from "@overload/shared/social/limits";
+import {
+  changedSocialFields,
+  socialProfileDraft,
+} from "@overload/shared/social/profile-changes";
 import type { MySocialDto } from "@overload/shared/contracts/social";
 import { ApiError } from "../api/errors";
 import { useMySocial, useUpdateMySocial } from "../api/social";
@@ -71,17 +75,23 @@ function MyProfileForm({ initial }: { initial: MySocialDto }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // What this screen last loaded or saved. A save sends only the fields
+  // changed since, so a bio edit here never writes back a privacy choice made
+  // on the web after this screen opened (post-TestFlight cleanup).
+  const [baseline, setBaseline] = useState(() => socialProfileDraft(initial));
 
   async function save() {
     setFailure(null);
     setSaved(false);
+    const draft = {
+      displayName,
+      bio,
+      discoverable,
+      incomingShares: incoming,
+    };
     try {
-      await update.mutateAsync({
-        displayName,
-        bio,
-        discoverable,
-        incomingShares: incoming,
-      });
+      await update.mutateAsync(changedSocialFields(baseline, draft));
+      setBaseline(draft);
       setErrors({});
       setSaved(true);
       void haptic.success();

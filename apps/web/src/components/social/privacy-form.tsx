@@ -18,6 +18,10 @@ import {
   SOCIAL_COPY,
 } from "@overload/shared/social/copy";
 import { BIO_MAX, DISPLAY_NAME_MAX } from "@overload/shared/social/limits";
+import {
+  changedSocialFields,
+  socialProfileDraft,
+} from "@overload/shared/social/profile-changes";
 
 /** Settings → Profile & privacy (design W3). */
 export function PrivacyForm({ initial }: { initial: MySocialDto }) {
@@ -30,18 +34,24 @@ export function PrivacyForm({ initial }: { initial: MySocialDto }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<string>("");
   const [pending, start] = useTransition();
+  // What this form last loaded or saved. A save sends only the fields changed
+  // since, so a bio edit here never writes back a privacy choice made on the
+  // phone after this page opened (post-TestFlight cleanup).
+  const [baseline, setBaseline] = useState(() => socialProfileDraft(initial));
 
   function submit(e: FormEvent) {
     e.preventDefault();
     setStatus("");
     start(async () => {
-      const r = await updateSocialAction({
+      const draft = {
         displayName,
         bio,
         discoverable,
         incomingShares: incoming,
-      });
+      };
+      const r = await updateSocialAction(changedSocialFields(baseline, draft));
       if (r.ok) {
+        setBaseline(draft);
         setErrors({});
         setStatus(SOCIAL_COPY.saved);
       } else {

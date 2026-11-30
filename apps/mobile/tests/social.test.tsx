@@ -16,6 +16,7 @@ import { SendInOverloadScreen } from "../src/social/SendInOverloadScreen";
 import { PersonScreen } from "../src/social/PersonScreen";
 import { InvitationScreen } from "../src/social/InvitationScreen";
 import { InvitationsScreen } from "../src/social/InvitationsScreen";
+import { MyProfileScreen } from "../src/social/MyProfileScreen";
 import { Providers } from "./harness";
 
 const mockApi = { request: jest.fn() };
@@ -401,5 +402,65 @@ describe("button system (case 26)", () => {
         ),
       ]).toEqual([f, false]);
     }
+  });
+});
+
+describe("My profile saves only what changed (post-TestFlight cleanup)", () => {
+  function serveProfile() {
+    const patches: unknown[] = [];
+    serve({
+      "GET /me/social": {
+        username: "sam_lifts",
+        displayName: null,
+        bio: null,
+        discoverable: false,
+        incomingShares: "friends",
+      },
+      "PATCH /me/social": (o: Call) => {
+        patches.push(o.body);
+        return {
+          username: "sam_lifts",
+          displayName: null,
+          bio: "Lifting since 2019.",
+          // A choice made on the web since this screen opened.
+          discoverable: true,
+          incomingShares: "anyone",
+        };
+      },
+    });
+    return patches;
+  }
+
+  it("a bio edit sends only the bio, never the privacy choices the screen opened with", async () => {
+    const patches = serveProfile();
+    await render(
+      <Providers>
+        <MyProfileScreen />
+      </Providers>,
+    );
+    await fireEvent.changeText(
+      await screen.findByLabelText("Bio"),
+      "Lifting since 2019.",
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(patches).toEqual([{ bio: "Lifting since 2019." }]);
+
+    // Saving again with nothing changed sends nothing to overwrite.
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    expect(patches).toEqual([{ bio: "Lifting since 2019." }, {}]);
+  });
+
+  it("a privacy change on this screen is sent, and only it", async () => {
+    const patches = serveProfile();
+    await render(
+      <Providers>
+        <MyProfileScreen />
+      </Providers>,
+    );
+    await fireEvent(await screen.findByRole("switch"), "valueChange", true);
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(patches).toEqual([{ discoverable: true }]);
   });
 });

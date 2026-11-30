@@ -199,33 +199,76 @@ describe("Add block to my plan (W6)", () => {
 });
 
 describe("privacy form (W3)", () => {
-  it("saves the public fields and both choices", async () => {
-    mockUpdate.mockResolvedValue({ ok: true, data: {} });
+  const INITIAL = {
+    username: "william",
+    displayName: "William",
+    bio: null,
+    discoverable: false,
+    incomingShares: "friends" as const,
+  };
+  async function renderForm() {
     await act(async () => {
-      root.render(
-        <PrivacyForm
-          initial={{
-            username: "william",
-            displayName: "William",
-            bio: null,
-            discoverable: true,
-            incomingShares: "anyone",
-          }}
-        />,
-      );
+      root.render(<PrivacyForm initial={INITIAL} />);
     });
+  }
+  async function submit() {
     await act(async () => {
       container.querySelector("form")!.requestSubmit();
     });
     await act(async () => {});
-    expect(mockUpdate).toHaveBeenCalledWith({
-      displayName: "William",
-      bio: "",
-      discoverable: true,
-      incomingShares: "anyone",
+  }
+  async function typeBio(text: string) {
+    const bio = container.querySelector<HTMLTextAreaElement>("#social-bio")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      )!.set!.call(bio, text);
+      bio.dispatchEvent(new Event("input", { bubbles: true }));
     });
+  }
+
+  it("an unchanged form sends nothing, so it can't undo a choice made elsewhere", async () => {
+    mockUpdate.mockResolvedValue({ ok: true, data: {} });
+    await renderForm();
+    await submit();
+    expect(mockUpdate).toHaveBeenCalledWith({});
     expect(container.querySelector('[role="status"]')?.textContent).toBe(
       "Saved.",
     );
+  });
+
+  it("a bio edit sends only the bio, never the privacy choices the page opened with (post-TestFlight cleanup)", async () => {
+    mockUpdate.mockResolvedValue({ ok: true, data: {} });
+    await renderForm();
+    await typeBio("Lifting since 2019.");
+    await submit();
+    expect(mockUpdate).toHaveBeenLastCalledWith({
+      bio: "Lifting since 2019.",
+    });
+    // Then turning discovery on sends only that: the bio was already saved.
+    await act(async () => {
+      container
+        .querySelector<HTMLButtonElement>("#social-discoverable")!
+        .click();
+    });
+    await submit();
+    expect(mockUpdate).toHaveBeenLastCalledWith({ discoverable: true });
+  });
+
+  it("a failed save keeps the change pending, so the retry sends it again", async () => {
+    mockUpdate.mockResolvedValueOnce({
+      ok: false,
+      error: { code: "internal_error", message: "Couldn't save." },
+    });
+    mockUpdate.mockResolvedValueOnce({ ok: true, data: {} });
+    await renderForm();
+    await typeBio("Retry me.");
+    await submit();
+    await submit();
+    expect(mockUpdate.mock.calls.map((c) => c[0])).toEqual([
+      { bio: "Retry me." },
+      { bio: "Retry me." },
+    ]);
   });
 });
