@@ -129,7 +129,8 @@ describe("no workout logging, plan building, or progression", () => {
     // Guided Workout Logging adds `log` and `history`; Goals adds `goals`;
     // Accounts adds `settings` (profile + account deletion); Admin Center &
     // Feedback adds `feedback` (the lifter's form — the admin area lives
-    // outside the lifter shell, at src/app/admin).
+    // outside the lifter shell, at src/app/admin). Friends & Workout Sharing
+    // (Pitch 27) adds `share` (a code someone sent, and the code entry).
     expect(routes).toEqual([
       "exercises",
       "feedback",
@@ -137,8 +138,11 @@ describe("no workout logging, plan building, or progression", () => {
       "gyms",
       "history",
       "log",
+      "people",
       "plan",
       "settings",
+      "share",
+      "shared",
     ]);
   });
 });

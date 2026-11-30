@@ -368,13 +368,21 @@ The admin center, public accounts, plans and billing, the landing page, and plan
   - Every logged day appears and opens its workout, and the calendar and the list agree.
 
 #### Friends & Workout Sharing
-- **What it does:** Send a workout template to a friend by link or code. The recipient reviews it and adds their own copy.
+- **What it does:** Send a workout template to a friend by link or code. The recipient reviews it and adds their own copy. A lifter can also share the structure of a workout they finished (the exercises, their order, and how many sets of each, never the numbers), so a friend who trained alongside can record their own workout with every weight, rep, and RIR left for them to enter (owner-approved amendment, 2026-11-28).
 - **Why:** Lifters swap plans with each other, and this does it without any account reading another's data.
 - **Acceptance criteria:**
   - A shared template arrives as a copy the recipient confirms, and the sender's account is never readable by the recipient.
-  - Sharing is user-initiated and revocable, and logged history is never shared this way.
+  - Sharing is user-initiated and revocable. Logged history is never shared: a completed workout is shared only as a standalone structure snapshot (exercise identities, order, set counts), never its weights, reps, RIR, records, or recommendations, and never as access to the sender's records.
+  - A shared structure prepares the recipient's own workout with empty performance fields; nothing counts as logged until the recipient logs it.
 - **Edge cases / failure states:**
   - What a friend is, and the share mechanism, are settled in the pitch's planning step.
+
+#### Profiles, Friends & In-App Sharing (Pitch 27B)
+- **What it does:** A minimal profile (username, optional display name and bio), username search, mutual friends and requests, blocking, and a choice of who can send you workouts. A lifter sends a workout, a finished workout's structure, or a whole training block straight to another lifter's Shared with me; the recipient previews it and accepts an independent copy (a block arrives as a new draft) or declines. Links remain, with Copy link and Share via… (owner-approved amendment, 2026-11-28).
+- **Acceptance criteria:**
+  - A profile never shows training content, names, or emails; search shows only discoverable accounts.
+  - Friendship grants no access to any data. Blocking ends the relationship and stops requests and sends both ways.
+  - Receiving changes nothing; accepting creates the recipient's own copy once, and a withdrawn invitation can't be accepted.
 
 #### Shareable Progress Cards
 - **What it does:** A generated card for a goal reached or a logged set, shared through the phone's share sheet so it can be resized and positioned in the destination app.
@@ -385,7 +393,7 @@ The admin center, public accounts, plans and billing, the landing page, and plan
 
 Done: the web fixes (workout logging refinements and two chores), the read-only codebase audit, and the pre-mobile hardening. Planned next, in order (see the Pitch Roadmap): the React Native iPhone app, rebuilt feature by feature in slices 21a to 21l and reviewed on a device at each step, ending with a TestFlight beta for the existing friends. After that, features built for web and mobile together: wing-it workouts, the history calendar, friends and workout sharing, progress cards, gym location and notifications, then Paid-Launch Safeguards and the store releases. Later: Android, the Live Activity and the Apple Watch app, advanced cardio and video attachments (each starting with discovery), body metrics, and nutrition.
 
-Deliberately not planned, so no one adds them: dated goals (a strength deadline can pressure someone to lift past what their readiness supports), a rest timer, ads, AI that generates programs or coaches, a Capacitor or other web-view wrapper app, a SwiftUI rewrite of the phone app, a Wear OS watch app, social login, a feed, following, comments, messaging, or leaderboards, and any view of another account's training content, including by the owner. A built-in social platform is future exploration only.
+Deliberately not planned, so no one adds them: dated goals (a strength deadline can pressure someone to lift past what their readiness supports), a rest timer, ads, AI that generates programs or coaches, a Capacitor or other web-view wrapper app, a SwiftUI rewrite of the phone app, a Wear OS watch app, social login, a feed, following, comments, messaging, or leaderboards, and any view of another account's training content, including by the owner. (Mutual friends, minimal profiles, and direct workout invitations exist since Pitch 27B; they are not following and show no training.) A built-in social platform is future exploration only.
 
 ## Data Objects (Product Level)
 

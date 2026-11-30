@@ -61,6 +61,27 @@ export type PlanValue = (typeof PLANS)[number];
 export const TOUR_OUTCOMES = ["completed", "skipped"] as const;
 export type TourOutcomeValue = (typeof TOUR_OUTCOMES)[number];
 
+/** What a workout share holds (Pitch 27): a template, or a finished workout's structure. */
+export const WORKOUT_SHARE_KINDS = ["template", "structure", "block"] as const;
+export type WorkoutShareKindValue = (typeof WORKOUT_SHARE_KINDS)[number];
+
+/** Pitch 27B: who may send an account workouts. */
+export const INCOMING_SHARE_POLICIES = ["anyone", "friends", "nobody"] as const;
+export type IncomingSharePolicyValue = (typeof INCOMING_SHARE_POLICIES)[number];
+
+/** Pitch 27B: a request, or an accepted friendship. */
+export const FRIENDSHIP_STATUSES = ["pending", "accepted"] as const;
+
+/** Pitch 27B: a direct share invitation's lifecycle. */
+export const SHARE_INVITATION_STATUSES = [
+  "pending",
+  "accepted",
+  "declined",
+  "withdrawn",
+] as const;
+export type ShareInvitationStatusValue =
+  (typeof SHARE_INVITATION_STATUSES)[number];
+
 export const ACCOUNT_STATUSES = ["active", "suspended"] as const;
 export type AccountStatusValue = (typeof ACCOUNT_STATUSES)[number];
 
@@ -83,4 +104,8 @@ export const SHARED_ENUMS = {
   TourOutcome: TOUR_OUTCOMES,
   AccountStatus: ACCOUNT_STATUSES,
   FeedbackCategory: FEEDBACK_CATEGORIES,
+  WorkoutShareKind: WORKOUT_SHARE_KINDS,
+  IncomingSharePolicy: INCOMING_SHARE_POLICIES,
+  FriendshipStatus: FRIENDSHIP_STATUSES,
+  ShareInvitationStatus: SHARE_INVITATION_STATUSES,
 } as const;

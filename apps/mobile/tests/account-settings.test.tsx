@@ -24,6 +24,7 @@ import { WhatsNewSheet } from "../src/account/WhatsNewSheet";
 import { HelpScreen } from "../src/account/HelpScreen";
 import { FeedbackScreen } from "../src/account/FeedbackScreen";
 import MoreScreen from "../src/app/(tabs)/more/index";
+import SettingsScreen from "../src/app/(tabs)/more/settings";
 import {
   checkProfile,
   deviceZoneSuggestion,
@@ -59,11 +60,20 @@ jest.mock("expo-router", () => ({
       options?: {
         headerLeft?: () => React.ReactNode;
         headerRight?: () => React.ReactNode;
+        // headerActions (src/ui/stackOptions.ts): one custom item a side.
+        unstable_headerLeftItems?: (
+          p: object,
+        ) => { element?: React.ReactNode }[];
+        unstable_headerRightItems?: (
+          p: object,
+        ) => { element?: React.ReactNode }[];
       };
     }) => (
       <>
         {options?.headerLeft?.()}
         {options?.headerRight?.()}
+        {options?.unstable_headerLeftItems?.({})[0]?.element}
+        {options?.unstable_headerRightItems?.({})[0]?.element}
       </>
     ),
   },
@@ -125,21 +135,28 @@ beforeEach(() => {
   resetWhatsNewLaunch();
 });
 
-describe("M1 More", () => {
-  it("groups the account: Profile, Plan, What's New, feedback, help", async () => {
+describe("Y1 You (Pitch 27C; was M1 More)", () => {
+  it("leads with the profile and people, then training, Settings, and help", async () => {
     serve({});
     await render(
       <Providers>
         <MoreScreen />
       </Providers>,
     );
+    expect(screen.getByText("You")).toBeTruthy();
     await fireEvent.press(
-      screen.getByRole("button", { name: /Sam Ortiz, @sam_lifts.*Profile/ }),
+      screen.getByRole("button", {
+        name: /Sam Ortiz, @sam_lifts.*Profile & privacy/,
+      }),
     );
-    expect(mockRouter.push).toHaveBeenLastCalledWith("/more/profile");
-    await fireEvent.press(screen.getByRole("button", { name: /^Plan/ }));
-    expect(mockRouter.push).toHaveBeenLastCalledWith("/more/plan");
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/more/profile-social");
     for (const [name, href] of [
+      ["Friends", "/more/friends"],
+      ["Shared with me", "/more/shared-with-me"],
+      ["Find people", "/more/people"],
+      ["Exercises", "/more/exercises"],
+      ["Gyms", "/more/gyms"],
+      [/^Settings/, "/more/settings"],
       ["What's New", "/more/whats-new"],
       ["Send feedback", "/feedback"],
       ["Get help", "/more/help"],
@@ -147,7 +164,39 @@ describe("M1 More", () => {
       await fireEvent.press(screen.getByRole("button", { name }));
       expect(mockRouter.push).toHaveBeenLastCalledWith(href);
     }
-    // Nothing on More offers to buy anything.
+    // The link tools moved to Shared with me (RD-18); settings to Settings.
+    for (const gone of [
+      "Shared by me",
+      "Shared links",
+      "Open a shared workout",
+      "Appearance",
+      "Delete account",
+    ]) {
+      expect(screen.queryByText(gone)).toBeNull();
+    }
+    // Nothing here offers to buy anything.
+    expect(screen.queryByText(/subscribe|upgrade|\$/i)).toBeNull();
+  });
+});
+
+describe("S1 Settings (Pitch 27C RD-17)", () => {
+  it("holds account details, plan, appearance, your data, and deletion last", async () => {
+    serve({});
+    await render(
+      <Providers>
+        <SettingsScreen />
+      </Providers>,
+    );
+    for (const [name, href] of [
+      [/^Account details/, "/more/profile"],
+      [/^Plan/, "/more/plan"],
+      [/^Appearance/, "/more/appearance"],
+      ["Export your data", "/more/export"],
+      ["Delete account", "/more/delete-account"],
+    ] as const) {
+      await fireEvent.press(await screen.findByRole("button", { name }));
+      expect(mockRouter.push).toHaveBeenLastCalledWith(href);
+    }
     expect(screen.queryByText(/subscribe|upgrade|\$/i)).toBeNull();
   });
 });

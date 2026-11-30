@@ -84,6 +84,7 @@ export function ListRow({
   tone = "default",
   onPress,
   accessibilityHint,
+  accessibilityLabel,
   selected,
   valuePlacement = "trailing",
   tourAnchor,
@@ -96,13 +97,16 @@ export function ListRow({
   tone?: "default" | "destructive";
   onPress?: () => void;
   accessibilityHint?: string;
+  /** Pitch 27C: overrides the spoken title/subtitle/value (e.g. to add a status). */
+  accessibilityLabel?: string;
   selected?: boolean;
   valuePlacement?: ListRowValuePlacement;
   /** The tour points at this row (Pitch 21k). */
   tourAnchor?: string;
 }) {
   const { colors, spacing, controlHeight } = useTheme();
-  const label = [title, subtitle, value].filter(Boolean).join(", ");
+  const label =
+    accessibilityLabel ?? [title, subtitle, value].filter(Boolean).join(", ");
   const below = valuePlacement === "below";
   const row = (
     <View

@@ -35,6 +35,24 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    // Pitch 27A + 27B + 27C (overload-onboarding): sharing, friends and
+    // profiles, in-app sharing, and the Plan Library reach Production on the
+    // WEB only (with migrations 9u, 9v, 9w). The approved TestFlight build
+    // keeps its screens until the owner authorizes a native release, so the
+    // note names the website and is NOT significant: the installed iPhone app
+    // reads What's New too, and must not open a dialog about screens it
+    // doesn't have (the Pitch 25/26 pattern). It replaces the three staging
+    // notes for these pitches; the iPhone gets its own note with its native
+    // release. No tour step. Dated the day it reached Production. The
+    // reserved "Overload on iPhone" entry is not part of this release.
+    id: "2026-11-29-friends-sharing-plan-library",
+    date: "2026-11-29",
+    title: "Friends, workout sharing & Plan Library on the web",
+    body: "On the website, add friends by username (profiles stay hidden from search until you turn it on) and send them a workout or a whole training block, or share one with a private link. They review it and add their own copy; your weights, reps, and history are never shared. Your Plan Library keeps your active, draft, and archived blocks, and asks before replacing the one you're training.",
+    significant: false,
+    audience: "internal",
+  },
+  {
     // Pitch 26 (OVE-279, overload-onboarding): History Calendar reaches
     // Production on the WEB only; the approved TestFlight build keeps its
     // History screen until the owner authorizes native distribution (with

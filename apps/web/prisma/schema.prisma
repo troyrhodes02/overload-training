@@ -141,6 +141,7 @@ model Mesocycle {
   /// Workout Plan Import & Review: the import session that created this draft
   /// mesocycle (if any). The confirming session attaches here, uniquely.
   importSession        ImportSession?
+  shares               WorkoutShare[]
 
   @@index([status])
   @@index([userId])
@@ -172,6 +173,7 @@ model Session {
   loggedSessions       LoggedSession[]
   missedDayResolutions MissedDayResolution[]
   scheduleMoves        ScheduleMove[]
+  shares               WorkoutShare[]
   profile              Profile               @relation(fields: [userId], references: [userId], onDelete: Restrict, onUpdate: Restrict)
 
   // Zero or one session per weekday (NULLs are distinct: any number unscheduled).
@@ -331,6 +333,7 @@ model LoggedSession {
   session         Session?         @relation(fields: [sessionId], references: [id], onDelete: Restrict)
   gym             Gym?             @relation(fields: [gymId], references: [id], onDelete: Restrict)
   loggedExercises LoggedExercise[]
+  shares          WorkoutShare[]
   profile         Profile          @relation(fields: [userId], references: [userId], onDelete: Restrict, onUpdate: Restrict)
 
   // One LoggedSession per planned occurrence (sessionId, scheduledFor). Postgres
@@ -371,6 +374,10 @@ model LoggedExercise {
   /// logged). A completed workout also stamps it on any exercise left with no
   /// sets. A fact about the day — never a derived or progression value.
   skippedAt         DateTime? @map("skipped_at") @db.Timestamptz
+  /// How many empty set rows a prepared (shared-structure) Wing-It exercise
+  /// shows (Pitch 27 RD-20). A layout fact, never a target or plan snapshot:
+  /// only on open-ended exercises (CHECK logged_exercises_prepared_sets_check, 9u).
+  preparedSets      Int?      @map("prepared_sets")
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -606,46 +613,57 @@ enum SignupCampaign {
 }
 
 model Profile {
-  userId              String          @id @map("user_id") @db.Uuid
-  firstName           String?         @map("first_name")
-  lastName            String?         @map("last_name")
+  userId              String              @id @map("user_id") @db.Uuid
+  firstName           String?             @map("first_name")
+  lastName            String?             @map("last_name")
   /// Unique handle, stored lowercase (so uniqueness ignores case) and
   /// checked by a database CHECK constraint (^[a-z0-9_]{3,20}$). Nullable only
   /// because accounts created before usernames have none; signup requires it.
-  username            String?         @unique
+  username            String?             @unique
   /// IANA zone name (e.g. "America/Chicago"), validated by isValidTimeZone on write.
-  timeZone            String          @map("time_zone")
+  timeZone            String              @map("time_zone")
   /// Appearance preference (Personalization & Navigation Polish); the only
   /// authority — the browser's first-paint mirror is a copy.
-  appearance          Appearance      @default(system)
+  appearance          Appearance          @default(system)
   /// Admin Center & Feedback: whether the account may use Overload. Changed
   /// only by the admin suspend/reactivate operations (each audited); enforced
   /// by requireAccount() on every authenticated request.
-  status              AccountStatus   @default(active)
+  status              AccountStatus       @default(active)
   /// The last calendar day (in the account's own timezone) it made an
   /// authenticated request while active. Date only; written at most once a
   /// day; NULL until its first request after this shipped.
-  lastActiveOn        DateTime?       @map("last_active_on") @db.Date
+  lastActiveOn        DateTime?           @map("last_active_on") @db.Date
   /// Public Accounts: when this account proved it owns its email (app-level,
   /// because createConfirmedUser sets Supabase email_confirm=true at signup so
   /// Supabase's own email_confirmed_at is always set and useless as our signal).
   /// NULL = unverified. Gates NOTHING in this build; recorded for a future
   /// first-checkout gate (Billing) to read. Set only by the verification flow,
   /// scoped to the acting account; never cleared in this pitch.
-  emailVerifiedAt     DateTime?       @map("email_verified_at") @db.Timestamptz
+  emailVerifiedAt     DateTime?           @map("email_verified_at") @db.Timestamptz
   /// Public Landing Page & Changelog: the allowlisted campaign this account
   /// signed up from (a first-party cookie set by /blizzy, validated on the
   /// server), or NULL. Written once by signup's profile creation and never
   /// updated by any path. Exported with the profile; deleted with the account.
-  signupCampaign      SignupCampaign? @map("signup_campaign")
+  signupCampaign      SignupCampaign?     @map("signup_campaign")
   /// Trial notices (OVE-112): when the "trial ends tomorrow" and "trial has
   /// ended" notices were shown to this account, so each appears once per
   /// account across browsers and the app. Presentation state only: never read
   /// by entitlement resolution, never an entitlement change. NULL = not shown.
-  trialEndingNoticeAt DateTime?       @map("trial_ending_notice_at") @db.Timestamptz
-  trialEndedNoticeAt  DateTime?       @map("trial_ended_notice_at") @db.Timestamptz
-  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  trialEndingNoticeAt DateTime?           @map("trial_ending_notice_at") @db.Timestamptz
+  trialEndedNoticeAt  DateTime?           @map("trial_ended_notice_at") @db.Timestamptz
+  /// Pitch 27B: public profile fields the owner types (never first/last name).
+  displayName         String?             @map("display_name")
+  bio                 String?
+  /// Pitch 27B: whether username search finds this account. Off by default
+  /// (Pitch 27C RD-12, migration 9w).
+  discoverable        Boolean             @default(false)
+  /// Pitch 27B: who may send this account workouts (direct invitations).
+  /// Friends only by default (Pitch 27C RD-12).
+  incomingShares      IncomingSharePolicy @default(friends) @map("incoming_shares")
+  /// Pitch 27C RD-14: when the lifter last saved a privacy choice themselves.
+  privacyChosenAt     DateTime?           @map("privacy_chosen_at") @db.Timestamptz
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
   mesocycles           Mesocycle[]
   sessions             Session[]
@@ -664,6 +682,14 @@ model Profile {
   cardioLogs           CardioLog[]
   tourProgress         TourProgress?
   apiIdempotencyKeys   ApiIdempotencyKey[]
+  workoutShares        WorkoutShare[]
+  /// Pitch 27B. Reached across accounts only through src/lib/data/social-access.ts.
+  friendshipsLow       Friendship[]          @relation("FriendshipLow")
+  friendshipsHigh      Friendship[]          @relation("FriendshipHigh")
+  blocks               UserBlock[]           @relation("UserBlockOwner")
+  blockedBy            UserBlock[]           @relation("UserBlockTarget")
+  invitationsSent      ShareInvitation[]     @relation("InvitationSender")
+  invitationsReceived  ShareInvitation[]     @relation("InvitationRecipient")
   releaseSeen          ReleaseSeen?
   feedback             Feedback[]
   feedbackAttachments  FeedbackAttachment[]
@@ -1045,6 +1071,10 @@ enum AuthThrottleAction {
   password_reset_request
   /// Pitch 21c: the mobile API's per-account rate limit (key = hashed account id).
   mobile_api_request
+  /// Pitch 27B: username searches per account.
+  people_search
+  /// Pitch 27B: friend requests and direct share invitations per account.
+  social_send
 
   @@map("auth_throttle_action")
 }
@@ -1230,4 +1260,131 @@ model ApiIdempotencyKey {
   @@unique([userId, key])
   @@index([userId])
   @@map("api_idempotency_keys")
+}
+
+/// Friends & Workout Sharing (Pitch 27): what a share is.
+enum WorkoutShareKind {
+  /// A planned session: exercises, planned sets, and rep ranges.
+  template
+  /// A finished workout's structure: exercises and set counts, never numbers.
+  structure
+  /// Pitch 27B: a whole training block (days, workouts, exercises, targets,
+  /// planned cardio); imported as a new draft.
+  block
+}
+
+/// A private, revocable share code over a frozen, minimal snapshot of one of
+/// the sender's workouts (Pitch 27). Owned by the sender and reached through
+/// the account-scoped client for create, list, and revoke. The ONLY read of
+/// another account's row is src/lib/data/workout-share-access.ts, by code,
+/// returning the snapshot alone. One live (unrevoked) share per source:
+/// partial unique indexes workout_shares_one_live_per_session and
+/// workout_shares_one_live_per_logged_session (9u; not expressible here).
+model WorkoutShare {
+  id                    String           @id @default(uuid()) @db.Uuid
+  /// The sender. Required and immutable (shared trigger).
+  userId                String           @map("user_id") @db.Uuid
+  kind                  WorkoutShareKind
+  /// 20 Crockford base32 symbols (100 random bits); also the link path.
+  code                  String           @unique
+  title                 String
+  /// Versioned snapshot, validated by @overload/shared/sharing/snapshot.
+  snapshot              Json
+  sourceSessionId       String?          @map("source_session_id") @db.Uuid
+  sourceLoggedSessionId String?          @map("source_logged_session_id") @db.Uuid
+  /// Pitch 27B: the block a `block` share was made from.
+  sourceMesocycleId     String?          @map("source_mesocycle_id") @db.Uuid
+  expiresAt             DateTime         @map("expires_at") @db.Timestamptz
+  revokedAt             DateTime?        @map("revoked_at") @db.Timestamptz
+  createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  sourceSession       Session?       @relation(fields: [sourceSessionId], references: [id], onDelete: SetNull)
+  sourceLoggedSession LoggedSession? @relation(fields: [sourceLoggedSessionId], references: [id], onDelete: SetNull)
+  sourceMesocycle     Mesocycle?     @relation(fields: [sourceMesocycleId], references: [id], onDelete: SetNull)
+  profile             Profile        @relation(fields: [userId], references: [userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId])
+  @@map("workout_shares")
+}
+
+/// Pitch 27B: who may send an account workouts.
+enum IncomingSharePolicy {
+  anyone
+  friends
+  nobody
+}
+
+enum FriendshipStatus {
+  pending
+  accepted
+}
+
+enum ShareInvitationStatus {
+  pending
+  accepted
+  declined
+  withdrawn
+}
+
+/// Pitch 27B: one row per pair of accounts (userLow < userHigh), a pending
+/// request or an accepted friendship. UN-OWNED: it belongs to two accounts,
+/// so the scope layer refuses it and only src/lib/data/social-access.ts
+/// reads or writes it. Grants no access to any data.
+model Friendship {
+  id          String           @id @default(uuid()) @db.Uuid
+  userLow     String           @map("user_low") @db.Uuid
+  userHigh    String           @map("user_high") @db.Uuid
+  requestedBy String           @map("requested_by") @db.Uuid
+  status      FriendshipStatus @default(pending)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  acceptedAt  DateTime?        @map("accepted_at") @db.Timestamptz
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  low  Profile @relation("FriendshipLow", fields: [userLow], references: [userId], onDelete: Restrict, onUpdate: Restrict)
+  high Profile @relation("FriendshipHigh", fields: [userHigh], references: [userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([userLow, userHigh], map: "friendships_pair_key")
+  @@index([userHigh])
+  @@map("friendships")
+}
+
+/// Pitch 27B: a block, owned by the blocker. Overrides every relationship.
+model UserBlock {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  blockedUserId String   @map("blocked_user_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  profile Profile @relation("UserBlockOwner", fields: [userId], references: [userId], onDelete: Restrict, onUpdate: Restrict)
+  blocked Profile @relation("UserBlockTarget", fields: [blockedUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([userId, blockedUserId])
+  @@index([blockedUserId])
+  @@map("user_blocks")
+}
+
+/// Pitch 27B: a direct share invitation. Owned by the sender (userId),
+/// addressed to one recipient, carrying its own frozen snapshot (validated
+/// by @overload/shared/sharing/snapshot). sourceId is the sender's own source
+/// row, used only to refresh a pending resend; never shown to the recipient.
+model ShareInvitation {
+  id          String                @id @default(uuid()) @db.Uuid
+  userId      String                @map("user_id") @db.Uuid
+  recipientId String                @map("recipient_id") @db.Uuid
+  kind        WorkoutShareKind
+  title       String
+  snapshot    Json
+  sourceId    String?               @map("source_id") @db.Uuid
+  status      ShareInvitationStatus @default(pending)
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  respondedAt DateTime?             @map("responded_at") @db.Timestamptz
+  updatedAt   DateTime              @updatedAt @map("updated_at") @db.Timestamptz
+
+  profile   Profile @relation("InvitationSender", fields: [userId], references: [userId], onDelete: Restrict, onUpdate: Restrict)
+  recipient Profile @relation("InvitationRecipient", fields: [recipientId], references: [userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([recipientId, status, createdAt(sort: Desc)], map: "share_invitations_recipient_idx")
+  @@index([userId, createdAt(sort: Desc)], map: "share_invitations_user_id_idx")
+  @@map("share_invitations")
 }

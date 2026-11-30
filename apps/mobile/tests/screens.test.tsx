@@ -18,6 +18,7 @@ import SignInScreen from "../src/app/(auth)/sign-in";
 import SignUpScreen from "../src/app/(auth)/sign-up";
 import ResetPasswordScreen from "../src/app/(auth)/reset-password";
 import MoreScreen from "../src/app/(tabs)/more/index";
+import SettingsScreen from "../src/app/(tabs)/more/settings";
 import AppearanceScreen from "../src/app/(tabs)/more/appearance";
 
 const mockSession = {
@@ -226,16 +227,22 @@ describe.each(["light", "dark"] as const)("in %s appearance", (scheme) => {
     expect(screen.getByText("nobody@example.com")).toBeTruthy();
   });
 
-  it("M1 shows the account, the server's plan words, and no purchase path", async () => {
+  it("Y1 shows the account and sign-out; S1 the server's plan words; no purchase path", async () => {
     await render(
       <Providers me={meDto()}>
         <MoreScreen />
       </Providers>,
     );
     expect(screen.getByText("Sam Ortiz")).toBeTruthy();
-    expect(screen.getByText("Pro — trial · 9d")).toBeTruthy();
     expect(screen.queryByText(/upgrade|subscribe|buy|price|\$/i)).toBeNull();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+    await render(
+      <Providers me={meDto()}>
+        <SettingsScreen />
+      </Providers>,
+    );
+    expect(screen.getByText("Pro — trial · 9d")).toBeTruthy();
+    expect(screen.queryByText(/upgrade|subscribe|buy|price|\$/i)).toBeNull();
   });
 
   it("M1 opens Exercises and Gyms in the app (Pitch 21h)", async () => {

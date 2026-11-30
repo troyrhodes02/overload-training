@@ -16,6 +16,7 @@ import { createGoal } from "@/lib/goals/goals";
 import { markTourOffered, recordTourOutcome } from "@/lib/tour/progress";
 import { markReleaseNotesSeen } from "@/lib/release-notes/seen";
 import { addDays } from "@overload/shared/plan/calendar";
+import { shareWorkout } from "@/lib/sharing/shares";
 import { getTestPrisma } from "../support/db";
 import { createTestAccount } from "../support/accounts";
 import { activePlan, library, startToday, today, type Lib } from "./fixtures";
@@ -156,6 +157,11 @@ async function populate(account: Account, lib: Lib, label: string) {
   await account.db.importUsageDay.create({
     data: { userId: account.userId, dayKey: "2026-11-07", count: 1 },
   });
+  // Friends & Workout Sharing (Pitch 27): a live share of the session and
+  // one of the finished workout (both source references point at rows the
+  // deletion also removes, so the order is exercised).
+  await shareWorkout(account, { kind: "template", sessionId: plan.session.id });
+  await shareWorkout(account, { kind: "structure", loggedSessionId });
   // Mobile API (Pitch 21c): a stored retry record.
   await account.db.apiIdempotencyKey.create({
     data: {

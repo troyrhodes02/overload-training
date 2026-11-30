@@ -9,6 +9,10 @@ import { DataExportSection } from "@/components/settings/data-export-section";
 import { AppearanceSetting } from "@/components/settings/appearance-setting";
 import { Button } from "@/components/ui/button";
 import { ReplayTourButton } from "@/components/settings/replay-tour-button";
+import { SharedWorkoutsSection } from "@/components/sharing/shared-workouts-section";
+import { listShares } from "@/lib/sharing/shares";
+import { getMySocial } from "@/lib/social/profiles";
+import { PrivacyForm } from "@/components/social/privacy-form";
 
 export const metadata = { title: "Settings · Overload" };
 
@@ -40,6 +44,20 @@ export default async function SettingsPage() {
         timeZone={profile.timeZone}
         timeZones={timeZoneOptions(profile.timeZone)}
       />
+      {/* Pitch 27B W3: public profile fields and the two privacy choices. */}
+      <div
+        id="profile-privacy"
+        className="scroll-mt-20 space-y-3 rounded-xl border border-border bg-card p-4"
+      >
+        <div>
+          <h2 className="text-base font-semibold">Profile &amp; privacy</h2>
+          <p className="text-sm text-muted-foreground">
+            What other Overload users see: your username, and the name and bio
+            you add here. Never your training.
+          </p>
+        </div>
+        <PrivacyForm initial={await getMySocial(account)} />
+      </div>
       <AppearanceSetting initial={appearance} />
       {/* Onboarding Tour: the one permanent way to take the tour again. */}
       <div className="space-y-2">
@@ -52,6 +70,11 @@ export default async function SettingsPage() {
       {/* Public Accounts: the complete, private, Free data export (R7). It sits
           below the profile (which carries Timezone) and above the one
           irreversible action. */}
+      {/* Friends & Workout Sharing (Pitch 27): live share links. */}
+      <SharedWorkoutsSection
+        shares={await listShares(account)}
+        timeZone={account.timeZone}
+      />
       <DataExportSection />
       <div className="space-y-2 border-t border-border pt-6">
         <h2 className="text-base font-semibold">Delete account</h2>

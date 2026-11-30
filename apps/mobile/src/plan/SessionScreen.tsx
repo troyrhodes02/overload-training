@@ -10,6 +10,8 @@ import { Chip, Surface } from "../ui/Surface";
 import { Symbol } from "../ui/Symbol";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
+import { Button } from "../ui/Button";
+import { shareWorkoutHref } from "../sharing/share-model";
 import {
   cardioLine,
   PLAN_FOOTNOTE,
@@ -17,6 +19,7 @@ import {
   sessionContextLine,
   type PlannedRow,
 } from "./session-model";
+import { headerActions } from "../ui/stackOptions";
 
 /**
  * P2 Session (Pitch 21h design §6, §15): one planned session as authored —
@@ -120,7 +123,25 @@ export function SessionScreen({
 
   return (
     <>
-      <Stack.Screen options={{ title: s?.name ?? "Session" }} />
+      <Stack.Screen
+        options={{
+          title: s?.name ?? "Session",
+          // Pitch 27: share this session as a template (not an empty one).
+          ...headerActions({
+            right:
+              s && s.exercises.length > 0 ? (
+                <Button
+                  label="Share"
+                  variant="text"
+                  accessibilityHint="Creates a link a friend can use to add a copy"
+                  onPress={() =>
+                    router.push(shareWorkoutHref("template", sessionId))
+                  }
+                />
+              ) : null,
+          }),
+        }}
+      />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: colors.background }}

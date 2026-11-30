@@ -278,13 +278,23 @@ From here on, every feature is built for web and mobile in one run and left for 
 - **Type:** Feature
 - **Status:** Planned (order decided by beta feedback)
 - **Value delivered:** A lifter can send a workout to a friend, who reviews it and adds their own copy.
-- **Includes:** A short planning step that settles what a friend is and what is shareable. The first scope is sharing a workout template (a session with its exercises and planned sets and rep ranges) by link or code. The recipient reviews and imports a copy into their own plan, so no account ever reads another account's data live. Sharing is user-initiated and revocable, and logged history is never shared this way. This deliberately amends the earlier no-social boundary, and the amendment is recorded in the Brief, PRD, and `CLAUDE.md` before the pitch runs.
+- **Includes:** A short planning step that settles what a friend is and what is shareable. The first scope is sharing a workout template (a session with its exercises and planned sets and rep ranges) by link or code. The recipient reviews and imports a copy into their own plan, so no account ever reads another account's data live. Sharing is user-initiated and revocable, and logged history is never shared this way, with one exception: a lifter may also share a standalone snapshot of a completed workout's structure (exercise identities, their order, and per-exercise set counts, never weights, reps, RIR, records, or any other performance), so a friend who trained alongside can prepare and log their own workout (owner-approved amendment, 2026-11-28). This deliberately amends the earlier no-social boundary, and the amendment is recorded in the Brief, PRD, and `CLAUDE.md` before the pitch runs.
 - **Defers:** A feed, following, comments, direct messages, leaderboards, and content creators.
 - **Depends on:** Pitches 3 and 21.
 - **Definition of done:**
   - A shared template arrives as a copy the recipient confirms, and the sender's account is never readable by the recipient.
   - Revoking a share stops further imports.
+  - A shared completed workout arrives as structure only, and the recipient's own workout starts with every performance field empty.
   - The cross-account isolation suite still passes.
+
+### Pitch 27B: Profiles, Friends & In-App Sharing
+- **Type:** Feature
+- **Status:** On staging (owner acceptance pending)
+- **Value delivered:** Lifters find each other by username, become friends, and send a workout or a whole block directly inside Overload; the recipient accepts an independent copy.
+- **Includes:** Minimal profiles on the existing username (optional display name and bio), username search with discoverability, friend requests, blocking, an incoming-share preference, direct invitations with an inbox (template, finished-workout structure, whole block), whole-block import as a draft, and Copy link / Share via… for links. Owner-approved amendment, 2026-11-28: one account may see another's username, display name, and bio, and the relationship between them; never training content.
+- **Defers:** Feeds, following, messaging, comments, likes, avatars, and notifications.
+- **Depends on:** Pitch 27.
+- **Definition of done:** two accounts become friends and share a workout and a block inside the app; privacy, blocking, withdraw, and revocation hold; the isolation suite covers the new tables.
 
 ### Pitch 28: Shareable Progress Cards
 - **Type:** Feature

@@ -23,6 +23,7 @@ import { TextField } from "../ui/TextField";
 import { useModalClose } from "../ui/use-modal-close";
 import { useTheme } from "../ui/ThemeProvider";
 import { changeFailureMessage } from "../workout/messages";
+import { headerActions } from "../ui/stackOptions";
 
 type Errors = Partial<
   Record<
@@ -127,23 +128,25 @@ export function NewExerciseScreen({ initialName }: { initialName: string }) {
       <Stack.Screen
         options={{
           title: "New exercise",
-          headerLeft: () => (
-            <Button
-              label="Cancel"
-              variant="text"
-              accessibilityHint="Closes without saving"
-              onPress={close}
-            />
-          ),
-          headerRight: () => (
-            <Button
-              label="Save"
-              variant="text"
-              loading={pending}
-              accessibilityHint="Adds this exercise to your library"
-              onPress={() => void save()}
-            />
-          ),
+          ...headerActions({
+            left: (
+              <Button
+                label="Cancel"
+                variant="text"
+                accessibilityHint="Closes without saving"
+                onPress={close}
+              />
+            ),
+            right: (
+              <Button
+                label="Save"
+                variant="text"
+                loading={pending}
+                accessibilityHint="Adds this exercise to your library"
+                onPress={() => void save()}
+              />
+            ),
+          }),
         }}
       />
       <ScrollView

@@ -4,6 +4,9 @@ import type { Account } from "@/lib/data/account";
 import { dayName } from "@overload/shared/plan/calendar";
 import {
   copyName,
+  DEFAULT_DELOAD_EVERY_WEEKS,
+  DEFAULT_LENGTH_WEEKS,
+  PLAN_NAME_MAX,
   parseDayOfWeek,
   parseName,
   parsePlannedExercise,
@@ -20,6 +23,8 @@ import {
   requireEditableMesocycle,
   type Db,
 } from "./write-support";
+import { addPlannedCardio } from "./cardio";
+import { createMesocycle } from "./mesocycles";
 
 /**
  * The Session / SessionExercise write module (Split & Mesocycle Builder).
@@ -530,4 +535,218 @@ export async function moveSessionExercise(
     });
     return { id: slot.id };
   });
+}
+
+/* ------------------------------------------------------------------------ */
+/* Shared templates (Friends & Workout Sharing, Pitch 27 spec §7.4)          */
+/* ------------------------------------------------------------------------ */
+
+export type SharedSessionInput = {
+  /** One of the account's draft or active blocks; null = a new draft block. */
+  mesocycleId: string | null;
+  /** 1..7, or null for "Not on the schedule". */
+  dayOfWeek: unknown;
+  name: string;
+  /** Exercise ids the account can use (resolveSharedExercises), in order. */
+  exercises: {
+    exerciseId: string;
+    plannedSets: number;
+    targetRepMin: number;
+    targetRepMax: number;
+  }[];
+};
+
+/**
+ * A shared workout template becomes a NEW, independent session in the acting
+ * account's own plan. Runs inside the caller's transaction (the import's).
+ *
+ *  - Destination: a draft or active block of the account (archived refused),
+ *    or a new draft block (default length and cadence, custom split, no
+ *    start date) that the lifter finishes and activates later.
+ *  - Day: a free weekday or not on the schedule. An occupied day is a
+ *    `conflict` naming the session there — `replace` is NEVER used here, so
+ *    nothing in the plan is moved, replaced, or edited (RD-23). On an active
+ *    block, the new session counts from the day it was created (existing
+ *    rule), so no trained week becomes missed.
+ *  - Each slot is validated with the builder's own planned-exercise rules.
+ * Reads or writes nothing of logged history, goals, or gym baselines, and
+ * nothing of any other account.
+ */
+export async function importSharedSession(
+  account: Account,
+  input: SharedSessionInput,
+  tx: Db,
+): Promise<{
+  mesocycleId: string;
+  sessionId: string;
+  createdMesocycle: boolean;
+}> {
+  const details: Record<string, string> = {};
+  const name = parseName(input.name, details);
+  if (Object.keys(details).length > 0) throw invalid(details);
+  const dayOfWeek = parseDay(input.dayOfWeek);
+  if (input.exercises.length === 0) {
+    throw new DomainError("validation_error", "This workout has no exercises.");
+  }
+  const seen = new Set<string>();
+  const slots = input.exercises.map((e) => {
+    if (seen.has(e.exerciseId)) {
+      throw new DomainError(
+        "validation_error",
+        "An exercise appears twice in this workout.",
+      );
+    }
+    seen.add(e.exerciseId);
+    return { exerciseId: e.exerciseId, ...parsePlan(e) };
+  });
+
+  let mesocycleId: string;
+  let createdMesocycle = false;
+  if (input.mesocycleId === null) {
+    const created = await createMesocycle(
+      account,
+      {
+        name: `${name.slice(0, PLAN_NAME_MAX - BLOCK_SUFFIX.length).trimEnd()}${BLOCK_SUFFIX}`,
+        lengthWeeks: DEFAULT_LENGTH_WEEKS,
+        deloadEveryWeeks: DEFAULT_DELOAD_EVERY_WEEKS,
+        startDate: null,
+        splitType: "custom",
+      },
+      tx,
+    );
+    mesocycleId = created.id;
+    createdMesocycle = true;
+  } else {
+    mesocycleId = (
+      await requireEditableMesocycle(account, input.mesocycleId, tx)
+    ).id;
+  }
+  await clearDayFor({ mesocycleId, dayOfWeek, replace: false }, tx);
+  const session = await tx.session.create({
+    data: {
+      userId: account.userId,
+      mesocycleId,
+      name,
+      dayOfWeek,
+      position: await nextSessionPosition(mesocycleId, tx),
+    },
+    select: { id: true },
+  });
+  await tx.sessionExercise.createMany({
+    data: plannedExerciseCopies(account, session.id, slots),
+  });
+  return { mesocycleId, sessionId: session.id, createdMesocycle };
+}
+
+const BLOCK_SUFFIX = " block";
+
+/** One session of a shared block, its exercises resolved to the account's own. */
+export type SharedBlockSessionInput = {
+  name: string;
+  dayOfWeek: number | null;
+  exercises: {
+    exerciseId: string;
+    plannedSets: number;
+    targetRepMin: number;
+    targetRepMax: number;
+  }[];
+};
+
+/**
+ * Pitch 27B (spec §5, RD-9, RD-32): a shared BLOCK as a new, independent
+ * DRAFT block of the acting account, in the caller's transaction. The draft
+ * is created as "custom" (so no preset sessions are added), then given the
+ * shared split label; then every session on its day with its exercises, and
+ * every planned cardio row through the validated path. It never activates the
+ * draft and never touches another block. Each value is validated by the same
+ * parsers the plan builder uses; a bad one refuses the whole import.
+ */
+export async function importSharedBlock(
+  account: Account,
+  input: {
+    name: string;
+    lengthWeeks: number;
+    deloadEveryWeeks: number;
+    splitType: string;
+    sessions: SharedBlockSessionInput[];
+    cardio: { dayOfWeek: number; type: string; durationMin: number }[];
+  },
+  tx: Db,
+): Promise<{ mesocycleId: string; name: string }> {
+  const created = await createMesocycle(
+    account,
+    {
+      name: input.name,
+      lengthWeeks: input.lengthWeeks,
+      deloadEveryWeeks: input.deloadEveryWeeks,
+      startDate: null,
+      splitType: "custom",
+    },
+    tx,
+  );
+  const meso = await tx.mesocycle.update({
+    where: { id: created.id },
+    data: { splitType: parseSplitLabel(input.splitType) },
+    select: { id: true, name: true },
+  });
+  const days = new Set<number>();
+  let position = 0;
+  for (const s of input.sessions) {
+    const details: Record<string, string> = {};
+    const name = parseName(s.name, details);
+    if (Object.keys(details).length > 0) throw invalid(details);
+    const dayOfWeek = parseDay(s.dayOfWeek);
+    if (dayOfWeek !== null) {
+      if (days.has(dayOfWeek)) {
+        throw new DomainError(
+          "validation_error",
+          "This block has two workouts on one day, so it can't be added.",
+        );
+      }
+      days.add(dayOfWeek);
+    }
+    const seen = new Set<string>();
+    const slots = s.exercises.map((e) => {
+      if (seen.has(e.exerciseId)) {
+        throw new DomainError(
+          "validation_error",
+          "An exercise appears twice in one workout of this block.",
+        );
+      }
+      seen.add(e.exerciseId);
+      return { exerciseId: e.exerciseId, ...parsePlan(e) };
+    });
+    const session = await tx.session.create({
+      data: {
+        userId: account.userId,
+        mesocycleId: meso.id,
+        name,
+        dayOfWeek,
+        position: position++,
+      },
+      select: { id: true },
+    });
+    if (slots.length > 0) {
+      await tx.sessionExercise.createMany({
+        data: plannedExerciseCopies(account, session.id, slots),
+      });
+    }
+  }
+  for (const c of input.cardio) {
+    await addPlannedCardio(
+      account,
+      {
+        mesocycleId: meso.id,
+        dayOfWeek: c.dayOfWeek,
+        type: c.type,
+        durationMin: c.durationMin,
+      },
+      tx,
+    );
+  }
+  return { mesocycleId: meso.id, name: meso.name };
+}
+
+function parseSplitLabel(raw: string): "ppl" | "arnold" | "bro" | "custom" {
+  return raw === "ppl" || raw === "arnold" || raw === "bro" ? raw : "custom";
 }

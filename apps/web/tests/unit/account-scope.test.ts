@@ -57,7 +57,10 @@ const OWNED = [
   "Session",
   "SessionExercise",
   "TourProgress",
-];
+  "WorkoutShare", // Pitch 27: share links (the sender's)
+  "ShareInvitation", // Pitch 27B: direct invitations (the sender's)
+  "UserBlock", // Pitch 27B: blocks (the blocker's)
+].sort();
 
 const mine = { userId: ME };
 const libraryOrMine = { OR: [{ userId: null }, { userId: ME }] };
@@ -83,6 +86,8 @@ describe("classification", () => {
       // Signup hardening 2a: one-trial-per-person claims (a hash of the
       // normalized email key; no owner column), a reviewed addition.
       "TrialClaim",
+      // Pitch 27B: one row per pair of accounts; sanctioned social-access only.
+      "Friendship",
     ]);
     expect(SHARED_OR_OWNED_MODEL).toBe("Exercise");
   });

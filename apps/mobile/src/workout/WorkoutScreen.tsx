@@ -56,6 +56,7 @@ import {
   peekCardFocus,
   subscribeCardFocus,
 } from "./focus-request";
+import { headerActions } from "../ui/stackOptions";
 
 /** The finish confirmation (design F1), with the web runner's rule and copy. */
 export function finishConfirmation(workout: WorkoutDto): {
@@ -312,14 +313,16 @@ export function WorkoutScreen({
       <Stack.Screen
         options={{
           title: workout.sessionName,
-          headerRight: () => (
-            <Button
-              label="Finish"
-              variant="text"
-              disabled={!finishable || complete.isPending}
-              onPress={requestFinish}
-            />
-          ),
+          ...headerActions({
+            right: (
+              <Button
+                label="Finish"
+                variant="text"
+                disabled={!finishable || complete.isPending}
+                onPress={requestFinish}
+              />
+            ),
+          }),
         }}
       />
       <ScrollView

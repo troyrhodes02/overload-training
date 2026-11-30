@@ -55,6 +55,8 @@ export const APP_TABLES = [
   // Mobile API (Pitch 21c): owned retry records (reachable via the profiles
   // CASCADE, listed for clarity).
   "api_idempotency_keys",
+  // Friends & Workout Sharing (Pitch 27): owned share links.
+  "workout_shares",
 ] as const;
 
 /** Tables that belong to no account (spec 17 R11): no owner column at all. */

@@ -26,14 +26,18 @@ describe("navigation destinations", () => {
     ]);
   });
 
-  it("the Account & app group: Settings, Plan & Billing, What's New, Send feedback; Admin only for admins (OVE-119)", () => {
+  it("the Account & app group: People and Shared with me (Pitch 27B), Settings, Plan & Billing, What's New, Send feedback; Admin only for admins (OVE-119)", () => {
     expect(moreNavItems(false).map((i) => [i.href, i.label])).toEqual([
+      ["/people", "People"],
+      ["/shared", "Shared with me"],
       ["/settings", "Settings"],
       ["/settings/billing", "Plan & Billing"],
       ["/settings/whats-new", "What's New"],
       ["/feedback", "Send feedback"],
     ]);
     expect(moreNavItems(true).map((i) => i.href)).toEqual([
+      "/people",
+      "/shared",
       "/settings",
       "/settings/billing",
       "/settings/whats-new",

@@ -46,8 +46,16 @@ export function ChipGroup<T extends string>({
           justifyContent: "center",
           paddingHorizontal: spacing.md,
           borderRadius: 999,
-          backgroundColor: on ? colors.primary : colors.secondary,
-          opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
+          // Pressing deepens the fill rather than fading the label.
+          backgroundColor:
+            pressed && !disabled
+              ? on
+                ? colors.primaryPressed
+                : colors.secondaryPressed
+              : on
+                ? colors.primary
+                : colors.secondary,
+          opacity: disabled ? 0.5 : 1,
         })}
       >
         <Text size="sm" weight="medium" tone={on ? "inverse" : "default"}>

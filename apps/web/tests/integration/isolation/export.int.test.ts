@@ -23,6 +23,7 @@ import {
 import type { AccountExport } from "@/lib/accounts/export";
 import { getTestPrisma } from "../support/db";
 import { createTestAccount } from "../support/accounts";
+import { shareWorkout } from "@/lib/sharing/shares";
 import { activePlan, library, startToday, today, type Lib } from "./fixtures";
 import { RELEASE_NOTES_FIXTURE } from "../support/release-notes";
 
@@ -81,6 +82,8 @@ async function populate(account: Account, lib: Lib, label: string) {
     }
   }
   await completeWorkout(account, { loggedSessionId });
+  // Friends & Workout Sharing (Pitch 27): the account's own share link.
+  await shareWorkout(account, { kind: "structure", loggedSessionId });
   await resolveMissedDay(account, {
     mesocycleId: plan.meso.id,
     missedOn: addDays(today(), -7),
@@ -220,6 +223,9 @@ const LIST_SECTION_KEY: Record<
   ImportSourcePart: "importSourceParts",
   ImportUsageDay: "importUsageDays",
   ApiIdempotencyKey: "apiIdempotencyKeys",
+  WorkoutShare: "workoutShares",
+  ShareInvitation: "shareInvitations",
+  UserBlock: "userBlocks",
 };
 
 const LIST_SECTIONS = ACCOUNT_DELETION_ORDER.filter(
@@ -251,7 +257,41 @@ beforeEach(async () => {
   b = await createTestAccount();
   await populate(a, lib, "A");
   await populate(b, lib, "B");
+  await socialRows(a, b);
 });
+
+/**
+ * Pitch 27B: each account sends the other an invitation and blocks a third
+ * account, so both own a ShareInvitation and a UserBlock. The export names
+ * the other person by username only (spec §9): no other account's id.
+ */
+async function socialRows(x: Account, y: Account) {
+  const db = getTestPrisma();
+  const c = await createTestAccount();
+  const snapshot = {
+    v: 1,
+    kind: "template",
+    title: "Upper A",
+    exercises: [],
+  };
+  for (const [from, to] of [
+    [x, y],
+    [y, x],
+  ] as const) {
+    await db.shareInvitation.create({
+      data: {
+        userId: from.userId,
+        recipientId: to.userId,
+        kind: "template",
+        title: "Upper A",
+        snapshot,
+      },
+    });
+    await db.userBlock.create({
+      data: { userId: from.userId, blockedUserId: c.userId },
+    });
+  }
+}
 
 it("covers every owned list model from ACCOUNT_DELETION_ORDER", () => {
   // Guard: a new owned model in the deletion order with no LIST_SECTION_KEY

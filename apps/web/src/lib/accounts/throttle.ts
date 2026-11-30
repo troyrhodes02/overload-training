@@ -29,7 +29,11 @@ import { prisma } from "@/lib/db";
  * the verified account id — never an IP, which carrier networks share.
  */
 export type ThrottleAction =
-  "signup" | "password_reset_request" | "mobile_api_request";
+  | "signup"
+  | "password_reset_request"
+  | "mobile_api_request"
+  | "people_search"
+  | "social_send";
 
 /**
  * Fixed-window length, in seconds. Attempts are bucketed by `floor(now /
@@ -51,6 +55,20 @@ export const THROTTLE_LIMIT = 10;
 export const MOBILE_API_RATE_LIMIT = 120;
 export const MOBILE_API_RATE_WINDOW_SECONDS = 60;
 
+/** Pitch 27B: username searches, 30 a minute per account. */
+export const PEOPLE_SEARCH_LIMIT = 30;
+export const PEOPLE_SEARCH_WINDOW_SECONDS = 60;
+/** Pitch 27B: friend requests and direct invitations, 30 an hour per account. */
+export const SOCIAL_SEND_LIMIT = 30;
+export const SOCIAL_SEND_WINDOW_SECONDS = 60 * 60;
+
+/** The actions keyed by an account id: their earlier windows are pruned. */
+export const ACCOUNT_KEYED_THROTTLES: readonly ThrottleAction[] = [
+  "mobile_api_request",
+  "people_search",
+  "social_send",
+];
+
 /** Each action's fixed window and limit. The pre-auth doors are unchanged. */
 export const THROTTLE_POLICIES: Readonly<
   Record<ThrottleAction, { limit: number; windowSeconds: number }>
@@ -63,6 +81,15 @@ export const THROTTLE_POLICIES: Readonly<
   mobile_api_request: {
     limit: MOBILE_API_RATE_LIMIT,
     windowSeconds: MOBILE_API_RATE_WINDOW_SECONDS,
+  },
+  // Pitch 27B (spec §5, RD-21): per ACCOUNT, like the mobile limit.
+  people_search: {
+    limit: PEOPLE_SEARCH_LIMIT,
+    windowSeconds: PEOPLE_SEARCH_WINDOW_SECONDS,
+  },
+  social_send: {
+    limit: SOCIAL_SEND_LIMIT,
+    windowSeconds: SOCIAL_SEND_WINDOW_SECONDS,
   },
 };
 
@@ -139,7 +166,7 @@ export async function throttleRequest(
     // account ever exists, and the table cannot grow with use (there is no
     // scheduler to prune it; review audit #2). The pre-auth doors keep their
     // rows exactly as before.
-    const prune = action === "mobile_api_request";
+    const prune = ACCOUNT_KEYED_THROTTLES.includes(action);
     const rows = await prisma.$queryRaw<{ count: number }[]>`
       WITH "pruned" AS (
         DELETE FROM "auth_throttle"

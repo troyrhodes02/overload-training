@@ -33,14 +33,14 @@ export function LibraryRoute() {
     <LibraryScreen
       detailHref={libraryExerciseHref}
       trailing={(e) => <FavoriteStar exercise={e} onFailure={setFailure} />}
-      headerRight={() => (
+      headerAction={
         <Button
           label="+"
           variant="text"
           accessibilityLabel="Add your own exercise"
           onPress={() => router.push(newExerciseHref(null))}
         />
-      )}
+      }
       onAddOwn={(name) => router.push(newExerciseHref(name))}
       notice={
         <>

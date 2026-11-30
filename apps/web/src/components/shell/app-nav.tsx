@@ -11,6 +11,7 @@ import {
   isActive,
   isInMoreGroup,
   moreNavItems,
+  navCount,
   type NavItem,
 } from "./nav-items";
 
@@ -53,6 +54,12 @@ export function AppNav({
         >
           <Icon aria-hidden className="size-5" />
           <span>{item.label}</span>
+          {navCount(item.href, account.socialCounts) > 0 ? (
+            <span className="ml-auto rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">
+              {navCount(item.href, account.socialCounts)}
+              <span className="sr-only"> new</span>
+            </span>
+          ) : null}
         </Link>
       </li>
     );

@@ -23,7 +23,14 @@ const initialState: SignInState = { error: null, email: "" };
  * manually (not via `<form action>`) so React 19 keeps the typed email after a
  * failed attempt; the password is cleared on purpose.
  */
-export function LoginForm({ notice }: { notice: string | null }) {
+export function LoginForm({
+  notice,
+  next = null,
+}: {
+  notice: string | null;
+  /** Pitch 27: a share link to return to after sign-in (already sanitized). */
+  next?: string | null;
+}) {
   const [state, formAction, isPending] = useActionState(
     signInAction,
     initialState,
@@ -53,6 +60,7 @@ export function LoginForm({ notice }: { notice: string | null }) {
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       <h1 className="text-lg font-semibold">Sign in</h1>
+      {next ? <input type="hidden" name="next" value={next} /> : null}
       {notice ? (
         <Alert role="status">
           <AlertDescription>{notice}</AlertDescription>
