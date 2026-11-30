@@ -1,6 +1,7 @@
 import type { Account } from "@/lib/data/account";
 import { createGym } from "@/lib/gyms/gyms";
 import { resolveMissedDay } from "@/lib/logging/missed-days";
+import { activateMesocycle } from "@/lib/plan/mesocycles";
 import {
   rescheduleWorkout,
   skipUpcomingWorkout,
@@ -12,6 +13,7 @@ import { getTestPrisma } from "./support/db";
 import { outcomeCode, overlapWrites } from "./support/overlap";
 import {
   createActiveTestMesocycle,
+  createReadyDraft,
   createTestExercise,
   createTestSession,
   createTestSessionExercise,
@@ -239,5 +241,30 @@ describe("answer a missed day and log it late", () => {
       resolutions: 0,
       workouts: 1,
     });
+  });
+});
+
+describe("archive the block and start one of its workouts (PR #406 review)", () => {
+  it("a start sent while another block is being activated waits, then is refused", async () => {
+    const w = await plan(0, { Pull: 0 });
+    const next = await createReadyDraft();
+    const r = await overlapWrites(
+      account,
+      // Activating the draft archives the current block in the same
+      // transaction.
+      (tx) =>
+        activateMesocycle(
+          account,
+          { mesocycleId: next.mesocycle.id, expectedActiveId: w.mesocycleId },
+          tx,
+        ),
+      () => startOrResumeWorkout(account, { ...w.s.Pull, gymId: w.gymId }),
+    );
+    expect([r.waited, r.settledWhileOpen, outcomeCode(r)]).toEqual([
+      true,
+      false,
+      "validation_error",
+    ]);
+    expect((await counts(w.mesocycleId)).workouts).toBe(0);
   });
 });

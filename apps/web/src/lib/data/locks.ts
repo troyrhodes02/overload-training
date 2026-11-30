@@ -51,33 +51,44 @@ export async function lockMesocycleForUpdate(
  * cleanup; tests/integration/schedule-start-serialization.int.test.ts). The
  * second statement starts after the lock is granted, so it sees every write
  * the lock was waiting for. Its cost is one statement per NEW workout, which
- * the OVE-212 seed budget absorbs.
+ * the OVE-212 seed budget absorbs. The same read returns the block's status,
+ * start date, and length as they are under the lock, so a start that waited
+ * behind an archive or an edit is checked against the block as it now is.
  */
 export async function lockMesocycleForStart(
   account: Account,
   tx: AccountTx,
   input: { mesocycleId: string; sessionId: string; authoredOn: Date },
-): Promise<{
-  movedTo: Date | null;
-  resolution: string | null;
-} | null> {
+): Promise<HeldForStart | null> {
   if (!isUuid(input.mesocycleId) || !isUuid(input.sessionId)) return null;
   const locked = await lockMesocycleForUpdate(account, tx, input.mesocycleId);
   if (!locked) return null;
-  const rows = await tx.$queryRaw<
-    { movedTo: Date | null; resolution: string | null }[]
-  >`
+  const rows = await tx.$queryRaw<HeldForStart[]>`
     SELECT
+      m."status"::text AS "status",
+      m."start_date" AS "startDate",
+      m."length_weeks" AS "lengthWeeks",
       (SELECT sm."moved_to" FROM "schedule_moves" sm
         WHERE sm."session_id" = ${input.sessionId}::uuid
           AND sm."authored_on" = ${input.authoredOn}::date
           AND sm."user_id" = ${account.userId}::uuid) AS "movedTo",
       (SELECT r."outcome"::text FROM "missed_day_resolutions" r
-        WHERE r."mesocycle_id" = ${input.mesocycleId}::uuid
+        WHERE r."mesocycle_id" = m."id"
           AND r."missed_on" = ${input.authoredOn}::date
-          AND r."user_id" = ${account.userId}::uuid) AS "resolution"`;
-  return rows[0] ?? { movedTo: null, resolution: null };
+          AND r."user_id" = ${account.userId}::uuid) AS "resolution"
+    FROM "mesocycles" m
+    WHERE m."id" = ${input.mesocycleId}::uuid AND m."user_id" = ${account.userId}::uuid`;
+  return rows[0] ?? null;
 }
+
+/** The block and this occurrence's week state, read under the block lock. */
+export type HeldForStart = {
+  status: MesocycleStatusValue;
+  startDate: Date | null;
+  lengthWeeks: number;
+  movedTo: Date | null;
+  resolution: string | null;
+};
 
 type HeldLocks = { sessions: Set<string>; exercises: Set<string> };
 /** Workouts (and their exercises) already locked, per open transaction. */
