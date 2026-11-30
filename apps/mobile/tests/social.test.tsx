@@ -445,6 +445,8 @@ describe("My profile saves only what changed (post-TestFlight cleanup)", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Saved.")).toBeTruthy();
     expect(patches).toEqual([{ bio: "Lifting since 2019." }]);
+    // The screen now shows what is stored, including the web's choice.
+    expect(screen.getByRole("switch").props.value).toBe(true);
 
     // Saving again with nothing changed sends nothing to overwrite.
     await fireEvent.press(screen.getByRole("button", { name: "Save" }));

@@ -51,7 +51,14 @@ export function PrivacyForm({ initial }: { initial: MySocialDto }) {
       };
       const r = await updateSocialAction(changedSocialFields(baseline, draft));
       if (r.ok) {
-        setBaseline(draft);
+        // Show what is stored now, including a choice made on another device
+        // since this page opened, and measure the next save against it.
+        const saved = socialProfileDraft(r.data);
+        setDisplayName(saved.displayName);
+        setBio(saved.bio);
+        setDiscoverable(saved.discoverable);
+        setIncoming(saved.incomingShares);
+        setBaseline(saved);
         setErrors({});
         setStatus(SOCIAL_COPY.saved);
       } else {

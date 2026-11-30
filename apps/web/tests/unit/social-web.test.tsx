@@ -206,6 +206,15 @@ describe("privacy form (W3)", () => {
     discoverable: false,
     incomingShares: "friends" as const,
   };
+  /** The server's profile: each save applies its body and returns the row. */
+  let stored: typeof INITIAL & { bio: string | null };
+  beforeEach(() => {
+    stored = { ...INITIAL };
+    mockUpdate.mockImplementation(async (body: object) => {
+      stored = { ...stored, ...body };
+      return { ok: true, data: { ...stored } };
+    });
+  });
   async function renderForm() {
     await act(async () => {
       root.render(<PrivacyForm initial={INITIAL} />);
@@ -227,9 +236,10 @@ describe("privacy form (W3)", () => {
       bio.dispatchEvent(new Event("input", { bubbles: true }));
     });
   }
+  const discoverySwitch = () =>
+    container.querySelector<HTMLButtonElement>("#social-discoverable")!;
 
   it("an unchanged form sends nothing, so it can't undo a choice made elsewhere", async () => {
-    mockUpdate.mockResolvedValue({ ok: true, data: {} });
     await renderForm();
     await submit();
     expect(mockUpdate).toHaveBeenCalledWith({});
@@ -239,7 +249,6 @@ describe("privacy form (W3)", () => {
   });
 
   it("a bio edit sends only the bio, never the privacy choices the page opened with (post-TestFlight cleanup)", async () => {
-    mockUpdate.mockResolvedValue({ ok: true, data: {} });
     await renderForm();
     await typeBio("Lifting since 2019.");
     await submit();
@@ -247,13 +256,27 @@ describe("privacy form (W3)", () => {
       bio: "Lifting since 2019.",
     });
     // Then turning discovery on sends only that: the bio was already saved.
-    await act(async () => {
-      container
-        .querySelector<HTMLButtonElement>("#social-discoverable")!
-        .click();
-    });
+    await act(async () => discoverySwitch().click());
     await submit();
     expect(mockUpdate).toHaveBeenLastCalledWith({ discoverable: true });
+  });
+
+  it("after a save the form shows what is stored, including a choice made on the phone meanwhile", async () => {
+    await renderForm();
+    expect(discoverySwitch().getAttribute("aria-checked")).toBe("false");
+    // The phone turns discovery on after this page opened.
+    stored = { ...stored, discoverable: true };
+    await typeBio("Edited on the web.");
+    await submit();
+    expect(mockUpdate).toHaveBeenLastCalledWith({
+      bio: "Edited on the web.",
+    });
+    expect(stored.discoverable).toBe(true);
+    expect(discoverySwitch().getAttribute("aria-checked")).toBe("true");
+    // Turning it off from here is a real change, so it is sent.
+    await act(async () => discoverySwitch().click());
+    await submit();
+    expect(mockUpdate).toHaveBeenLastCalledWith({ discoverable: false });
   });
 
   it("a failed save keeps the change pending, so the retry sends it again", async () => {
@@ -261,7 +284,6 @@ describe("privacy form (W3)", () => {
       ok: false,
       error: { code: "internal_error", message: "Couldn't save." },
     });
-    mockUpdate.mockResolvedValueOnce({ ok: true, data: {} });
     await renderForm();
     await typeBio("Retry me.");
     await submit();

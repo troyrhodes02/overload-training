@@ -90,8 +90,17 @@ function MyProfileForm({ initial }: { initial: MySocialDto }) {
       incomingShares: incoming,
     };
     try {
-      await update.mutateAsync(changedSocialFields(baseline, draft));
-      setBaseline(draft);
+      const stored = await update.mutateAsync(
+        changedSocialFields(baseline, draft),
+      );
+      // Show what is stored now, including a choice made on another device
+      // since this screen opened, and measure the next save against it.
+      const next = socialProfileDraft(stored);
+      setDisplayName(next.displayName);
+      setBio(next.bio);
+      setDiscoverable(next.discoverable);
+      setIncoming(next.incomingShares);
+      setBaseline(next);
       setErrors({});
       setSaved(true);
       void haptic.success();
