@@ -112,14 +112,26 @@ export async function startOrResumeWorkout(
   assertStartableOccurrence(session, input.scheduledFor);
 
   // OVE-240: the week may have been adjusted on Today. Take the block's lock
-  // so a start and a skip or move of the same occurrence run one after the
-  // other; the same statement says whether this occurrence was moved or
-  // resolved. Only a moved occurrence needs the whole week, to know its day.
+  // so a start and a skip, move, missed-day answer, archive, or edit of the
+  // block run one after the other. A read issued after the lock says whether
+  // this occurrence was moved or resolved, and what the block is now; the
+  // occurrence is checked again against that block, since the read above may
+  // predate a write the lock waited for. Only a moved occurrence needs the
+  // whole week, to know its day.
   const held = await lockMesocycleForStart(account, tx, {
     mesocycleId: session.mesocycleId,
     sessionId: session.id,
     authoredOn: date,
   });
+  const block = held ?? {
+    status: "archived" as const,
+    startDate: null,
+    lengthWeeks: session.mesocycle.lengthWeeks,
+  };
+  assertStartableOccurrence(
+    { dayOfWeek: session.dayOfWeek, mesocycle: block },
+    input.scheduledFor,
+  );
   if (held?.resolution === "skipped") {
     throw new DomainError(
       "invalid_state_transition",
@@ -130,7 +142,7 @@ export async function startOrResumeWorkout(
     ? await movedOccurrenceDay(
         account,
         tx,
-        session.mesocycle,
+        { ...session.mesocycle, ...block },
         session.id,
         input.scheduledFor,
       )
