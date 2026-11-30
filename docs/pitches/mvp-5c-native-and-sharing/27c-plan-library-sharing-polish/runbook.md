@@ -11,9 +11,9 @@
 | 5. Native navigation redesign (the You tab) | Done |
 | 6. Web navigation and accessibility | Done |
 | 7. Tests, review, and staging delivery | Done 2026-11-29 (§8, §9) |
-| Owner Check 1 | Pending |
-| Owner Check 2 | Not yet presented (after Check 1 passes) |
-| Production | Not started; needs separate owner approval (§4) |
+| Owner Check 1 | Passed (owner, 2026-11-29): import into the Plan Library, cancel changed nothing, activation archived the previous block, History intact |
+| Owner Check 2 | Passed (owner, 2026-11-29): the You tab, Friends, Profile, and Shared with me easy to find; hidden from search and Friends only by default; readable in dark mode. The five-fixed-tabs navigation decision is accepted |
+| Production | Release prepared together with 27A–27C (web + API, migrations 9u → 9v → 9w): `docs/releases/2026-11-pitch-27-sharing-friends-plan-library-production.md`. The owner applies the migrations; the release PR merges only after they are verified. Native distribution pending (separate approval) |
 
 ## 2. Owner checks
 
@@ -48,9 +48,13 @@ sed -n 's/^PASSWORD=//p' ~/.overload-dev/accounts/p27-owner-a@example.com.txt | 
 
 **Pass:** plan activation is explicit, reversible through safe library actions, and loses no training history. If you want Strength Block 2 back later, open it in Archived → **Use again as a draft**.
 
-### Check 2: navigation and privacy
+### Check 2: navigation and privacy (passed 2026-11-29)
 
-Presented after Check 1 passes.
+1. In dark mode, open **You** and check Friends, Shared with me, Find people, and your profile card are easy to find and read.
+2. Open the profile card (**Profile & privacy**): "People can find me by username" is **Off**, and "Who can send you workouts" is **Friends only**, because the account never chose otherwise.
+3. Open **Shared with me**, then return to **Today** with the tab bar.
+
+**Pass:** friends, profile, and sharing are discoverable on the iPhone, and an account with no explicit choice is private by default.
 
 ## 3. Check data (prepared by the run, overload-dev only)
 

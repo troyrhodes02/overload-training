@@ -35,39 +35,20 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
-    // Pitch 27C (overload-onboarding, RD-22): the Plan Library, safer
-    // activation, private-by-default profiles, and the You tab. Staging only,
-    // internal, not significant: a quiet entry, no dialog. The native tour's
-    // wording names You (tour/content.ts); no new tour step.
-    id: "2026-11-29-plan-library",
+    // Pitch 27A + 27B + 27C (overload-onboarding): sharing, friends and
+    // profiles, in-app sharing, and the Plan Library reach Production on the
+    // WEB only (with migrations 9u, 9v, 9w). The approved TestFlight build
+    // keeps its screens until the owner authorizes a native release, so the
+    // note names the website and is NOT significant: the installed iPhone app
+    // reads What's New too, and must not open a dialog about screens it
+    // doesn't have (the Pitch 25/26 pattern). It replaces the three staging
+    // notes for these pitches; the iPhone gets its own note with its native
+    // release. No tour step. Dated the day it reached Production. The
+    // reserved "Overload on iPhone" entry is not part of this release.
+    id: "2026-11-29-friends-sharing-plan-library",
     date: "2026-11-29",
-    title: "Your Plan Library",
-    body: "Your Plan Library keeps every block: the active one, drafts (including blocks friends send you), and archived ones. Duplicate a block or reuse an archived one as a draft, and Overload always asks before replacing your current block. Profiles start hidden from search and open to friends only, and on the iPhone your profile and friends are under You.",
-    significant: false,
-    audience: "internal",
-  },
-  {
-    // Pitch 27B (overload-onboarding, design §7): people and in-app sharing.
-    // Staging only, internal, not significant: a quiet entry, no dialog, and
-    // no tour step (people live in the account area; the tour covers training).
-    id: "2026-11-29-find-friends-share-in-overload",
-    date: "2026-11-29",
-    title: "Find friends and share inside Overload",
-    body: "Find people by username, add friends, and send a workout, the structure of one you finished, or a whole training block straight to someone's Shared with me. They add their own copy or decline. Only your username and the name and bio you choose are visible, never your training.",
-    significant: false,
-    audience: "internal",
-  },
-  {
-    // Pitch 27 (overload-onboarding): Friends & Workout Sharing, on staging.
-    // Worded for both clients because the staging app has it; at its
-    // Production release the note is re-dated to that day and worded for the
-    // clients that release actually reaches (web-only if the iPhone screens
-    // wait for a native release, the Pitch 25/26 pattern). Not significant:
-    // a quiet entry, no dialog. No tour step (design.md §13).
-    id: "2026-11-28-share-a-workout",
-    date: "2026-11-28",
-    title: "Share a workout with a friend",
-    body: "Share a session from your plan, or the structure of a workout you finished, as a private link or code. Your friend adds their own copy or logs their own numbers. Your weights, reps, and history are never shared, and you can stop sharing a link at any time.",
+    title: "Friends, workout sharing & Plan Library on the web",
+    body: "On the website, add friends by username (profiles stay hidden from search until you turn it on) and send them a workout or a whole training block, or share one with a private link. They review it and add their own copy; your weights, reps, and history are never shared. Your Plan Library keeps your active, draft, and archived blocks, and asks before replacing the one you're training.",
     significant: false,
     audience: "internal",
   },
