@@ -148,9 +148,74 @@ Disposable accounts `mr-race-today`, `mr-race-missed`, `mr-priv-a`, `mr-priv-b` 
 
 ## 9. Linear
 
-- **State:** Linear is still at its free-plan cap (275 issues; nothing archived yet), so the two regression tickets could not be created. Their text is in the staging maintenance record §4.
+- **At release time (2026-12-01):** Linear was still at its free-plan cap (275 issues; nothing archived yet), so the two regression tickets could not be created. Their text is in the staging maintenance record §4.
 - **When there is room:** each ticket keeps three states apart:
   1. fixed on staging (now);
   2. released on Production web/API (after this PR);
   3. distributed to iPhone testers (#407 only, after §6).
 - **OVE-182** is Done on staging. It is released when this PR deploys.
+- **After the release (2026-12-03):** see §10.
+
+## 10. Production result (2026-12-03, staging-only section)
+
+The owner approved the merge and deploy of #410, subject to a fresh preflight.
+
+**Preflight (before merge).**
+- PR #410 was open, mergeable, and `CLEAN`, with head `ff28619`. `main` was still `1cd0dcb` and `staging` still `bb4ef29`, the same refs the gates and the independent review ran on.
+- The release code still equaled staging outside `docs/`. There was no migration, env, package, or app-config change, and the marketing version is still 1.0.0.
+- The Vercel preview check passed.
+
+**Release.**
+- **Merge:** squash-merged as `main` `dccf057` (parent `1cd0dcb`). Its tree is identical to the reviewed head `ff28619`.
+- **Deployment:** Vercel Production `overload-training-niffcv5km` is **Ready** and serves `www.overloadtraining.app` and `overloadtraining.app` (the apex redirects to www). The GitHub deployment for `dccf057` reported `success`.
+- **Rollback target:** `overload-training-67qi4lbhf` (`1cd0dcb`, Ready).
+
+**Non-destructive Production checks (no account signed in, nothing written).**
+
+| Check | Result |
+| --- | --- |
+| `GET /api/mobile/v1/app-config` | Byte-identical to the pre-merge response: minimum and latest `0.0.0`, plan import off, maintenance off, signup public, `tourAutoStart` false |
+| Old-client requests, header `X-Overload-App-Version: 1.0.0`, no token | `401 unauthorized` ("Sign in to continue.") on `GET /me`, `/me/social`, `/today`, `POST /workouts`, `PATCH /me/social`, and `POST /gyms` with an `Idempotency-Key` |
+| No version header | `400 validation_error`, unchanged behavior: the version check runs before auth |
+| Public pages | `/`, `/login`, `/signup`, `/privacy` 200. `/dashboard` 307 to `/login` |
+
+**Read-only audit after the release** (2026-12-03 02:42 UTC). This used the §4 script plus a re-hash of the rows that existed at the pre-check (04:14 UTC on 2026-12-01).
+
+| Check | Result |
+| --- | --- |
+| Identity | overload-prod, Postgres 17.11, read-only on. **33 migrations, 0 unfinished, latest `9w_privacy_defaults`.** `main` holds the same 33, so **no migration is needed** |
+| **Logged sets present at the pre-check** | **680, hash `c053e9af66ef1da5ee820fd47a6c08eb`: identical. 0 of them edited since** |
+| New activity since the pre-check | 32 sets, 2 workouts, 12 logged exercises, 1 new profile, 1 resolution, 1 idempotency record. Totals: 712 sets, 61 workouts, 382 logged exercises, 75 gym baselines, 12 profiles, 5 active blocks, 0 accounts with two active |
+| **Planned day both skipped and trained** | **0** |
+| Planned day both shifted and trained | 2 pairs, the same two as at the pre-check. Expected |
+| Workout created on an archived block after its last change | **0** |
+| Missed-day resolutions / schedule moves | 29 skipped, 8 shifted / 4 moves |
+| Idempotency records | 11, oldest 5 days, **0 older than 7 days**. The first prune has nothing to remove |
+| Privacy | 10 private (the new account is on the private defaults); the same 2 discoverable choices as before ("Anyone" and "Friends") |
+| RLS | 37 tables, 0 without RLS, 0 policies |
+| Switches | Free-Pro period **on**. Stripe billing **off**. Tour auto-start off. No minimum or latest app version set |
+
+**Mobile compatibility.**
+- The API contract is unchanged, and app-config and every old-client response are unchanged.
+- Installed builds 1.0.0 (1)–(3) keep working without an update.
+- **Not verified on a device:** opening Today and History on an installed TestFlight build (checklist item 4) is still an owner step.
+
+**Distribution status.**
+
+| Fix | Staging | Production web/API | iPhone testers |
+| --- | --- | --- | --- |
+| #406 skip/start race | Fixed | **Released** (`dccf057`) | Server-side, so already in effect for every build |
+| #407 privacy overwrite | Fixed | **Released**: web form and server | **Not distributed.** Builds (2)/(3) still send all four fields until the §6 update, which needs separate approval |
+| #408 idempotency retention (OVE-182) | Fixed | **Released** | Server-side, so already in effect |
+
+**Not done:** no Expo update, no iOS build, no App Store Connect or TestFlight change, no minimum-version change, no Production data change, no migration, and no Pitch 28.
+
+**Follow-ups kept open.**
+1. **Profile form typing during a save** (§7, finding 1). The owner accepted it as non-blocking. Fix: disable the fields while a save is in flight, on web and iPhone.
+2. Review findings 2–4 (§7), recorded only.
+3. The iPhone update in §6.
+
+**Linear.**
+- The owner archived 30 closed issues: OVE-5…35 except 15, 16, 18, and 20, plus OVE-43, 61, and 80. The team is at **245 of 250**.
+- The two regression tickets and four follow-ups are **not created yet**, pending the owner's go-ahead. Six tickets need one more free slot than the five available.
+- OVE-182 carries a Production-release comment.
