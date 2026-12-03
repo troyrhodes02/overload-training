@@ -9,7 +9,9 @@ The cleanup run handed off by `2026-11-native-testflight-1.0.0-3.md` §8. It cov
 
 **Update, 2026-12-03:** #406, #407 and #408 were **released to Production web/API** in #410 (`main` `dccf057`), with no migration. The Production checks and the post-release audit are in `2026-11-30-maintenance-release-production.md` §10.
 - The iPhone half of #407 was **published on 2026-12-03** as Expo `production` update `01a23d91-ff09-724e-ba07-346115dc4419` (group `3a091d71…`). See the release record §11.
-- The §4 tickets are still to be created.
+- **Closed out 2026-12-03:** the owner's iPhone checks passed.
+- The §4 tickets are created: OVE-288 and OVE-289 (Done), and the §2 follow-ups OVE-290 to OVE-293 (Backlog).
+- See the release record §12.
 
 ## 1. Results at a glance
 

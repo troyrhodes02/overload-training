@@ -217,7 +217,7 @@ The owner approved the merge and deploy of #410, subject to a fresh preflight.
 
 **Linear.**
 - The owner archived 30 closed issues: OVE-5…35 except 15, 16, 18, and 20, plus OVE-43, 61, and 80. The team is at **245 of 250**.
-- The two regression tickets and four follow-ups are **not created yet**, pending the owner's go-ahead. Six tickets need one more free slot than the five available.
+- The two regression tickets and four follow-ups were not created at this point. They were created at the closeout (§12).
 - OVE-182 carries a Production-release comment.
 
 ## 11. iPhone update result (2026-12-03, staging-only section)
@@ -262,8 +262,68 @@ EXPO_NO_DOTENV=1 npm run mobile:update:production -- --message "Profile saves ke
 
 **Rollback:** `cd apps/mobile && npx eas-cli update:roll-back-to-embedded --channel production --platform ios`. Phones go back to their embedded bundle on a later cold start.
 
-**Not verified on a device.** The owner's check on an installed TestFlight build:
+**Owner device check: passed 2026-12-03 (§12).** The steps the owner followed on an installed TestFlight build:
 1. Open Overload, wait a few seconds on Today, then close it fully (swipe it away) and open it again. The update downloads on the first launch and applies on the next cold start.
 2. More → About should show update `01a23d91…` on channel `production`.
 3. Change only the bio in My profile and save. The search and "who can send you workouts" choices are unchanged. A good test: change a privacy choice on the web first, then edit the bio on the phone without reopening the screen.
 4. Open Today and History (checklist item 4).
+
+## 12. Closeout (2026-12-03, staging-only section)
+
+**Owner acceptance on a physical iPhone: all green.**
+- Production update group `3a091d71` is installed and running.
+- A bio edit on the iPhone keeps privacy settings changed on the website (#407).
+- Today loads normally.
+- History and the workout calendar load correctly (checklist item 4).
+
+**State verified at closeout.**
+
+| Surface | State |
+| --- | --- |
+| Production web/API | `main` `dccf057`, Vercel deployment `niffcv5km`. `app-config`: minimum version `0.0.0`, tour auto-start off, maintenance off |
+| Staging | Code equals `main`, and `main` is an ancestor of `staging`. Only staging-only docs differ |
+| iPhone (`production` channel) | One update on the branch: group `3a091d71` (iOS `01a23d91…`), runtime `920ec3f2…`, for builds 1.0.0 (1)–(3). No new binary and no submission |
+
+**The three fixes are released and verified.**
+
+| Fix | Production web/API | iPhone | Linear |
+| --- | --- | --- | --- |
+| #406 skip/start race | Released (`dccf057`) | Server-side, so in effect for every build | OVE-288 (Done) |
+| #407 privacy overwrite | Released (`dccf057`) | Update `3a091d71`, owner-verified | OVE-289 (Done) |
+| #408 idempotency retention | Released (`dccf057`) | Server-side | OVE-182 (Done) |
+
+**Linear.**
+- **Tickets created**, after a duplicate search (including archived issues) found none:
+  - OVE-288, the skip/start race (Done, High; links #406 and #410; related OVE-240);
+  - OVE-289, the privacy overwrite (Done, Medium; links #407, #410 and the Expo update; it also records the accepted typing-during-save follow-up);
+  - Backlog follow-ups:
+    - OVE-290, iPhone light-mode status chips below AA;
+    - OVE-291, web dark `text-primary` at 4.1:1;
+    - OVE-292, raw Pressables fading on press;
+    - OVE-293, the `import-errors` PdfEngineError flake.
+- **Archiving:** the Linear integration has no archive operation for issues, so none were archived in this run, and nothing was deleted.
+  - 30 issues are archived. All of them were closed before 2026-11-03, and all were archived at 2026-12-01 11:23 UTC.
+  - **237 closed issues remain active** (236 Done, 1 Canceled). All of them except OVE-15, 16 and 18 were closed on or after 2026-11-04, so none has yet been closed for a full month. OVE-15, 16 and 18 were closed in October but edited on 2026-11-12.
+  - The owner's one-month auto-archive should take them in order from about 2026-12-04, if Linear measures a month from closing. OVE-15, 16 and 18 may wait until about 2026-12-12 if it measures from the last update.
+- **Done audit:** no unreleased fix or unfinished acceptance sits behind a Done status.
+  - Staging's code equals `main`, so every fix merged to staging is on Production.
+  - All mobile code on `main` has reached testers, through build (3) and update `3a091d71`.
+  - The open owner work stays active: OVE-264 (Check B, tour decision, 21l closeout) and OVE-104 (Terms).
+- **Count:** **251 active issues** against the free plan's 250 (236 Done, 1 Canceled, 14 Backlog). Linear still accepted these creates. Auto-archive will bring the count down.
+
+**Open work after the maintenance release** (Backlog, active):
+- **Bugs and chores:**
+  - OVE-290, OVE-291, OVE-292, OVE-293;
+  - OVE-172, the reps message above 1,000;
+  - OVE-175, the QA reset unlink;
+  - OVE-73, exercise-history reads (performance);
+  - the typing-during-save follow-up, recorded in OVE-289 and §7.
+- **Blocked:** OVE-79, admin account deletion (needs an upstream amendment).
+- **Owner and product decisions:**
+  - OVE-20, plan edits on an active block;
+  - OVE-69, advice around a scheduled deload;
+  - OVE-238, editable custom exercises and gyms;
+  - OVE-239, "Not logged" wording;
+  - OVE-104, the Terms page;
+  - OVE-264, the 21l closeout;
+  - versioning before the next build (maintenance record §3C).
