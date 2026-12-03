@@ -2,6 +2,7 @@ import "server-only";
 import { DomainError, isUuid } from "@/lib/actions/result";
 import type { Account } from "@/lib/data/account";
 import type { AccountTx } from "@/lib/data/account-db";
+import { lockMesocycleForUpdate } from "@/lib/data/locks";
 import {
   mesocycleWeekForDate,
   parseIsoDate,
@@ -61,9 +62,16 @@ export async function resolveMissedDay(
   const date = parseIsoDate(input.missedOn);
   if (!date) throw new DomainError("validation_error", "Invalid date.");
   const missedOn = toIsoDate(date);
-  // The mesocycle must be the acting account's: another account's (or a
-  // missing) one is "not found" — never a resolution pointing at it.
-  const meso = isUuid(input.mesocycleId)
+  // The block's row lock comes first, so this answer and a "log it late"
+  // start (or a move) of the same day run one after the other, and every read
+  // below sees what the other committed. Without it, both succeeded and the
+  // day was answered AND trained (post-TestFlight cleanup). The mesocycle must
+  // be the acting account's: another account's (or a missing) one is "not
+  // found" — never a resolution pointing at it.
+  const locked = isUuid(input.mesocycleId)
+    ? await lockMesocycleForUpdate(account, tx, input.mesocycleId)
+    : null;
+  const meso = locked
     ? await tx.mesocycle.findUnique({
         where: { id: input.mesocycleId },
         select: {

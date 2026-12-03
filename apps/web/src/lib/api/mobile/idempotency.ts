@@ -30,13 +30,59 @@ import { apiErrorResponse, apiJson, ApiFailure } from "./errors";
  * Keys are per account: the scoped client and the (user_id, key) index never
  * look at another account's rows, so reusing someone else's key just runs the
  * request for this account. No client-supplied primary key exists anywhere.
- * Records are kept until the account is deleted (no scheduler to prune them).
+ *
+ * Records answer retries for IDEMPOTENCY_RETENTION_MS (OVE-182; amends 21c
+ * RD-7, which kept them until account deletion). There is no scheduler, so
+ * each create first deletes the acting account's expired records, before
+ * and outside its claim transaction: a key older than the window is
+ * therefore unused. The prune is best effort; if it fails the create still
+ * runs, and the rows wait for the next create.
  */
 
 export const IDEMPOTENCY_HEADER = "Idempotency-Key";
 export const REPLAYED_HEADER = "Idempotent-Replayed";
 
 const KEY = /^[A-Za-z0-9._:-]{8,255}$/;
+
+/**
+ * How long a key answers a retry: 7 days. The app keeps a key only in memory
+ * for the screen that made it (apps/mobile/src/api/idempotency.ts), so every
+ * real retry comes within minutes; the margin costs a few small rows.
+ */
+export const IDEMPOTENCY_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Delete the acting account's records older than the retention window. On
+ * the scoped client, so it can only ever touch this account's rows. Best
+ * effort: it never fails the create that triggered it.
+ */
+export async function pruneExpiredIdempotencyKeys(
+  account: Account,
+  now: Date = new Date(),
+): Promise<void> {
+  await account.db.apiIdempotencyKey
+    .deleteMany({
+      where: {
+        createdAt: { lt: new Date(now.getTime() - IDEMPOTENCY_RETENTION_MS) },
+      },
+    })
+    .catch(() => {
+      // Never the account, key, or error text: just that it happened.
+      console.error("mobile api: idempotency prune failed; will retry");
+    });
+}
+
+/**
+ * The lookup for a committed record of `key`: expired records are unused
+ * (OVE-182), even before a create prunes them. Shared by findReplay and
+ * withIdempotency's failure path so the two can't disagree.
+ */
+function liveKey(key: string, now: number = Date.now()) {
+  return {
+    key,
+    createdAt: { gte: new Date(now - IDEMPOTENCY_RETENTION_MS) },
+  };
+}
 const TRANSACTION_TIMEOUT_MS = 15_000;
 
 /** The header's key, or the 400 to answer with. */
@@ -99,7 +145,7 @@ export async function findReplay(
 ): Promise<Response | null> {
   const requestHash = requestFingerprint(args.scope, args.body);
   const stored = await account.db.apiIdempotencyKey.findFirst({
-    where: { key: args.key },
+    where: liveKey(args.key),
     select: {
       scope: true,
       requestHash: true,
@@ -135,6 +181,7 @@ export async function withIdempotency<T extends IdempotentBody>(
   } = {},
 ): Promise<Response> {
   const requestHash = requestFingerprint(args.scope, args.body);
+  await pruneExpiredIdempotencyKeys(account);
   try {
     const result = await account.db.$transaction(
       async (tx) => {
@@ -179,7 +226,7 @@ export async function withIdempotency<T extends IdempotentBody>(
     // ORIGINAL failure, never the lookup's (release review #6).
     const stored = await account.db.apiIdempotencyKey
       .findFirst({
-        where: { key: args.key },
+        where: liveKey(args.key),
         select: {
           scope: true,
           requestHash: true,

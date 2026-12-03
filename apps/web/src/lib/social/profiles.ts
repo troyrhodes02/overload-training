@@ -52,8 +52,10 @@ export async function updateMySocial(
     );
   }
   // Pitch 27C RD-14: changing a privacy choice records that it was chosen.
-  // Both clients send every field on each save, so only a value that differs
-  // from the stored one counts (review NB4): editing the bio chooses nothing.
+  // Current clients send only the fields the lifter changed (post-TestFlight
+  // cleanup), but app builds 1.0.0 (2) and (3) send every field on each save,
+  // so only a value that differs from the stored one counts (review NB4):
+  // editing the bio chooses nothing. A field that isn't sent is left as is.
   const current = await account.db.profile.findUnique({
     where: { userId: account.userId },
     select: { discoverable: true, incomingShares: true },

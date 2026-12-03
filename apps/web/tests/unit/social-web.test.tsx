@@ -199,33 +199,98 @@ describe("Add block to my plan (W6)", () => {
 });
 
 describe("privacy form (W3)", () => {
-  it("saves the public fields and both choices", async () => {
-    mockUpdate.mockResolvedValue({ ok: true, data: {} });
-    await act(async () => {
-      root.render(
-        <PrivacyForm
-          initial={{
-            username: "william",
-            displayName: "William",
-            bio: null,
-            discoverable: true,
-            incomingShares: "anyone",
-          }}
-        />,
-      );
+  const INITIAL = {
+    username: "william",
+    displayName: "William",
+    bio: null,
+    discoverable: false,
+    incomingShares: "friends" as const,
+  };
+  /** The server's profile: each save applies its body and returns the row. */
+  let stored: typeof INITIAL & { bio: string | null };
+  beforeEach(() => {
+    stored = { ...INITIAL };
+    mockUpdate.mockImplementation(async (body: object) => {
+      stored = { ...stored, ...body };
+      return { ok: true, data: { ...stored } };
     });
+  });
+  async function renderForm() {
+    await act(async () => {
+      root.render(<PrivacyForm initial={INITIAL} />);
+    });
+  }
+  async function submit() {
     await act(async () => {
       container.querySelector("form")!.requestSubmit();
     });
     await act(async () => {});
-    expect(mockUpdate).toHaveBeenCalledWith({
-      displayName: "William",
-      bio: "",
-      discoverable: true,
-      incomingShares: "anyone",
+  }
+  async function typeBio(text: string) {
+    const bio = container.querySelector<HTMLTextAreaElement>("#social-bio")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      )!.set!.call(bio, text);
+      bio.dispatchEvent(new Event("input", { bubbles: true }));
     });
+  }
+  const discoverySwitch = () =>
+    container.querySelector<HTMLButtonElement>("#social-discoverable")!;
+
+  it("an unchanged form sends nothing, so it can't undo a choice made elsewhere", async () => {
+    await renderForm();
+    await submit();
+    expect(mockUpdate).toHaveBeenCalledWith({});
     expect(container.querySelector('[role="status"]')?.textContent).toBe(
       "Saved.",
     );
+  });
+
+  it("a bio edit sends only the bio, never the privacy choices the page opened with (post-TestFlight cleanup)", async () => {
+    await renderForm();
+    await typeBio("Lifting since 2019.");
+    await submit();
+    expect(mockUpdate).toHaveBeenLastCalledWith({
+      bio: "Lifting since 2019.",
+    });
+    // Then turning discovery on sends only that: the bio was already saved.
+    await act(async () => discoverySwitch().click());
+    await submit();
+    expect(mockUpdate).toHaveBeenLastCalledWith({ discoverable: true });
+  });
+
+  it("after a save the form shows what is stored, including a choice made on the phone meanwhile", async () => {
+    await renderForm();
+    expect(discoverySwitch().getAttribute("aria-checked")).toBe("false");
+    // The phone turns discovery on after this page opened.
+    stored = { ...stored, discoverable: true };
+    await typeBio("Edited on the web.");
+    await submit();
+    expect(mockUpdate).toHaveBeenLastCalledWith({
+      bio: "Edited on the web.",
+    });
+    expect(stored.discoverable).toBe(true);
+    expect(discoverySwitch().getAttribute("aria-checked")).toBe("true");
+    // Turning it off from here is a real change, so it is sent.
+    await act(async () => discoverySwitch().click());
+    await submit();
+    expect(mockUpdate).toHaveBeenLastCalledWith({ discoverable: false });
+  });
+
+  it("a failed save keeps the change pending, so the retry sends it again", async () => {
+    mockUpdate.mockResolvedValueOnce({
+      ok: false,
+      error: { code: "internal_error", message: "Couldn't save." },
+    });
+    await renderForm();
+    await typeBio("Retry me.");
+    await submit();
+    await submit();
+    expect(mockUpdate.mock.calls.map((c) => c[0])).toEqual([
+      { bio: "Retry me." },
+      { bio: "Retry me." },
+    ]);
   });
 });
