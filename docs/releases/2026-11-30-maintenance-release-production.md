@@ -102,7 +102,7 @@ Disposable accounts `mr-race-today`, `mr-race-missed`, `mr-priv-a`, `mr-priv-b` 
   - Rows the prune deleted are expired records that nothing reads.
   - Resolutions and workouts written under the new code are ordinary rows.
 
-## 6. iPhone (#407 native half): recommendation, not done
+## 6. iPhone (#407 native half): published 2026-12-03 (result in §11)
 
 - **The change is JavaScript only.** The Production fingerprint of this branch is `920ec3f2fadf247795ba7876b975db0d35706fec`, identical to builds (1), (2), and (3). It was computed with `EXPO_NO_DOTENV=1`, see below.
 - **A local export of the Production iOS bundle succeeded.** It was read-only and published nothing.
@@ -205,17 +205,65 @@ The owner approved the merge and deploy of #410, subject to a fresh preflight.
 | Fix | Staging | Production web/API | iPhone testers |
 | --- | --- | --- | --- |
 | #406 skip/start race | Fixed | **Released** (`dccf057`) | Server-side, so already in effect for every build |
-| #407 privacy overwrite | Fixed | **Released**: web form and server | **Not distributed.** Builds (2)/(3) still send all four fields until the §6 update, which needs separate approval |
+| #407 privacy overwrite | Fixed | **Released**: web form and server | **Published 2026-12-03** as an Expo `production` update (§11). Each phone applies it on a later cold start |
 | #408 idempotency retention (OVE-182) | Fixed | **Released** | Server-side, so already in effect |
 
-**Not done:** no Expo update, no iOS build, no App Store Connect or TestFlight change, no minimum-version change, no Production data change, no migration, and no Pitch 28.
+**Not done at the web release:** no Expo update (published separately, §11), no iOS build, no App Store Connect or TestFlight change, no minimum-version change, no Production data change, no migration, and no Pitch 28.
 
 **Follow-ups kept open.**
 1. **Profile form typing during a save** (§7, finding 1). The owner accepted it as non-blocking. Fix: disable the fields while a save is in flight, on web and iPhone.
 2. Review findings 2–4 (§7), recorded only.
-3. The iPhone update in §6.
+3. ~~The iPhone update in §6.~~ Published, §11.
 
 **Linear.**
 - The owner archived 30 closed issues: OVE-5…35 except 15, 16, 18, and 20, plus OVE-43, 61, and 80. The team is at **245 of 250**.
 - The two regression tickets and four follow-ups are **not created yet**, pending the owner's go-ahead. Six tickets need one more free slot than the five available.
 - OVE-182 carries a Production-release comment.
+
+## 11. iPhone update result (2026-12-03, staging-only section)
+
+The owner authorized one Production Expo update to deliver the native half of #407. It was published with the canonical script from a clean `main` at `dccf057`:
+
+```sh
+EXPO_NO_DOTENV=1 npm run mobile:update:production -- --message "Profile saves keep privacy choices made elsewhere"
+```
+
+**Checks before publishing.**
+
+| Check | Result |
+| --- | --- |
+| Channel | `production` maps to branch `production`. Not paused, and no earlier update (phones were on their embedded bundles) |
+| Production builds | (1) `1ba23ab8` from `ee38aa4`, (2) `7cfe93fd` from `b23beaa`, (3) `4dd33648` from `c2f3eb6`. All FINISHED, profile `production`, channel `production`, runtime `920ec3f2fadf247795ba7876b975db0d35706fec` |
+| Runtime of `dccf057` | `920ec3f2fadf247795ba7876b975db0d35706fec`, with `EXPO_NO_DOTENV=1` and the Production target forced. Identical to all three builds, so there is no native change |
+| Contents vs. build (3) | The #407 fix (`MyProfileScreen.tsx`, `@overload/shared/social/profile-changes`) and the "Overload on iPhone" What's New note. The note has been live on Production web since #404 and is written for both clients. The `eas.json` `ascAppId` change only affects submitting builds: it isn't bundled and isn't a fingerprint input |
+| Contents vs. build (2) | The same, plus the Pitch 25–27 and dark-mode JavaScript already in build (3). The runtime is the same, and the API those screens use is live on Production |
+| Configuration | The EAS `production` environment check passed (`EXPO_PUBLIC_OVERLOAD_ENV`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`). The config evaluates as Overload / `app.overloadtraining` / 1.0.0 / fingerprint runtime policy |
+| Bundle scan (local Production export, same EAS env, dotenv off) | One JWT in the bundle, decoded: ref `ycxvdiklpefyhdclxyau`, role `anon`. 0 Stripe secret or webhook keys, 0 Anthropic keys, 0 Postgres URLs, 0 `service_role`, 0 server env names. One `sb_secret_` hit is supabase-js's own prefix check, not a key. The source commit `dccf057` is inlined |
+| Gates at `dccf057` | Typecheck and format pass. Lint has 0 errors; its 2 warnings were already there, in files this release doesn't touch. Mobile unit 922/922. Workspace guards pass |
+
+**Published.**
+
+| | |
+| --- | --- |
+| Update group | `3a091d71-66a7-4a2e-ad3a-3888a6215307` |
+| iOS update ID | `01a23d91-ff09-724e-ba07-346115dc4419` |
+| Branch / channel | `production` / `production` |
+| Runtime | `920ec3f2fadf247795ba7876b975db0d35706fec` (the script reported "3 Production build(s) can receive this update") |
+| Message | `dccf057 Profile saves keep privacy choices made elsewhere` |
+| Commit | `dccf05741f52c4d70214177657b2204508e3c151` |
+| Bundle | `entry-d9cdab09f9b6b7d3f94d8a41b8534aac.hbc`, the same hash as the scanned local export. No new assets |
+| Dashboard | https://expo.dev/accounts/wtrhodes/projects/overload/updates/3a091d71-66a7-4a2e-ad3a-3888a6215307 |
+
+**Checks after publishing.**
+- **Phone-style request:** a manifest request sent the way an installed build sends it (`expo-runtime-version` `920ec3f2…`, `expo-channel-name: production`) returns update `01a23d91…` for Overload 1.0.0 `app.overloadtraining`. The `staging` channel serves nothing for that runtime.
+- **Production web:** `app-config` is byte-identical to the pre-release snapshot (minimum and latest `0.0.0`, `tourAutoStart` false). An old-client request without a token still gets 401. The Production deployment is still `niffcv5km`.
+- **No build and no submission:** the EAS build list still ends at build (3) `4dd33648` from 2026-11-30. There was no App Store Connect, TestFlight group or tester change.
+- **Nothing else changed:** no minimum-version change, no billing change, and no Production data change.
+
+**Rollback:** `cd apps/mobile && npx eas-cli update:roll-back-to-embedded --channel production --platform ios`. Phones go back to their embedded bundle on a later cold start.
+
+**Not verified on a device.** The owner's check on an installed TestFlight build:
+1. Open Overload, wait a few seconds on Today, then close it fully (swipe it away) and open it again. The update downloads on the first launch and applies on the next cold start.
+2. More → About should show update `01a23d91…` on channel `production`.
+3. Change only the bio in My profile and save. The search and "who can send you workouts" choices are unchanged. A good test: change a privacy choice on the web first, then edit the bio on the phone without reopening the screen.
+4. Open Today and History (checklist item 4).

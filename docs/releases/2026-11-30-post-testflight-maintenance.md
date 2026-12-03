@@ -8,7 +8,7 @@ The cleanup run handed off by `2026-11-native-testflight-1.0.0-3.md` §8. It cov
 **Nothing was promoted.** There was no Production deploy or migration, no Expo update, no TestFlight build, and no Linear archive, close, or delete. The only status change was OVE-182, which moved through In Review to Done with its own PR.
 
 **Update, 2026-12-03:** #406, #407 and #408 were **released to Production web/API** in #410 (`main` `dccf057`), with no migration. The Production checks and the post-release audit are in `2026-11-30-maintenance-release-production.md` §10.
-- The iPhone half of #407 is **not distributed**: the Expo `production` update needs separate owner approval.
+- The iPhone half of #407 was **published on 2026-12-03** as Expo `production` update `01a23d91-ff09-724e-ba07-346115dc4419` (group `3a091d71…`). See the release record §11.
 - The §4 tickets are still to be created.
 
 ## 1. Results at a glance
