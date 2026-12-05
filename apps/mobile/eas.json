@@ -8,6 +8,7 @@
       "developmentClient": true,
       "distribution": "internal",
       "channel": "staging",
+      "autoIncrement": true,
       "environment": "development",
       "env": {
         "EXPO_PUBLIC_OVERLOAD_ENV": "staging"

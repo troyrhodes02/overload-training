@@ -5,6 +5,7 @@
  * modules. Pure, read-only, and never claims a mismatch it can't see.
  */
 import {
+  formatAppBuild,
   CARD_NATIVE_MODULES,
   describeNativeCapabilities,
   readCardNativeModules,
@@ -21,6 +22,55 @@ const all = {
 };
 const value = (rows: { title: string; value: string }[], title: string) =>
   rows.find((r) => r.title === title)?.value;
+
+describe("formatAppBuild (OVE-307)", () => {
+  it("names the version and the build number, so two builds never look alike", () => {
+    expect(formatAppBuild("0.1.0", "12")).toBe("0.1.0 (12)");
+    expect(formatAppBuild("0.1.0", null)).toBe("0.1.0");
+    expect(formatAppBuild(null, "3")).toBe("— (3)");
+    expect(formatAppBuild(" ", " ")).toBe("—");
+  });
+});
+
+describe("the owner's iPhone on 2026-12-05 (OVE-307)", () => {
+  it("a pre-R1 binary running R1 JavaScript from Metro: camera and video missing, install named", () => {
+    // What Diagnostics showed: build runtime 2e4a65d9cd, photo picker
+    // Available, card camera and video not; Metro's JavaScript is R1's.
+    const d = describeNativeCapabilities({
+      nativeRuntime: "2e4a65d9cd2b8f4c0f2b3c1d1e1f1a1b1c1d1e1f",
+      bundleRuntime: R1,
+      modules: {
+        photoPicker: true,
+        imageManipulator: true,
+        cardVideo: false,
+        videoPlayer: false,
+      },
+    });
+    expect(value(d.rows, "Build runtime")).toBe("2e4a65d9cd");
+    expect(value(d.rows, "Photo picker")).toBe("Available");
+    expect(value(d.rows, "Card camera and video")).toBe("Not in this build");
+    expect(value(d.rows, "Video playback")).toBe("Not in this build");
+    expect(d.mismatch).toMatch(/^This build is for runtime 2e4a65d9cd/);
+    expect(d.footer).toMatch(/Install the latest Overload Dev build\.$/);
+  });
+
+  it("the same binary with no JavaScript runtime to compare still says to install", () => {
+    const d = describeNativeCapabilities({
+      nativeRuntime: "2e4a65d9cd2b8f4c0f2b3c1d1e1f1a1b1c1d1e1f",
+      bundleRuntime: null,
+      modules: {
+        photoPicker: true,
+        imageManipulator: true,
+        cardVideo: false,
+        videoPlayer: false,
+      },
+    });
+    expect(d.mismatch).toBeNull();
+    expect(d.footer).toBe(
+      "A capability is missing from this build. Install the latest Overload Dev build.",
+    );
+  });
+});
 
 describe("describeNativeCapabilities", () => {
   it("an older build running R1 JavaScript: names both runtimes and says to install", () => {
