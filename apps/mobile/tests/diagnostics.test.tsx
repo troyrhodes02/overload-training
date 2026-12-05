@@ -38,6 +38,8 @@ jest.mock("../src/config/env", () => ({
     },
   },
   APP_VERSION: "0.1.0",
+  NATIVE_APP_VERSION: "0.1.0",
+  BUILD_NUMBER: "7",
   SOURCE_COMMIT: "30b8bb57b8cdba31c41aaba1e75df31625276856",
   webOrigin: () => null,
 }));
@@ -121,6 +123,9 @@ describe("the Diagnostics route", () => {
     // Native capabilities: both runtimes, and the mismatch named (OVE-304).
     expect(screen.getByText("Native capabilities")).toBeTruthy();
     expect(screen.getByText("Card camera and video")).toBeTruthy();
+    // The installed binary's own version and build (OVE-307).
+    expect(screen.getByText("Installed build")).toBeTruthy();
+    expect(screen.getByText("0.1.0 (7)")).toBeTruthy();
     expect(
       screen.getByText(
         "This build is for runtime f98506f7aa, but the JavaScript it is running needs a2f8b0386b. Install the latest Overload Dev build.",
