@@ -133,7 +133,10 @@ describe("goal card source", () => {
       eyebrow: "GOAL REACHED",
       name: "Barbell Bench Press",
       result: "225 lb × 5",
-      figure: { amount: "225", tail: "lb × 5" },
+      stats: [
+        { label: "WEIGHT", value: "225", unit: "lb" },
+        { label: "REPS", value: "5", unit: null },
+      ],
       second: "Reached with 225 lb × 5",
       meta: expect.stringMatching(/^Reached [A-Z][a-z]{2} \d{1,2}, \d{4}$/),
     });

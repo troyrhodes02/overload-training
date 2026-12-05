@@ -5,7 +5,7 @@ import {
   CARD_DEFAULT_TEMPLATE,
   CARD_PIXELS,
   CARD_TEMPLATES,
-  cardFigure,
+  cardStats,
   cardFileName,
   cardImageFormat,
   cardLines,
@@ -80,7 +80,10 @@ describe("goal card lines", () => {
       eyebrow: "GOAL REACHED",
       name: "Barbell Bench Press",
       result: "315 lb × 1",
-      figure: { amount: "315", tail: "lb × 1" },
+      stats: [
+        { label: "WEIGHT", value: "315", unit: "lb" },
+        { label: "REPS", value: "1", unit: null },
+      ],
       second: "Reached with 320 lb × 1",
       meta: "Reached Nov 30, 2026",
     });
@@ -116,7 +119,10 @@ describe("set card lines", () => {
       eyebrow: "LOGGED SET",
       name: "Hack Squat",
       result: "1002.5 lb × 8",
-      figure: { amount: "1002.5", tail: "lb × 8" },
+      stats: [
+        { label: "WEIGHT", value: "1002.5", unit: "lb" },
+        { label: "REPS", value: "8", unit: null },
+      ],
       second: null,
       meta: "Dec 1, 2026",
     });
@@ -126,7 +132,10 @@ describe("set card lines", () => {
     const bw = { ...set, weightLbs: null, reps: 1 };
     expect(cardLines(bw, CARD_DEFAULT_SELECTION)).toMatchObject({
       result: "1 rep",
-      figure: { amount: "1", tail: "rep" },
+      stats: [
+        { label: "LOAD", value: "Bodyweight", unit: null, word: true },
+        { label: "REPS", value: "1", unit: null },
+      ],
       second: "Bodyweight",
     });
     expect(cardLines({ ...bw, reps: 12 }, CARD_DEFAULT_SELECTION).result).toBe(
@@ -280,15 +289,35 @@ describe("templates and backgrounds (R1, RD-25, RD-26)", () => {
     for (const t of CARD_TEMPLATES) expect(CARD_COPY.templates[t]).toBeTruthy();
   });
 
-  it("the figure is the result split, from the same numbers", () => {
-    expect(cardFigure(225, 5)).toEqual({ amount: "225", tail: "lb × 5" });
-    expect(cardFigure(1002.5, 1)).toEqual({ amount: "1002.5", tail: "lb × 1" });
-    expect(cardFigure(null, 12)).toEqual({ amount: "12", tail: "reps" });
-    expect(cardFigure(null, 1)).toEqual({ amount: "1", tail: "rep" });
+  it("the scoreboard stats are the result split, from the same numbers (RD-51)", () => {
+    expect(cardStats(310, 11)).toEqual([
+      { label: "WEIGHT", value: "310", unit: "lb" },
+      { label: "REPS", value: "11", unit: null },
+    ]);
+    expect(cardStats(1002.5, 1)[0]).toEqual({
+      label: "WEIGHT",
+      value: "1002.5",
+      unit: "lb",
+    });
+    // Bodyweight: the LOAD column says it once, then the reps.
+    expect(cardStats(null, 12)).toEqual([
+      { label: "LOAD", value: "Bodyweight", unit: null, word: true },
+      { label: "REPS", value: "12", unit: null },
+    ]);
     for (const source of [goal, set, { ...set, weightLbs: null }]) {
       const l = cardLines(source, CARD_DEFAULT_SELECTION);
-      expect(`${l.figure.amount} ${l.figure.tail}`).toBe(l.result);
+      const reps = l.stats.find((st) => st.label === "REPS")!;
+      const weight = l.stats.find((st) => st.label === "WEIGHT");
+      expect(
+        weight
+          ? `${weight.value} ${weight.unit} × ${reps.value}`
+          : `${reps.value} ${reps.value === "1" ? "rep" : "reps"}`,
+      ).toBe(l.result);
     }
+    // A goal's scoreboard is its target, never the achieved set.
+    expect(
+      cardLines(goal, CARD_DEFAULT_SELECTION).stats.map((s) => s.value),
+    ).toEqual([String(goal.targetWeightLbs), String(goal.targetReps)]);
   });
 
   it("the summary always names Overload: branding is on every card (RD-27)", () => {
