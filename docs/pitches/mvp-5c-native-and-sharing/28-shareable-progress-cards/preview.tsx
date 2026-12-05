@@ -820,9 +820,9 @@ function TemplateCard({
     !media
       ? c.glow
       : template === "classic"
-        ? "linear-gradient(180deg, rgba(0,0,0,0.54) 0px, rgba(0,0,0,0.08) 340px, rgba(0,0,0,0.08) 55%, rgba(0,0,0,0.61) 66%, rgba(0,0,0,0.72) 100%)"
+        ? "linear-gradient(180deg, rgba(0,0,0,0.59) 0px, rgba(0,0,0,0.59) 330px, rgba(0,0,0,0.08) 460px, rgba(0,0,0,0.08) 55%, rgba(0,0,0,0.61) 66%, rgba(0,0,0,0.72) 100%)"
         : template === "spotlight"
-          ? "linear-gradient(180deg, rgba(0,0,0,0.54) 0px, rgba(0,0,0,0.08) 340px, rgba(0,0,0,0.08) 57%, rgba(0,0,0,0.36) 65%, rgba(0,0,0,0.69) 82%, rgba(0,0,0,0.72) 100%)"
+          ? "linear-gradient(180deg, rgba(0,0,0,0.59) 0px, rgba(0,0,0,0.59) 330px, rgba(0,0,0,0.08) 460px, rgba(0,0,0,0.08) 57%, rgba(0,0,0,0.36) 65%, rgba(0,0,0,0.69) 82%, rgba(0,0,0,0.72) 100%)"
           : "rgba(0,0,0,0.06)";
   // Compact overlays (design §16.4.2, RD-55): R1's type × about 0.72.
   const k = 0.72;

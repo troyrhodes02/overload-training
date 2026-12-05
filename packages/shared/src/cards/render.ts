@@ -95,8 +95,12 @@ export const CARD_MEDIA_SCRIM = {
   panel: "rgba(0, 0, 0, 0.06)",
 } as const;
 
-/** The top fade behind the lockup on media (Classic and Spotlight). */
-export const CARD_TOP_FADE = { height: 340, alpha: 0.5 } as const;
+/**
+ * The top fade behind the lockup on media (Classic and Spotlight): held at
+ * `alpha` through the lockup band (to `hold`), then clear by `height`, so the
+ * white wordmark keeps about 4:1 even on a white frame (review, RD-55).
+ */
+export const CARD_TOP_FADE = { hold: 330, height: 460, alpha: 0.55 } as const;
 
 /**
  * Spotlight, the broadcast scoreboard (R1, RD-51, RD-52): the accent blue
@@ -393,8 +397,10 @@ function drawBackground(pen: Pen, design: CardDesign, photo: CardImage | null) {
   ctx.fillStyle = CARD_MEDIA_SCRIM[template];
   ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
   if (template !== "panel") {
-    verticalGradient(ctx, 0, CARD_TOP_FADE.height, [
-      [0, `rgba(0, 0, 0, ${CARD_TOP_FADE.alpha})`],
+    const f = CARD_TOP_FADE;
+    verticalGradient(ctx, 0, f.height, [
+      [0, `rgba(0, 0, 0, ${f.alpha})`],
+      [f.hold / f.height, `rgba(0, 0, 0, ${f.alpha})`],
       [1, "rgba(0, 0, 0, 0)"],
     ]);
   }

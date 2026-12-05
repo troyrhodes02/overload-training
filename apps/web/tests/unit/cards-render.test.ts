@@ -73,9 +73,16 @@ function sizeOf(font: string): number {
   return m ? Number(m[1]) : 10;
 }
 
+/** Every gradient the last recorder made, by id: its span and color stops. */
+const GRADIENTS = new Map<
+  string,
+  { y0: number; y1: number; stops: [number, string][] }
+>();
+
 function recorder(): { ctx: Card2D; calls: Call[] } {
   const calls: Call[] = [];
   let gradients = 0;
+  GRADIENTS.clear();
   let points: [number, number][] = [];
   const ctx: Card2D & { fillStyle: unknown } = {
     fillStyle: "#000",
@@ -140,10 +147,14 @@ function recorder(): { ctx: Card2D; calls: Call[] } {
         h,
       });
     },
-    createLinearGradient() {
+    createLinearGradient(_x0, y0, _x1, y1) {
       const id = `gradient#${++gradients}`;
+      const g = { y0, y1, stops: [] as [number, string][] };
+      GRADIENTS.set(id, g);
       return {
-        addColorStop() {},
+        addColorStop(offset: number, color: string) {
+          g.stops.push([offset, color]);
+        },
         toString: () => id,
       } as never;
     },
@@ -206,6 +217,54 @@ function extent(t: { y: number; font: string; baseline: string }) {
     ? { top: t.y - size, bottom: t.y + size * 0.25 }
     : { top: t.y, bottom: t.y + size };
 }
+/** The alpha of an "rgba(0, 0, 0, a)" fill, or null for anything else. */
+function blackAlpha(fill: string): number | null {
+  const m = /^rgba\(0, 0, 0, ([\d.]+)\)$/.exec(fill);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * How dark the full-width fills drawn over the photo make the frame at `y`:
+ * 1 − Π(1 − alpha) over the solid scrims and the gradients covering `y`.
+ */
+function darkness(calls: Call[], y: number): number {
+  const iPhoto = calls.findIndex((c) => c.op === "image" && c.name === "photo");
+  let clear = 1;
+  for (const c of calls.slice(iPhoto + 1)) {
+    if (c.op !== "rect" || c.x !== 0 || c.w !== CARD_WIDTH) continue;
+    if (y < c.y || y > c.y + c.h) continue;
+    let a = blackAlpha(c.fill);
+    const g = GRADIENTS.get(c.fill);
+    if (g) {
+      const t = (y - g.y0) / (g.y1 - g.y0);
+      const stops = g.stops.map(([o, col]) => [o, blackAlpha(col) ?? 0]);
+      a = stops[0][1];
+      for (let i = 1; i < stops.length; i++) {
+        const [o0, a0] = stops[i - 1];
+        const [o1, a1] = stops[i];
+        if (t >= o0 && t <= o1) {
+          a = o1 === o0 ? a1 : a0 + ((a1 - a0) * (t - o0)) / (o1 - o0);
+          break;
+        }
+        if (t > o1) a = a1;
+      }
+    }
+    if (a !== null) clear *= 1 - a;
+  }
+  return 1 - clear;
+}
+
+/** WCAG contrast of white (at `alpha` over the background) on a white frame darkened by `d`. */
+function contrastOnWhiteFrame(d: number, alpha = 1): number {
+  const lin = (c: number) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const bg = 255 * (1 - d);
+  const fg = alpha * 255 + (1 - alpha) * bg;
+  return (lin(fg) + 0.05) / (lin(bg) + 0.05);
+}
+
 const texts = (calls: Call[]) =>
   calls.filter((c): c is Extract<Call, { op: "text" }> => c.op === "text");
 
@@ -516,12 +575,26 @@ describe("templates × backgrounds × card types (R1, RD-25–RD-28)", () => {
         template === "spotlight"
           ? lines.name.toLocaleUpperCase("en-US")
           : lines.name;
-      for (const t of drawn) {
-        const known =
-          allowed.has(t) ||
-          name.includes(t.replace(/…$/, "")) ||
-          t.endsWith("…");
-        expect(known).toBe(true);
+      // Everything else must be the name's lines, in order (the last may
+      // end in an ellipsis), plus at most one ellipsized meta line.
+      const meta = drawn.filter(
+        (t) =>
+          !allowed.has(t) &&
+          t.endsWith("…") &&
+          lines.meta !== null &&
+          lines.meta.startsWith(t.slice(0, -1)),
+      );
+      expect(meta.length).toBeLessThanOrEqual(1);
+      const nameLines = drawn.filter(
+        (t) => !allowed.has(t) && !meta.includes(t),
+      );
+      expect(nameLines.length).toBeGreaterThanOrEqual(1);
+      expect(nameLines.length).toBeLessThanOrEqual(3);
+      const joined = nameLines.join(" ");
+      if (joined.endsWith("…")) {
+        expect(name.startsWith(joined.slice(0, -1).trimEnd())).toBe(true);
+      } else {
+        expect(joined).toBe(name);
       }
       for (const t of texts(calls)) {
         const { top, bottom } = extent(t);
@@ -688,6 +761,43 @@ describe("templates × backgrounds × card types (R1, RD-25–RD-28)", () => {
         expect(slab.y).toBeGreaterThan(CARD_HEIGHT / 2);
       },
     );
+
+    it("labels and the second line are top-aligned; figures sit on a shared baseline below them (review)", () => {
+      for (const source of [legPress, sources.goal, sources.set]) {
+        const calls = draw(source, "dark", assets, "spotlight");
+        for (const label of ["WEIGHT", "LOAD", "REPS"]) {
+          const l = texts(calls).find((t) => t.text === label);
+          if (l) expect(l.baseline).toBe("top");
+        }
+        const second = source.second
+          ? texts(calls).find((t) => t.text === source.second)
+          : undefined;
+        if (second && second.text !== "Bodyweight") {
+          expect(second.baseline).toBe("top");
+        }
+        const reps = source.stats.find((st) => st.label === "REPS")!;
+        const figure = texts(calls).find((t) => t.text === reps.value)!;
+        const label = find(calls, "REPS");
+        expect(figure.baseline).toBe("alphabetic");
+        // Digits rise about 0.73 em above the baseline (Inter's figure
+        // height, the renderer's FIGURE_HEIGHT): their top clears the label.
+        expect(figure.y - sizeOf(figure.font) * 0.73).toBeGreaterThanOrEqual(
+          label.y + sizeOf(label.font),
+        );
+        if (second && second.text !== "Bodyweight") {
+          expect(second.y).toBeGreaterThan(figure.y);
+        }
+      }
+      // Nothing after the card is left on the alphabetic baseline.
+      const { ctx } = recorder();
+      drawProgressCard(
+        ctx,
+        legPress,
+        { template: "spotlight", background: "dark" },
+        assets,
+      );
+      expect(ctx.textBaseline).toBe("top");
+    });
 
     it("the media stays visible: a light scrim, a translucent board, gradients only top and bottom", () => {
       const calls = draw(legPress, "photo", assets, "spotlight");
@@ -872,6 +982,36 @@ describe("templates × backgrounds × card types (R1, RD-25–RD-28)", () => {
           const isTop = c.y === 0 && c.h <= CARD_TOP_FADE.height;
           const isBottom = c.y >= top - 240 && c.y + c.h === CARD_HEIGHT;
           expect(isTop || isBottom).toBe(true);
+        }
+      },
+    );
+
+    it.each(["classic", "spotlight"] as const)(
+      "%s on a white frame: the wordmark keeps 3:1 and the bottom text 4.5:1 (review)",
+      (template) => {
+        const calls = draw(legPress, "photo", assets, template);
+        const word = texts(calls).find((t) => t.text === "Overload")!;
+        // The wordmark (large text): along its whole height.
+        for (const y of [word.y, word.y + sizeOf(word.font)]) {
+          expect(
+            contrastOnWhiteFrame(darkness(calls, y)),
+          ).toBeGreaterThanOrEqual(3);
+        }
+        // Text drawn straight on the frame below the header (not on a panel):
+        // Classic's whole block, Spotlight's footer line.
+        const onFrame = texts(calls).filter(
+          (t) =>
+            extent(t).top > 400 &&
+            (template === "classic" || t.text === legPress.meta),
+        );
+        expect(onFrame.length).toBeGreaterThan(0);
+        for (const t of onFrame) {
+          const alpha = /rgba\(255, 255, 255, ([\d.]+)\)/.exec(t.fill);
+          const c = contrastOnWhiteFrame(
+            darkness(calls, extent(t).top),
+            alpha ? Number(alpha[1]) : 1,
+          );
+          expect(c).toBeGreaterThanOrEqual(4.5);
         }
       },
     );

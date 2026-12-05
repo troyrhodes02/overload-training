@@ -629,7 +629,7 @@ The owner approved all three designs on a real iPhone with a photo, but the over
 | **Spotlight** | Slab name 64 → 44; board the full safe width, figures 192 → 88; labels 28 | Slab name 44 → 32; board a 640 px lower-third, figures 128 → 64; labels 22 (heading and board about a third smaller) |
 | **Panel** | Padding 56, radius 48; eyebrow 32; name 60 → 48; result 136 → 80; second 40; meta 32; lockup 0.7 × | Padding 40, radius 36; eyebrow 24; name 42 → 34; result 96 → 56; second 28; meta 24; lockup 0.55 × (the panel about 30 % shorter, same bottom placement and width) |
 
-**Less darkening.** On Photo and Video the full-card scrim is now a whisper (8 % for Classic and Spotlight, 6 % for Panel). Classic darkens only from 200 px above its text block to the bottom (58 % at the block, 70 % at the floor). Spotlight fades from 160 px above its slab to 66 % by the footer, because its slab and board carry their own text. Panel's panel carries everything, so nothing else is darkened. Classic and Spotlight keep a short top fade (50 % to clear over 340 px) behind the lockup.
+**Less darkening.** On Photo and Video the full-card scrim is now a whisper (8 % for Classic and Spotlight, 6 % for Panel). Classic darkens only from 200 px above its text block to the bottom (58 % at the block, 70 % at the floor). Spotlight fades from 160 px above its slab to 66 % by the footer, because its slab and board carry their own text. Panel's panel carries everything, so nothing else is darkened. Classic and Spotlight keep a short top fade behind the lockup: 55 % held through the lockup band (to y 330), then clear by y 460, so the white wordmark stays above 3 : 1 on a white frame.
 
 **Legibility.** No text is smaller than 22 px on the canvas (about 8 pt on a full-screen story). Long names still wrap to three lines and ellipsize; 9999.99 lb still fits in every template by stepping down; the date, identity, and lockup are unchanged in behavior.
 
@@ -645,7 +645,7 @@ The owner approved all three designs on a real iPhone with a photo, but the over
 
 **Scrims for media** keep every line and the brand readable on any frame:
 Compact (§16.4.2, RD-55):
-- **Classic:** 8 % black over the whole card; a **top fade** from 50 % black to clear over the top 340 px, behind the lockup; and a bottom fade from clear 200 px above the text block to 58 % at the block and 70 % at the floor.
+- **Classic:** 8 % black over the whole card; a **top fade** behind the lockup, 55 % black held to y 330, then clear by y 460; and a bottom fade from clear 200 px above the text block to 58 % at the block and 70 % at the floor.
 - **Spotlight:** 8 % over the whole card; the same top fade behind the header; and a fade from clear 160 px above the title slab, to 30 % at the slab and 66 % by the footer line. The title slab and the translucent scoreboard carry the result (§16.4.1).
 - **Panel:** 6 % over the whole card. The panel itself (62 % black) carries all text and the lockup.
 
