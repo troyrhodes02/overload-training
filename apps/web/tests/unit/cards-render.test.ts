@@ -2,7 +2,14 @@ import fs from "node:fs";
 import vm from "node:vm";
 import {
   CARD_HEIGHT,
+  CARD_HIGHLIGHT_TAG,
+  CARD_MEDIA_SCRIM,
   CARD_SAFE,
+  CARD_TOP_FADE,
+  CLASSIC,
+  PANEL,
+  SPOTLIGHT,
+  SPOTLIGHT_SIZE,
   CARD_WIDTH,
   drawProgressCard,
   type Card2D,
@@ -46,6 +53,7 @@ type Call =
       font: string;
       fill: string;
       width: number;
+      baseline: string;
     }
   | { op: "rect"; x: number; y: number; w: number; h: number; fill: string }
   | { op: "clear"; x: number; y: number; w: number; h: number }
@@ -65,9 +73,16 @@ function sizeOf(font: string): number {
   return m ? Number(m[1]) : 10;
 }
 
+/** Every gradient the last recorder made, by id: its span and color stops. */
+const GRADIENTS = new Map<
+  string,
+  { y0: number; y1: number; stops: [number, string][] }
+>();
+
 function recorder(): { ctx: Card2D; calls: Call[] } {
   const calls: Call[] = [];
   let gradients = 0;
+  GRADIENTS.clear();
   let points: [number, number][] = [];
   const ctx: Card2D & { fillStyle: unknown } = {
     fillStyle: "#000",
@@ -116,6 +131,7 @@ function recorder(): { ctx: Card2D; calls: Call[] } {
         font: this.font,
         fill: String(this.fillStyle),
         width: this.measureText(text).width,
+        baseline: this.textBaseline,
       });
     },
     measureText(text) {
@@ -131,10 +147,14 @@ function recorder(): { ctx: Card2D; calls: Call[] } {
         h,
       });
     },
-    createLinearGradient() {
+    createLinearGradient(_x0, y0, _x1, y1) {
       const id = `gradient#${++gradients}`;
+      const g = { y0, y1, stops: [] as [number, string][] };
+      GRADIENTS.set(id, g);
       return {
-        addColorStop() {},
+        addColorStop(offset: number, color: string) {
+          g.stops.push([offset, color]);
+        },
         toString: () => id,
       } as never;
     },
@@ -187,6 +207,64 @@ function draw(
   drawProgressCard(ctx, lines, { template, background }, a);
   return calls;
 }
+/**
+ * A text's vertical extent: from its top (textBaseline "top"), or around
+ * its alphabetic baseline (the whole em above, a quarter below).
+ */
+function extent(t: { y: number; font: string; baseline: string }) {
+  const size = sizeOf(t.font);
+  return t.baseline === "alphabetic"
+    ? { top: t.y - size, bottom: t.y + size * 0.25 }
+    : { top: t.y, bottom: t.y + size };
+}
+/** The alpha of an "rgba(0, 0, 0, a)" fill, or null for anything else. */
+function blackAlpha(fill: string): number | null {
+  const m = /^rgba\(0, 0, 0, ([\d.]+)\)$/.exec(fill);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * How dark the full-width fills drawn over the photo make the frame at `y`:
+ * 1 − Π(1 − alpha) over the solid scrims and the gradients covering `y`.
+ */
+function darkness(calls: Call[], y: number): number {
+  const iPhoto = calls.findIndex((c) => c.op === "image" && c.name === "photo");
+  let clear = 1;
+  for (const c of calls.slice(iPhoto + 1)) {
+    if (c.op !== "rect" || c.x !== 0 || c.w !== CARD_WIDTH) continue;
+    if (y < c.y || y > c.y + c.h) continue;
+    let a = blackAlpha(c.fill);
+    const g = GRADIENTS.get(c.fill);
+    if (g) {
+      const t = (y - g.y0) / (g.y1 - g.y0);
+      const stops = g.stops.map(([o, col]) => [o, blackAlpha(col) ?? 0]);
+      a = stops[0][1];
+      for (let i = 1; i < stops.length; i++) {
+        const [o0, a0] = stops[i - 1];
+        const [o1, a1] = stops[i];
+        if (t >= o0 && t <= o1) {
+          a = o1 === o0 ? a1 : a0 + ((a1 - a0) * (t - o0)) / (o1 - o0);
+          break;
+        }
+        if (t > o1) a = a1;
+      }
+    }
+    if (a !== null) clear *= 1 - a;
+  }
+  return 1 - clear;
+}
+
+/** WCAG contrast of white (at `alpha` over the background) on a white frame darkened by `d`. */
+function contrastOnWhiteFrame(d: number, alpha = 1): number {
+  const lin = (c: number) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const bg = 255 * (1 - d);
+  const fg = alpha * 255 + (1 - alpha) * bg;
+  return (lin(fg) + 0.05) / (lin(bg) + 0.05);
+}
+
 const texts = (calls: Call[]) =>
   calls.filter((c): c is Extract<Call, { op: "text" }> => c.op === "text");
 
@@ -234,10 +312,12 @@ describe("what is drawn as text is exactly cardLines", () => {
 });
 
 describe("branding", () => {
-  it("Classic draws the 64 px mark at the safe-area corner", () => {
+  it("Classic draws the mark at the safe-area corner, compact but plainly visible (RD-55)", () => {
     const calls = draw(cardLines(goal, CARD_DEFAULT_SELECTION), "dark");
+    const size = Math.round(64 * CLASSIC.lockup);
+    expect(size).toBeGreaterThanOrEqual(48);
     expect(calls.filter((c) => c.op === "image")).toEqual([
-      { op: "image", name: "mark", x: 96, y: 240, w: 64, h: 64 },
+      { op: "image", name: "mark", x: 96, y: 240, w: size, h: size },
     ]);
   });
 });
@@ -258,7 +338,7 @@ describe("styles", () => {
       (c) => c.op === "image" && c.name === "photo",
     );
     const iScrim = calls.findIndex(
-      (c) => c.op === "rect" && c.fill === "rgba(0, 0, 0, 0.3)",
+      (c) => c.op === "rect" && c.fill === CARD_MEDIA_SCRIM.classic,
     );
     const iText = calls.findIndex((c) => c.op === "text");
     expect(iPhoto).toBeGreaterThanOrEqual(0);
@@ -304,34 +384,37 @@ describe("layout", () => {
   }
 
   it("a long name wraps to at most 3 lines, shrinks, and stays inside the safe area", () => {
+    // Twice the long name: too long even at the smallest size, so it ellipsizes.
     const lines = cardLines(
-      { ...goal, exerciseName: LONG },
+      { ...goal, exerciseName: `${LONG} ${LONG}` },
       { ...CARD_DEFAULT_SELECTION, displayName: true, username: true },
     );
     const calls = draw(lines, "dark");
     const nameLines = texts(calls).filter(
       (t) =>
-        sizeOf(t.font) >= 56 && sizeOf(t.font) <= 72 && t.text !== "Overload",
+        sizeOf(t.font) >= CLASSIC.name.at(-1)! &&
+        sizeOf(t.font) <= CLASSIC.name[0] &&
+        t.text !== "Overload",
     );
     expect(nameLines.length).toBeLessThanOrEqual(3);
-    expect(sizeOf(nameLines[0].font)).toBe(56);
+    expect(sizeOf(nameLines[0].font)).toBe(CLASSIC.name.at(-1));
     expect(nameLines[nameLines.length - 1].text.endsWith("…")).toBe(true);
     inSafeArea(calls);
   });
 
-  it("a name that fits stays at 72 px on one line", () => {
+  it("a name that fits stays at 52 px on one line", () => {
     const calls = draw(cardLines(goal, CARD_DEFAULT_SELECTION), "dark");
     const name = texts(calls).find((t) => t.text === "Barbell Bench Press");
-    expect(sizeOf(name!.font)).toBe(72);
+    expect(sizeOf(name!.font)).toBe(52);
     inSafeArea(calls);
   });
 
-  it("the result shrinks from 168 px until it fits 888 px", () => {
-    // The fake's glyphs are 0.56 em: "12 reps" fits at 168 px.
+  it("the result shrinks from 120 px until it fits 888 px", () => {
+    // The fake's glyphs are 0.56 em: "12 reps" fits at 120 px.
     const short = texts(
       draw(cardLines(set, CARD_DEFAULT_SELECTION), "dark"),
     ).find((t) => t.text === "12 reps")!;
-    expect(sizeOf(short.font)).toBe(168);
+    expect(sizeOf(short.font)).toBe(120);
     const longest = cardLines(
       { ...goal, targetWeightLbs: 9999.99, targetReps: 99 },
       CARD_DEFAULT_SELECTION,
@@ -339,15 +422,15 @@ describe("layout", () => {
     const r = texts(draw(longest, "dark")).find(
       (t) => t.text === longest.result,
     )!;
-    expect(sizeOf(r.font)).toBeLessThan(168);
-    expect(sizeOf(r.font)).toBeGreaterThanOrEqual(96);
+    expect(sizeOf(r.font)).toBeLessThan(120);
+    expect(sizeOf(r.font)).toBeGreaterThanOrEqual(CLASSIC.result.to);
     expect(r.width).toBeLessThanOrEqual(888);
   });
 
   it("the block is bottom-anchored at the safe-area floor", () => {
     const calls = texts(draw(cardLines(goal, CARD_DEFAULT_SELECTION), "dark"));
     const meta = calls[calls.length - 1];
-    expect(meta.y + 44).toBe(CARD_SAFE.bottom);
+    expect(meta.y + 34).toBe(CARD_SAFE.bottom);
   });
 
   it("a long meta line is ellipsized to the safe width", () => {
@@ -444,13 +527,22 @@ describe("templates × backgrounds × card types (R1, RD-25–RD-28)", () => {
 
   /** The texts a template must draw: every line, the lockup, nothing else. */
   function expected(lines: CardLines, template: CardTemplate): string[] {
-    const result =
-      template === "spotlight"
-        ? [lines.figure.amount, lines.figure.tail]
-        : [lines.result];
+    if (template === "spotlight") {
+      // The scoreboard: the tag, each stat's label, value, and unit; the
+      // second line unless a stat already shows it (Bodyweight).
+      const shown = new Set(lines.stats.map((st) => st.value));
+      return [
+        lines.eyebrow,
+        CARD_HIGHLIGHT_TAG,
+        ...lines.stats.flatMap((st) => [st.label, st.value, st.unit]),
+        lines.second && !shown.has(lines.second) ? lines.second : null,
+        lines.meta,
+        "Overload",
+      ].filter((t): t is string => t !== null);
+    }
     return [
       lines.eyebrow,
-      ...result,
+      lines.result,
       lines.second,
       lines.meta,
       "Overload",
@@ -478,19 +570,38 @@ describe("templates × backgrounds × card types (R1, RD-25–RD-28)", () => {
       ).toHaveLength(1);
       // No line the source doesn't have, no id, no other data.
       const allowed = new Set([...expected(lines, template), "Overload"]);
-      for (const t of drawn) {
-        const known =
-          allowed.has(t) ||
-          lines.name.includes(t.replace(/…$/, "")) ||
-          t.endsWith("…");
-        expect(known).toBe(true);
+      // Spotlight sets the name in capitals (RD-51); the words are the same.
+      const name =
+        template === "spotlight"
+          ? lines.name.toLocaleUpperCase("en-US")
+          : lines.name;
+      // Everything else must be the name's lines, in order (the last may
+      // end in an ellipsis), plus at most one ellipsized meta line.
+      const meta = drawn.filter(
+        (t) =>
+          !allowed.has(t) &&
+          t.endsWith("…") &&
+          lines.meta !== null &&
+          lines.meta.startsWith(t.slice(0, -1)),
+      );
+      expect(meta.length).toBeLessThanOrEqual(1);
+      const nameLines = drawn.filter(
+        (t) => !allowed.has(t) && !meta.includes(t),
+      );
+      expect(nameLines.length).toBeGreaterThanOrEqual(1);
+      expect(nameLines.length).toBeLessThanOrEqual(3);
+      const joined = nameLines.join(" ");
+      if (joined.endsWith("…")) {
+        expect(name.startsWith(joined.slice(0, -1).trimEnd())).toBe(true);
+      } else {
+        expect(joined).toBe(name);
       }
       for (const t of texts(calls)) {
-        const size = sizeOf(t.font);
+        const { top, bottom } = extent(t);
         expect(t.x).toBeGreaterThanOrEqual(CARD_SAFE.left);
         expect(t.x + t.width).toBeLessThanOrEqual(CARD_SAFE.right + 0.001);
-        expect(t.y).toBeGreaterThanOrEqual(CARD_SAFE.top);
-        expect(t.y + size).toBeLessThanOrEqual(CARD_SAFE.bottom + 0.001);
+        expect(top).toBeGreaterThanOrEqual(CARD_SAFE.top);
+        expect(bottom).toBeLessThanOrEqual(CARD_SAFE.bottom + 0.001);
       }
       for (const c of calls) {
         if (c.op === "image" && c.name === "mark") {
@@ -520,9 +631,12 @@ describe("templates × backgrounds × card types (R1, RD-25–RD-28)", () => {
       expect(calls.some((c) => c.op === "image" && c.name === "photo")).toBe(
         false,
       );
-      // White text on a frame, like a photo.
+      // White text on a frame, like a photo (Spotlight's eyebrow sits on
+      // its blue title slab).
       expect(texts(calls).find((t) => t.text === "GOAL REACHED")?.fill).toBe(
-        "rgba(255, 255, 255, 0.88)",
+        template === "spotlight"
+          ? SPOTLIGHT.slabMuted
+          : "rgba(255, 255, 255, 0.88)",
       );
     },
   );
@@ -569,19 +683,357 @@ describe("templates × backgrounds × card types (R1, RD-25–RD-28)", () => {
     ).toEqual(["rgba(0, 0, 0, 0.62)"]);
   });
 
-  it("Spotlight sets the number large and centered, the lockup centered at the floor", () => {
-    const calls = draw(sources.set, "dark", assets, "spotlight");
-    const amount = texts(calls).find((t) => t.text === "12")!;
-    expect(texts(calls).some((t) => t.text === "reps")).toBe(true);
-    expect(sizeOf(amount.font)).toBeGreaterThanOrEqual(160);
-    expect(amount.x + amount.width / 2).toBeCloseTo(540, 0);
-    const mk = calls.find(
-      (c) => c.op === "image" && c.name === "mark",
-    ) as Extract<Call, { op: "image" }>;
-    expect(mk.y + mk.h).toBe(CARD_SAFE.bottom);
-    const word = texts(calls).find((t) => t.text === "Overload")!;
-    const lockupCenter = (mk.x + word.x + word.width) / 2;
-    expect(lockupCenter).toBeCloseTo(540, 0);
+  describe("Spotlight, the broadcast scoreboard (R1, RD-51)", () => {
+    const legPress = cardLines(
+      { ...set, exerciseName: "Leg Press", weightLbs: 310, reps: 11 },
+      CARD_DEFAULT_SELECTION,
+    );
+    const find = (calls: Call[], text: string) =>
+      texts(calls).find((t) => t.text === text)!;
+    /** The title slab (the footer bars share its blue, but are small). */
+    const slabOf = (calls: Call[]) =>
+      calls.find(
+        (c) => c.op === "path" && c.fill === SPOTLIGHT.slab && c.w > 300,
+      ) as Extract<Call, { op: "path" }>;
+
+    it.each(CARD_BACKGROUNDS)(
+      "on %s: lockup and TRAINING HIGHLIGHT in the header, WEIGHT and REPS side by side",
+      (background) => {
+        const calls = draw(legPress, background, assets, "spotlight");
+        // Header: the mark at the safe-area's top-left corner, the tag to
+        // the right on the accent slab, both above everything else.
+        const mk = calls.find(
+          (c) => c.op === "image" && c.name === "mark",
+        ) as Extract<Call, { op: "image" }>;
+        expect([mk.x, mk.y]).toEqual([CARD_SAFE.left, CARD_SAFE.top]);
+        const tag = find(calls, CARD_HIGHLIGHT_TAG);
+        expect(tag.fill).toBe(SPOTLIGHT.slabText);
+        expect(tag.x + tag.width).toBeLessThanOrEqual(CARD_SAFE.right);
+        expect(tag.y).toBeLessThan(mk.y + mk.h);
+        expect(
+          calls.some(
+            (c) =>
+              c.op === "rect" &&
+              c.fill === SPOTLIGHT.slab &&
+              c.x + c.w === CARD_SAFE.right &&
+              c.y <= tag.y,
+          ),
+        ).toBe(true);
+
+        // The panel: the name in capitals on the title slab.
+        const name = find(calls, "LEG PRESS");
+        expect(name.fill).toBe(SPOTLIGHT.slabText);
+        const slab = slabOf(calls);
+        expect(name.y).toBeGreaterThanOrEqual(slab.y);
+        expect(name.y + sizeOf(name.font)).toBeLessThanOrEqual(slab.y + slab.h);
+
+        // WEIGHT then REPS: labels on one line, the figures on one baseline
+        // at one size, 310 with a smaller "lb" on that same baseline.
+        const weightLabel = find(calls, "WEIGHT");
+        const repsLabel = find(calls, "REPS");
+        expect(weightLabel.y).toBe(repsLabel.y);
+        expect(weightLabel.x).toBeLessThan(repsLabel.x);
+        const weight = find(calls, "310");
+        const reps = find(calls, "11");
+        const unit = find(calls, "lb");
+        expect(sizeOf(weight.font)).toBe(sizeOf(reps.font));
+        expect(sizeOf(weight.font)).toBe(SPOTLIGHT_SIZE.figure.from);
+        expect(weight.y).toBe(reps.y);
+        expect(unit.y).toBe(weight.y);
+        expect(sizeOf(unit.font)).toBeLessThan(sizeOf(weight.font) / 2);
+        expect(unit.x).toBeGreaterThan(weight.x + weight.width);
+        expect(unit.x + unit.width).toBeLessThan(repsLabel.x);
+        expect(weight.y).toBeGreaterThan(weightLabel.y);
+
+        // A divider between the two areas.
+        const divider = calls.find(
+          (c) =>
+            c.op === "rect" &&
+            c.w === 2 &&
+            c.x > unit.x + unit.width &&
+            c.x < repsLabel.x,
+        );
+        expect(divider).toBeDefined();
+
+        // The board sits under the slab; the footer (the date) below it.
+        const date = find(calls, legPress.meta!);
+        expect(date.y).toBeGreaterThan(weight.y);
+        expect(slab.y).toBeGreaterThan(CARD_HEIGHT / 2);
+      },
+    );
+
+    it("labels and the second line are top-aligned; figures sit on a shared baseline below them (review)", () => {
+      for (const source of [legPress, sources.goal, sources.set]) {
+        const calls = draw(source, "dark", assets, "spotlight");
+        for (const label of ["WEIGHT", "LOAD", "REPS"]) {
+          const l = texts(calls).find((t) => t.text === label);
+          if (l) expect(l.baseline).toBe("top");
+        }
+        const second = source.second
+          ? texts(calls).find((t) => t.text === source.second)
+          : undefined;
+        if (second && second.text !== "Bodyweight") {
+          expect(second.baseline).toBe("top");
+        }
+        const reps = source.stats.find((st) => st.label === "REPS")!;
+        const figure = texts(calls).find((t) => t.text === reps.value)!;
+        const label = find(calls, "REPS");
+        expect(figure.baseline).toBe("alphabetic");
+        // Digits rise about 0.73 em above the baseline (Inter's figure
+        // height, the renderer's FIGURE_HEIGHT): their top clears the label.
+        expect(figure.y - sizeOf(figure.font) * 0.73).toBeGreaterThanOrEqual(
+          label.y + sizeOf(label.font),
+        );
+        if (second && second.text !== "Bodyweight") {
+          expect(second.y).toBeGreaterThan(figure.y);
+        }
+      }
+      // Nothing after the card is left on the alphabetic baseline.
+      const { ctx } = recorder();
+      drawProgressCard(
+        ctx,
+        legPress,
+        { template: "spotlight", background: "dark" },
+        assets,
+      );
+      expect(ctx.textBaseline).toBe("top");
+    });
+
+    it("the media stays visible: a light scrim, a translucent board, gradients only top and bottom", () => {
+      const calls = draw(legPress, "photo", assets, "spotlight");
+      expect(
+        calls.some(
+          (c) => c.op === "rect" && c.fill === CARD_MEDIA_SCRIM.spotlight,
+        ),
+      ).toBe(true);
+      const board = calls.find(
+        (c) => c.op === "rect" && c.fill === SPOTLIGHT.board.media,
+      ) as Extract<Call, { op: "rect" }>;
+      expect(board).toBeDefined();
+      expect(board.y).toBeGreaterThan(CARD_HEIGHT / 2);
+      // Nothing opaque is drawn over the middle of the frame.
+      const iPhoto = calls.findIndex(
+        (c) => c.op === "image" && c.name === "photo",
+      );
+      expect(iPhoto).toBeGreaterThanOrEqual(0);
+      for (const c of calls.slice(iPhoto + 1)) {
+        if (
+          c.op !== "rect" ||
+          c.fill.startsWith("rgba(") ||
+          c.fill.startsWith("gradient")
+        )
+          continue;
+        const coversMiddle = c.y < 900 && c.y + c.h > 700 && c.w > 200;
+        expect(coversMiddle).toBe(false);
+      }
+    });
+
+    it("Dark uses the card surface, Light a white board with a hairline edge", () => {
+      const dark = draw(legPress, "dark", assets, "spotlight");
+      expect(dark.some((c) => c.op === "rect" && c.fill === "#141416")).toBe(
+        true,
+      );
+      const light = draw(legPress, "light", assets, "spotlight");
+      const fills = light
+        .filter((c) => c.op === "rect")
+        .map((c) => (c as { fill: string }).fill);
+      expect(fills).toContain("#e4e4e8");
+      expect(fills).toContain("#ffffff");
+      // Text on Light's board is the dark foreground.
+      expect(find(light, "310").fill).toBe("#0e0e10");
+    });
+
+    it("a bodyweight set: LOAD Bodyweight then REPS, Bodyweight said once, no lb", () => {
+      const calls = draw(sources.set, "dark", assets, "spotlight");
+      const drawn = texts(calls).map((t) => t.text);
+      expect(drawn.filter((t) => t === "Bodyweight")).toHaveLength(1);
+      expect(drawn).toContain("LOAD");
+      expect(drawn).toContain("12");
+      expect(drawn).not.toContain("lb");
+      expect(drawn).not.toContain("WEIGHT");
+      expect(find(calls, "LOAD").x).toBeLessThan(find(calls, "REPS").x);
+    });
+
+    it("a goal shows its target on the board and how it was reached below", () => {
+      const calls = draw(sources.goal, "dark", assets, "spotlight");
+      expect(find(calls, "315")).toBeDefined();
+      expect(find(calls, "1")).toBeDefined();
+      const reached = find(calls, sources.goal.second!);
+      expect(reached.y).toBeGreaterThan(find(calls, "315").y);
+    });
+
+    it("a 9999.99 × 99 target shrinks both figures together and stays in its columns", () => {
+      const calls = draw(sources.long, "video", assets, "spotlight");
+      const weight = find(calls, "9999.99");
+      const reps = find(calls, "99");
+      const unit = find(calls, "lb");
+      expect(sizeOf(weight.font)).toBe(sizeOf(reps.font));
+      expect(sizeOf(weight.font)).toBeLessThan(SPOTLIGHT_SIZE.figure.from);
+      expect(sizeOf(weight.font)).toBeGreaterThanOrEqual(
+        SPOTLIGHT_SIZE.figure.to,
+      );
+      expect(unit.x + unit.width).toBeLessThan(find(calls, "REPS").x);
+      expect(reps.x + reps.width).toBeLessThanOrEqual(CARD_SAFE.right);
+    });
+
+    it("a long name wraps in capitals inside the slab, at most 3 lines", () => {
+      const calls = draw(sources.long, "dark", assets, "spotlight");
+      const slab = slabOf(calls);
+      const lines = texts(calls).filter(
+        (t) => t.fill === SPOTLIGHT.slabText && t.text !== CARD_HIGHLIGHT_TAG,
+      );
+      expect(lines.length).toBeGreaterThan(1);
+      expect(lines.length).toBeLessThanOrEqual(3);
+      for (const l of lines) {
+        expect(l.text).toBe(l.text.toLocaleUpperCase("en-US"));
+        expect(l.x + l.width).toBeLessThanOrEqual(slab.x + slab.w);
+        expect(l.y).toBeGreaterThanOrEqual(slab.y);
+      }
+    });
+  });
+
+  describe("compact overlays: the media is the focus (RD-55)", () => {
+    const legPress = cardLines(
+      {
+        ...set,
+        exerciseName: "Leg Press",
+        weightLbs: 310,
+        reps: 11,
+        identity: { displayName: "Troy R.", username: "troy" },
+      },
+      { ...CARD_DEFAULT_SELECTION, displayName: true, username: true },
+    );
+    /** The top of the bottom block: its highest text, panel, or slab below the header. */
+    function blockTop(calls: Call[], headerBottom: number) {
+      let top = CARD_HEIGHT;
+      for (const c of calls) {
+        if (c.op === "text") {
+          const t = extent(c).top;
+          if (t > headerBottom) top = Math.min(top, t);
+        } else if (
+          (c.op === "path" || c.op === "rect") &&
+          !c.fill.startsWith("gradient") &&
+          c.y > headerBottom &&
+          c.w < CARD_WIDTH
+        ) {
+          top = Math.min(top, c.y);
+        }
+      }
+      return top;
+    }
+
+    it("each template's type is about 25–35 % smaller than R1's", () => {
+      // R1: Classic name 72, result 168; Spotlight name 64, figure 192;
+      // Panel name 60, result 136, padding 56.
+      expect(CLASSIC.name[0] / 72).toBeLessThanOrEqual(0.75);
+      expect(CLASSIC.result.from / 168).toBeLessThanOrEqual(0.75);
+      expect(SPOTLIGHT_SIZE.name[0] / 64).toBeLessThanOrEqual(0.7);
+      expect(SPOTLIGHT_SIZE.figure.from / 192).toBeLessThanOrEqual(0.7);
+      expect(PANEL.name[0] / 60).toBeLessThanOrEqual(0.72);
+      expect(PANEL.result.from / 136).toBeLessThanOrEqual(0.72);
+      expect(PANEL.padding / 56).toBeLessThanOrEqual(0.72);
+    });
+
+    it.each([
+      // [template, R1 bottom-block height for this card, allowed share]
+      ["classic", 535, 0.75],
+      ["spotlight", 560, 0.7],
+      ["panel", 580, 0.72],
+    ] as const)(
+      "%s: the bottom block is at most its target share of R1's height",
+      (template, r1, share) => {
+        const calls = draw(legPress, "photo", assets, template);
+        const height = CARD_SAFE.bottom - blockTop(calls, 400);
+        expect(height).toBeLessThanOrEqual(r1 * share);
+        expect(height).toBeGreaterThan(200); // still a real overlay
+      },
+    );
+
+    it.each(CARD_TEMPLATES)(
+      "%s on media: a whisper over the frame, and no darkening of the middle",
+      (template) => {
+        const calls = draw(legPress, "photo", assets, template);
+        const iPhoto = calls.findIndex(
+          (c) => c.op === "image" && c.name === "photo",
+        );
+        const after = calls.slice(iPhoto + 1);
+        // The only full-frame fill after the photo is the whisper.
+        const full = after.filter(
+          (c) =>
+            c.op === "rect" &&
+            c.x === 0 &&
+            c.y === 0 &&
+            c.w === CARD_WIDTH &&
+            c.h === CARD_HEIGHT &&
+            !c.fill.startsWith("gradient"),
+        );
+        expect(full).toEqual([
+          expect.objectContaining({ fill: CARD_MEDIA_SCRIM[template] }),
+        ]);
+        const alpha = Number(
+          /, ([\d.]+)\)$/.exec(CARD_MEDIA_SCRIM[template])![1],
+        );
+        expect(alpha).toBeLessThanOrEqual(0.1);
+        // Gradients: the top fade ends by CARD_TOP_FADE.height, and the
+        // bottom fade starts no higher than 240 px above the block.
+        const top = blockTop(calls, 400);
+        for (const c of after) {
+          if (c.op !== "rect" || !c.fill.startsWith("gradient")) continue;
+          const isTop = c.y === 0 && c.h <= CARD_TOP_FADE.height;
+          const isBottom = c.y >= top - 240 && c.y + c.h === CARD_HEIGHT;
+          expect(isTop || isBottom).toBe(true);
+        }
+      },
+    );
+
+    it.each(["classic", "spotlight"] as const)(
+      "%s on a white frame: the wordmark keeps 3:1 and the bottom text 4.5:1 (review)",
+      (template) => {
+        const calls = draw(legPress, "photo", assets, template);
+        const word = texts(calls).find((t) => t.text === "Overload")!;
+        // The wordmark (large text): along its whole height.
+        for (const y of [word.y, word.y + sizeOf(word.font)]) {
+          expect(
+            contrastOnWhiteFrame(darkness(calls, y)),
+          ).toBeGreaterThanOrEqual(3);
+        }
+        // Text drawn straight on the frame below the header (not on a panel):
+        // Classic's whole block, Spotlight's footer line.
+        const onFrame = texts(calls).filter(
+          (t) =>
+            extent(t).top > 400 &&
+            (template === "classic" || t.text === legPress.meta),
+        );
+        expect(onFrame.length).toBeGreaterThan(0);
+        for (const t of onFrame) {
+          const alpha = /rgba\(255, 255, 255, ([\d.]+)\)/.exec(t.fill);
+          const c = contrastOnWhiteFrame(
+            darkness(calls, extent(t).top),
+            alpha ? Number(alpha[1]) : 1,
+          );
+          expect(c).toBeGreaterThanOrEqual(4.5);
+        }
+      },
+    );
+
+    it.each(CARD_TEMPLATES)(
+      "%s keeps the optional date and identity, the mandatory lockup, and every value",
+      (template) => {
+        for (const background of CARD_BACKGROUNDS) {
+          const calls = draw(legPress, background, assets, template);
+          const drawn = texts(calls).map((t) => t.text);
+          expect(drawn).toContain("Overload");
+          expect(
+            calls.filter((c) => c.op === "image" && c.name === "mark"),
+          ).toHaveLength(1);
+          const joined = drawn.join(" ");
+          expect(joined).toContain("@troy");
+          expect(joined).toContain("Troy R.");
+          expect(joined).toContain("310");
+          expect(joined).toContain("11");
+        }
+      },
+    );
   });
 
   it("the three templates are different compositions, not recolors", () => {

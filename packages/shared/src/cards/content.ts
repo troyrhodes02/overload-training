@@ -53,15 +53,29 @@ const ALL_ON: CardSelection = {
 };
 
 /**
+ * One scoreboard figure for the Spotlight template (R1, RD-51): "WEIGHT"
+ * 310 "lb", or "REPS" 11. The same numbers through the same formatter as
+ * `result`, never a new value. Overload stores pounds only, so the unit is
+ * "lb" or none (reps).
+ */
+export type CardStat = {
+  label: "WEIGHT" | "LOAD" | "REPS";
+  value: string;
+  unit: string | null;
+  /** A word, not a figure ("Bodyweight"): fitted on its own, smaller. */
+  word?: true;
+};
+
+/**
  * What a card draws, in drawing order (the renderer reads nothing else).
- * `figure` is `result` split for the Spotlight template ("315" / "lb × 1"):
- * the same numbers through the same formatter, never a new value.
+ * `stats` is `result` split for the Spotlight scoreboard: weight then reps,
+ * or LOAD "Bodyweight" then reps for a bodyweight set.
  */
 export type CardLines = {
   eyebrow: string;
   name: string;
   result: string;
-  figure: { amount: string; tail: string };
+  stats: readonly CardStat[];
   second: string | null;
   meta: string | null;
 };
@@ -90,19 +104,26 @@ export function formatCardDate(iso: string): string {
 
 /** "225 lb × 5", or "12 reps" / "1 rep" for a bodyweight set. */
 export function formatCardSet(weightLbs: number | null, reps: number): string {
-  const f = cardFigure(weightLbs, reps);
-  return `${f.amount} ${f.tail}`;
+  if (weightLbs === null) return `${reps} ${reps === 1 ? "rep" : "reps"}`;
+  return `${formatWeightLbs(weightLbs)} lb × ${reps}`;
 }
 
-/** The result as Spotlight sets it: the number, then its unit and reps. */
-export function cardFigure(
-  weightLbs: number | null,
-  reps: number,
-): { amount: string; tail: string } {
+/**
+ * The Spotlight scoreboard: WEIGHT (with lb) then REPS. A bodyweight set
+ * has LOAD "Bodyweight" (the same word as its second line) then REPS.
+ */
+export function cardStats(weightLbs: number | null, reps: number): CardStat[] {
+  const repsStat: CardStat = { label: "REPS", value: String(reps), unit: null };
   if (weightLbs === null) {
-    return { amount: String(reps), tail: reps === 1 ? "rep" : "reps" };
+    return [
+      { label: "LOAD", value: CARD_BODYWEIGHT, unit: null, word: true },
+      repsStat,
+    ];
   }
-  return { amount: formatWeightLbs(weightLbs), tail: `lb × ${reps}` };
+  return [
+    { label: "WEIGHT", value: formatWeightLbs(weightLbs), unit: "lb" },
+    repsStat,
+  ];
 }
 
 function trimmed(value: string | null): string | null {
@@ -131,7 +152,7 @@ export function cardLines(
       eyebrow: CARD_EYEBROW.goal,
       name: source.exerciseName,
       result: formatGoalTarget(source.targetWeightLbs, source.targetReps),
-      figure: cardFigure(source.targetWeightLbs, source.targetReps),
+      stats: cardStats(source.targetWeightLbs, source.targetReps),
       second:
         selection.achieved && source.achieved
           ? `Reached with ${formatCardSet(source.achieved.weightLbs, source.achieved.reps)}`
@@ -149,7 +170,7 @@ export function cardLines(
     eyebrow: CARD_EYEBROW.set,
     name: source.exerciseName,
     result: formatCardSet(source.weightLbs, source.reps),
-    figure: cardFigure(source.weightLbs, source.reps),
+    stats: cardStats(source.weightLbs, source.reps),
     second: source.weightLbs === null ? CARD_BODYWEIGHT : null,
     meta: meta.length > 0 ? meta.join(" · ") : null,
   };
