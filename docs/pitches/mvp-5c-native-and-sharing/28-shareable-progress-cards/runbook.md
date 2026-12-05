@@ -13,7 +13,7 @@
 | Staging (web) | **Merged 2026-12-05** (#414 → `bcf8998`); Vercel staging deployment succeeded (§8) |
 | iPhone (staging channel) | **Published 2026-12-05**: update group `b068120c`, runtime `2e4a65d9cd` (unchanged), so the installed Overload Dev build receives it (§8) |
 | Owner checks | Pending (§2) |
-| **R1** (OVE-299 to OVE-303): templates, video, camera, share icons | On `staging` (§9). **Needs the new Overload Dev build** (§9.1) |
+| **R1** (OVE-299 to OVE-303): templates, video, camera, share icons | **Merged 2026-12-05** (#422 → `a0c5b7e`); Vercel staging succeeded; staging OTA `85c306e1` for runtime `a2f8b038` only. **Needs the new Overload Dev build** (§9.1) |
 | Production | **Not released.** Nothing in this run touched Production (§4) |
 
 There is **no migration**. Cards are drawn on the device from data the account already has. Nothing is stored: no card, no image, no photo, and no "record" label.
@@ -255,9 +255,20 @@ R1 adds native code: the card video module, `expo-video`, and the camera, microp
 
 ### 9.4 Staging delivery (R1)
 
-- **Feature PR:** #422 (`feature/28r-card-refinements` → `staging`).
-  - Ticket PRs: #423 (OVE-299 shared), #424 (OVE-301 native module), #425 (OVE-300 web), #426 (OVE-302 iPhone), and the OVE-303 guidance PR.
-- **Staging OTA:** published to the `staging` channel only, for runtime `a2f8b038` only, after the build finished (details in the PR description). The older runtime received nothing new, so the installed `f4c6f802` build is never sent JavaScript it can't run.
+- **Feature PR:** #422, squash-merged into `staging` as `a0c5b7e` on 2026-12-05. The Vercel staging deployment succeeded.
+  - Ticket PRs: #423 (OVE-299 shared), #424 (OVE-301 native module), #425 (OVE-300 web), #426 (OVE-302 iPhone), #427 (OVE-303 guidance and review fixes).
+- **Overload Dev build:** `f3cdf8d0`, finished; runtime and fingerprint `a2f8b038`.
+- **Staging OTA:** published with `npm run mobile:update:staging` to the **`staging` channel only**.
+
+  | Field | Value |
+  | --- | --- |
+  | Update group | `85c306e1-e20f-4a32-b789-520a9dbb01a1` |
+  | iOS update | `01a247f8-ba30-7a84-9732-46a12eb7eda1` |
+  | Runtime | `a2f8b0386b99686a4b0c8cdebb713942ac6217da` |
+  | Commit | `a0c5b7e` |
+
+  The older runtimes received nothing new, so the installed `f4c6f802` build is never sent JavaScript it can't run.
+- **Nothing reached Production:** no merge into `main`, no `production` channel, and no TestFlight or App Store Connect upload.
 
 ### 9.5 Device-only checks (unverified by the run)
 
