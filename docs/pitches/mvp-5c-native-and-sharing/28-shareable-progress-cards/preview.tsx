@@ -84,7 +84,7 @@ const LONG_SET: SetSource = {
   kind: "set",
   exerciseName:
     "Single-Arm Half-Kneeling Landmine Press with Pause at the Bottom (Custom)",
-  weightLabel: "1,002.5",
+  weightLabel: "1002.5",
   reps: 12,
   dateLabel: "Dec 3, 2026",
 };
