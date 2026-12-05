@@ -272,6 +272,9 @@ export function ProgressCardComposer({
   const fileRef = useRef<HTMLInputElement>(null);
   const tileRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const abortRef = useRef<AbortController | null>(null);
+  /** The latest pick; an older pick that finishes later, or one that finishes
+   *  after the composer closed, is released instead of shown (review R1). */
+  const pickRef = useRef(0);
   const [source, setSource] = useState(initialSource);
   const [template, setTemplate] = useState<CardTemplate>(CARD_DEFAULT_TEMPLATE);
   const [background, setBackground] = useState<CardBackground>(
@@ -338,8 +341,16 @@ export function ProgressCardComposer({
     },
     [media],
   );
-  // Leaving mid-recording stops it and drops the chunks.
-  useEffect(() => () => abortRef.current?.abort(), []);
+  // Leaving mid-recording stops it and drops the chunks; a pick still
+  // loading is released when it lands.
+  useEffect(() => {
+    // Mounted (again, under StrictMode's re-run): picks are accepted.
+    if (pickRef.current < 0) pickRef.current = 0;
+    return () => {
+      abortRef.current?.abort();
+      pickRef.current = -1;
+    };
+  }, []);
 
   // Still cards: redraw on every change (next frame).
   useEffect(() => {
@@ -454,7 +465,9 @@ export function ProgressCardComposer({
 
   async function onMedia(file: File | undefined) {
     if (fileRef.current) fileRef.current.value = "";
-    if (!file) return;
+    if (!file || pickRef.current < 0) return;
+    const pick = ++pickRef.current;
+    const stale = () => pickRef.current !== pick;
     setMediaError(null);
     if (isVideoFile(file)) {
       if (!recorder) {
@@ -462,6 +475,10 @@ export function ProgressCardComposer({
         return;
       }
       const result = await loadCardVideo(file);
+      if (stale()) {
+        if (result.ok) disposeCardVideo(result.video);
+        return;
+      }
       if (!result.ok) {
         setMediaError(
           result.reason === "too-large"
@@ -482,11 +499,15 @@ export function ProgressCardComposer({
       const bitmap = await createImageBitmap(file, {
         imageOrientation: "from-image",
       });
+      if (stale()) {
+        bitmap.close();
+        return;
+      }
       setMedia({ kind: "photo", bitmap });
       setMediaVersion((v) => v + 1);
       setBackground("photo");
     } catch {
-      setMediaError(CARD_COPY.photoFailed);
+      if (!stale()) setMediaError(CARD_COPY.photoFailed);
     }
   }
 
@@ -824,14 +845,14 @@ export function ProgressCardComposer({
                 label={CARD_COPY.details.date}
                 pressed={selection.date}
                 onChange={set("date")}
-                disabled={recording}
+                disabled={busy}
               />
               {hasAchieved ? (
                 <DetailToggle
                   label={CARD_COPY.details.achieved}
                   pressed={selection.achieved}
                   onChange={set("achieved")}
-                  disabled={recording}
+                  disabled={busy}
                 />
               ) : null}
               {hasDisplayName ? (
@@ -839,7 +860,7 @@ export function ProgressCardComposer({
                   label={CARD_COPY.details.displayName}
                   pressed={selection.displayName}
                   onChange={set("displayName")}
-                  disabled={recording}
+                  disabled={busy}
                 />
               ) : null}
               {hasUsername ? (
@@ -847,7 +868,7 @@ export function ProgressCardComposer({
                   label={CARD_COPY.details.username}
                   pressed={selection.username}
                   onChange={set("username")}
-                  disabled={recording}
+                  disabled={busy}
                 />
               ) : null}
             </div>

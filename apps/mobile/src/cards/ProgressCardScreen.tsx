@@ -516,6 +516,9 @@ function Composer({
   const [gone, setGone] = useState<string | null>(null);
   const exporting = useRef<AbortController | null>(null);
   const announced = useRef(0);
+  /** Set from the tap until the share sheet closes: a second tap in the same
+   *  frame, or while the overlay crosses the bridge, starts nothing. */
+  const sharing = useRef(false);
 
   const lines = useMemo(
     () => cardLines(source, selection),
@@ -705,18 +708,21 @@ function Composer({
   }
 
   async function share() {
-    if (busy) return;
+    // Busy (every control disabled) from the tap until the share sheet closes:
+    // two exports would share one overlay and output file (review R1 #1).
+    if (busy || sharing.current) return;
+    sharing.current = true;
     setPreparing(true);
     setFailure(null);
     try {
       if (!(await stillCurrent())) return;
       if (background === "video" && media?.kind === "video") {
-        setPreparing(false);
         await shareVideo(media);
       } else {
         await shareImage();
       }
     } finally {
+      sharing.current = false;
       setPreparing(false);
     }
   }

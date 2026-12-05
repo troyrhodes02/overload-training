@@ -10,6 +10,7 @@
 import vm from "node:vm";
 import { ActionSheetIOS, Linking, Share } from "react-native";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -1750,6 +1751,31 @@ describe("R1 video cards (design §16.7, spec §21.3)", () => {
     await waitFor(() => expect(shareFile).toHaveBeenCalled());
   });
 
+  it("a second tap while the first is starting makes one video (review R1 #1)", async () => {
+    const ex = controllableExport();
+    await openWithVideo({ exportVideo: ex.exportVideo });
+    const button = screen.getByRole("button", { name: CARD_COPY.shareVideo });
+    await act(async () => {
+      fireEvent.press(button);
+      fireEvent.press(button);
+    });
+    await screen.findByText(CARD_COPY.making(30));
+    // Still busy between the re-read and the module: the chips are off.
+    expect(screen.getByRole("radio", { name: "Dark" })).toBeDisabled();
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.cancelExportLabel }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: CARD_COPY.shareVideo }),
+      ).not.toBeDisabled(),
+    );
+    expect(ex.exportVideo).toHaveBeenCalledTimes(1);
+    expect(
+      mockApi.request.mock.calls.filter(([p]) => p === "/cards/goals/goal-1"),
+    ).toHaveLength(2);
+  });
+
   it("a changed source stops before any encoding (RD-39)", async () => {
     const ex = controllableExport();
     let reads = 0;
@@ -1875,6 +1901,33 @@ describe("R1 native wrapper and sharing", () => {
         signal: new AbortController().signal,
       }),
     ).rejects.toBeInstanceOf(CardVideoFailed);
+  });
+
+  it("Cancel during the overlay write never starts the module (review R1 #4)", async () => {
+    const m = nativeModule();
+    mockVideoModule = m;
+    // Not aborted at the first check; aborted by the time the export starts.
+    let reads = 0;
+    const signal = {
+      get aborted() {
+        return ++reads > 1;
+      },
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    } as unknown as AbortSignal;
+    await expect(
+      exportCardVideo({
+        sourceUri: "file:///c.mov",
+        overlayBase64: "T1ZFUg==",
+        fileName: "v.mp4",
+        onProgress: () => undefined,
+        signal,
+      }),
+    ).rejects.toBeInstanceOf(CardVideoCancelled);
+    expect(m.exportVideo).not.toHaveBeenCalled();
+    expect(mockFs.at(-1)).toBe(
+      "delete file:///cache/progress-cards/overlay.png",
+    );
   });
 
   it("Save Image / Save Video are offered only on the R1 build (RD-32)", async () => {

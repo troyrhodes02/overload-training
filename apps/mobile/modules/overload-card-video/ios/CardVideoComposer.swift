@@ -45,13 +45,25 @@ public func coverTransform(width w: CGFloat, height h: CGFloat, toWidth W: CGFlo
 }
 
 public final class CardVideoComposer {
+  // `cancel()` comes from the JavaScript thread while `export` runs on the
+  // concurrency pool: both fields are only touched under the lock.
+  private let lock = NSLock()
   private var session: AVAssetExportSession?
   private var cancelled = false
   public init() {}
 
   public func cancel() {
+    lock.lock()
     cancelled = true
-    session?.cancelExport()
+    let running = session
+    lock.unlock()
+    running?.cancelExport()
+  }
+
+  private var isCancelled: Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    return cancelled
   }
 
   public func export(_ o: CardVideoOptions, progress: @escaping (Float) -> Void) async throws -> CardVideoResult {
@@ -109,8 +121,11 @@ public final class CardVideoComposer {
     session.outputURL = o.output
     session.outputFileType = .mp4
     session.shouldOptimizeForNetworkUse = true
+    lock.lock()
     self.session = session
-    if cancelled { throw CardVideoError.cancelled }
+    let cancelledBeforeStart = cancelled
+    lock.unlock()
+    if cancelledBeforeStart { throw CardVideoError.cancelled }
 
     let timer = Task {
       while !Task.isCancelled {
@@ -120,6 +135,11 @@ public final class CardVideoComposer {
     }
     defer { timer.cancel() }
     await session.export()
+    // A cancel that landed just before the export started still counts.
+    if isCancelled {
+      try? FileManager.default.removeItem(at: o.output)
+      throw CardVideoError.cancelled
+    }
     switch session.status {
     case .completed:
       progress(1)

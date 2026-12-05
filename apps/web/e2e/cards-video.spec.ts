@@ -254,6 +254,48 @@ test.describe("web video cards", () => {
     expect(outcome.ms).toBeLessThan(1500);
   });
 
+  test("cancel as the clip ends still settles, as cancelled (review R1 #2)", async ({
+    page,
+  }) => {
+    await open(page);
+    const outcome = await page.evaluate(async () => {
+      type Api = Record<string, (...a: unknown[]) => unknown>;
+      const w = window as unknown as {
+        __cards: Api;
+        makeClip: (s: number) => Promise<File>;
+      };
+      const api = w.__cards;
+      const type = api.cardRecorderType();
+      const loaded = (await api.loadCardVideo(await w.makeClip(2))) as {
+        video: { element: HTMLVideoElement; seconds: number };
+      };
+      const controller = new AbortController();
+      const run = (async () => {
+        try {
+          await api.recordCardVideo({
+            video: loaded.video.element,
+            overlay: document.createElement("canvas"),
+            seconds: loaded.video.seconds,
+            type,
+            // The pump has stopped when it reports 1; Cancel lands then.
+            onProgress: (f: number) => {
+              if (f >= 1) controller.abort();
+            },
+            signal: controller.signal,
+          });
+          return "finished";
+        } catch (e) {
+          return (e as Error).name;
+        }
+      })();
+      const hung = new Promise<string>((r) =>
+        setTimeout(() => r("hung"), 8000),
+      );
+      return Promise.race([run, hung]);
+    });
+    expect(outcome).toBe("CardVideoCancelled");
+  });
+
   test("a clip under 1 s is refused, and a file the browser can't play is unusable", async ({
     page,
   }) => {
