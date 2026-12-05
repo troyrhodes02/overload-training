@@ -7,15 +7,97 @@ import ImageIO
 // file (`test/run.sh`).
 
 /// Composes a progress-card video: the source video's first `maxSeconds`,
-/// scaled to cover the card (centered crop, never stretched), with the
-/// transparent card overlay on top of every frame. Silent, SDR (Rec. 709),
-/// H.264 MP4. Everything happens on the device: nothing is uploaded.
+/// framed as the lifter chose (R3: Fill or Fit, zoom, position, flip; never
+/// stretched), with the transparent card overlay on top of every frame.
+/// Silent, SDR (Rec. 709), H.264 MP4. Everything happens on the device:
+/// nothing is uploaded.
 public enum CardVideoError: Error, Equatable {
   case noVideoTrack
   case unreadableOverlay
   case tooShort
   case exportFailed(String)
   case cancelled
+}
+
+/// How the clip sits in the card (Pitch 28 R3, RD-57). The same fields and
+/// rules as `CardFraming` and `placeCardMedia` in
+/// packages/shared/src/cards/render.ts; `test/framing-fixtures.json` pins both.
+public struct CardFraming: Equatable, Sendable {
+  public var mode: String = "fill"
+  public var zoom: Double = 1
+  public var x: Double = 0
+  public var y: Double = 0
+  public var flip: Bool = false
+  public init(mode: String = "fill", zoom: Double = 1, x: Double = 0, y: Double = 0, flip: Bool = false) {
+    self.mode = mode; self.zoom = zoom; self.x = x; self.y = y; self.flip = flip
+  }
+}
+
+public let cardFramingMinZoom: Double = 1
+public let cardFramingMaxZoom: Double = 4
+/// What shows where a Fit (or moved) clip doesn't reach: CARD_FIT_BACKDROP.
+public let cardFitBackdrop = (red: 11.0 / 255, green: 11.0 / 255, blue: 12.0 / 255)
+
+/// Where a `width`×`height` frame lands on the card, in top-left pixels.
+public struct CardMediaPlacement: Equatable, Sendable {
+  public var left: Double
+  public var top: Double
+  public var width: Double
+  public var height: Double
+  public var flip: Bool
+  public var covers: Bool
+}
+
+private func clamp(_ v: Double, _ lo: Double, _ hi: Double) -> Double { min(hi, max(lo, v)) }
+private func finite(_ v: Double, _ fallback: Double) -> Double { v.isFinite ? v : fallback }
+
+/// The shared placement rules (render.ts `clampCardFraming` and
+/// `placeCardMedia`): zoom within the limits, and never moved further than
+/// the overhang, so Fill never shows an empty edge and Fit never leaves.
+public func placeCardMedia(width w: Double, height h: Double, framing f: CardFraming,
+                           cardWidth W: Double = 1080, cardHeight H: Double = 1920) -> CardMediaPlacement {
+  let fit = f.mode == "fit"
+  let zoom = clamp(finite(f.zoom, 1), cardFramingMinZoom, cardFramingMaxZoom)
+  guard w > 0, h > 0 else {
+    return CardMediaPlacement(left: 0, top: 0, width: 0, height: 0, flip: f.flip, covers: false)
+  }
+  let base = fit ? min(W / w, H / h) : max(W / w, H / h)
+  let dw = w * base * zoom, dh = h * base * zoom
+  let maxX = abs(dw - W) / 2, maxY = abs(dh - H) / 2
+  let x = clamp(finite(f.x, 0), -maxX, maxX), y = clamp(finite(f.y, 0), -maxY, maxY)
+  let left = (W - dw) / 2 + x, top = (H - dh) / 2 + y
+  let eps = 0.001
+  return CardMediaPlacement(left: left, top: top, width: dw, height: dh, flip: f.flip,
+    covers: left <= eps && top <= eps && left + dw >= W - eps && top + dh >= H - eps)
+}
+
+/// The transform that puts a frame with extent `e` at `p` in Core Image's
+/// bottom-left card space, mirrored about its own center when flipped.
+public func placementTransform(extent e: CGRect, placement p: CardMediaPlacement, cardHeight H: CGFloat) -> CGAffineTransform {
+  let s = CGFloat(p.width) / e.width
+  var t = CGAffineTransform(translationX: -e.minX, y: -e.minY)
+    .concatenating(CGAffineTransform(scaleX: s, y: s))
+  if p.flip {
+    t = t.concatenating(CGAffineTransform(scaleX: -1, y: 1))
+      .concatenating(CGAffineTransform(translationX: CGFloat(p.width), y: 0))
+  }
+  return t.concatenating(CGAffineTransform(
+    translationX: CGFloat(p.left), y: H - CGFloat(p.top) - CGFloat(p.height)))
+}
+
+/// The clip's size as it plays (its track's orientation applied) and its
+/// length: what the preview frames, and what `export` frames, so both use
+/// the same numbers (R3, RD-61).
+public func cardVideoInfo(_ url: URL) async throws -> (width: Double, height: Double, seconds: Double) {
+  let asset = AVURLAsset(url: url)
+  guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+    throw CardVideoError.noVideoTrack
+  }
+  let natural = try await track.load(.naturalSize)
+  let transform = try await track.load(.preferredTransform)
+  let shown = CGRect(origin: .zero, size: natural).applying(transform)
+  let duration = try await asset.load(.duration)
+  return (Double(abs(shown.width)), Double(abs(shown.height)), CMTimeGetSeconds(duration))
 }
 
 public struct CardVideoOptions {
@@ -27,6 +109,7 @@ public struct CardVideoOptions {
   public var fps: Int32 = 30
   public var maxSeconds: Double = 30
   public var minSeconds: Double = 1
+  public var framing = CardFraming()
   public init(source: URL, overlay: URL, output: URL) {
     self.source = source; self.overlay = overlay; self.output = output
   }
@@ -35,13 +118,6 @@ public struct CardVideoOptions {
 public struct CardVideoResult {
   public var output: URL
   public var seconds: Double
-}
-
-/// The scale and offset that make a `w`×`h` frame cover `W`×`H`, centered.
-public func coverTransform(width w: CGFloat, height h: CGFloat, toWidth W: CGFloat, toHeight H: CGFloat) -> CGAffineTransform {
-  let s = max(W / w, H / h)
-  return CGAffineTransform(scaleX: s, y: s)
-    .concatenating(CGAffineTransform(translationX: (W - w * s) / 2, y: (H - h * s) / 2))
 }
 
 public final class CardVideoComposer {
@@ -94,15 +170,17 @@ public final class CardVideoComposer {
     try videoTrack.insertTimeRange(range, of: track, at: .zero)
     videoTrack.preferredTransform = try await track.load(.preferredTransform)
 
-    let black = CIImage(color: CIColor(red: 0, green: 0, blue: 0)).cropped(to: frame)
+    let b = cardFitBackdrop
+    let backdrop = CIImage(color: CIColor(red: b.red, green: b.green, blue: b.blue)).cropped(to: frame)
+    let framing = o.framing
     let video = try await AVMutableVideoComposition.videoComposition(with: composition, applyingCIFiltersWithHandler: { request in
       // The source frame arrives with the track's orientation applied.
       let image = request.sourceImage
       let e = image.extent
-      let placed = image
-        .transformed(by: CGAffineTransform(translationX: -e.minX, y: -e.minY))
-        .transformed(by: coverTransform(width: e.width, height: e.height, toWidth: W, toHeight: H))
-      let out = overlay.composited(over: placed.composited(over: black)).cropped(to: frame)
+      let p = placeCardMedia(width: Double(e.width), height: Double(e.height), framing: framing,
+                             cardWidth: Double(W), cardHeight: Double(H))
+      let placed = image.transformed(by: placementTransform(extent: e, placement: p, cardHeight: H))
+      let out = overlay.composited(over: placed.composited(over: backdrop)).cropped(to: frame)
       request.finish(with: out, context: nil)
     })
     video.renderSize = CGSize(width: W, height: H)

@@ -184,6 +184,60 @@ for c in cases {
     check("\(c.name): cover, centered, unstretched (red | blue at center)", isColor(left, 255, 0, 0) && isColor(right, 0, 0, 255), "left \(left) right \(right)")
   }
 }
+// R3 (RD-57, RD-61): the placement rules match the JavaScript renderer's,
+// case for case (the web's unit tests read the same fixtures).
+struct FixtureFraming: Decodable { let mode: String; let zoom: Double; let x: Double; let y: Double; let flip: Bool }
+struct FixtureExpected: Decodable { let left: Double; let top: Double; let width: Double; let height: Double; let flip: Bool; let covers: Bool }
+struct Fixture: Decodable { let name: String; let width: Double; let height: Double; let framing: FixtureFraming; let expected: FixtureExpected }
+let fixtures = try JSONDecoder().decode([Fixture].self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2])))
+check("framing fixtures present", fixtures.count >= 9, "\(fixtures.count)")
+for f in fixtures {
+  let p = placeCardMedia(width: f.width, height: f.height,
+    framing: CardFraming(mode: f.framing.mode, zoom: f.framing.zoom, x: f.framing.x, y: f.framing.y, flip: f.framing.flip))
+  let e = f.expected
+  let ok = abs(p.left - e.left) < 0.01 && abs(p.top - e.top) < 0.01 && abs(p.width - e.width) < 0.01
+    && abs(p.height - e.height) < 0.01 && p.flip == e.flip && p.covers == e.covers
+  check("placement parity: \(f.name)", ok, "\(p)")
+}
+
+// The clip's size as it plays: a portrait-recorded clip reads 1080×1920.
+let rotatedInfo = try await cardVideoInfo(dir.appendingPathComponent("portrait-rotated.mov"))
+check("videoInfo: rotated clip is portrait 1080x1920, 3 s",
+  rotatedInfo.width == 1080 && rotatedInfo.height == 1920 && abs(rotatedInfo.seconds - 3) < 0.1, "\(rotatedInfo)")
+let landscapeInfo = try await cardVideoInfo(dir.appendingPathComponent("landscape.mov"))
+check("videoInfo: landscape clip 1920x1080", landscapeInfo.width == 1920 && landscapeInfo.height == 1080, "\(landscapeInfo)")
+
+/// Export the landscape clip (red left half, blue right) with a framing.
+func framed(_ name: String, _ f: CardFraming) async throws -> URL {
+  let out = dir.appendingPathComponent("framed-\(name).mp4")
+  var o = CardVideoOptions(source: dir.appendingPathComponent("landscape.mov"), overlay: overlay, output: out)
+  o.framing = f
+  _ = try await CardVideoComposer().export(o) { _ in }
+  return out
+}
+// Flip mirrors the frames: blue now on the left, red on the right.
+let flipped = try await framed("flip", CardFraming(flip: true))
+for t in [0.2, 2.5] {
+  let l = try await pixel(flipped, at: t, 300, 960), r = try await pixel(flipped, at: t, 800, 960)
+  check("flip mirrors every frame at \(t)s (blue | red)", isColor(l, 0, 0, 255) && isColor(r, 255, 0, 0), "left \(l) right \(r)")
+  let brand = try await pixel(flipped, at: t, 200, 270)
+  check("flip leaves the overlay unflipped at \(t)s", isColor(brand, 0, 255, 0), "brand \(brand)")
+}
+// Moved right by 500: the red half now reaches past x = 1000.
+let moved = try await framed("moved", CardFraming(x: 500))
+let movedPx = try await pixel(moved, at: 1, 800, 960)
+check("position moves the frames (red at x 800)", isColor(movedPx, 255, 0, 0), "\(movedPx)")
+// Fit: the whole 16:9 frame in the middle, the backdrop above and below.
+let fit = try await framed("fit", CardFraming(mode: "fit"))
+let above = try await pixel(fit, at: 1, 540, 200), inside = try await pixel(fit, at: 1, 300, 960)
+let insideRight = try await pixel(fit, at: 1, 800, 960)
+check("fit: backdrop above, whole frame inside", isColor(above, 11, 11, 12) && isColor(inside, 255, 0, 0) && isColor(insideRight, 0, 0, 255),
+  "above \(above) left \(inside) right \(insideRight)")
+// Zoom 2 about the center: the red/blue edge stays at the center.
+let zoomed = try await framed("zoom", CardFraming(zoom: 2))
+let zl = try await pixel(zoomed, at: 1, 500, 960), zr = try await pixel(zoomed, at: 1, 580, 960)
+check("zoom keeps the center (red | blue at 540)", isColor(zl, 255, 0, 0) && isColor(zr, 0, 0, 255), "\(zl) \(zr)")
+
 // Too short, and cancel.
 let short = dir.appendingPathComponent("short.mov")
 try await makeClip(short, w: 640, h: 1136, seconds: 0.5, transform: .identity)
