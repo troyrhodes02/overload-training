@@ -1,14 +1,14 @@
 ---
-version: 1.0.0
+version: 2.0.0
 status: approved
 author: Claude Code (unattended pipeline run)
-last_updated: 2026-12-04
+last_updated: 2026-12-05
 pitch_reference: docs/pitches/mvp-5c-native-and-sharing/28-shareable-progress-cards/pitch.md
 design_reference: docs/pitches/mvp-5c-native-and-sharing/28-shareable-progress-cards/design.md
 preview_reference: docs/pitches/mvp-5c-native-and-sharing/28-shareable-progress-cards/preview.tsx
 prd_reference: docs/planning/prd.md (Shareable Progress Cards)
 architecture_reference: docs/planning/architecture.md
-linear_issue: Milestone "Pitch 28 — Shareable Progress Cards"; OVE-294, OVE-295, OVE-296, OVE-297, OVE-298
+linear_issue: Milestone "Pitch 28 — Shareable Progress Cards"; OVE-294, OVE-295, OVE-296, OVE-297, OVE-298; R1: OVE-299, OVE-300, OVE-301, OVE-302, OVE-303
 ---
 
 # Shareable Progress Cards — Technical Specification
@@ -446,11 +446,31 @@ The three endpoints sit in the endpoint registry, so `mobile-api-guards` and the
 | RD-22 | Two pinned guards gain one exact entry each (OVE-296). `invariant-guards` (Goals: no "achievement" gamification words) ignores only `CARD_COPY.shareAchievement(Hint)`. `deliberate-absences` lists the composer's photo `type="file"` input. The Storage and upload pin is unchanged. | The pitch (§133) names the reached-goal action "Share achievement". The photo input is not an upload: it decodes on the device, and `cards-guards` forbids Storage, the raw client, and uploads in card code. | Pitch §133, RD-2, RD-10; CLAUDE.md (no new upload kinds) |
 | RD-23 | The iPhone bridge sends the photo as its own `photo` message (once per photo), and `draw` carries only `{lines, style}`. Init, photo, and draw are answered `done {id}`; export is answered `exported {id, base64}`; any failure is `failed {id, stage}`. The page runs requests one at a time, in order. `expo-asset` is declared in `apps/mobile/package.json` (a one-line lockfile change), because the iOS runtime fingerprint stayed `2e4a65d9cd` with it (OVE-297). | A photo is about 1 MB of base64, so resending it on every switch toggle would slow each redraw. The ordered queue keeps an export behind the latest drawing. | §7.2 (protocol detail); RD-17 (the fingerprint condition) |
 | RD-24 | Review of PR #414 (all 8 findings fixed). **Web:** when the browser refuses `navigator.share` after the re-read (`NotAllowedError`, Safari's expired click), the encoded file is kept and the lifter is asked to choose Share… again (`CARD_COPY.shareReady`). That next click shares it at once, and any change to the card discards it. A failed drawing disables export until Try again redraws. **iPhone:** card reads don't refetch on focus or reconnect, and a loaded composer is never replaced by a refetch error. A reloaded web view settles the old page's requests. The style is fixed while preparing. An ineligible source at Share shows its own words. Identity switches use trimmed values. **Shared:** `ellipsize` cuts by code point. | The re-read must stay before every export (RD-14), and Safari only allows `navigator.share` straight from a click. A second click is the honest fallback; nothing exports without a re-read except within those few seconds. The rest are correctness fixes. | `/review` on PR #414; `/overload-review-audit` (all VALID and IN_SCOPE) |
+| RD-25 | Three templates (Classic, Spotlight, Panel), chosen independently from the background. Classic is the shipped layout; Spotlight is centered around the figure; Panel puts all text in a bottom panel and leaves the top clear for media. | They differ in composition, hierarchy, and treatment, and each suits a background (Classic for Dark and Light, Spotlight for a big number, Panel for photos and videos). Three meet the requirement without a design library. | Owner R1 §1C; design §16.4 |
+| RD-26 | `CardStyle` becomes `CardBackground` (dark, light, photo, video), and the template is a separate choice. Defaults: Classic on Dark. | A template must work on every background, so they are two axes. The defaults keep the shipped look. | Owner R1 §1C; design §16.5 |
+| RD-27 | Branding is mandatory: the switch and `CardSelection.branding` are removed, and each template places the lockup itself (Classic top-left, Spotlight centered at the floor, Panel inside the panel), readable on media through scrims, panel fills, and a text shadow. No paid removal. | Owner R1 §1D. Integrated, not a watermark. | Owner R1 §1D; design §16.6 |
+| RD-28 | One overlay for video, drawn by the same renderer: `background = "video"` draws the scrims, text, and lockup on a transparent canvas, and each client composites that overlay over every frame. | The video carries exactly the preview's text, from `cardLines`, with no second layout implementation. | RD-3; owner R1 §1F |
+| RD-29 | Video output: 1080 × 1920, 30 fps, at most 30 s (the first 30 s of a longer clip), at least 1 s, input ≤ 1 GB, and **silent**. iPhone: MP4 (H.264) through AVFoundation. Web: MP4 where `MediaRecorder` supports it, otherwise WebM. | The story size and length most apps accept, reliable to encode on a phone. Silence avoids recording other people's voices and music in a gym, and the web's canvas recording has no audio anyway, so both clients match. | Owner R1 §1F ("reasonable, documented limits"); design §16.7 |
+| RD-30 | Any frame shape is cover-fit and centered (no stretch, no letterbox), the same rule as photos (RD-10), after applying the track's orientation. | Predictable, matches photos, and verified by the harness for rotated portrait, landscape, and 4K-sized inputs. | Owner R1 §1F; RD-10 |
+| RD-31 | iPhone capture uses the system camera (`UIImagePickerController` via `expo-image-picker`, photo or video, 30 s cap) and the system photo picker (no library permission). The strings are: camera "Overload uses the camera only when you take a photo or video for a progress card."; microphone "The camera asks for the microphone when you record a video. Overload makes card videos without sound."; photos "Overload opens your photos only when you choose a screenshot for feedback or a photo or video for a progress card." | Native, familiar, and no custom camera UI. iOS requires the microphone string for video capture even though the export is silent. | Owner R1 §1E; `overload-mobile-ui` |
+| RD-32 | `NSPhotoLibraryAddUsageDescription` ("Overload saves a progress card to your photos only when you choose Save Image or Save Video.") is added, and the Save to Camera Roll exclusion is removed for builds that have it. This supersedes RD-11 and RD-12. | The native build that R1 needs anyway makes it possible. | RD-12 follow-up; owner R1 §1E |
+| RD-33 | The iPhone video compositor is a local Expo module (`apps/mobile/modules/overload-card-video`, Swift, AVFoundation + Core Image), and the preview player is `expo-video`. No FFmpeg, no cloud service. | AVFoundation is the platform's own encoder: small, fast, hardware-accelerated, and on-device. FFmpeg kits are large, and the community one was retired in 2025. `expo-video` is the SDK's supported player. | Owner R1 §2 (no new infrastructure service); `overload-cross-platform` |
+| RD-34 | Native capability is detected at runtime: `cardMediaSupport()` checks for the module. A build without it keeps Photo from the library and shows no camera or video options. A staging OTA is published only for the new build's runtime (the update script refuses others). | An older Overload Dev build attached to Metro must not crash on a missing permission string or module. OTAs can't add native code. | Owner R1 §5; memory of the update script's fingerprint check |
+| RD-35 | The web composes and exports video in the browser: a canvas draws each frame plus the overlay, recorded by `MediaRecorder` from `captureStream(30)` in real time. No WebCodecs or muxing dependency. | Works in Safari and Chrome today with no new library. Real time (≤ 30 s) is acceptable, and the UI says to keep the tab open. | Owner R1 §1F.9; CLAUDE.md (no unflagged libraries) |
+| RD-36 | Entry points: one share icon per screen (History workout: a menu with structure and set card; goal: the composer), plus a per-set path (iPhone: Edit set's "Share as card" for a finished workout from History; web: a card icon on each finished set row). | Icon-led and contextual, fewer large buttons, and Pitch 27's structure share kept. Edit set already is "the selected set" on the iPhone, so no new gesture is needed. | Owner R1 §1A; design §16.2 |
+| RD-37 | The iPhone template carousel is a paging `ScrollView` of the templates. The settled page holds the live canvas (and video), and the neighbours are snapshots from the same renderer (`snapshots` bridge request). It is one VoiceOver adjustable element. | A real swipe feel with one web view, and pixel-true neighbours. | Owner R1 §1B; design §16.3 |
+| RD-38 | Details are toggle chips on both clients, and the identity chips appear only when the profile has a value and start off. | Compact and recognizable, with RD-6 and RD-7 unchanged. | Owner R1 §1B, §1G |
+| RD-39 | Every export re-reads first (RD-14). For video, the re-read happens before encoding starts, so a changed source never costs a full encode. | Accuracy, and wasted work avoided. | RD-14; owner R1 §1G |
+| RD-40 | Temporary media lives only in `Paths.cache/progress-cards/`, plus the picker's own copy, which is deleted when it's replaced, removed, or the composer closes. The overlay and output are deleted after the share sheet closes or on cancel, and the folder is swept on open. Web media is memory or object URLs, revoked on change and unmount. | No lasting copies and no upload. | RD-13; owner R1 §1E, §1F.10 |
+| RD-41 | The video preview is muted and loops the span. With Reduce Motion on, it holds the first frame. | No surprise sound, and it respects the motion setting. | `overload-mobile-ui`; design §16.9 |
+| RD-42 | The release note `2026-12-04-progress-cards` (not yet in Production) is rewritten to cover templates and video. Still no tour step. | One note per shipped feature; it must still be re-dated at the release. | RD-18; `overload-onboarding` |
+| RD-43 | The macOS harness is the automated proof of the native compositor (the same Swift file). The EAS development build proves that it compiles for iOS. The physical-device camera, export, and share checks are owner checks. | A run can't drive a camera or a share sheet. The same source file on macOS AVFoundation proves the composition logic. | CLAUDE.md verification honesty |
+| RD-44 | Web set-row card links pass `?from=workout` so the composer's back link returns to the workout instead of the picker. | Fewer taps back to where the lifter was. | Design §16.2 |
 
 ## 18. Open questions
 
 None blocking. Owner follow-ups (also in the PR owner notes):
-1. At the next native build: add `NSPhotoLibraryAddUsageDescription`, update the photos purpose string (RD-11), then re-enable Save Image (RD-12).
+1. ~~At the next native build: add `NSPhotoLibraryAddUsageDescription`…~~ Done in R1 (RD-31, RD-32).
 2. Physical-device checks (share sheet destinations, Instagram Story placement, VoiceOver) are unverified until the owner runs the runbook.
 
 ## 19. Tickets
@@ -463,8 +483,201 @@ These are split by area (`overload-cross-platform`), in dependency order. The Li
 4. **OVE-297 — iPhone composer and share sheet.** M1–M3, `CardCanvas`, photo, `Share`, jest. Blocked by 1, 2.
 5. **OVE-298 — User guidance and runbook.** Release note, tour decision, `runbook.md`. Blocked by 3, 4.
 
+**R1 tickets (2026-12-05):**
+1. **OVE-299:** shared templates, mandatory branding, and video limits.
+2. **OVE-300:** web share icons, composer, and video. Blocked by OVE-299.
+3. **OVE-301:** iPhone native video module, permissions, and Overload Dev build. Blocked by OVE-299.
+4. **OVE-302:** iPhone share icons, carousel, camera, and video cards. Blocked by OVE-299 and OVE-301.
+5. **OVE-303:** guidance, runbook, and staging delivery. Blocked by OVE-300 and OVE-302.
+
 ## 20. Future considerations
 
 - A later native build re-enables Save Image and updates the purpose strings, with no code change beyond flipping the exclusion constant.
 - The `Card2D` renderer can draw other formats (a square post) by adding a layout, without touching sources.
 - Cards stay a pure presentation layer. Any future "record" card must reuse an authoritative record rule that exists by then, never one written for cards.
+
+## 21. Refinement R1: templates, video, camera, and icon-led entry points (2026-12-05)
+
+The owner approved R1 after the first version worked on a real iPhone. Design §16 and the preview's "R1" screens are the UI contract. This section is the technical contract, and it wins over §1–§20 where they differ. RD-25 to RD-44 record the decisions.
+
+**Client scope:** web and iPhone.
+
+**Capability:** Free (unchanged). Shares stay user-initiated; nothing is posted automatically.
+
+**What doesn't change:**
+- No server change: no schema, migration, route, contract, or mobile API endpoint. The three card reads (C1–C3) and `refreshCardSourceAction` are reused as they are.
+- No write to `LoggedSet`, `Goal`, baselines, blocks, or progression.
+- Nothing is uploaded, stored, or persisted.
+- The cross-account isolation suite already covers C1–C3 and stays green. R1 adds no owned model and no endpoint.
+
+### 21.1 Shared package (`packages/shared/src/cards/`)
+
+`content.ts`:
+- `CARD_TEMPLATES = ["classic", "spotlight", "panel"]` and `CardTemplate`. `CARD_DEFAULT_TEMPLATE = "classic"`.
+- `CARD_BACKGROUNDS = ["dark", "light", "photo", "video"]` and `CardBackground`. These replace `CARD_STYLES` and `CardStyle`. `CARD_DEFAULT_BACKGROUND = "dark"`.
+- `CardSelection` loses `branding`, because branding is mandatory (RD-27). `CARD_DEFAULT_SELECTION = { date: true, achieved: true, displayName: false, username: false }`.
+- `CardLines` loses `branding` and gains `figure: { amount: string; tail: string }`, the Spotlight split:
+  - a weighted set: `"225"` / `"lb × 5"`;
+  - a bodyweight set: `"12"` / `"reps"`;
+  - a goal: the target split the same way.
+
+  `figure` is derived from the same numbers and formatters as `result` and is never a new value. `cardSummary` always ends with "Overload".
+- `cardImageFormat(background)`: PNG for dark and light, JPEG 0.92 for photo. It is called for the image of a still card, and for the transparent PNG overlay of a video card.
+- `cardFileName(source, extension)`, where the extension is `png`, `jpg`, `mp4`, or `webm`.
+
+`video.ts` (new; pure, so both clients and tests share it):
+
+```ts
+export const CARD_VIDEO = {
+  width: 1080, height: 1920, fps: 30,
+  maxSeconds: 30, minSeconds: 1,
+  maxBytes: 1024 * 1024 * 1024, // 1 GB
+  webBitsPerSecond: 8_000_000,
+} as const;
+
+export type CardVideoCheck = "ok" | "too-short" | "too-large";
+export function checkCardVideo(input: { seconds: number; bytes: number | null }): CardVideoCheck;
+/** Seconds the card uses: the first 30 s at most. */
+export function cardVideoSpan(seconds: number): number;
+/** "0:24", "1:12" (whole seconds, floor). */
+export function formatClipLength(seconds: number): string;
+/** The MediaRecorder type to use, best first: MP4/H.264, MP4, WebM VP9, WebM VP8, WebM. */
+export function pickRecorderType(isSupported: (mime: string) => boolean):
+  { mime: string; extension: "mp4" | "webm" } | null;
+```
+
+`render.ts`:
+- The signature becomes `drawProgressCard(ctx, lines, { template, background }, assets)`.
+- For `background = "video"` it clears the canvas and draws only the template's media scrims, text, and lockup. The result is the **transparent overlay** composited on every frame (RD-28).
+- `photo` draws the cover photo under the same scrims. Each template's media scrim follows design §16.5, and text on media gets `shadowColor rgba(0,0,0,0.4)`, `shadowBlur 12`.
+- `Card2D` gains the members it now uses: `clearRect`, `beginPath`, `moveTo`, `lineTo`, `arcTo`, `closePath`, `fill`, and optional `shadowColor` and `shadowBlur`. A browser `CanvasRenderingContext2D` already satisfies them, and so does the iPhone web view.
+- The generated source is regenerated, and the parity test still applies.
+
+`copy.ts`: the §16.8 words.
+
+### 21.2 Web
+
+**Entry points (design §16.2).**
+- `history/[loggedSessionId]/page.tsx`:
+  - `WorkoutShareMenu` (client) renders the share icon button and a shadcn `DropdownMenu`.
+  - "Share workout structure" runs the existing Pitch 27 flow through a `useShareWorkout(source)` hook extracted from `ShareWorkoutButton`, whose behavior is unchanged.
+  - "Share a set as a card" links to `/cards/workout/{id}`.
+  - Each set row of a finished workout gets an icon `Link` to `/cards/set/{loggedSetId}?from=workout`; the composer's back link then returns to the workout.
+- `goals/[goalId]/page.tsx`: the compact share button.
+
+**Composer.** `progress-card-composer.tsx` is rebuilt around the same state model plus:
+- `template`, `background`, and `media`, where `media` is `{ kind: "photo", bitmap } | { kind: "video", url, seconds, bytes }`. The URL is an object URL of the picked file. It is revoked on change and on unmount.
+- `drawFailed` and `prepared` keep their earlier meaning (RD-24).
+- Template tiles are live mini renders: the same renderer drawing at a 270 × 480 backing size.
+
+**Video preview.** A hidden, muted, looping `<video playsinline>` drives a requestAnimationFrame loop. Each frame draws the video cover-fit, then the cached overlay canvas, onto the preview canvas. The loop seeks to 0 at the 30 s span. The overlay is redrawn only when the lines, template, or background change.
+
+**Video export** (`components/cards/card-video.ts`):
+- `recordCardVideo({ video, overlay, seconds, type, onProgress, signal })` draws frames as above onto a 1080 × 1920 canvas. It records `canvas.captureStream(30)` with `MediaRecorder` (type from `pickRecorderType`, `videoBitsPerSecond` 8 Mbps), from 0 to the span, and returns a `Blob`.
+- Frames are pumped with `requestVideoFrameCallback` where it exists, otherwise `requestAnimationFrame`.
+- Progress is `currentTime / span`. An aborted signal stops the recorder and discards the chunks.
+- No browser with MediaRecorder, or no supported type, shows "Couldn't make the video…". Photo and the still templates keep working.
+- Download uses an object URL of the blob. Share uses `navigator.share({ files: [File] })` where `canShare` accepts it, with RD-24's two-click fallback.
+
+**Limits on the web:**
+- `checkCardVideo` on `file.size` and the decoded duration.
+- A file the browser can't decode (a `loadedmetadata` error or timeout) gives "Couldn't use that video".
+- Photos keep `createImageBitmap(file, { imageOrientation: "from-image" })`.
+
+### 21.3 iPhone
+
+**Native.**
+- **Local Expo module** `apps/mobile/modules/overload-card-video` (`expo-module.config.json`, a podspec, and Swift):
+  - `CardVideoComposer.swift` uses AVFoundation and Core Image only. It is compiled and tested on macOS by `apps/mobile/modules/overload-card-video/test/run.sh`.
+  - `OverloadCardVideoModule.swift` is the Expo Modules API surface:
+    - `exportVideo({ sourceUri, overlayUri, outputUri, maxSeconds, minSeconds }) → { uri, seconds }`;
+    - the `onProgress { progress }` event (about 6.7 per second);
+    - `cancel()`.
+  - Errors are `ERR_CARD_VIDEO_CANCELLED`, `_TOO_SHORT`, `_NO_VIDEO`, `_OVERLAY`, and `_EXPORT`.
+- **The compositor:**
+  - an `AVMutableComposition` with the video track only (the export is silent, RD-29);
+  - the first ≤ 30 s, with the track's `preferredTransform`;
+  - `AVMutableVideoComposition(asset:applyingCIFiltersWithHandler:)`, which places each frame cover-centered on 1080 × 1920 and composites the overlay `CIImage` over it;
+  - `AVAssetExportSession`, `AVAssetExportPresetHighestQuality`, `.mp4` (H.264), 30 fps, `shouldOptimizeForNetworkUse`.
+- **`expo-video` (~58.0.14):** the composer's preview player (`VideoView`, muted, looping the span, `contentFit="cover"`), behind the transparent card web view.
+- **`app.config.ts`, both targets:** the `expo-image-picker` plugin sets the camera, microphone, and photos strings (RD-31). `ios.infoPlist.NSPhotoLibraryAddUsageDescription` is added (RD-32).
+- **The runtime fingerprint changes.** A new **Overload Dev** build (EAS `development` profile) is required. A staging OTA is published only for the new runtime (RD-34).
+
+**JS.**
+- `src/cards/card-media.ts` replaces `card-photo.ts`. `pickCardMedia(from: "camera" | "library")` resolves to:
+  - `{ kind: "photo", base64, width, height }` (the existing resize and `exif: false` path);
+  - `{ kind: "video", uri, seconds, bytes, width, height }`;
+  - or `null` (cancelled), `"denied"`, `"no-camera"`, `"too-short"`, `"too-large"`, or `"failed"`.
+
+  The camera is `launchCameraAsync({ mediaTypes: ["images", "videos"], videoMaxDuration: 30, quality: 1, exif: false })` after `requestCameraPermissionsAsync`. The library is `launchImageLibraryAsync({ mediaTypes: ["images", "videos"], quality: 1, exif: false })`.
+- `src/cards/card-video.ts` wraps the module with `requireOptionalNativeModule`. `cardMediaSupport()` returns `{ camera, video }`, both false when the module is missing (an older build). Those builds keep Photo from the library and never see the camera or video options (RD-34).
+- **The bridge:**
+  - `draw` carries `{ lines, template, background }`;
+  - a new `snapshots { templates, width, height }` request draws each template into an offscreen canvas and returns JPEG base64s for the carousel's neighbour pages. Video uses a dark backdrop.
+- **`CardCanvas`:**
+  - takes `template` and `background`;
+  - `exportImage(background)` gives the overlay PNG when `background` is video;
+  - renders a `VideoView` under the transparent web view when a video is set;
+  - gains `snapshots()`.
+- **`ProgressCardScreen`** (design §16.3):
+  - a pager over `CARD_TEMPLATES` (horizontal `ScrollView`, `pagingEnabled`). The live canvas shows on the settled page, and snapshot `Image`s on the others;
+  - page dots and the name;
+  - VoiceOver `adjustable` with increment and decrement actions;
+  - the background chips and `ActionSheetIOS` media menu;
+  - detail chips (`accessibilityRole="switch"`).
+- **Export:**
+  - Image: as before, through `shareCardFile`.
+  - Video:
+    1. re-read;
+    2. write the overlay PNG;
+    3. `exportVideo` with progress and **Cancel**;
+    4. `Share.share({ url })`;
+    5. delete the overlay, the output, and (on close) the picked media.
+- **`card-share.ts`:** `shareCardFile(file)` handles images and videos. The Save-to-Camera-Roll exclusion is dropped when the module exists, because that build has the add-photos string.
+- **Routes:** `progress-card?kind=set&id={loggedSetId}` opens the composer on one set. Edit set (from History, finished workout) links there. `LoggedWorkoutScreen` and `GoalScreen` use `headerActions` with an icon `Button` (`expo-symbols` `square.and.arrow.up`); the workout's opens `ActionSheetIOS`.
+
+### 21.4 Tests (additions)
+
+- **Shared (web unit):**
+  - every template × goal and set × each background draws through the recording context with no throw, inside the safe area, and with the lockup on every background (mandatory branding);
+  - video draws no opaque background fill;
+  - `figure` for weighted, bodyweight, and goal sources;
+  - `cardSummary` ends with "Overload";
+  - `checkCardVideo` boundaries (0.99 s, 1 s, 30 s, 31 s, 1 GB ± 1 byte), `cardVideoSpan`, `formatClipLength`, and `pickRecorderType` order and fallbacks;
+  - identity off by default and no branding switch;
+  - regenerated-source parity.
+- **Web (Playwright, production build, overload-dev):**
+  - the share menu, the set-row card link, and the goal button;
+  - each template downloads a 1080 × 1920 PNG;
+  - a photo exports a JPEG;
+  - a portrait and a landscape test video (generated by the macOS harness) export a **playable** video. The check decodes the downloaded file in the browser, confirms the duration and 1080 × 1920 dimensions, samples frames for the lockup and text pixels at the start and the end, and confirms the landscape video is center-cropped;
+  - a 40 s clip gives a ≤ 30.5 s output, a too-large file is refused, and Cancel downloads nothing;
+  - re-validation redraws on a changed set.
+- **Native harness (macOS, `swiftc`):** the compositor on portrait (rotated), landscape, 4K-sized, 40 s, and 0.5 s inputs. It checks the size, codec, silence, duration cap, overlay in the first and last frames, orientation, no stretch, the too-short refusal, and that cancel leaves no file.
+- **iPhone (jest):**
+  - the carousel changes template and the adjustable actions work;
+  - the chips;
+  - the media menu: camera, library, remove, and cancel;
+  - camera denied (Open Settings), no camera, and an unsupported build hiding the camera and video;
+  - photo from the camera;
+  - video picked and recorded, too short, too large, and over 30 s ("First 30 s of …");
+  - the video export path calls the module with the overlay, shows progress, cancels, shares an `.mp4`, and deletes its files;
+  - a module failure shows the error and Try again;
+  - re-validation before the video export;
+  - Save Image offered only with the module;
+  - the entry points: the action sheet, Share as card in Edit set (finished History sets only), and the goal header icon.
+- **Guards:**
+  - a test pins that `cards/` code on both clients calls no upload or network API besides the two card reads (no `fetch`, `FormData`, or storage client in the card modules);
+  - the existing isolation suite and the invariant guards stay green.
+- **Device:** the real camera, library, export, share sheet, and Save Video are **unverified** until the owner runs the runbook on a physical iPhone.
+
+### 21.5 Acceptance criteria (R1)
+
+1. The History workout shows one share icon with a menu for structure and set card. A finished set opens a card from its own row or Edit set. The goal uses a share icon. No large share buttons remain.
+2. The composer offers Classic, Spotlight, and Panel. On the iPhone they are a swipeable pager with dots and the template name. Each works for goal and set cards on every background.
+3. No branding switch exists, and every image and every video frame carries the lockup.
+4. On the iPhone, a lifter can take a photo, record a video, or choose either from the library. Permission denial, no camera, and cancel are handled.
+5. A video background previews live and exports a playable MP4, 1080 × 1920, ≤ 30 s, silent, with the text and lockup in every frame. It shares through the iOS sheet. Progress and Cancel are shown.
+6. The web composes video too and downloads or shares an MP4, or a WebM where MP4 isn't available.
+7. Every export re-reads the source first, identity starts off, and nothing new is drawn beyond `cardLines`.
+8. Nothing is uploaded, stored, or written. The full suite is green.

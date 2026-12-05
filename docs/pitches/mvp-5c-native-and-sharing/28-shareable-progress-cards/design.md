@@ -1,10 +1,10 @@
 # Shareable Progress Cards — Design Document
 
-**Version:** 1.0
+**Version:** 2.0 (Refinement R1, 2026-12-05: §16 supersedes the parts of §4, §6, and §15 it names)
 **Pitch Source:** Overload — Pitch 28: Shareable Progress Cards (`pitch.md`)
 **Focus:** Turning one reached goal or one logged set into a portrait image the lifter previews exactly, then shares from the iPhone or downloads on the web.
 
-Read with `pitch.md`. The web contract is `preview.tsx`. The card image itself (§4) is one specification drawn identically by both clients, and §15 is the native contract.
+Read with `pitch.md`. **Refinement R1 (§16)** adds templates, video, camera capture, mandatory branding, and icon-led entry points, and wins wherever it disagrees with an earlier section. The web contract is `preview.tsx`. The card image itself (§4) is one specification drawn identically by both clients, and §15 is the native contract.
 
 ---
 
@@ -479,3 +479,232 @@ The header shows **Cancel** on the left (the goal flow), or the system back (the
 - It is a modal stack, not pages, because the composer is a short task that returns to where it started.
 - The export is the iOS share sheet, not a download.
 - Both clients use the same renderer, card, words, and defaults.
+
+---
+
+## 16. Refinement R1: templates, video, camera, and icon-led entry points (2026-12-05)
+
+The owner approved this refinement after the first version worked on a real iPhone, including photo backgrounds and Instagram Stories. Everything in §1–§15 still holds unless this section says otherwise. Data accuracy, privacy, and "nothing stored, nothing uploaded" are unchanged.
+
+**North star, refined:** *the card is the screen.* The composer is a visual tool, not a settings form. The lifter swipes between designs, picks a background, taps a few details, and shares.
+
+### 16.1 What changes, at a glance
+
+| Area | Before | After |
+| --- | --- | --- |
+| History entry | Two large text buttons ("Share workout structure", "Share a set") | One **share icon** in the header opens a short menu with both actions. A single set can also be shared from that set (§16.2). |
+| Goal entry | A large "Share achievement" button | A **share icon** in the header (iPhone) or beside the title (web). |
+| Layouts | One | **Three templates**: Classic, Spotlight, Panel (§16.4) |
+| Background | Style: Dark, Light, Photo | **Background**: Dark, Light, Photo, **Video** (§16.5) |
+| Branding | A switch, on by default | **Always on**, part of every template, no switch (§16.6) |
+| Media (iPhone) | Pick a photo | **Take a photo or video**, or **choose a photo or video** (§16.5) |
+| Output | PNG, or JPEG for a photo | Also a **playable MP4** for a video background (§16.7) |
+| Details | A list of switches | Compact **toggle chips** |
+| Save Image (iPhone) | Excluded from the share sheet | **Offered** (Save Image or Save Video), with the new native build |
+
+### 16.2 Entry points
+
+**iPhone, logged workout (finished, with at least one saved set).** The two buttons are removed. A share icon (`square.and.arrow.up`, accessibility label "Share") sits at the right of the navigation bar. Tapping it opens the native action sheet:
+
+```text
+┌──────────────────────────────┐
+│  Share workout structure     │  → Pitch 27 share (unchanged)
+│  Share a set as a card       │  → Choose a set (M2)
+├──────────────────────────────┤
+│  Cancel                      │
+└──────────────────────────────┘
+```
+
+**iPhone, the selected set.** Tapping a set row still opens Edit set, which is unchanged for corrections. For a set of a **finished** workout opened from History, Edit set gains one quiet row below the fields: **Share as card**, with the share icon and a chevron. It opens the composer straight on that set, with no picker step. An in-progress workout shows no such row.
+
+**iPhone, reached goal.** The large button is removed. A share icon in the navigation bar ("Share achievement") opens the composer.
+
+**Web, logged workout.** The two outline buttons become one icon button (lucide `Share`, `aria-label="Share"`, ghost, 36 px) at the right of the header line. It opens a shadcn `DropdownMenu` with **Share workout structure** and **Share a set as a card**. Each set row of a finished workout gains a small ghost icon button (lucide `Image`, `aria-label="Make a card of set 2"`) beside Edit, which opens the composer on that set.
+
+**Web, reached goal.** "Share achievement" becomes a compact outline button with the share icon beside the goal title (`size="sm"`), with the same words.
+
+Nothing else on these screens changes, and nothing else in the app gains a share control.
+
+### 16.3 The composer
+
+**iPhone (modal, title "Progress card").**
+
+```text
+┌──────────────────────────────┐
+│ Cancel     Progress card     │
+├──────────────────────────────┤
+│   ‹ ┌──────────────────┐ ›   │  the card, as large as fits
+│     │                  │     │  (≈ 70 % of the screen height
+│     │   LIVE PREVIEW   │     │  on a 6.1" phone); swipe left
+│     │  (video plays)   │     │  or right to change template
+│     └──────────────────┘     │
+│        ●  ○  ○   Classic     │  page dots + template name
+│                              │
+│ [Dark] [Light] [▣ Photo/Vid] │  background chips (one row)
+│ [✓ Date] [✓ Reached with]    │  detail chips (wrap)
+│ [ Display name ] [ Username ]│
+├──────────────────────────────┤
+│ [ ⬆  Share                 ] │  primary, pinned
+└──────────────────────────────┘
+```
+
+- **Template carousel.** The preview is a horizontal pager with one page per template. Neighbouring templates slide in as snapshots, and the page that settles redraws live, video included. Page dots and the template name sit under it. VoiceOver reads the preview as an adjustable element: "Template, Classic, 1 of 3. Swipe up or down to change", followed by the card summary. Haptic: selection tick on each settled change.
+- **Background chips**: Dark, Light, and a media chip. With no media yet, the media chip reads "Photo or video" with a `photo.on.rectangle` icon. Once media is chosen, it shows a small thumbnail (a photo) or a `video` glyph with the clip length ("0:24"). Tapping the media chip opens the media menu when no media is chosen or when it is already the background; otherwise it makes the chosen media the background.
+- **Media menu** (native action sheet): **Take Photo or Video**, **Choose from Library**, **Remove Photo or Video** (only when media is set), and **Cancel**.
+- **Detail chips** are toggle pills with a checkmark when on: Date; Reached with (goal cards, when available); Display name; Username (each only when the profile has it). The identity chips start **off**. When neither identity is on the profile, the hint from §3 appears below the chips.
+- **Share** is the primary button. With a video background it reads "Share video".
+- **Dynamic Type**: chips wrap to more lines, and the preview shrinks to keep Share on screen. Every chip is at least 44 pt tall.
+
+**Web (`/cards/goal/…`, `/cards/set/…`).**
+
+```text
+┌────────────────────────────────────────────────────────────┐
+│ ‹ Back                                Progress card         │
+│ ┌──────────────┐   TEMPLATE                                 │
+│ │              │   [▯ Classic] [▯ Spotlight] [▯ Panel]      │  live mini cards
+│ │   PREVIEW    │   BACKGROUND                                │
+│ │ (video plays)│   [Dark] [Light] [Photo or video…]         │
+│ │              │   DETAILS                                   │
+│ │              │   [✓ Date] [✓ Reached with] [Name] [@user]  │
+│ └──────────────┘   [ ⬆ Share… ]  [ ⤓ Download ]             │
+└────────────────────────────────────────────────────────────┘
+```
+
+- Below `md`, the preview sits on top and the template tiles scroll horizontally with scroll snap.
+- The template tiles are a `radiogroup`: arrow keys move between them, and each tile is a live mini render with its name under it.
+- Background is a `ToggleGroup` (Dark, Light) plus a "Photo or video…" button that opens the file picker (`accept="image/*,video/*"`). On a phone browser, the browser itself offers its camera.
+- Details are toggle buttons (`aria-pressed`).
+- Download reads "Download image" or "Download video".
+
+### 16.4 Templates
+
+Three layouts, each on the 1080 × 1920 canvas within the same safe area (x 96–984, y 240–1640), using the same lines and the same type family. They differ in composition, hierarchy, and treatment, not just color.
+
+```text
+ CLASSIC                    SPOTLIGHT                  PANEL
+┌──────────────┐           ┌──────────────┐           ┌──────────────┐
+│▣ Overload    │           │              │           │              │
+│              │           │  GOAL REACHED│           │  (photo or   │
+│              │           │ Barbell Bench│           │   video is   │
+│              │           │              │           │   the hero)  │
+│ GOAL REACHED │           │     315      │           │┌────────────┐│
+│ Barbell Bench│           │   lb × 1     │           ││GOAL REACHED││
+│ 315 lb × 1   │           │ Reached with…│           ││Barbell Ben…││
+│ Reached with…│           │ ──────────── │           ││315 lb × 1  ││
+│ ──────────── │           │Reached Nov 30│           ││Reached with││
+│ Reached Nov… │           │  ▣ Overload  │           ││──────▣ Over││
+└──────────────┘           └──────────────┘           └┴────────────┴┘
+```
+
+1. **Classic**, the shipped layout: left-aligned, bottom-anchored text block, and the lockup at the top left. Calm and editorial.
+2. **Spotlight**: centered composition. The eyebrow and name sit above, then the **number** set huge (up to 320 px, tabular), with its unit and reps on the next line ("lb × 1", or "reps" for bodyweight). The optional second line and meta are centered below, and the lockup is centered near the safe-area floor. It celebrates the figure.
+3. **Panel**: a rounded panel (radius 48) across the safe width at the bottom holds all the text. The lockup is inside the panel's footer, right-aligned beside the meta, so the top of the card is left clear for the lifter's photo or video. Panel fill: Dark `#141416`, Light `#ffffff` with a `#e4e4e8` hairline, media black at 62 %.
+
+Every template draws every line `cardLines` gives and nothing else. Name wrapping, result shrinking, and ellipsis rules are as in §4, applied to each template's text width.
+
+### 16.5 Backgrounds and media
+
+| Background | Treatment |
+| --- | --- |
+| Dark, Light | As in §4 |
+| Photo | Cover, centered, with the template's scrim (below) |
+| Video | The same cover and scrim, every frame, plus the live overlay. On the iPhone the preview plays the clip (muted, looping its first 30 s) behind the overlay; the web preview does the same on its canvas. |
+
+**Scrims for media** keep every line and the brand readable on any frame:
+- **Classic:** 30 % black over the whole card, deepening to 78 % over the bottom 55 % (as before), plus a **top fade** from 55 % black to clear over the top 420 px, behind the lockup.
+- **Spotlight:** 45 % black over the whole card, plus a soft center band.
+- **Panel:** 20 % black over the whole card. The panel itself (62 % black) carries all text and the lockup.
+
+On media, all text is drawn with a soft shadow (black 40 %, 12 px blur).
+
+**iPhone capture.**
+- **Take Photo or Video** opens the system camera, where the lifter switches between Photo and Video. Recording stops at 30 s.
+- **Choose from Library** opens the system photo picker for photos and videos, which needs no library permission.
+- The first camera use asks for camera access. If it is denied, a banner says so and offers **Open Settings**, and Dark, Light, and the library keep working.
+- With no camera (a simulator, or a restricted device), the banner says "There's no camera available here. Choose from your library instead."
+- Cancelling the camera or picker changes nothing.
+- A video picked from the library that is longer than 30 s is accepted, and the card uses its first 30 s. The media chip and the export say "First 30 s of 1:12".
+- Limits: a video must be at least 1 s long and at most 1 GB.
+
+**Web media.** One file input takes an image or a video. The same limits apply, plus "the browser must be able to play it". For example, some browsers can't decode HEVC (iPhone "High Efficiency"); that file gets "Couldn't use that video".
+
+### 16.6 Branding is part of every card
+
+The **Overload branding** switch is removed. Every exported image and every video frame carries the lockup: the mark plus "Overload" in Inter semibold.
+- **Classic:** top left.
+- **Spotlight:** centered near the floor.
+- **Panel:** inside the panel.
+
+On Dark the wordmark is `#f2f2f3`, on Light `#0e0e10`, and on media white with the shadow and scrim above. It is never translucent, tiled, or placed across the result. There is no paid removal.
+
+### 16.7 Video export
+
+**Export flow.**
+1. Share or Download re-reads the source first (unchanged rule).
+2. A progress state replaces the action buttons:
+
+   ```text
+   [■■■■■■■□□□  Making your video… 68%]   [ Cancel ]
+   ```
+
+3. On the iPhone, the finished MP4 opens the share sheet (Instagram, Messages, AirDrop, Save Video, Save to Files, and others). On the web it downloads, or opens the browser share sheet where files can be shared.
+
+**Cancel and failure.**
+- **Cancel** stops the export at once and deletes the partial file.
+- **Failure** shows "Couldn't make the video. Try again, or use a photo." with **Try again**. The choices and media are kept.
+
+**What the video is.**
+- MP4 (H.264), 1080 × 1920, 30 fps, at most 30 s, and silent.
+- The web makes an MP4 where the browser can (Safari, current Chrome), and otherwise WebM. The file name says which.
+- The card's text and lockup are in every frame.
+
+**Timing.** The iPhone encodes faster than real time. The web records in real time, so a 30 s clip takes about 30 s and the tab must stay open; the progress text says "Keep this tab open."
+
+**Clean-up.** Temporary files (the overlay, the video, and the picked or recorded media copy) are deleted after the share sheet closes, when an export is cancelled, and when the composer closes. Anything left over is swept on the next open.
+
+### 16.8 New words (both clients; `CARD_COPY`)
+
+| Key | Text |
+| --- | --- |
+| Share icon label | Share |
+| Menu: structure | Share workout structure |
+| Menu: set card | Share a set as a card |
+| Edit set row | Share as card |
+| Set row (web) | Make a card of set {n} |
+| Template label | Template |
+| Template names | Classic · Spotlight · Panel |
+| Background label | Background |
+| Media chip (empty) | Photo or video |
+| Media menu | Take Photo or Video · Choose from Library · Remove Photo or Video |
+| Details label | Details |
+| Share video | Share video |
+| Download video | Download video |
+| Making | Making your video… {n}% |
+| Web keep-open | Keep this tab open. |
+| Video failed | Couldn't make the video. Try again, or use a photo. |
+| Video unusable | Couldn't use that video. Try another, or use a photo. |
+| Too short | That video is too short. Choose one at least 1 second long. |
+| Too large | That video is too large. Choose one under 1 GB. |
+| First 30 s | First 30 s of {duration} |
+| Camera denied | Overload can't use the camera. You can allow it in Settings, or choose from your library. |
+| No camera | There's no camera available here. Choose from your library instead. |
+| Open Settings | Open Settings |
+| Needs update | Update Overload to use the camera and video. (Only an older build sees this; it gets Photo from the library as before.) |
+
+### 16.9 Accessibility
+
+- The share icons have accessible labels ("Share", "Share achievement") and hints.
+- The template pager is one adjustable element with the template name and position.
+- Chips report on or off, as switches do.
+- The progress state is announced at 25 % steps, and completion is announced.
+- The video preview is muted, so nothing plays sound. With Reduce Motion on, the video preview holds its first frame.
+
+### 16.10 Still out of scope
+
+- Trimming, timelines, music, filters, effects, stickers, and text editing.
+- Audio in exports: card videos are silent.
+- Square or landscape outputs.
+- Uploads, cloud rendering, and posting on the lifter's behalf.
+- A gallery of past cards.
+- Paid branding removal.
+- Any change to how sets or goals are recorded.
