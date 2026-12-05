@@ -35,6 +35,8 @@ type Events = { onProgress: (event: { progress: number }) => void };
 declare class OverloadCardVideoModule extends NativeModule<Events> {
   exportVideo(options: CardVideoExportOptions): Promise<CardVideoExportResult>;
   cancel(): void;
+  /** False on a simulator or a device whose camera is restricted. */
+  cameraAvailable(): Promise<boolean>;
 }
 
 let cached: OverloadCardVideoModule | null | undefined;

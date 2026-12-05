@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import UIKit
 
 // Pitch 28 R1 (spec §21.3, RD-33): the JavaScript face of CardVideoComposer.
 // File URLs in, a file URL out: nothing is uploaded, and the caller deletes
@@ -73,5 +74,12 @@ public class OverloadCardVideoModule: Module {
     Function("cancel") {
       self.composer?.cancel()
     }
+
+    // Whether this device has a camera the system picker can open. The
+    // picker raises (and the app ends) when asked for a camera that isn't
+    // there, as on a simulator or a restricted device, so the app asks first.
+    AsyncFunction("cameraAvailable") { () -> Bool in
+      UIImagePickerController.isSourceTypeAvailable(.camera)
+    }.runOnQueue(.main)
   }
 }

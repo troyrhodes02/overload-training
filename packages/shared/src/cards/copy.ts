@@ -83,6 +83,8 @@ export const CARD_COPY = {
   making: (percent: number) => `Making your video… ${percent}%`,
   keepOpen: "Keep this tab open.",
   cancelExport: "Cancel",
+  /** Spoken: the header also has a Cancel, which closes the composer. */
+  cancelExportLabel: "Cancel making the video",
   videoFailed: "Couldn't make the video. Try again, or use a photo.",
   videoUnusable: "Couldn't use that video. Try another, or use a photo.",
   videoTooShort: "That video is too short. Choose one at least 1 second long.",

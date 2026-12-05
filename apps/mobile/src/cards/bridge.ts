@@ -1,5 +1,11 @@
 import { CARD_RENDERER_SOURCE } from "@overload/shared/cards/render-source.generated";
-import type { CardDesign, CardLines } from "@overload/shared/cards/content";
+import { CARD_PALETTE } from "@overload/shared/cards/render";
+import type {
+  CardBackground,
+  CardDesign,
+  CardLines,
+  CardTemplate,
+} from "@overload/shared/cards/content";
 
 /**
  * Pitch 28 (spec §7.2, RD-3): the page the iPhone's card web view runs. It
@@ -15,9 +21,14 @@ import type { CardDesign, CardLines } from "@overload/shared/cards/content";
  *               photo  {base64: jpeg | null}
  *               draw   {lines, design: {template, background}}
  *               export {mime, quality}
+ *               snapshots {lines, background, templates, width, height}
+ *                          (R1: each template drawn small, for the
+ *                          carousel's neighbour pages; a video background
+ *                          is drawn over the card's dark)
  *   page → app  ready                       (once, when the page has loaded)
  *               done     {id}               (init, photo, draw)
  *               exported {id, base64}
+ *               snapshots {id, images: base64 jpeg[]}
  *               failed   {id, stage}
  */
 
@@ -33,12 +44,21 @@ export type CardBridgeRequest =
       type: "export";
       mime: "image/png" | "image/jpeg";
       quality: number | undefined;
+    }
+  | {
+      type: "snapshots";
+      lines: CardLines;
+      background: CardBackground;
+      templates: readonly CardTemplate[];
+      width: number;
+      height: number;
     };
 
 export type CardBridgeReply =
   | { type: "ready" }
   | { type: "done"; id: number }
   | { type: "exported"; id: number; base64: string }
+  | { type: "snapshots"; id: number; images: string[] }
   | { type: "failed"; id: number; stage: string };
 
 /** The family the page registers the bundled Inter faces under. */
@@ -92,6 +112,29 @@ function exportImage(m) {
   if (comma < 0 || url.indexOf("data:" + m.mime) !== 0) throw new Error("encode");
   return url.slice(comma + 1);
 }
+function snapshots(m) {
+  var small = document.createElement("canvas");
+  small.width = m.width;
+  small.height = m.height;
+  var sctx = small.getContext("2d");
+  var full = document.createElement("canvas");
+  full.width = 1080;
+  full.height = 1920;
+  var fctx = full.getContext("2d");
+  return m.templates.map(function (t) {
+    fctx.clearRect(0, 0, 1080, 1920);
+    globalThis.__overloadCards.drawProgressCard(fctx, m.lines, { template: t, background: m.background }, {
+      mark: mark,
+      photo: m.background === "photo" ? photo : null,
+      fontFamily: family
+    });
+    sctx.fillStyle = ${JSON.stringify(CARD_PALETTE.dark.background)};
+    sctx.fillRect(0, 0, m.width, m.height);
+    sctx.drawImage(full, 0, 0, m.width, m.height);
+    var url = small.toDataURL("image/jpeg", 0.85);
+    return url.slice(url.indexOf(",") + 1);
+  });
+}
 function handle(m) {
   queue = queue.then(function () {
     var work =
@@ -99,9 +142,14 @@ function handle(m) {
       m.type === "photo" ? setPhoto(m) :
       m.type === "draw" ? Promise.resolve().then(function () { draw(m); }) :
       m.type === "export" ? Promise.resolve().then(function () { return exportImage(m); }) :
+      m.type === "snapshots" ? Promise.resolve().then(function () { return snapshots(m); }) :
       Promise.reject(new Error("unknown"));
     return work.then(function (r) {
-      post(m.type === "export" ? { type: "exported", id: m.id, base64: r } : { type: "done", id: m.id });
+      post(
+        m.type === "export" ? { type: "exported", id: m.id, base64: r } :
+        m.type === "snapshots" ? { type: "snapshots", id: m.id, images: r } :
+        { type: "done", id: m.id }
+      );
     }, function () {
       post({ type: "failed", id: m.id, stage: String(m.type) });
     });
@@ -148,6 +196,16 @@ export function parseReply(data: string): CardBridgeReply | null {
         id: m.id,
         base64: (m as { base64: string }).base64,
       };
+    }
+    if (m.type === "snapshots") {
+      const images = (m as { images?: unknown }).images;
+      if (
+        Array.isArray(images) &&
+        images.every((i): i is string => typeof i === "string")
+      ) {
+        return { type: "snapshots", id: m.id, images };
+      }
+      return null;
     }
     if (m.type === "failed") {
       return {
