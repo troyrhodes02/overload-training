@@ -1,0 +1,343 @@
+"use client";
+
+import {
+  CARD_VIDEO,
+  cardVideoSpan,
+  checkCardVideo,
+  pickRecorderType,
+  type CardRecorderType,
+  type CardVideoCheck,
+} from "@overload/shared/cards/video";
+
+/**
+ * Pitch 28 R1 — web video cards (design §16.7, spec §21.2, RD-29, RD-35).
+ * The lifter's video plays in a hidden element, every frame is drawn
+ * cover-fit onto a 1080 × 1920 canvas with the card's transparent overlay
+ * on top, and the browser's MediaRecorder records that canvas. Everything
+ * stays in this tab: nothing is uploaded, and the object URLs are revoked
+ * by the caller when the media changes or the composer closes.
+ */
+
+export type CardVideoSource = {
+  url: string;
+  element: HTMLVideoElement;
+  seconds: number;
+  bytes: number;
+};
+
+export type LoadVideoResult =
+  | { ok: true; video: CardVideoSource }
+  | { ok: false; reason: Exclude<CardVideoCheck, "ok"> | "unusable" };
+
+const LOAD_TIMEOUT_MS = 15_000;
+
+/** A muted, inline, looping element for a picked file (never attached to the page). */
+export async function loadCardVideo(file: File): Promise<LoadVideoResult> {
+  // The size is known before decoding anything.
+  if (
+    checkCardVideo({ seconds: CARD_VIDEO.minSeconds, bytes: file.size }) !==
+    "ok"
+  ) {
+    return { ok: false, reason: "too-large" };
+  }
+  const url = URL.createObjectURL(file);
+  const element = document.createElement("video");
+  element.muted = true;
+  element.defaultMuted = true;
+  element.playsInline = true;
+  element.loop = true;
+  element.preload = "auto";
+  element.crossOrigin = "anonymous";
+  const ready = await new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => resolve(false), LOAD_TIMEOUT_MS);
+    element.onloadeddata = () => {
+      clearTimeout(timer);
+      resolve(element.videoWidth > 0 && element.videoHeight > 0);
+    };
+    element.onerror = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    element.src = url;
+  });
+  element.onloadeddata = null;
+  element.onerror = null;
+  if (!ready) {
+    disposeCardVideo({ url, element, seconds: 0, bytes: file.size });
+    return { ok: false, reason: "unusable" };
+  }
+  const seconds = await knownDuration(element);
+  const check = checkCardVideo({
+    seconds: Number.isFinite(seconds) ? seconds : 0,
+    bytes: file.size,
+  });
+  if (check !== "ok") {
+    disposeCardVideo({ url, element, seconds: 0, bytes: file.size });
+    return { ok: false, reason: check };
+  }
+  return { ok: true, video: { url, element, seconds, bytes: file.size } };
+}
+
+/**
+ * The clip's length. Some files (often WebM made by a browser recorder)
+ * report Infinity until the end is seen: seek far past it, read the real
+ * length, and return to the start.
+ */
+async function knownDuration(element: HTMLVideoElement): Promise<number> {
+  if (Number.isFinite(element.duration)) return element.duration;
+  try {
+    const settled = new Promise<void>((resolve) => {
+      const timer = setTimeout(done, LOAD_TIMEOUT_MS);
+      function done() {
+        clearTimeout(timer);
+        element.removeEventListener("durationchange", check);
+        element.removeEventListener("seeked", check);
+        resolve();
+      }
+      function check() {
+        if (Number.isFinite(element.duration)) done();
+      }
+      element.addEventListener("durationchange", check);
+      element.addEventListener("seeked", check);
+    });
+    element.currentTime = Number.MAX_SAFE_INTEGER;
+    await settled;
+    element.currentTime = 0;
+  } catch {
+    // Unknown: treated as too short below.
+  }
+  return Number.isFinite(element.duration) ? element.duration : 0;
+}
+
+/** Stop the element and release its file. */
+export function disposeCardVideo(video: CardVideoSource) {
+  try {
+    video.element.pause();
+    video.element.removeAttribute("src");
+    video.element.load();
+  } catch {
+    // Already gone.
+  }
+  URL.revokeObjectURL(video.url);
+}
+
+/** Draw one frame: black, the video cover-fit and centered, then the overlay. */
+export function drawVideoFrame(
+  ctx: CanvasRenderingContext2D,
+  video: HTMLVideoElement,
+  overlay: CanvasImageSource | null,
+  size: { width: number; height: number } = ctx.canvas,
+) {
+  const W = size.width;
+  const H = size.height;
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, W, H);
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (vw > 0 && vh > 0) {
+    const scale = Math.max(W / vw, H / vh);
+    const dw = vw * scale;
+    const dh = vh * scale;
+    ctx.drawImage(video, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  }
+  if (overlay) ctx.drawImage(overlay, 0, 0, W, H);
+}
+
+/** The recorder type this browser supports, or null (then video is unavailable). */
+export function cardRecorderType(): CardRecorderType | null {
+  if (
+    typeof window === "undefined" ||
+    typeof MediaRecorder === "undefined" ||
+    typeof HTMLCanvasElement === "undefined" ||
+    !("captureStream" in HTMLCanvasElement.prototype)
+  ) {
+    return null;
+  }
+  return pickRecorderType((mime) => MediaRecorder.isTypeSupported(mime));
+}
+
+export class CardVideoCancelled extends Error {
+  constructor() {
+    super("cancelled");
+    this.name = "CardVideoCancelled";
+  }
+}
+
+type FrameVideo = HTMLVideoElement & {
+  requestVideoFrameCallback?: (cb: () => void) => number;
+  cancelVideoFrameCallback?: (handle: number) => void;
+};
+
+const STALL_MS = 10_000;
+
+function waitFor(el: HTMLVideoElement, event: string, ms: number) {
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      el.removeEventListener(event, done);
+      reject(new Error(`timeout: ${event}`));
+    }, ms);
+    function done() {
+      clearTimeout(timer);
+      el.removeEventListener(event, done);
+      resolve();
+    }
+    el.addEventListener(event, done);
+  });
+}
+
+/**
+ * Record the card video in real time: the first `cardVideoSpan` seconds of
+ * `video` with `overlay` on every frame. Resolves with the file's bytes;
+ * rejects with CardVideoCancelled when `signal` aborts (the chunks are
+ * dropped), or an Error when the browser can't record it.
+ */
+export async function recordCardVideo(options: {
+  video: HTMLVideoElement;
+  overlay: CanvasImageSource;
+  seconds: number;
+  type: CardRecorderType;
+  onProgress: (fraction: number) => void;
+  signal: AbortSignal;
+}): Promise<Blob> {
+  const { video, overlay, type, onProgress, signal } = options;
+  const span = cardVideoSpan(options.seconds);
+  if (span < CARD_VIDEO.minSeconds) throw new Error("too short");
+  if (signal.aborted) throw new CardVideoCancelled();
+
+  const canvas = document.createElement("canvas");
+  canvas.width = CARD_VIDEO.width;
+  canvas.height = CARD_VIDEO.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas");
+
+  // Start from the first frame, playing once (muted: card videos are silent).
+  video.pause();
+  video.loop = false;
+  video.muted = true;
+  if (video.currentTime !== 0) {
+    const seeked = waitFor(video, "seeked", STALL_MS);
+    video.currentTime = 0;
+    await seeked;
+  }
+  drawVideoFrame(ctx, video, overlay);
+
+  const stream = canvas.captureStream(CARD_VIDEO.fps);
+  const recorder = new MediaRecorder(stream, {
+    mimeType: type.mime,
+    videoBitsPerSecond: CARD_VIDEO.webBitsPerSecond,
+  });
+  const chunks: Blob[] = [];
+  recorder.ondataavailable = (e) => {
+    if (e.data.size > 0) chunks.push(e.data);
+  };
+
+  const v = video as FrameVideo;
+  let handle = 0;
+  let finished = false;
+  let lastTick = Date.now();
+
+  return new Promise<Blob>((resolve, reject) => {
+    const stopPump = () => {
+      finished = true;
+      if (v.cancelVideoFrameCallback && handle)
+        v.cancelVideoFrameCallback(handle);
+      else cancelAnimationFrame(handle);
+      clearInterval(watchdog);
+      signal.removeEventListener("abort", onAbort);
+      video.removeEventListener("ended", tick);
+      video.pause();
+      stream.getTracks().forEach((t) => t.stop());
+    };
+    const fail = (error: Error) => {
+      if (finished) return;
+      stopPump();
+      recorder.onstop = null;
+      if (recorder.state !== "inactive") recorder.stop();
+      chunks.length = 0;
+      reject(error);
+    };
+    const onAbort = () => fail(new CardVideoCancelled());
+    signal.addEventListener("abort", onAbort);
+    // A hidden tab or a stalled decoder stops frames; don't hang forever.
+    const watchdog = setInterval(() => {
+      if (Date.now() - lastTick > STALL_MS) fail(new Error("stalled"));
+    }, 1000);
+
+    recorder.onerror = () => fail(new Error("recorder"));
+    recorder.onstop = () => {
+      // Cancel pressed after the clip ended (the pump has already stopped
+      // listening) still settles, as cancelled (review R1 #2).
+      if (signal.aborted) {
+        chunks.length = 0;
+        reject(new CardVideoCancelled());
+        return;
+      }
+      const mime = type.extension === "mp4" ? "video/mp4" : "video/webm";
+      const blob = new Blob(chunks, { type: mime });
+      if (blob.size === 0) reject(new Error("empty"));
+      else resolve(blob);
+    };
+
+    const tick = () => {
+      if (finished) return;
+      lastTick = Date.now();
+      drawVideoFrame(ctx, video, overlay);
+      const t = video.currentTime;
+      onProgress(Math.min(1, t / span));
+      if (t >= span || video.ended) {
+        stopPump();
+        onProgress(1);
+        // One last frame is already on the canvas; let the recorder take it.
+        setTimeout(() => {
+          if (recorder.state !== "inactive") recorder.stop();
+        }, 1000 / CARD_VIDEO.fps);
+        return;
+      }
+      handle = v.requestVideoFrameCallback
+        ? v.requestVideoFrameCallback(tick)
+        : requestAnimationFrame(tick);
+    };
+
+    // The last frame may not get a frame callback; "ended" finishes too.
+    video.addEventListener("ended", tick, { once: true });
+    recorder.start(250);
+    video
+      .play()
+      .then(() => {
+        handle = v.requestVideoFrameCallback
+          ? v.requestVideoFrameCallback(tick)
+          : requestAnimationFrame(tick);
+      })
+      .catch(() => fail(new Error("play")));
+  });
+}
+
+/**
+ * The composer's video preview: loops the first `span` seconds (muted)
+ * and draws every frame with the overlay. While `follow` is set (a
+ * recording is running) it only draws: the recorder drives the clip.
+ * `still` (Reduce Motion) holds the first frame. Returns a stop function.
+ */
+export function startVideoPreview(options: {
+  ctx: CanvasRenderingContext2D;
+  video: HTMLVideoElement;
+  overlay: CanvasImageSource;
+  span: number;
+  follow: boolean;
+  still: boolean;
+}): () => void {
+  const { ctx, video, overlay, span, follow, still } = options;
+  const raf = { id: 0 };
+  const loop = () => {
+    if (!follow && video.currentTime >= span) video.currentTime = 0;
+    drawVideoFrame(ctx, video, overlay);
+    raf.id = requestAnimationFrame(loop);
+  };
+  if (!follow) {
+    video.loop = true;
+    video.muted = true;
+    if (!still) void video.play().catch(() => undefined);
+  }
+  loop();
+  return () => cancelAnimationFrame(raf.id);
+}

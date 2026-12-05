@@ -1,0 +1,198 @@
+import AVFoundation
+import VideoToolbox
+import CoreImage
+import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
+
+// Pitch 28 R1: the macOS harness for ios/CardVideoComposer.swift (run
+// ./run.sh). It writes test clips, composes cards from them, and checks the
+// output's size, codec, sound, length, orientation, crop, and overlay.
+
+func fail(_ s: String) -> Never { print("FAIL", s); exit(1) }
+var failures = 0
+setvbuf(stdout, nil, _IOLBF, 0)
+func check(_ name: String, _ ok: Bool, _ detail: String = "") {
+  print(ok ? "PASS" : "FAIL", name, detail); if !ok { failures += 1 }
+}
+
+/// A clip whose buffers are `w`×`h`: left half red, right half blue, and a
+/// frame-number stripe; `transform` sets the track's preferredTransform.
+func makeClip(_ url: URL, w: Int, h: Int, seconds: Double, transform: CGAffineTransform, hdr: Bool = false) async throws {
+  try? FileManager.default.removeItem(at: url)
+  let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+  var settings: [String: Any] = [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: w, AVVideoHeightKey: h]
+  if hdr {
+    // What an iPhone records by default: HEVC tagged BT.2020 HLG (10-bit
+    // input from 10-bit buffers below).
+    settings[AVVideoCodecKey] = AVVideoCodecType.hevc
+    settings[AVVideoCompressionPropertiesKey] = [AVVideoProfileLevelKey: kVTProfileLevel_HEVC_Main10_AutoLevel]
+    settings[AVVideoColorPropertiesKey] = [
+      AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_2020,
+      AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_2100_HLG,
+      AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_2020]
+  }
+  let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+  input.transform = transform
+  let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+    kCVPixelBufferPixelFormatTypeKey as String: hdr ? kCVPixelFormatType_ARGB2101010LEPacked : kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: w, kCVPixelBufferHeightKey as String: h])
+  writer.add(input)
+  if !writer.startWriting() { fail("writer start \(String(describing: writer.error))") }
+  writer.startSession(atSourceTime: .zero)
+  let frames = Int(seconds * 30)
+  for i in 0..<frames {
+    while !input.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 1_000_000) }
+    var pb: CVPixelBuffer?
+    if let pool = adaptor.pixelBufferPool {
+      CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pb)
+    } else {
+      CVPixelBufferCreate(nil, w, h, hdr ? kCVPixelFormatType_ARGB2101010LEPacked : kCVPixelFormatType_32BGRA, nil, &pb)
+    }
+    let buf = pb!
+    CVPixelBufferLockBaseAddress(buf, [])
+    let base = CVPixelBufferGetBaseAddress(buf)!.assumingMemoryBound(to: UInt8.self)
+    let row = CVPixelBufferGetBytesPerRow(buf)
+    for y in 0..<h { for x in 0..<w {
+      let p = base + y * row + x * 4
+      let red = x < w / 2
+      if hdr {
+        // l10r: 2-bit alpha, then 10-bit R, G, B, little-endian.
+        let r: UInt32 = red ? 1023 : 0, b: UInt32 = red ? 0 : 1023
+        let v: UInt32 = (3 << 30) | (r << 20) | b
+        p.withMemoryRebound(to: UInt32.self, capacity: 1) { $0.pointee = v.littleEndian }
+      } else {
+        p[0] = red ? 0 : 255; p[1] = 0; p[2] = red ? 255 : 0; p[3] = 255
+      }
+    } }
+    CVPixelBufferUnlockBaseAddress(buf, [])
+    adaptor.append(buf, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: 30))
+  }
+  input.markAsFinished()
+  await writer.finishWriting()
+  if writer.status != .completed { fail("writer \(String(describing: writer.error))") }
+}
+
+/// Transparent 1080×1920 overlay: a green "brand" block at the top left and
+/// a white "text" block near the bottom, in top-left image coordinates.
+func makeOverlay(_ url: URL) {
+  let W = 1080, H = 1920
+  let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0,
+    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+  ctx.clear(CGRect(x: 0, y: 0, width: W, height: H))
+  // CGContext is bottom-left: top-left y=240..300 → cg y = H-300 .. H-240
+  ctx.setFillColor(CGColor(red: 0, green: 1, blue: 0, alpha: 1))
+  ctx.fill(CGRect(x: 96, y: H - 300, width: 300, height: 60))
+  ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+  ctx.fill(CGRect(x: 96, y: H - 1640, width: 888, height: 120))
+  let img = ctx.makeImage()!
+  let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
+  CGImageDestinationAddImage(dest, img, nil); CGImageDestinationFinalize(dest)
+}
+
+/// RGB at a top-left pixel of the frame at `t` seconds.
+func pixel(_ url: URL, at t: Double, _ x: Int, _ y: Int) async throws -> (Int, Int, Int) {
+  let gen = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+  gen.requestedTimeToleranceBefore = .zero; gen.requestedTimeToleranceAfter = .zero
+  let (img, _) = try await gen.image(at: CMTime(seconds: t, preferredTimescale: 600))
+  let ctx = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+  // draw so that image pixel (x, y top-left) lands on (0,0)
+  ctx.draw(img, in: CGRect(x: -x, y: -(img.height - 1 - y), width: img.width, height: img.height))
+  let d = ctx.data!.assumingMemoryBound(to: UInt8.self)
+  return (Int(d[0]), Int(d[1]), Int(d[2]))
+}
+func isColor(_ c: (Int, Int, Int), _ r: Int, _ g: Int, _ b: Int) -> Bool {
+  abs(c.0 - r) < 60 && abs(c.1 - g) < 60 && abs(c.2 - b) < 60
+}
+
+let dir = URL(fileURLWithPath: CommandLine.arguments[1])
+let overlay = dir.appendingPathComponent("overlay.png"); makeOverlay(overlay)
+
+struct Case { let name: String; let w: Int; let h: Int; let seconds: Double; let t: CGAffineTransform; var hdr = false; var audio = false }
+// iPhone portrait: landscape buffers rotated 90° (left of buffer = top of picture).
+let rot90 = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 1080, ty: 0)
+let cases = [
+  Case(name: "portrait-rotated", w: 1920, h: 1080, seconds: 3, t: rot90),
+  Case(name: "landscape", w: 1920, h: 1080, seconds: 3, t: .identity),
+  Case(name: "portrait-plain-4k-ish", w: 1440, h: 2560, seconds: 2, t: .identity),
+  Case(name: "long", w: 640, h: 1136, seconds: 40, t: .identity),
+  Case(name: "hdr-hevc-rotated", w: 1920, h: 1080, seconds: 3, t: rot90, hdr: true),
+  Case(name: "with-audio", w: 1080, h: 1920, seconds: 3, t: .identity, audio: true),
+]
+
+/// The clip with the harness's spoken audio track added (like a camera clip).
+func addAudio(_ video: URL, _ out: URL) async throws {
+  let audioURL = dir.appendingPathComponent("speech.aiff")
+  let comp = AVMutableComposition()
+  let v = AVURLAsset(url: video), a = AVURLAsset(url: audioURL)
+  let vt = try await v.loadTracks(withMediaType: .video)[0]
+  let dur = try await v.load(.duration)
+  let cv = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
+  try cv.insertTimeRange(CMTimeRange(start: .zero, duration: dur), of: vt, at: .zero)
+  let at = try await a.loadTracks(withMediaType: .audio)[0]
+  let adur = try await a.load(.duration)
+  let ca = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)!
+  try ca.insertTimeRange(CMTimeRange(start: .zero, duration: CMTimeMinimum(dur, adur)), of: at, at: .zero)
+  try? FileManager.default.removeItem(at: out)
+  let s = AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetPassthrough)!
+  s.outputURL = out; s.outputFileType = .mov
+  await s.export()
+  if s.status != .completed { fail("audio mux \(String(describing: s.error))") }
+  let tracks = try await AVURLAsset(url: out).loadTracks(withMediaType: .audio)
+  if tracks.isEmpty { fail("audio mux produced no audio track") }
+}
+for c in cases {
+  var src = dir.appendingPathComponent("\(c.name).mov")
+  try await makeClip(src, w: c.w, h: c.h, seconds: c.seconds, transform: c.t, hdr: c.hdr)
+  if c.audio {
+    let muxed = dir.appendingPathComponent("\(c.name)-audio.mov")
+    try await addAudio(src, muxed)
+    src = muxed
+  }
+  let out = dir.appendingPathComponent("\(c.name)-card.mp4")
+  var last: Float = 0
+  let started = Date()
+  let r = try await CardVideoComposer().export(CardVideoOptions(source: src, overlay: overlay, output: out)) { last = $0 }
+  let asset = AVURLAsset(url: out)
+  let vt = try await asset.loadTracks(withMediaType: .video)
+  let at = try await asset.loadTracks(withMediaType: .audio)
+  let size = try await vt[0].load(.naturalSize)
+  let fmt = try await vt[0].load(.formatDescriptions)
+  let codec = fmt.first.map { CMFormatDescriptionGetMediaSubType($0) }
+  let dur = CMTimeGetSeconds(try await asset.load(.duration))
+  check("\(c.name) 1080x1920 H.264, silent", size.width == 1080 && size.height == 1920 && codec == kCMVideoCodecType_H264 && at.isEmpty,
+        "\(size) codec=\(codec.map { String(format: "%08x", $0) } ?? "-") audio=\(at.count)")
+  let transfer = fmt.first.flatMap { CMFormatDescriptionGetExtension($0, extensionKey: kCMFormatDescriptionExtension_TransferFunction) as? String }
+  check("\(c.name) SDR Rec. 709", transfer == nil || transfer == (kCMFormatDescriptionTransferFunction_ITU_R_709_2 as String), "transfer=\(transfer ?? "untagged")")
+  if c.hdr {
+    let sfmt = try await AVURLAsset(url: src).loadTracks(withMediaType: .video)[0].load(.formatDescriptions)
+    let scodec = sfmt.first.map { CMFormatDescriptionGetMediaSubType($0) }
+    let stransfer = sfmt.first.flatMap { CMFormatDescriptionGetExtension($0, extensionKey: kCMFormatDescriptionExtension_TransferFunction) as? String }
+    check("hdr source is HEVC HLG", scodec == kCMVideoCodecType_HEVC && stransfer == (kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG as String), "\(stransfer ?? "-")")
+  }
+  check("\(c.name) duration", abs(dur - min(c.seconds, 30)) < 0.2, "\(dur)s (export took \(String(format: "%.1f", Date().timeIntervalSince(started)))s, progress \(last))")
+  for t in [0.2, min(c.seconds, 30) - 0.3] {
+    let brand = try await pixel(out, at: t, 200, 270)
+    let text = try await pixel(out, at: t, 540, 1580)
+    check("\(c.name) overlay at \(t)s", isColor(brand, 0, 255, 0) && isColor(text, 255, 255, 255), "brand \(brand) text \(text)")
+  }
+  if c.t != .identity {
+    let top = try await pixel(out, at: 1, 540, 100), bottom = try await pixel(out, at: 1, 540, 1800)
+    check("rotated: upright (red top, blue bottom)", isColor(top, 255, 0, 0) && isColor(bottom, 0, 0, 255), "top \(top) bottom \(bottom)")
+  } else {
+    let left = try await pixel(out, at: 1, 300, 960), right = try await pixel(out, at: 1, 800, 960)
+    check("\(c.name): cover, centered, unstretched (red | blue at center)", isColor(left, 255, 0, 0) && isColor(right, 0, 0, 255), "left \(left) right \(right)")
+  }
+}
+// Too short, and cancel.
+let short = dir.appendingPathComponent("short.mov")
+try await makeClip(short, w: 640, h: 1136, seconds: 0.5, transform: .identity)
+do { _ = try await CardVideoComposer().export(CardVideoOptions(source: short, overlay: overlay, output: dir.appendingPathComponent("short.mp4"))) { _ in }; check("too short refused", false) }
+catch { check("too short refused", (error as? CardVideoError) == .tooShort, "\(error)") }
+let composer = CardVideoComposer()
+let cancelOut = dir.appendingPathComponent("cancel.mp4")
+Task { try await Task.sleep(nanoseconds: 300_000_000); composer.cancel() }
+do { _ = try await composer.export(CardVideoOptions(source: dir.appendingPathComponent("long.mov"), overlay: overlay, output: cancelOut)) { _ in }; check("cancel", false, "completed") }
+catch { check("cancel stops and leaves no file", (error as? CardVideoError) == .cancelled && !FileManager.default.fileExists(atPath: cancelOut.path), "\(error)") }
+print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
+exit(failures == 0 ? 0 : 1)

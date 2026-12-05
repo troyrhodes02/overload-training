@@ -37,10 +37,11 @@ import { SOCIAL_COPY, personLabel } from "@overload/shared/social/copy";
 import type { ShareDto } from "@overload/shared/contracts/sharing";
 import type { PersonDto } from "@overload/shared/contracts/social";
 
-type Source =
+export type ShareSource =
   | { kind: "template"; sessionId: string }
   | { kind: "structure"; loggedSessionId: string }
   | { kind: "block"; mesocycleId: string };
+type Source = ShareSource;
 
 function sourceId(source: Source): string {
   return source.kind === "template"
@@ -58,29 +59,16 @@ function sourceId(source: Source): string {
  * URL only, announced), and Share via… (the system sheet with the three-line
  * message, or a copy of it where the browser has none).
  */
-export function ShareWorkoutButton({
-  source,
-  title,
-  disabledReason,
-  className,
-}: {
-  source: Source;
-  /** The workout or block name, for the confirmation line. */
-  title?: string;
-  /** When set, the button is disabled and the reason is its hint. */
-  disabledReason?: string;
-  className?: string;
-}) {
+/**
+ * The Share flow without its button (Pitch 28 R1, spec §21.2): `create()`
+ * makes or refreshes the link and opens the dialog. ShareWorkoutButton and
+ * the workout's share menu both use it, so the flow stays one.
+ */
+export function useShareWorkout(source: Source, title?: string) {
   const [open, setOpen] = useState(false);
   const [share, setShare] = useState<ShareDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const label =
-    source.kind === "template"
-      ? SHARE_COPY.shareTemplate
-      : source.kind === "structure"
-        ? SHARE_COPY.shareStructure
-        : SHARE_COPY.shareBlock;
 
   function create() {
     setError(null);
@@ -94,6 +82,41 @@ export function ShareWorkoutButton({
       }
     });
   }
+
+  const dialog = share ? (
+    <ShareDialog
+      key={share.id}
+      share={share}
+      source={source}
+      title={title ?? share.title}
+      open={open}
+      onOpenChange={setOpen}
+    />
+  ) : null;
+
+  return { create, pending, error, dialog };
+}
+
+export function ShareWorkoutButton({
+  source,
+  title,
+  disabledReason,
+  className,
+}: {
+  source: Source;
+  /** The workout or block name, for the confirmation line. */
+  title?: string;
+  /** When set, the button is disabled and the reason is its hint. */
+  disabledReason?: string;
+  className?: string;
+}) {
+  const { create, pending, error, dialog } = useShareWorkout(source, title);
+  const label =
+    source.kind === "template"
+      ? SHARE_COPY.shareTemplate
+      : source.kind === "structure"
+        ? SHARE_COPY.shareStructure
+        : SHARE_COPY.shareBlock;
 
   return (
     <div className={className}>
@@ -121,16 +144,7 @@ export function ShareWorkoutButton({
           {error}
         </p>
       ) : null}
-      {share ? (
-        <ShareDialog
-          key={share.id}
-          share={share}
-          source={source}
-          title={title ?? share.title}
-          open={open}
-          onOpenChange={setOpen}
-        />
-      ) : null}
+      {dialog}
     </div>
   );
 }

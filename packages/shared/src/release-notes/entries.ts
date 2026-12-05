@@ -43,10 +43,15 @@ export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
     // §13, RD-18): the buttons sit on the goal and the finished workout the
     // lifter is already looking at. Dated per spec §7.4; re-date it to the
     // real Production day at the release, as with 2026-11-30 (21l RD-25).
+    // R1 (OVE-303, RD-42): rewritten for the share icon, the three templates,
+    // and photo or video backgrounds, still unreleased. It says the video is
+    // made on the device or in the browser and has no sound, so nobody
+    // expects an upload or their audio. Still no tour step: the icon is on
+    // the screen the lifter is already looking at.
     id: "2026-12-04-progress-cards",
     date: "2026-12-04",
     title: "Progress cards",
-    body: "Turn a reached goal or a set you're proud of into an image for your story. Open a reached goal or a finished workout and choose Share achievement or Share a set. You pick what's on it; your name stays off unless you add it.",
+    body: "Turn a reached goal or a set you're proud of into an image or a short video for your story. Tap the share icon on a reached goal or a finished workout, or share one of its sets, then pick a template and a background: dark, light, or your own photo or video. Videos are made on your device and have no sound. You choose what's on the card; your name stays off unless you add it.",
     significant: true,
     audience: "internal",
   },

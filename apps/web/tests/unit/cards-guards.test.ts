@@ -85,6 +85,21 @@ describe("progress cards are read-only (Pitch 28 RD-2, RD-5)", () => {
     ).toEqual([]);
   });
 
+  it("the composer and its video recorder make no network call (R1, RD-36)", () => {
+    // Photos and videos are decoded and recorded in the tab; the only server
+    // call is the read-only re-read (a server action), never an upload.
+    const client = walk(path.join(SRC, "components", "cards"));
+    expect(client.map(rel)).toEqual(
+      expect.arrayContaining([
+        "src/components/cards/card-video.ts",
+        "src/components/cards/progress-card-composer.tsx",
+      ]),
+    );
+    const NETWORK =
+      /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|https?:\/\//;
+    expect(client.filter((f) => NETWORK.test(code(f))).map(rel)).toEqual([]);
+  });
+
   it("every mobile card route is a GET only", () => {
     const routes = walk(path.join(SRC, "app", "api", "mobile", "v1", "cards"));
     expect(routes.length).toBe(3);

@@ -1,6 +1,9 @@
 import { useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { Stack } from "expo-router";
+import { Stack, router } from "expo-router";
+import { CARD_COPY } from "@overload/shared/cards/copy";
+import { progressCardHref } from "../cards/card-model";
+import { GroupedList, ListRow } from "../ui/GroupedList";
 import { checkLoggedReps } from "@overload/shared/logging/reps";
 import { formatWeight } from "@overload/shared/logging/set-entry";
 import { checkWeightLbs } from "@overload/shared/logging/weight";
@@ -121,6 +124,9 @@ export function EditSetScreen({
       original={original}
       cancel={cancel}
       close={close}
+      // Pitch 28 R1 (design §16.2, RD-36): a finished workout's set, opened
+      // from History, can become a card. Never an in-progress one.
+      cardable={from === "history" && record.data?.detail.finished === true}
     />
   );
 }
@@ -132,10 +138,13 @@ function EditSetForm({
   original,
   cancel,
   close,
+  cardable,
 }: {
   loggedSessionId: string;
   original: EditableSet;
   cancel: React.ReactElement;
+  /** Shows "Share as card" (a finished workout's set, from History). */
+  cardable: boolean;
   /** Goes back once, and only while this modal is still open. */
   close: () => void;
 }) {
@@ -321,6 +330,20 @@ function EditSetForm({
           This corrects the record. It doesn&apos;t move the set to another
           exercise, gym, or day.
         </Text>
+
+        {cardable ? (
+          <GroupedList>
+            <ListRow
+              icon="square.and.arrow.up"
+              title={CARD_COPY.shareAsCard}
+              accessory="chevron"
+              accessibilityHint={CARD_COPY.shareAsCardHint}
+              onPress={() =>
+                router.push(progressCardHref("set", original.loggedSetId))
+              }
+            />
+          </GroupedList>
+        ) : null}
       </ScrollView>
     </>
   );

@@ -55,6 +55,43 @@ function isProductionTarget(): boolean {
 }
 
 /**
+ * Photos, camera, and video (Pitch 21j feedback screenshots; Pitch 28 R1
+ * progress cards, RD-31 to RD-33). The same strings on both targets. A
+ * photo or video is used on the device and never uploaded. Card videos are
+ * made without sound: iOS asks for the microphone only because its camera
+ * records video with audio.
+ */
+export const CARD_MEDIA_STRINGS = {
+  photos:
+    "Overload opens your photos only when you choose a screenshot for feedback or a photo or video for a progress card.",
+  camera:
+    "Overload uses the camera only when you take a photo or video for a progress card.",
+  microphone:
+    "The camera asks for the microphone when you record a video. Overload makes card videos without sound.",
+  photosAdd:
+    "Overload saves a progress card to your photos only when you choose Save Image or Save Video.",
+} as const;
+
+const CARD_MEDIA_PLUGINS: ExpoConfig["plugins"] & object = [
+  [
+    "expo-image-picker",
+    {
+      photosPermission: CARD_MEDIA_STRINGS.photos,
+      cameraPermission: CARD_MEDIA_STRINGS.camera,
+      microphonePermission: CARD_MEDIA_STRINGS.microphone,
+    },
+  ],
+  [
+    "expo-video",
+    { supportsBackgroundPlayback: false, supportsPictureInPicture: false },
+  ],
+];
+
+const CARD_MEDIA_INFO_PLIST = {
+  NSPhotoLibraryAddUsageDescription: CARD_MEDIA_STRINGS.photosAdd,
+};
+
+/**
  * The Production config: the Production API and Supabase project only, no
  * dev launcher, no local-network exception, its own bundle id and channel.
  * Refuses any staging value, a staging profile or channel, and a local API.
@@ -123,6 +160,7 @@ function productionConfig(config: ConfigContext["config"]): ExpoConfig {
       bundleIdentifier: "app.overloadtraining",
       supportsTablet: false,
       config: { usesNonExemptEncryption: false },
+      infoPlist: { ...CARD_MEDIA_INFO_PLIST },
     },
     runtimeVersion: { policy: "fingerprint" },
     updates: {
@@ -133,15 +171,7 @@ function productionConfig(config: ConfigContext["config"]): ExpoConfig {
     plugins: [
       "expo-router",
       "expo-secure-store",
-      [
-        "expo-image-picker",
-        {
-          photosPermission:
-            "Overload opens your photos only when you choose a screenshot to attach to feedback.",
-          cameraPermission: false,
-          microphonePermission: false,
-        },
-      ],
+      ...CARD_MEDIA_PLUGINS,
       [
         "expo-splash-screen",
         {
@@ -219,6 +249,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       supportsTablet: false,
       config: { usesNonExemptEncryption: false },
       infoPlist: {
+        ...CARD_MEDIA_INFO_PLIST,
         // A local `next start` against overload-dev during development only.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
       },
@@ -236,18 +267,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     plugins: [
       "expo-router",
       "expo-secure-store",
-      // Pitch 21j (RD-9, RD-10): pick one screenshot for feedback. The
-      // system photo picker needs no library permission; the string is the
-      // fallback iOS requires. No camera and no microphone.
-      [
-        "expo-image-picker",
-        {
-          photosPermission:
-            "Overload opens your photos only when you choose a screenshot to attach to feedback.",
-          cameraPermission: false,
-          microphonePermission: false,
-        },
-      ],
+      ...CARD_MEDIA_PLUGINS,
       [
         "expo-splash-screen",
         {

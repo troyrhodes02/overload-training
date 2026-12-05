@@ -11,11 +11,14 @@ import {
 } from "@overload/shared/cards/render";
 import { CARD_RENDERER_SOURCE } from "@overload/shared/cards/render-source.generated";
 import {
+  CARD_BACKGROUNDS,
   CARD_DEFAULT_SELECTION,
   CARD_PIXELS,
+  CARD_TEMPLATES,
   cardLines,
+  type CardBackground,
   type CardLines,
-  type CardStyle,
+  type CardTemplate,
 } from "@overload/shared/cards/content";
 import type {
   GoalCardSourceDto,
@@ -45,6 +48,15 @@ type Call =
       width: number;
     }
   | { op: "rect"; x: number; y: number; w: number; h: number; fill: string }
+  | { op: "clear"; x: number; y: number; w: number; h: number }
+  | {
+      op: "path";
+      fill: string;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+    }
   | { op: "image"; name: string; x: number; y: number; w: number; h: number };
 
 /** Deterministic metrics: every glyph is 0.56 em wide. */
@@ -56,6 +68,7 @@ function sizeOf(font: string): number {
 function recorder(): { ctx: Card2D; calls: Call[] } {
   const calls: Call[] = [];
   let gradients = 0;
+  let points: [number, number][] = [];
   const ctx: Card2D & { fillStyle: unknown } = {
     fillStyle: "#000",
     font: "10px sans-serif",
@@ -63,6 +76,36 @@ function recorder(): { ctx: Card2D; calls: Call[] } {
     textBaseline: "alphabetic",
     fillRect(x, y, w, h) {
       calls.push({ op: "rect", x, y, w, h, fill: String(this.fillStyle) });
+    },
+    clearRect(x, y, w, h) {
+      calls.push({ op: "clear", x, y, w, h });
+    },
+    beginPath() {
+      points = [];
+    },
+    moveTo(x, y) {
+      points.push([x, y]);
+    },
+    lineTo(x, y) {
+      points.push([x, y]);
+    },
+    arcTo(x1, y1, x2, y2) {
+      points.push([x1, y1], [x2, y2]);
+    },
+    closePath() {},
+    fill() {
+      const xs = points.map((p) => p[0]);
+      const ys = points.map((p) => p[1]);
+      const x = Math.min(...xs);
+      const y = Math.min(...ys);
+      calls.push({
+        op: "path",
+        fill: String(this.fillStyle),
+        x,
+        y,
+        w: Math.max(...xs) - x,
+        h: Math.max(...ys) - y,
+      });
     },
     fillText(text, x, y) {
       calls.push({
@@ -134,9 +177,14 @@ const set: SetCardSourceDto = {
   identity: { displayName: null, username: null },
 };
 
-function draw(lines: CardLines, style: CardStyle, a: CardAssets = assets) {
+function draw(
+  lines: CardLines,
+  background: CardBackground,
+  a: CardAssets = assets,
+  template: CardTemplate = "classic",
+) {
   const { ctx, calls } = recorder();
-  drawProgressCard(ctx, lines, style, a);
+  drawProgressCard(ctx, lines, { template, background }, a);
   return calls;
 }
 const texts = (calls: Call[]) =>
@@ -171,10 +219,10 @@ describe("what is drawn as text is exactly cardLines", () => {
       achieved: false,
       displayName: false,
       username: false,
-      branding: false,
     });
     const calls = draw(lines, "light");
     expect(texts(calls).map((t) => t.text)).toEqual([
+      "Overload",
       "LOGGED SET",
       "Hack Squat",
       "12 reps",
@@ -186,16 +234,7 @@ describe("what is drawn as text is exactly cardLines", () => {
 });
 
 describe("branding", () => {
-  it("off draws no mark and no wordmark", () => {
-    const calls = draw(
-      cardLines(goal, { ...CARD_DEFAULT_SELECTION, branding: false }),
-      "dark",
-    );
-    expect(calls.some((c) => c.op === "image")).toBe(false);
-    expect(texts(calls).some((t) => t.text === "Overload")).toBe(false);
-  });
-
-  it("on draws the 64 px mark at the safe-area corner", () => {
+  it("Classic draws the 64 px mark at the safe-area corner", () => {
     const calls = draw(cardLines(goal, CARD_DEFAULT_SELECTION), "dark");
     expect(calls.filter((c) => c.op === "image")).toEqual([
       { op: "image", name: "mark", x: 96, y: 240, w: 64, h: 64 },
@@ -359,25 +398,203 @@ describe("the iPhone's generated copy (RD-3)", () => {
     vm.runInNewContext(CARD_RENDERER_SOURCE, { globalThis: sandbox });
     const generated = sandbox.__overloadCards!.drawProgressCard;
     expect(typeof generated).toBe("function");
-    for (const style of ["dark", "light", "photo"] as const) {
-      for (const lines of [
-        cardLines(goal, { ...CARD_DEFAULT_SELECTION, username: true }),
-        cardLines(set, CARD_DEFAULT_SELECTION),
-        cardLines(
-          {
-            ...goal,
-            exerciseName:
-              "Single Arm Neutral Grip Chest Supported Machine Row With Pause",
-          },
-          CARD_DEFAULT_SELECTION,
-        ),
-      ]) {
-        const a = recorder();
-        drawProgressCard(a.ctx, lines, style, assets);
-        const b = recorder();
-        generated(b.ctx, lines, style, assets);
-        expect(b.calls).toEqual(a.calls);
+    for (const background of CARD_BACKGROUNDS) {
+      for (const template of CARD_TEMPLATES) {
+        for (const lines of [
+          cardLines(goal, { ...CARD_DEFAULT_SELECTION, username: true }),
+          cardLines(set, CARD_DEFAULT_SELECTION),
+          cardLines(
+            {
+              ...goal,
+              exerciseName:
+                "Single Arm Neutral Grip Chest Supported Machine Row With Pause",
+            },
+            CARD_DEFAULT_SELECTION,
+          ),
+        ]) {
+          const a = recorder();
+          drawProgressCard(a.ctx, lines, { template, background }, assets);
+          const b = recorder();
+          generated(b.ctx, lines, { template, background }, assets);
+          expect(b.calls).toEqual(a.calls);
+        }
       }
     }
+  });
+});
+
+describe("templates × backgrounds × card types (R1, RD-25–RD-28)", () => {
+  const LONG =
+    "Single Arm Neutral Grip Chest Supported Machine Row With Pause And Extra Long Description Words";
+  const sources = {
+    goal: cardLines(goal, { ...CARD_DEFAULT_SELECTION, username: true }),
+    set: cardLines(set, CARD_DEFAULT_SELECTION),
+    long: cardLines(
+      { ...goal, exerciseName: LONG, targetWeightLbs: 9999.99, targetReps: 99 },
+      { ...CARD_DEFAULT_SELECTION, displayName: true, username: true },
+    ),
+  };
+  const combos = CARD_TEMPLATES.flatMap((template) =>
+    CARD_BACKGROUNDS.flatMap((background) =>
+      (Object.keys(sources) as (keyof typeof sources)[]).map(
+        (kind) => [template, background, kind] as const,
+      ),
+    ),
+  );
+
+  /** The texts a template must draw: every line, the lockup, nothing else. */
+  function expected(lines: CardLines, template: CardTemplate): string[] {
+    const result =
+      template === "spotlight"
+        ? [lines.figure.amount, lines.figure.tail]
+        : [lines.result];
+    return [
+      lines.eyebrow,
+      ...result,
+      lines.second,
+      lines.meta,
+      "Overload",
+    ].filter((t): t is string => t !== null);
+  }
+
+  it.each(combos)(
+    "%s on %s (%s): draws exactly its lines and the lockup, inside the safe area",
+    (template, background, kind) => {
+      const lines = sources[kind];
+      const calls = draw(lines, background, assets, template);
+      const drawn = texts(calls).map((t) => t.text);
+      // The name may wrap or ellipsize; everything else is drawn whole.
+      for (const t of expected(lines, template)) {
+        if (t === lines.meta && kind === "long") continue;
+        if (template !== "spotlight" && t === lines.result && kind === "long") {
+          continue;
+        }
+        expect(drawn).toContain(t);
+      }
+      expect(drawn.filter((t) => t === "Overload")).toHaveLength(1);
+      // Mandatory branding: the mark is drawn on every card (RD-27).
+      expect(
+        calls.filter((c) => c.op === "image" && c.name === "mark"),
+      ).toHaveLength(1);
+      // No line the source doesn't have, no id, no other data.
+      const allowed = new Set([...expected(lines, template), "Overload"]);
+      for (const t of drawn) {
+        const known =
+          allowed.has(t) ||
+          lines.name.includes(t.replace(/…$/, "")) ||
+          t.endsWith("…");
+        expect(known).toBe(true);
+      }
+      for (const t of texts(calls)) {
+        const size = sizeOf(t.font);
+        expect(t.x).toBeGreaterThanOrEqual(CARD_SAFE.left);
+        expect(t.x + t.width).toBeLessThanOrEqual(CARD_SAFE.right + 0.001);
+        expect(t.y).toBeGreaterThanOrEqual(CARD_SAFE.top);
+        expect(t.y + size).toBeLessThanOrEqual(CARD_SAFE.bottom + 0.001);
+      }
+      for (const c of calls) {
+        if (c.op === "image" && c.name === "mark") {
+          expect(c.x).toBeGreaterThanOrEqual(CARD_SAFE.left);
+          expect(c.x + c.w).toBeLessThanOrEqual(CARD_SAFE.right);
+          expect(c.y).toBeGreaterThanOrEqual(CARD_SAFE.top);
+          expect(c.y + c.h).toBeLessThanOrEqual(CARD_SAFE.bottom);
+        }
+      }
+    },
+  );
+
+  it.each(CARD_TEMPLATES)(
+    "%s on Video is a transparent overlay: cleared, no opaque background, no photo",
+    (template) => {
+      const calls = draw(sources.goal, "video", assets, template);
+      expect(calls[0]).toEqual({ op: "clear", x: 0, y: 0, w: 1080, h: 1920 });
+      expect(
+        calls.some(
+          (c) =>
+            c.op === "rect" &&
+            c.w === 1080 &&
+            c.h === 1920 &&
+            !c.fill.startsWith("rgba("),
+        ),
+      ).toBe(false);
+      expect(calls.some((c) => c.op === "image" && c.name === "photo")).toBe(
+        false,
+      );
+      // White text on a frame, like a photo.
+      expect(texts(calls).find((t) => t.text === "GOAL REACHED")?.fill).toBe(
+        "rgba(255, 255, 255, 0.88)",
+      );
+    },
+  );
+
+  it.each(CARD_TEMPLATES)(
+    "%s on Photo draws the photo first, then a scrim, then text",
+    (template) => {
+      const calls = draw(sources.set, "photo", assets, template);
+      const iPhoto = calls.findIndex(
+        (c) => c.op === "image" && c.name === "photo",
+      );
+      const iScrim = calls.findIndex(
+        (c, i) =>
+          i > iPhoto && c.op === "rect" && c.fill.startsWith("rgba(0, 0, 0"),
+      );
+      const iText = calls.findIndex((c) => c.op === "text");
+      expect(iPhoto).toBeGreaterThanOrEqual(0);
+      expect(iScrim).toBeGreaterThan(iPhoto);
+      expect(iText).toBeGreaterThan(iScrim);
+    },
+  );
+
+  it("Panel draws its panel behind the text, with a hairline on Light", () => {
+    const dark = draw(sources.goal, "dark", assets, "panel");
+    const panels = dark.filter((c) => c.op === "path");
+    expect(panels).toHaveLength(1);
+    expect(panels[0]).toMatchObject({ fill: "#141416", x: 72, w: 936 });
+    const panel = panels[0] as Extract<Call, { op: "path" }>;
+    expect(panel.y + panel.h).toBe(CARD_SAFE.bottom);
+    for (const t of texts(dark)) {
+      expect(t.y).toBeGreaterThanOrEqual(panel.y);
+    }
+    const light = draw(sources.goal, "light", assets, "panel");
+    expect(
+      light
+        .filter((c) => c.op === "path")
+        .map((c) => (c as { fill: string }).fill),
+    ).toEqual(["#e4e4e8", "#ffffff"]);
+    const media = draw(sources.goal, "video", assets, "panel");
+    expect(
+      media
+        .filter((c) => c.op === "path")
+        .map((c) => (c as { fill: string }).fill),
+    ).toEqual(["rgba(0, 0, 0, 0.62)"]);
+  });
+
+  it("Spotlight sets the number large and centered, the lockup centered at the floor", () => {
+    const calls = draw(sources.set, "dark", assets, "spotlight");
+    const amount = texts(calls).find((t) => t.text === "12")!;
+    expect(texts(calls).some((t) => t.text === "reps")).toBe(true);
+    expect(sizeOf(amount.font)).toBeGreaterThanOrEqual(160);
+    expect(amount.x + amount.width / 2).toBeCloseTo(540, 0);
+    const mk = calls.find(
+      (c) => c.op === "image" && c.name === "mark",
+    ) as Extract<Call, { op: "image" }>;
+    expect(mk.y + mk.h).toBe(CARD_SAFE.bottom);
+    const word = texts(calls).find((t) => t.text === "Overload")!;
+    const lockupCenter = (mk.x + word.x + word.width) / 2;
+    expect(lockupCenter).toBeCloseTo(540, 0);
+  });
+
+  it("the three templates are different compositions, not recolors", () => {
+    const signature = (template: CardTemplate) =>
+      texts(draw(sources.goal, "dark", assets, template)).map((t) => [
+        t.text,
+        Math.round(t.x),
+        Math.round(t.y),
+        sizeOf(t.font),
+      ]);
+    const [a, b, c] = CARD_TEMPLATES.map(signature);
+    expect(a).not.toEqual(b);
+    expect(b).not.toEqual(c);
+    expect(a).not.toEqual(c);
   });
 });
