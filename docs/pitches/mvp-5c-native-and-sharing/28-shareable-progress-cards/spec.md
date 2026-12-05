@@ -8,7 +8,7 @@ design_reference: docs/pitches/mvp-5c-native-and-sharing/28-shareable-progress-c
 preview_reference: docs/pitches/mvp-5c-native-and-sharing/28-shareable-progress-cards/preview.tsx
 prd_reference: docs/planning/prd.md (Shareable Progress Cards)
 architecture_reference: docs/planning/architecture.md
-linear_issue: Milestone "Pitch 28 — Shareable Progress Cards" (ticket ids in §19)
+linear_issue: Milestone "Pitch 28 — Shareable Progress Cards"; OVE-294, OVE-295, OVE-296, OVE-297, OVE-298
 ---
 
 # Shareable Progress Cards — Technical Specification
@@ -454,11 +454,11 @@ None blocking. Owner follow-ups (also in the PR owner notes):
 
 These are split by area (`overload-cross-platform`), in dependency order. The Linear ids are recorded in the PR owner notes once created.
 
-1. **Card sources, contracts, and mobile API.** `contracts/cards.ts`, `cards/content.ts` + `copy.ts`, `src/lib/cards/sources.ts`, C1–C3, `refreshCardSourceAction`, the registry, and the isolation, integrity, and accuracy tests.
-2. **Shared renderer and generated source.** `cards/render.ts`, the generator script, `render-source.generated.ts`, and the recording and parity tests. Blocked by 1 (`CardLines`).
-3. **Web composer and entry points.** W1–W4, `toggle-group`, the download and share, Playwright. Blocked by 1, 2.
-4. **iPhone composer and share sheet.** M1–M3, `CardCanvas`, photo, `Share`, jest. Blocked by 1, 2.
-5. **User guidance and runbook.** Release note, tour decision, `runbook.md`. Blocked by 3, 4.
+1. **OVE-294 — Card sources, contracts, and mobile API.** `contracts/cards.ts`, `cards/content.ts` + `copy.ts`, `src/lib/cards/sources.ts`, C1–C3, `refreshCardSourceAction`, the registry, and the isolation, integrity, and accuracy tests.
+2. **OVE-295 — Shared renderer and generated source.** `cards/render.ts`, the generator script, `render-source.generated.ts`, and the recording and parity tests. Blocked by 1 (`CardLines`).
+3. **OVE-296 — Web composer and entry points.** W1–W4, `toggle-group`, the download and share, Playwright. Blocked by 1, 2.
+4. **OVE-297 — iPhone composer and share sheet.** M1–M3, `CardCanvas`, photo, `Share`, jest. Blocked by 1, 2.
+5. **OVE-298 — User guidance and runbook.** Release note, tour decision, `runbook.md`. Blocked by 3, 4.
 
 ## 20. Future considerations
 
