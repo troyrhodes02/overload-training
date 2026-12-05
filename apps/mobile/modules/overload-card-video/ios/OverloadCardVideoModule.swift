@@ -45,8 +45,9 @@ public class OverloadCardVideoModule: Module {
       o.minSeconds = options.minSeconds
       Task {
         do {
-          let result = try await composer.export(o) { [weak self] progress in
-            self?.sendEvent("onProgress", ["progress": Double(progress)])
+          // The module lives as long as the app; a strong `self` is fine.
+          let result = try await composer.export(o) { progress in
+            self.sendEvent("onProgress", ["progress": Double(progress)])
           }
           promise.resolve(["uri": result.output.absoluteString, "seconds": result.seconds])
         } catch let error as CardVideoError {
