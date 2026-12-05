@@ -263,10 +263,15 @@ describe("export", () => {
     expect(formatCardDate("2026-12-31")).toBe("Dec 31, 2026");
   });
 
-  it("downscales a photo only as far as still covers the card", () => {
+  it("downscales a photo only to twice the size that covers the card", () => {
     expect(CARD_PIXELS).toEqual({ width: 1080, height: 1920 });
-    expect(coverResize(4032, 3024)).toEqual({ width: 2560, height: 1920 });
-    expect(coverResize(3024, 4032)).toEqual({ width: 1440, height: 1920 });
+    // Twice the cover size, so a zoomed photo stays sharp (R3, RD-60).
+    expect(coverResize(8064, 6048)).toEqual({ width: 5120, height: 3840 });
+    expect(coverResize(6048, 8064)).toEqual({ width: 2880, height: 3840 });
+    // A 12 MP landscape is within twice the cover size (kept as is); the
+    // portrait one comes down to twice the card.
+    expect(coverResize(4032, 3024)).toBeNull();
+    expect(coverResize(3024, 4032)).toEqual({ width: 2880, height: 3840 });
     expect(coverResize(800, 600)).toBeNull();
     expect(coverResize(0, 100)).toBeNull();
   });

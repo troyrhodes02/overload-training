@@ -24,8 +24,29 @@ export const CARD_BACKGROUNDS = ["dark", "light", "photo", "video"] as const;
 export type CardBackground = (typeof CARD_BACKGROUNDS)[number];
 export const CARD_DEFAULT_BACKGROUND: CardBackground = "dark";
 
+/**
+ * How a photo or video sits in the card (Pitch 28 R3, RD-57): Fill covers
+ * the whole card (cropping), Fit shows all of it on a dark backdrop. `zoom`
+ * multiplies Fill's or Fit's own scale (1 to CARD_FRAMING_LIMITS.maxZoom);
+ * `x` and `y` move the media's center from the card's center, in card pixels
+ * (1080 × 1920); `flip` mirrors the media only, never the text or branding.
+ * Client state only: never sent, never stored.
+ */
+export type CardFraming = {
+  mode: "fill" | "fit";
+  zoom: number;
+  x: number;
+  y: number;
+  flip: boolean;
+};
+
 /** A template on a background: everything the renderer needs besides lines. */
-export type CardDesign = { template: CardTemplate; background: CardBackground };
+export type CardDesign = {
+  template: CardTemplate;
+  background: CardBackground;
+  /** The photo's framing (R3); absent means the default (Fill, centered). */
+  framing?: CardFraming;
+};
 
 /** What the lifter chose to show. Client state only: never sent, never stored. */
 export type CardSelection = {
@@ -249,21 +270,35 @@ export function cardFileName(
 export const CARD_PIXELS = { width: 1080, height: 1920 } as const;
 
 /**
- * The downscale that still covers the card (no upscaling): the iPhone resizes
- * a picked photo to this before drawing it (spec RD-10). Null = use as is.
+ * How much more detail than "just covers the card" a picked photo keeps, so a
+ * zoomed photo stays sharp (R3, RD-60): twice the cover size, never upscaled.
+ */
+export const CARD_PHOTO_DETAIL = 2;
+
+/**
+ * The downscale that keeps CARD_PHOTO_DETAIL × the cover size (no upscaling):
+ * the iPhone resizes a picked photo to this before drawing it (spec RD-10,
+ * RD-60). Null = use as is.
  */
 export function coverResize(
   width: number,
   height: number,
 ): { width: number; height: number } | null {
   if (!(width > 0) || !(height > 0)) return null;
-  const scale = Math.max(
+  const cover = Math.max(
     CARD_PIXELS.width / width,
     CARD_PIXELS.height / height,
   );
+  const scale = cover * CARD_PHOTO_DETAIL;
   if (scale >= 1) return null;
   return {
-    width: Math.max(CARD_PIXELS.width, Math.round(width * scale)),
-    height: Math.max(CARD_PIXELS.height, Math.round(height * scale)),
+    width: Math.max(
+      CARD_PIXELS.width * CARD_PHOTO_DETAIL,
+      Math.round(width * scale),
+    ),
+    height: Math.max(
+      CARD_PIXELS.height * CARD_PHOTO_DETAIL,
+      Math.round(height * scale),
+    ),
   };
 }

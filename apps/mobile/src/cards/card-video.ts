@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from "expo-file-system";
+import type { CardFraming } from "@overload/shared/cards/content";
 import { CARD_VIDEO } from "@overload/shared/cards/video";
 import {
   cardVideoErrorCode,
@@ -63,6 +64,8 @@ export async function exportCardVideo(options: {
   sourceUri: string;
   overlayBase64: string;
   fileName: string;
+  /** R3 (RD-57): the lifter's framing; every exported frame is framed so. */
+  framing?: CardFraming;
   onProgress: (fraction: number) => void;
   signal: AbortSignal;
 }): Promise<File> {
@@ -98,6 +101,7 @@ export async function exportCardVideo(options: {
       outputUri: output.uri,
       maxSeconds: CARD_VIDEO.maxSeconds,
       minSeconds: CARD_VIDEO.minSeconds,
+      ...(options.framing ? { framing: options.framing } : {}),
     });
     if (options.signal.aborted) throw new CardVideoCancelled();
     options.onProgress(1);

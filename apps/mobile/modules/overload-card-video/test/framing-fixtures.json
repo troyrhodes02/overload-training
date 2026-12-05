@@ -1,0 +1,182 @@
+[
+  {
+    "name": "landscape default (fill, centered)",
+    "width": 1920,
+    "height": 1080,
+    "framing": {
+      "mode": "fill",
+      "zoom": 1,
+      "x": 0,
+      "y": 0,
+      "flip": false
+    },
+    "expected": {
+      "left": -1166.667,
+      "top": 0,
+      "width": 3413.333,
+      "height": 1920,
+      "flip": false,
+      "covers": true
+    }
+  },
+  {
+    "name": "landscape fill moved past its overhang",
+    "width": 1920,
+    "height": 1080,
+    "framing": {
+      "mode": "fill",
+      "zoom": 1,
+      "x": 5000,
+      "y": 300,
+      "flip": false
+    },
+    "expected": {
+      "left": 0,
+      "top": 0,
+      "width": 3413.333,
+      "height": 1920,
+      "flip": false,
+      "covers": true
+    }
+  },
+  {
+    "name": "landscape fit moved up past the top",
+    "width": 1920,
+    "height": 1080,
+    "framing": {
+      "mode": "fit",
+      "zoom": 1,
+      "x": 0,
+      "y": -2000,
+      "flip": false
+    },
+    "expected": {
+      "left": 0,
+      "top": 0,
+      "width": 1080,
+      "height": 607.5,
+      "flip": false,
+      "covers": false
+    }
+  },
+  {
+    "name": "portrait fill zoomed, moved, flipped",
+    "width": 1080,
+    "height": 1920,
+    "framing": {
+      "mode": "fill",
+      "zoom": 2,
+      "x": 300,
+      "y": -400,
+      "flip": true
+    },
+    "expected": {
+      "left": -240,
+      "top": -1360,
+      "width": 2160,
+      "height": 3840,
+      "flip": true,
+      "covers": true
+    }
+  },
+  {
+    "name": "zoom above the maximum",
+    "width": 1440,
+    "height": 2560,
+    "framing": {
+      "mode": "fill",
+      "zoom": 10,
+      "x": 0,
+      "y": 0,
+      "flip": false
+    },
+    "expected": {
+      "left": -1620,
+      "top": -2880,
+      "width": 4320,
+      "height": 7680,
+      "flip": false,
+      "covers": true
+    }
+  },
+  {
+    "name": "zoom below the minimum",
+    "width": 1440,
+    "height": 2560,
+    "framing": {
+      "mode": "fill",
+      "zoom": 0.2,
+      "x": 50,
+      "y": 50,
+      "flip": false
+    },
+    "expected": {
+      "left": 0,
+      "top": 0,
+      "width": 1080,
+      "height": 1920,
+      "flip": false,
+      "covers": true
+    }
+  },
+  {
+    "name": "12 MP portrait photo fit, zoomed",
+    "width": 3024,
+    "height": 4032,
+    "framing": {
+      "mode": "fit",
+      "zoom": 1.5,
+      "x": 100,
+      "y": -80,
+      "flip": true
+    },
+    "expected": {
+      "left": -170,
+      "top": -200,
+      "width": 1620,
+      "height": 2160,
+      "flip": true,
+      "covers": true
+    }
+  },
+  {
+    "name": "square fit, moved inside the card",
+    "width": 2000,
+    "height": 2000,
+    "framing": {
+      "mode": "fit",
+      "zoom": 1,
+      "x": 0,
+      "y": 500,
+      "flip": false
+    },
+    "expected": {
+      "left": 0,
+      "top": 840,
+      "width": 1080,
+      "height": 1080,
+      "flip": false,
+      "covers": false
+    }
+  },
+  {
+    "name": "rotated portrait clip (oriented 1080x1920) fill, max zoom",
+    "width": 1080,
+    "height": 1920,
+    "framing": {
+      "mode": "fill",
+      "zoom": 4,
+      "x": -9999,
+      "y": 9999,
+      "flip": false
+    },
+    "expected": {
+      "left": -3240,
+      "top": 0,
+      "width": 4320,
+      "height": 7680,
+      "flip": false,
+      "covers": true
+    }
+  }
+]

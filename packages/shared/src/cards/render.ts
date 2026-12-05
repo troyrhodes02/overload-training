@@ -19,7 +19,7 @@
  * only the scrims, text, and lockup: the transparent overlay each client
  * composites onto every frame of the lifter's video (RD-28).
  */
-import type { CardDesign, CardLines } from "./content";
+import type { CardDesign, CardFraming, CardLines } from "./content";
 
 export const CARD_WIDTH = 1080;
 export const CARD_HEIGHT = 1920;
@@ -163,6 +163,9 @@ export interface Card2D {
   fill(): void;
   save(): void;
   restore(): void;
+  /** R3: the media's horizontal flip (RD-57). */
+  translate(x: number, y: number): void;
+  scale(x: number, y: number): void;
 }
 
 export type CardAssets = {
@@ -351,6 +354,146 @@ function verticalGradient(
   ctx.fillRect(0, top, CARD_WIDTH, bottom - top);
 }
 
+/* ──────────────────────────────── framing ───────────────────────────────── */
+
+/** Zoom limits (R3, RD-57): 1 is Fill's (or Fit's) own size. */
+export const CARD_FRAMING_LIMITS = { minZoom: 1, maxZoom: 4 } as const;
+
+/** Fill, centered, unflipped: what every card had before R3. */
+export const DEFAULT_CARD_FRAMING: CardFraming = {
+  mode: "fill",
+  zoom: 1,
+  x: 0,
+  y: 0,
+  flip: false,
+};
+
+/** What shows around a Fit (or zoomed-out) photo or video (RD-57). */
+export const CARD_FIT_BACKDROP = "#0b0b0c";
+
+function finiteOr(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function clampTo(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * A valid framing for a `width` × `height` source: zoom within the limits,
+ * and the media never moved further than its overhang, so Fill never shows
+ * an empty edge and Fit never leaves the card (RD-57). The same rules run in
+ * the iPhone's video compositor (CardVideoComposer.swift, `placeCardMedia`).
+ */
+export function clampCardFraming(
+  framing: Partial<CardFraming> | null | undefined,
+  width: number,
+  height: number,
+): CardFraming {
+  const f = framing || {};
+  const mode = f.mode === "fit" ? "fit" : "fill";
+  const zoom = clampTo(
+    finiteOr(f.zoom, 1),
+    CARD_FRAMING_LIMITS.minZoom,
+    CARD_FRAMING_LIMITS.maxZoom,
+  );
+  const flip = f.flip === true;
+  if (!(width > 0) || !(height > 0)) {
+    return { mode, zoom, x: 0, y: 0, flip };
+  }
+  const base =
+    mode === "fill"
+      ? Math.max(CARD_WIDTH / width, CARD_HEIGHT / height)
+      : Math.min(CARD_WIDTH / width, CARD_HEIGHT / height);
+  const maxX = Math.abs(width * base * zoom - CARD_WIDTH) / 2;
+  const maxY = Math.abs(height * base * zoom - CARD_HEIGHT) / 2;
+  return {
+    mode,
+    zoom,
+    x: clampTo(finiteOr(f.x, 0), -maxX, maxX),
+    y: clampTo(finiteOr(f.y, 0), -maxY, maxY),
+    flip,
+  };
+}
+
+/** Where a `width` × `height` source lands on the card (top-left pixels). */
+export type CardMediaPlacement = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  flip: boolean;
+  /** True when the media covers the whole card (no backdrop shows). */
+  covers: boolean;
+};
+
+export function placeCardMedia(
+  width: number,
+  height: number,
+  framing?: Partial<CardFraming> | null,
+): CardMediaPlacement {
+  const f = clampCardFraming(framing, width, height);
+  if (!(width > 0) || !(height > 0)) {
+    return {
+      left: 0,
+      top: 0,
+      width: 0,
+      height: 0,
+      flip: f.flip,
+      covers: false,
+    };
+  }
+  const base =
+    f.mode === "fill"
+      ? Math.max(CARD_WIDTH / width, CARD_HEIGHT / height)
+      : Math.min(CARD_WIDTH / width, CARD_HEIGHT / height);
+  const dw = width * base * f.zoom;
+  const dh = height * base * f.zoom;
+  const left = (CARD_WIDTH - dw) / 2 + f.x;
+  const top = (CARD_HEIGHT - dh) / 2 + f.y;
+  const eps = 0.001;
+  return {
+    left,
+    top,
+    width: dw,
+    height: dh,
+    flip: f.flip,
+    covers:
+      left <= eps &&
+      top <= eps &&
+      left + dw >= CARD_WIDTH - eps &&
+      top + dh >= CARD_HEIGHT - eps,
+  };
+}
+
+/**
+ * Draw a photo, or a video frame on the web, framed on the card's
+ * 1080 × 1920 coordinates: the backdrop where the media doesn't reach, then
+ * the media, mirrored about its own center when flipped. Nothing else is
+ * flipped (RD-57).
+ */
+export function drawCardMedia(
+  ctx: Card2D,
+  image: unknown,
+  width: number,
+  height: number,
+  framing?: Partial<CardFraming> | null,
+): void {
+  const p = placeCardMedia(width, height, framing);
+  if (!p.covers) {
+    ctx.fillStyle = CARD_FIT_BACKDROP;
+    ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  }
+  if (!(p.width > 0) || !(p.height > 0)) return;
+  ctx.save();
+  if (p.flip) {
+    ctx.translate(2 * p.left + p.width, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(image as never, p.left, p.top, p.width, p.height);
+  ctx.restore();
+}
+
 /* ─────────────────────────────── background ─────────────────────────────── */
 
 function drawBackground(pen: Pen, design: CardDesign, photo: CardImage | null) {
@@ -364,20 +507,8 @@ function drawBackground(pen: Pen, design: CardDesign, photo: CardImage | null) {
     ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
   }
   if (background === "photo" && photo && photo.width > 0 && photo.height > 0) {
-    // Cover, centered: no pan, zoom, or crop controls (RD-10, RD-30).
-    const scale = Math.max(
-      CARD_WIDTH / photo.width,
-      CARD_HEIGHT / photo.height,
-    );
-    const dw = photo.width * scale;
-    const dh = photo.height * scale;
-    ctx.drawImage(
-      photo as never,
-      (CARD_WIDTH - dw) / 2,
-      (CARD_HEIGHT - dh) / 2,
-      dw,
-      dh,
-    );
+    // Framed by the lifter (R3, RD-57); the default is cover, centered.
+    drawCardMedia(ctx, photo, photo.width, photo.height, design.framing);
   }
 
   if (!pen.media) {
@@ -1066,7 +1197,7 @@ export function drawProgressCard(
 
   drawBackground(
     pen,
-    { template, background },
+    { template, background, framing: design.framing },
     background === "photo" ? assets.photo || null : null,
   );
   if (template === "spotlight") drawSpotlight(pen, lines, mark);

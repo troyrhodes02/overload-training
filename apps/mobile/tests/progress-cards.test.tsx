@@ -786,8 +786,8 @@ describe("the card's photo or video (card-media, RD-30, RD-40)", () => {
     const saveAsync = jest.fn(async () => ({
       uri: "file:///cache/manipulated.jpg",
       base64,
-      width: 1440,
-      height: 1920,
+      width: 2880,
+      height: 3840,
     }));
     manipulate.mockReturnValue({
       resize,
@@ -820,13 +820,14 @@ describe("the card's photo or video (card-media, RD-30, RD-40)", () => {
     await expect(pickCardMedia("library", { video: false })).resolves.toEqual({
       kind: "photo",
       base64: "UEhPVE8=",
-      width: 1440,
-      height: 1920,
+      width: 2880,
+      height: 3840,
     });
     expect(library).toHaveBeenCalledWith(
       expect.objectContaining({ mediaTypes: ["images"], exif: false }),
     );
-    expect(m.resize).toHaveBeenCalledWith({ width: 1440, height: 1920 });
+    // Twice the size that covers the card, so zooming stays sharp (RD-60).
+    expect(m.resize).toHaveBeenCalledWith({ width: 2880, height: 3840 });
     expect(m.saveAsync).toHaveBeenCalledWith({
       format: "jpeg",
       compress: 0.9,
