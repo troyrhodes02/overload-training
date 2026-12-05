@@ -90,6 +90,8 @@ export async function exportCardVideo(options: {
   const onAbort = () => mod.cancel();
   options.signal.addEventListener("abort", onAbort);
   try {
+    // Cancel may have come while the overlay was being written.
+    if (options.signal.aborted) throw new CardVideoCancelled();
     await mod.exportVideo({
       sourceUri: options.sourceUri,
       overlayUri: overlay.uri,

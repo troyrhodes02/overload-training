@@ -265,7 +265,13 @@ export async function recordCardVideo(options: {
 
     recorder.onerror = () => fail(new Error("recorder"));
     recorder.onstop = () => {
-      if (signal.aborted) return;
+      // Cancel pressed after the clip ended (the pump has already stopped
+      // listening) still settles, as cancelled (review R1 #2).
+      if (signal.aborted) {
+        chunks.length = 0;
+        reject(new CardVideoCancelled());
+        return;
+      }
       const mime = type.extension === "mp4" ? "video/mp4" : "video/webm";
       const blob = new Blob(chunks, { type: mime });
       if (blob.size === 0) reject(new Error("empty"));

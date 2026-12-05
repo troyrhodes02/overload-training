@@ -23,7 +23,25 @@ private func cardVideoException(_ code: String, _ reason: String) -> Exception {
 }
 
 public class OverloadCardVideoModule: Module {
+  // Set on the module's queue, cleared from the export task, and read by
+  // `cancel` on the JavaScript thread: only under the lock.
+  private let lock = NSLock()
   private var composer: CardVideoComposer?
+
+  /// Makes `next` the running composer and returns the one it replaces.
+  private func swapComposer(_ next: CardVideoComposer?) -> CardVideoComposer? {
+    lock.lock()
+    defer { lock.unlock() }
+    let previous = composer
+    composer = next
+    return previous
+  }
+
+  private func clearComposer(ifRunning finished: CardVideoComposer) {
+    lock.lock()
+    defer { lock.unlock() }
+    if composer === finished { composer = nil }
+  }
 
   public func definition() -> ModuleDefinition {
     Name("OverloadCardVideo")
@@ -38,9 +56,8 @@ public class OverloadCardVideoModule: Module {
         promise.reject(cardVideoException("ERR_CARD_VIDEO_EXPORT", "Card videos are made from files on this iPhone."))
         return
       }
-      self.composer?.cancel()
       let composer = CardVideoComposer()
-      self.composer = composer
+      self.swapComposer(composer)?.cancel()
       var o = CardVideoOptions(source: source, overlay: overlay, output: output)
       o.maxSeconds = options.maxSeconds
       o.minSeconds = options.minSeconds
@@ -67,12 +84,15 @@ public class OverloadCardVideoModule: Module {
         } catch {
           promise.reject(cardVideoException("ERR_CARD_VIDEO_EXPORT", "The video could not be made."))
         }
-        if self.composer === composer { self.composer = nil }
+        self.clearComposer(ifRunning: composer)
       }
     }
 
     Function("cancel") {
-      self.composer?.cancel()
+      self.lock.lock()
+      let running = self.composer
+      self.lock.unlock()
+      running?.cancel()
     }
 
     // Whether this device has a camera the system picker can open. The
