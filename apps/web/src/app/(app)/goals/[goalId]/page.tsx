@@ -3,7 +3,8 @@ import Link from "next/link";
 import { exerciseHistoryHref } from "@/lib/progression/history-href";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
-import { Archive, CircleCheck } from "lucide-react";
+import { Archive, CircleCheck, Share2 } from "lucide-react";
+import { CARD_COPY } from "@overload/shared/cards/copy";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -241,6 +242,18 @@ function ArchivedGoal({
         {goal.targetLabel}
       </p>
       <p className="text-sm text-muted-foreground">Set {goal.createdLabel}</p>
+      {/* Shareable Progress Cards (Pitch 28, W1): reached goals only. */}
+      {goal.outcome === "completed" ? (
+        <Button asChild variant="outline" className="h-11">
+          <Link
+            href={`/cards/goal/${goal.goalId}`}
+            aria-description={CARD_COPY.shareAchievementHint}
+          >
+            <Share2 aria-hidden className="size-4" />
+            {CARD_COPY.shareAchievement}
+          </Link>
+        </Button>
+      ) : null}
       <div className="border-t border-border pt-3">
         <Link href={historyHref(goal)} className="text-sm text-primary">
           Exercise history ›

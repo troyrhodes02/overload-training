@@ -282,7 +282,12 @@ describe("the sanctioned user upload paths are feedback screenshots and plan-imp
     // paths. In each case the bytes live in a PRIVATE bucket, written and signed
     // only by a server-only store module; the only file inputs are the two
     // pickers. No other image or file upload exists anywhere in the app.
+    // Shareable Progress Cards (Pitch 28, RD-2/RD-10) adds a photo picker that
+    // is NOT an upload: the photo is decoded on the device, drawn, and never
+    // sent anywhere (tests/unit/cards-guards.test.ts forbids Storage, the raw
+    // client, and uploads in card code); the Storage list below is unchanged.
     expect(offenders(/type=["']file["']/).sort()).toEqual([
+      "src/components/cards/progress-card-composer.tsx",
       "src/components/plan/import/source-intake.tsx",
       "src/components/send-feedback/screenshot-picker.tsx",
     ]);
