@@ -13,15 +13,13 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { refreshCardSourceAction } from "@/app/(app)/cards/actions";
 import {
   CARD_DEFAULT_SELECTION,
-  CARD_DEFAULT_STYLE,
-  CARD_STYLES,
-  cardExportFormat,
+  CARD_DEFAULT_TEMPLATE,
   cardFileName,
+  cardImageFormat,
   cardLines,
   cardSummary,
   sameCardContent,
   type CardSelection,
-  type CardStyle,
 } from "@overload/shared/cards/content";
 import { CARD_COPY } from "@overload/shared/cards/copy";
 import {
@@ -32,6 +30,11 @@ import {
   type CardImage,
 } from "@overload/shared/cards/render";
 import type { CardSourceDto } from "@overload/shared/contracts/cards";
+
+/** The still backgrounds this composer offers until R1's redesign (OVE-300). */
+const CARD_STYLES = ["dark", "light", "photo"] as const;
+type CardStyle = (typeof CARD_STYLES)[number];
+const CARD_DEFAULT_STYLE: CardStyle = "dark";
 
 /**
  * W4 — the progress card composer (Pitch 28 design §12, spec §7.1). The card
@@ -175,11 +178,16 @@ export function ProgressCardComposer({
       setPrepared(null);
       setStatus((s) => (s === "share-ready" ? "ready" : s));
       try {
-        drawProgressCard(ctx as unknown as Card2D, lines, style, {
-          mark: assets.mark as CardImage | null,
-          photo: photo as CardImage | null,
-          fontFamily: assets.family,
-        });
+        drawProgressCard(
+          ctx as unknown as Card2D,
+          lines,
+          { template: CARD_DEFAULT_TEMPLATE, background: style },
+          {
+            mark: assets.mark as CardImage | null,
+            photo: photo as CardImage | null,
+            fontFamily: assets.family,
+          },
+        );
         setDrawFailed(false);
       } catch {
         setDrawFailed(true);
@@ -242,7 +250,7 @@ export function ProgressCardComposer({
       setStatus("changed");
       return null;
     }
-    const format = cardExportFormat(style);
+    const format = cardImageFormat(style);
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, format.mime, format.quality),
     );
@@ -251,9 +259,13 @@ export function ProgressCardComposer({
       return null;
     }
     setStatus("ready");
-    return new File([blob], cardFileName(source, style), {
-      type: format.mime,
-    });
+    return new File(
+      [blob],
+      cardFileName(source, cardImageFormat(style).extension),
+      {
+        type: format.mime,
+      },
+    );
   }
 
   async function download() {
@@ -478,12 +490,6 @@ export function ProgressCardComposer({
                   {CARD_COPY.identityMissing}
                 </p>
               ) : null}
-              <SwitchRow
-                id="card-branding"
-                label={CARD_COPY.switches.branding}
-                checked={selection.branding}
-                onChange={set("branding")}
-              />
             </div>
           </div>
 

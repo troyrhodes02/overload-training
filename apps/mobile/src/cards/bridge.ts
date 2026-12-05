@@ -1,5 +1,5 @@
 import { CARD_RENDERER_SOURCE } from "@overload/shared/cards/render-source.generated";
-import type { CardLines, CardStyle } from "@overload/shared/cards/content";
+import type { CardDesign, CardLines } from "@overload/shared/cards/content";
 
 /**
  * Pitch 28 (spec §7.2, RD-3): the page the iPhone's card web view runs. It
@@ -13,7 +13,7 @@ import type { CardLines, CardStyle } from "@overload/shared/cards/content";
  * one, in order):
  *   app → page  init   {fonts: {400,500,600: base64 ttf | null}, mark: base64 png | null}
  *               photo  {base64: jpeg | null}
- *               draw   {lines, style}
+ *               draw   {lines, design: {template, background}}
  *               export {mime, quality}
  *   page → app  ready                       (once, when the page has loaded)
  *               done     {id}               (init, photo, draw)
@@ -28,7 +28,7 @@ export type CardBridgeRequest =
       mark: string | null;
     }
   | { type: "photo"; base64: string | null }
-  | { type: "draw"; lines: CardLines; style: CardStyle }
+  | { type: "draw"; lines: CardLines; design: CardDesign }
   | {
       type: "export";
       mime: "image/png" | "image/jpeg";
@@ -80,9 +80,9 @@ function setPhoto(m) {
   return image("data:image/jpeg;base64," + m.base64).then(function (i) { photo = i; });
 }
 function draw(m) {
-  globalThis.__overloadCards.drawProgressCard(ctx, m.lines, m.style, {
+  globalThis.__overloadCards.drawProgressCard(ctx, m.lines, m.design, {
     mark: mark,
-    photo: m.style === "photo" ? photo : null,
+    photo: m.design.background === "photo" ? photo : null,
     fontFamily: family
   });
 }

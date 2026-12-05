@@ -457,6 +457,13 @@ describe("the web view page and its bridge", () => {
       textAlign: "left",
       textBaseline: "alphabetic",
       fillRect() {},
+      clearRect() {},
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      arcTo() {},
+      closePath() {},
+      fill() {},
       fillText(t: string) {
         texts.push(t);
       },
@@ -511,7 +518,12 @@ describe("the web view page and its bridge", () => {
       mark: "bWFyaw==",
     });
     p.send({ type: "photo", id: 2, base64: null });
-    p.send({ type: "draw", id: 3, lines, style: "dark" });
+    p.send({
+      type: "draw",
+      id: 3,
+      lines,
+      design: { template: "classic", background: "dark" },
+    });
     p.send({ type: "export", id: 4, mime: "image/png" });
     await settle();
     expect(p.posts.slice(1)).toEqual([
@@ -527,7 +539,12 @@ describe("the web view page and its bridge", () => {
 
   it("a failed step answers failed and the next request still runs", async () => {
     const p = page();
-    p.send({ type: "draw", id: 1, lines: null, style: "dark" });
+    p.send({
+      type: "draw",
+      id: 1,
+      lines: null,
+      design: { template: "classic", background: "dark" },
+    });
     p.send({ type: "export", id: 2, mime: "image/jpeg", quality: 0.92 });
     await settle();
     expect(p.posts.slice(1)).toEqual([
@@ -865,7 +882,11 @@ describe("M3 photo", () => {
     expect(
       screen.getByRole("button", { name: "Dark" }).props.accessibilityState,
     ).toMatchObject({ selected: true });
-    expect(requestsOf("draw").every((r) => r.style !== "photo")).toBe(true);
+    expect(
+      requestsOf("draw").every(
+        (r) => (r.design as { background: string }).background !== "photo",
+      ),
+    ).toBe(true);
   });
 
   it("a denied library says so and Dark keeps working", async () => {
@@ -880,7 +901,12 @@ describe("M3 photo", () => {
   it("a chosen photo is drawn from memory and shared as a JPEG", async () => {
     await openGoalComposer({}, async () => ({ base64: "UEhPVE8=" }));
     await fireEvent.press(screen.getByRole("button", { name: "Photo" }));
-    await waitFor(() => expect(requestsOf("draw").at(-1)!.style).toBe("photo"));
+    await waitFor(() =>
+      expect(
+        (requestsOf("draw").at(-1)!.design as { background: string })
+          .background,
+      ).toBe("photo"),
+    );
     expect(requestsOf("photo").at(-1)!.base64).toBe("UEhPVE8=");
     expect(
       screen.getByRole("button", { name: CARD_COPY.changePhoto }),
