@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ImageIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CARD_COPY } from "@overload/shared/cards/copy";
 import { getLoggedWorkoutDetail } from "@/lib/logging/queries";
 import { EditSetDialog } from "@/components/logging/edit-set-dialog";
 import { EditPlannedSetsDialog } from "@/components/logging/edit-planned-sets-dialog";
@@ -42,12 +44,24 @@ export default async function LoggedWorkoutPage({
           saved set; the structure carries no numbers. */}
       {detail.finished === true &&
       detail.exercises.some((e) => e.sets.length > 0) ? (
-        <ShareWorkoutButton
-          source={{
-            kind: "structure",
-            loggedSessionId: detail.loggedSessionId,
-          }}
-        />
+        <div className="flex flex-wrap items-start gap-2">
+          <ShareWorkoutButton
+            source={{
+              kind: "structure",
+              loggedSessionId: detail.loggedSessionId,
+            }}
+          />
+          {/* Shareable Progress Cards (Pitch 28, W2): one set as an image. */}
+          <Button asChild type="button" variant="outline" size="sm">
+            <Link
+              href={`/cards/workout/${detail.loggedSessionId}`}
+              aria-description={CARD_COPY.shareSetHint}
+            >
+              <ImageIcon aria-hidden />
+              {CARD_COPY.shareSet}
+            </Link>
+          </Button>
+        </div>
       ) : null}
 
       {detail.exercises.map((ex, i) => {

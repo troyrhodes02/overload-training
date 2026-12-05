@@ -443,6 +443,7 @@ The three endpoints sit in the endpoint registry, so `mobile-api-guards` and the
 | RD-19 | Card constants (size, safe area, palette, JPEG quality) live in `packages/shared/src/cards/render.ts` and `content.ts`, not `method-note.md`. | No later pitch consumes them, and they are not training constants | CLAUDE.md (method-note is for constants a later pitch consumes) |
 | RD-20 | Error mapping: not eligible → `invalid_state_transition` (400 on mobile, as the existing table maps it); not found → 404. | Existing codes; the lifter's own record may say "not reached" without leaking anything cross-account | `contracts/errors.ts`; api-conventions |
 | RD-21 | The web `/cards/*` pages are full pages, not dialogs; the selections are not persisted (a reload resets them). | Real URLs, back behavior, no storage | Design §7; approved decision 11 |
+| RD-22 | Two pinned guards gain one exact entry each (OVE-296). `invariant-guards` (Goals: no "achievement" gamification words) ignores only `CARD_COPY.shareAchievement(Hint)`. `deliberate-absences` lists the composer's photo `type="file"` input. The Storage and upload pin is unchanged. | The pitch (§133) names the reached-goal action "Share achievement". The photo input is not an upload: it decodes on the device, and `cards-guards` forbids Storage, the raw client, and uploads in card code. | Pitch §133, RD-2, RD-10; CLAUDE.md (no new upload kinds) |
 
 ## 18. Open questions
 
