@@ -3,11 +3,18 @@ import { ScrollView, View } from "react-native";
 import { Redirect, Stack } from "expo-router";
 import * as Updates from "expo-updates";
 import Constants from "expo-constants";
-import { APP_VERSION, ENV, SOURCE_COMMIT } from "../../../config/env";
+import {
+  APP_VERSION,
+  BUILD_NUMBER,
+  ENV,
+  NATIVE_APP_VERSION,
+  SOURCE_COMMIT,
+} from "../../../config/env";
 import { diagnosticsAvailable } from "../../../diagnostics/availability";
 import { runHermesChecks } from "../../../diagnostics/hermes-checks";
 import {
   describeNativeCapabilities,
+  formatAppBuild,
   readCardNativeModules,
   runtimeOf,
 } from "../../../diagnostics/native-capabilities";
@@ -120,6 +127,10 @@ export function DiagnosticsScreen() {
           />
         </GroupedList>
         <GroupedList header="Native capabilities" footer={native.footer}>
+          <ListRow
+            title="Installed build"
+            value={formatAppBuild(NATIVE_APP_VERSION, BUILD_NUMBER)}
+          />
           {native.rows.map((r) => (
             <ListRow key={r.title} title={r.title} value={r.value} />
           ))}
