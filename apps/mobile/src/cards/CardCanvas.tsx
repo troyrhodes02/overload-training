@@ -10,9 +10,10 @@ import {
 import { View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import {
-  cardExportFormat,
+  CARD_DEFAULT_TEMPLATE,
+  cardImageFormat,
   type CardLines,
-  type CardStyle,
+  type CardBackground,
 } from "@overload/shared/cards/content";
 import { Skeleton } from "../ui/Skeleton";
 import { useTheme } from "../ui/ThemeProvider";
@@ -36,7 +37,7 @@ import { loadCardAssets, type CardInitAssets } from "./card-assets";
 
 export type CardCanvasHandle = {
   /** The current drawing, encoded for `style` (PNG, or JPEG for Photo). */
-  exportImage(style: CardStyle): Promise<string>;
+  exportImage(background: CardBackground): Promise<string>;
 };
 
 export type CardCanvasStatus = "drawing" | "ready" | "failed";
@@ -55,7 +56,7 @@ export const CardCanvas = forwardRef<
   CardCanvasHandle,
   {
     lines: CardLines;
-    style: CardStyle;
+    style: CardBackground;
     /** Base64 JPEG for the Photo style; memory only. */
     photo: string | null;
     width: number;
@@ -160,7 +161,11 @@ export const CardCanvas = forwardRef<
   useEffect(() => {
     if (generation === 0) return;
     status.current?.("drawing");
-    enqueue({ type: "draw", lines, style }).then(
+    enqueue({
+      type: "draw",
+      lines,
+      design: { template: CARD_DEFAULT_TEMPLATE, background: style },
+    }).then(
       (r) => {
         if (r.type === "done") {
           setDrawn(true);
@@ -191,8 +196,8 @@ export const CardCanvas = forwardRef<
   useImperativeHandle(
     ref,
     () => ({
-      async exportImage(s: CardStyle) {
-        const format = cardExportFormat(s);
+      async exportImage(s: CardBackground) {
+        const format = cardImageFormat(s);
         const reply = await enqueue({
           type: "export",
           mime: format.mime,

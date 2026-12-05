@@ -9,15 +9,13 @@ import type {
 import { CARD_COPY } from "@overload/shared/cards/copy";
 import {
   CARD_DEFAULT_SELECTION,
-  CARD_DEFAULT_STYLE,
-  CARD_STYLES,
   cardFileName,
+  cardImageFormat,
   cardLines,
   cardSummary,
   formatCardSet,
   sameCardContent,
   type CardSelection,
-  type CardStyle,
 } from "@overload/shared/cards/content";
 import {
   useGoalCardSource,
@@ -59,6 +57,11 @@ import { clearCardFiles, shareCardImage } from "./card-share";
 type PickPhoto = () => Promise<CardPhotoResult>;
 
 /** The photo picker, or null on a build without the native modules. */
+/** The still backgrounds offered until R1's redesign (OVE-302). */
+const CARD_STYLES = ["dark", "light", "photo"] as const;
+type CardStyle = (typeof CARD_STYLES)[number];
+const CARD_DEFAULT_STYLE: CardStyle = "dark";
+
 export function loadCardPhotoPicker(
   available: () => boolean = hasScreenshotModules,
 ): PickPhoto | null {
@@ -496,7 +499,7 @@ function Composer({
       try {
         const outcome = await shareCardImage(
           base64,
-          cardFileName(source, style),
+          cardFileName(source, cardImageFormat(style).extension),
         );
         if (outcome === "shared") void haptic.success();
       } catch {
@@ -532,7 +535,6 @@ function Composer({
     ...(hasUsername
       ? [{ key: "username" as const, label: CARD_COPY.switches.username }]
       : []),
-    { key: "branding", label: CARD_COPY.switches.branding },
   ];
 
   return (

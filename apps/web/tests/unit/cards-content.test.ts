@@ -1,8 +1,13 @@
 import {
   CARD_DEFAULT_SELECTION,
+  CARD_BACKGROUNDS,
+  CARD_DEFAULT_BACKGROUND,
+  CARD_DEFAULT_TEMPLATE,
   CARD_PIXELS,
-  cardExportFormat,
+  CARD_TEMPLATES,
+  cardFigure,
   cardFileName,
+  cardImageFormat,
   cardLines,
   cardSummary,
   coverResize,
@@ -45,25 +50,25 @@ const set: SetCardSourceDto = {
 };
 
 const ALL_SELECTIONS: CardSelection[] = [];
-for (let mask = 0; mask < 32; mask++) {
+for (let mask = 0; mask < 16; mask++) {
   ALL_SELECTIONS.push({
     date: Boolean(mask & 1),
     achieved: Boolean(mask & 2),
     displayName: Boolean(mask & 4),
     username: Boolean(mask & 8),
-    branding: Boolean(mask & 16),
   });
 }
 
 describe("defaults", () => {
-  it("identity is off; date, the achieved line, and branding are on", () => {
+  it("identity is off; date and the achieved line are on; no branding switch (RD-27)", () => {
     expect(CARD_DEFAULT_SELECTION).toEqual({
       date: true,
       achieved: true,
       displayName: false,
       username: false,
-      branding: true,
     });
+    expect(Object.keys(CARD_DEFAULT_SELECTION)).not.toContain("branding");
+    expect(Object.keys(CARD_COPY.switches)).not.toContain("branding");
     const lines = cardLines(goal, CARD_DEFAULT_SELECTION);
     expect(JSON.stringify(lines)).not.toMatch(/Troy|@troy/);
   });
@@ -75,9 +80,9 @@ describe("goal card lines", () => {
       eyebrow: "GOAL REACHED",
       name: "Barbell Bench Press",
       result: "315 lb × 1",
+      figure: { amount: "315", tail: "lb × 1" },
       second: "Reached with 320 lb × 1",
       meta: "Reached Nov 30, 2026",
-      branding: true,
     });
   });
 
@@ -111,9 +116,9 @@ describe("set card lines", () => {
       eyebrow: "LOGGED SET",
       name: "Hack Squat",
       result: "1002.5 lb × 8",
+      figure: { amount: "1002.5", tail: "lb × 8" },
       second: null,
       meta: "Dec 1, 2026",
-      branding: true,
     });
   });
 
@@ -121,6 +126,7 @@ describe("set card lines", () => {
     const bw = { ...set, weightLbs: null, reps: 1 };
     expect(cardLines(bw, CARD_DEFAULT_SELECTION)).toMatchObject({
       result: "1 rep",
+      figure: { amount: "1", tail: "rep" },
       second: "Bodyweight",
     });
     expect(cardLines({ ...bw, reps: 12 }, CARD_DEFAULT_SELECTION).result).toBe(
@@ -186,11 +192,12 @@ describe("accessible summary", () => {
       cardSummary(
         cardLines(set, {
           ...CARD_DEFAULT_SELECTION,
-          branding: false,
           date: false,
         }),
       ),
-    ).toBe("Progress card. Logged set. Hack Squat. 1002.5 pounds, 8 reps");
+    ).toBe(
+      "Progress card. Logged set. Hack Squat. 1002.5 pounds, 8 reps. Overload",
+    );
   });
 });
 
@@ -216,24 +223,28 @@ describe("freshness", () => {
 });
 
 describe("export", () => {
-  it("PNG for Dark and Light, JPEG for Photo", () => {
-    expect(cardExportFormat("dark")).toEqual({
+  it("PNG for Dark and Light, JPEG for Photo, PNG (the overlay) for Video", () => {
+    expect(cardImageFormat("dark")).toEqual({
       mime: "image/png",
       extension: "png",
       quality: undefined,
     });
-    expect(cardExportFormat("light").mime).toBe("image/png");
-    expect(cardExportFormat("photo")).toEqual({
+    expect(cardImageFormat("light").mime).toBe("image/png");
+    expect(cardImageFormat("photo")).toEqual({
       mime: "image/jpeg",
       extension: "jpg",
       quality: 0.92,
     });
+    // The transparent overlay composited onto every frame (RD-28).
+    expect(cardImageFormat("video").mime).toBe("image/png");
   });
 
   it("names the file by type and date only", () => {
-    expect(cardFileName(goal, "dark")).toBe("overload-goal-2026-11-30.png");
-    expect(cardFileName(set, "photo")).toBe("overload-set-2026-12-01.jpg");
-    expect(cardFileName({ ...set, performedOnIso: "../x" }, "light")).toBe(
+    expect(cardFileName(goal, "png")).toBe("overload-goal-2026-11-30.png");
+    expect(cardFileName(set, "jpg")).toBe("overload-set-2026-12-01.jpg");
+    expect(cardFileName(set, "mp4")).toBe("overload-set-2026-12-01.mp4");
+    expect(cardFileName(set, "webm")).toBe("overload-set-2026-12-01.webm");
+    expect(cardFileName({ ...set, performedOnIso: "../x" }, "png")).toBe(
       "overload-set-card.png",
     );
   });
@@ -257,5 +268,36 @@ describe("words", () => {
     expect(CARD_COPY.exportNote).toBe(
       "Only what's on the card is in the image. Once shared, it can't be taken back.",
     );
+  });
+});
+
+describe("templates and backgrounds (R1, RD-25, RD-26)", () => {
+  it("three templates and four backgrounds, Classic on Dark by default", () => {
+    expect(CARD_TEMPLATES).toEqual(["classic", "spotlight", "panel"]);
+    expect(CARD_BACKGROUNDS).toEqual(["dark", "light", "photo", "video"]);
+    expect(CARD_DEFAULT_TEMPLATE).toBe("classic");
+    expect(CARD_DEFAULT_BACKGROUND).toBe("dark");
+    for (const t of CARD_TEMPLATES) expect(CARD_COPY.templates[t]).toBeTruthy();
+  });
+
+  it("the figure is the result split, from the same numbers", () => {
+    expect(cardFigure(225, 5)).toEqual({ amount: "225", tail: "lb × 5" });
+    expect(cardFigure(1002.5, 1)).toEqual({ amount: "1002.5", tail: "lb × 1" });
+    expect(cardFigure(null, 12)).toEqual({ amount: "12", tail: "reps" });
+    expect(cardFigure(null, 1)).toEqual({ amount: "1", tail: "rep" });
+    for (const source of [goal, set, { ...set, weightLbs: null }]) {
+      const l = cardLines(source, CARD_DEFAULT_SELECTION);
+      expect(`${l.figure.amount} ${l.figure.tail}`).toBe(l.result);
+    }
+  });
+
+  it("the summary always names Overload: branding is on every card (RD-27)", () => {
+    for (const selection of ALL_SELECTIONS) {
+      for (const source of [goal, set]) {
+        expect(cardSummary(cardLines(source, selection))).toMatch(
+          /\. Overload$/,
+        );
+      }
+    }
   });
 });
