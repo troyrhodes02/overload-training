@@ -13,6 +13,7 @@
 | Staging (web) | **Merged 2026-12-05** (#414 → `bcf8998`); Vercel staging deployment succeeded (§8) |
 | iPhone (staging channel) | **Published 2026-12-05**: update group `b068120c`, runtime `2e4a65d9cd` (unchanged), so the installed Overload Dev build receives it (§8) |
 | Owner checks | Pending (§2) |
+| **R1** (OVE-299 to OVE-303): templates, video, camera, share icons | On `staging` (§9). **Needs the new Overload Dev build** (§9.1) |
 | Production | **Not released.** Nothing in this run touched Production (§4) |
 
 There is **no migration**. Cards are drawn on the device from data the account already has. Nothing is stored: no card, no image, no photo, and no "record" label.
@@ -138,9 +139,7 @@ The run cannot use a simulator or a device, so these are **unverified** until Ch
 
 ## 7. Follow-ups (not built)
 
-- **At the next native build:**
-  - add `NSPhotoLibraryAddUsageDescription`, then remove `SAVE_TO_CAMERA_ROLL` from the exclusion in `apps/mobile/src/cards/card-share.ts` to bring Save Image back;
-  - update the photos purpose string to mention card backgrounds (RD-11).
+- ~~At the next native build: add `NSPhotoLibraryAddUsageDescription` and bring Save Image back; update the photos purpose string (RD-11).~~ **Done in R1** (RD-32): the R1 build has both, and Save Image and Save Video are offered only on it.
 - **Other formats:** a square card, or other layouts, would be added in `render.ts` only (spec §20).
 
 ## 8. Staging delivery record
@@ -172,3 +171,115 @@ The run cannot use a simulator or a device, so these are **unverified** until Ch
   - Two date-dependent fixtures from `staging` (`billing-screen`, `history-calendar`) started failing on 2026-12-05. They were fixed in the tests only, with every assertion kept (`11cc72e`).
   - One random flake: the isolation "135" marker matched a timestamp. It passed on rerun.
 - **Nothing reached Production:** no merge into `main`, no `production` channel, no build, and no App Store Connect upload.
+
+## 9. Refinement R1: templates, video, camera, share icons
+
+R1 adds three card templates (Classic, Spotlight, Panel), photo or video backgrounds from the camera or the library, real video cards, and icon-led share entry points. It covers the web and the iPhone. Spec §21 and RD-25 to RD-49 are the contract.
+
+- **Branding is mandatory:** there is no switch.
+- **Identity starts off:** display name and username are off by default.
+- **Nothing is uploaded or stored.** Video is made on the phone (AVFoundation) or in the browser (MediaRecorder).
+
+### 9.1 Install the new Overload Dev build (required)
+
+R1 adds native code: the card video module, `expo-video`, and the camera, microphone, and add-photos permission strings. That changed the runtime fingerprint, so **the build you have installed (`f4c6f802`, or older) cannot run R1's screens.** A staging update never reaches an older build; that build keeps the R0 card screens, which keep working.
+
+| Field | Value |
+| --- | --- |
+| EAS build | `a9256c0b-c6c3-48ca-ae1c-630d95d02b2d` (development profile, channel `staging`) |
+| Runtime | `993bc50b391bf6e3d9fd9b08b13134b864d93456` |
+| Commit | `8d8ce4c` |
+| Device | provisioned UDID `00008140-000C19123AD3001C` |
+
+1. On the iPhone, open `https://expo.dev/accounts/wtrhodes/projects/overload/builds/a9256c0b-c6c3-48ca-ae1c-630d95d02b2d` and tap **Install**. It replaces Overload Dev in place, and your sign-in stays.
+2. Open Overload Dev **twice**: the first launch downloads the latest staging update for this runtime, and the second applies it (§9.4).
+
+### 9.2 Owner checks on the iPhone (`p28-cards@example.com`)
+
+**R1-1: Entry points.**
+1. History → a finished workout: the header shows a **share icon** (no large buttons).
+2. Tap it. The action sheet offers **Share workout structure** (Pitch 27, unchanged), **Share a set as a card**, and **Cancel**.
+3. In that workout, tap a set → **Edit set**: a **Share as card** row opens the composer on that set.
+4. Goals → the reached goal: a header share icon opens its card.
+
+**R1-2: Composer.**
+- Swipe the card left and right: Classic, Spotlight, and Panel, with dots and the name under the card, and a light tick on each change.
+- Dark and Light chips work, and the detail chips (identity off) work.
+- Check the composer in light and dark mode, and at the largest Dynamic Type size (Settings → Accessibility → Larger Text). The card shrinks, and every control stays reachable.
+
+**R1-3: Camera photo.**
+1. Tap the media chip → **Take Photo or Video**. The camera permission prompt shows the camera string; allow it. Take a photo.
+2. The card shows it, covered, under the scrim, with legible text on all three templates.
+3. Tap **Share**. The sheet now lists **Save Image**. Save it, and check the photo in Photos.
+
+**R1-4: Camera video.**
+1. Record a ~10 s video. The microphone prompt appears once. The preview plays it muted and looping under the card.
+2. Tap **Share video**. You see "Making your video… N%", then the share sheet.
+3. Send it to **Instagram Story** and **Messages**, and use **Save Video**.
+4. Check:
+   - portrait 9:16 and the overlay on every frame;
+   - no sound;
+   - it plays in Photos.
+
+**R1-5: Library video longer than 30 s.**
+1. Choose a 45 s+ clip from the library. The chip reads "Video · 0:45", and "First 30 s of 0:45" appears.
+2. Export it. The result is 30 s.
+3. Start another export and tap **Cancel**. It stops at once, with no error and no share sheet.
+
+**R1-6: Denial and recovery.**
+1. Settings → Overload Dev → Camera: off.
+2. Back in the composer, tap **Take Photo or Video**: "Overload can't use the camera…" appears with **Open Settings**, which opens the app's settings.
+3. Dark and Light still work.
+4. Turn the camera back on.
+
+**R1-7: VoiceOver.**
+- The card reads "Template, Classic, 1 of 3" followed by its summary. Swipe up or down to change the template.
+- Chips read as radio buttons or switches, with their state.
+- The progress announces at 25 % steps, and "Cancel making the video" is distinct from the header's Cancel.
+
+**R1-8: Reduce Motion.** With Reduce Motion on, the video preview holds its first frame.
+
+**Pass:** every exported card or video matches its preview; nothing asks for anything beyond the camera, microphone, and add-to-photos; no export includes email, gym, plan, RIR, or e1RM.
+
+### 9.3 Owner check on the web (staging URL, `p28-cards@example.com`)
+
+1. On a finished workout, the share **icon** opens a menu: Share workout structure, or a set as a card. Each set row has a small card icon. A reached goal has a compact **Share** button.
+2. In the composer:
+   - the three templates are a row of tiles;
+   - the backgrounds are Dark, Light, and **Photo or video…**;
+   - choose a video (a longer one uses its first 30 s) and click **Download video**.
+3. "Making your video… N%" shows, with Cancel and "Keep this tab open.", then a download:
+   - MP4 in Chrome or Safari (WebM where MP4 isn't available);
+   - it plays with the overlay on every frame.
+4. Check at phone width (390 px) and in dark mode.
+
+### 9.4 Staging delivery (R1)
+
+- **Feature PR:** #422 (`feature/28r-card-refinements` → `staging`).
+  - Ticket PRs: #423 (OVE-299 shared), #424 (OVE-301 native module), #425 (OVE-300 web), #426 (OVE-302 iPhone), and the OVE-303 guidance PR.
+- **Staging OTA:** published to the `staging` channel only, for runtime `993bc50b` only, after the build finished (details in the PR description). The older runtime received nothing new, so the installed `f4c6f802` build is never sent JavaScript it can't run.
+
+### 9.5 Device-only checks (unverified by the run)
+
+The run compiled the iOS app for the simulator (Xcode: BUILD SUCCEEDED with the new Swift code), but it **did not run anything on a device or simulator**. These are **unverified** until §9.2 is done:
+
+- the camera, the microphone prompt, and the library picker for videos;
+- AVFoundation export:
+  - the real output's size, frame rate, and duration;
+  - the overlay alignment;
+  - HDR or HEVC sources;
+  - rotated (portrait-recorded) sources;
+- the `expo-video` preview loop and Reduce Motion;
+- the share sheet destinations, Save Image, and Save Video;
+- Instagram Story placement of a 9:16 video;
+- VoiceOver on the carousel, and the largest Dynamic Type size;
+- the no-camera message (an iPhone always has a camera, so in practice it is seen only on a simulator).
+
+The **web** video path was verified in Chrome against overload-dev (an MP4 download and the 390 px dark layout) and by a Playwright pixel test. Safari's MediaRecorder was not checked.
+
+### 9.6 Production plan (R1 additions; not authorized)
+
+- **The iPhone half needs a new Production build.** It adds native modules and permission strings, so it cannot reach TestFlight 1.0.0 (3) by OTA; `npm run mobile:update:production` would refuse the fingerprint mismatch.
+- The web and API are additive. No migration and no environment change.
+- Re-date `2026-12-04-progress-cards` at the release.
+- If the iPhone R1 build is not distributed with the web release, reword the release note for the website only, so the installed app's What's New never describes screens it lacks.
