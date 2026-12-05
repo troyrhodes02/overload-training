@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, Switch, useWindowDimensions, View } from "react-native";
+import {
+  AccessibilityInfo,
+  ActionSheetIOS,
+  Linking,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Stack } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type {
@@ -9,14 +16,23 @@ import type {
 import { CARD_COPY } from "@overload/shared/cards/copy";
 import {
   CARD_DEFAULT_SELECTION,
+  CARD_DEFAULT_TEMPLATE,
+  CARD_TEMPLATES,
   cardFileName,
   cardImageFormat,
   cardLines,
   cardSummary,
   formatCardSet,
   sameCardContent,
+  type CardBackground,
   type CardSelection,
+  type CardTemplate,
 } from "@overload/shared/cards/content";
+import {
+  cardVideoSpan,
+  formatClipLength,
+  isTrimmed,
+} from "@overload/shared/cards/video";
 import {
   useGoalCardSource,
   useRefreshCardSource,
@@ -24,13 +40,13 @@ import {
   useWorkoutCardSets,
 } from "../api/cards";
 import { ApiError } from "../api/errors";
-import { hasScreenshotModules } from "../account/native-picker";
+import { deleteLocalImage } from "../account/screenshot-files";
+import { useReduceMotion } from "../tour/TourOverlay";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
 import { GroupedList, ListRow } from "../ui/GroupedList";
 import { haptic } from "../ui/haptics";
 import { LoadErrorState } from "../ui/LoadErrorState";
-import { SegmentedControl } from "../ui/SegmentedControl";
 import { SkeletonCard } from "../ui/Skeleton";
 import { StateView } from "../ui/StateView";
 import { Text } from "../ui/Text";
@@ -40,35 +56,67 @@ import { headerActions } from "../ui/stackOptions";
 import { changeFailureMessage } from "../workout/messages";
 import {
   CardCanvas,
+  loadCardVideoLayer,
   type CardCanvasHandle,
   type CardCanvasStatus,
 } from "./CardCanvas";
-import { cardPreviewSize } from "./card-model";
-import type { CardPhotoResult } from "./card-photo";
-import { clearCardFiles, shareCardImage } from "./card-share";
+import type { CardMedia, CardMediaFrom, CardMediaResult } from "./card-media";
+import { composerCardSize } from "./card-model";
+import { clearCardFiles, shareCardFile, shareCardImage } from "./card-share";
+import {
+  cardMediaSupport,
+  CardVideoCancelled,
+  exportCardVideo,
+  type CardMediaSupport,
+} from "./card-video";
+import {
+  Chip,
+  ChipRow,
+  ExportProgress,
+  TemplatePager,
+} from "./ComposerControls";
 
 /**
- * The progress card modal (Pitch 28 design §15 M2–M3, spec §7.2, RD-15): one
- * route with an internal step for the set flow. Reads only; nothing here
- * writes to the account. The image exists only in memory and, for the moment
- * the share sheet is open, in one temporary cache file.
+ * The progress card modal (Pitch 28 design §15–§16, spec §7.2, §21.3,
+ * RD-15, RD-36–RD-41): one route with an internal step for the set flow.
+ * Reads only; nothing here writes to the account. The image or video exists
+ * only in memory and, while the share sheet is open, in temporary cache
+ * files that are deleted afterwards.
  */
 
-type PickPhoto = () => Promise<CardPhotoResult>;
+type PickMedia = (
+  from: CardMediaFrom,
+  options: { video: boolean },
+) => Promise<CardMediaResult>;
 
-/** The photo picker, or null on a build without the native modules. */
-/** The still backgrounds offered until R1's redesign (OVE-302). */
-const CARD_STYLES = ["dark", "light", "photo"] as const;
-type CardStyle = (typeof CARD_STYLES)[number];
-const CARD_DEFAULT_STYLE: CardStyle = "dark";
+/** What the composer may use on this build, and the seams tests replace. */
+export type CardMediaKit = {
+  support: CardMediaSupport;
+  pick: PickMedia | null;
+  exportVideo: typeof exportCardVideo;
+  shareFile: typeof shareCardFile;
+  shareImage: typeof shareCardImage;
+};
 
-export function loadCardPhotoPicker(
-  available: () => boolean = hasScreenshotModules,
-): PickPhoto | null {
-  if (!available()) return null;
+/** The picker, or null on a build without the native modules (RD-34). */
+export function loadCardMediaPicker(
+  support: CardMediaSupport = cardMediaSupport(),
+): PickMedia | null {
+  if (!support.photo) return null;
   // Required only when the native modules exist (the OVE-252 pattern).
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  return require("./card-photo").pickCardPhoto;
+  return require("./card-media").pickCardMedia;
+}
+
+function defaultKit(): CardMediaKit {
+  const support = cardMediaSupport();
+  return {
+    support,
+    pick: loadCardMediaPicker(support),
+    exportVideo: exportCardVideo,
+    shareFile: shareCardFile,
+    shareImage: shareCardImage,
+  };
 }
 
 /** Which "can't make a card" text an API error stands for, if any. */
@@ -87,28 +135,43 @@ function unavailableText(
 export function ProgressCardScreen({
   kind,
   id,
-  pickPhoto,
+  media,
 }: {
-  kind: "goal" | "workout";
+  kind: "goal" | "workout" | "set";
   id: string;
-  /** Test seam; defaults to the native picker when the build has it. */
-  pickPhoto?: PickPhoto | null;
+  /** Test seam; defaults to this build's pickers, module, and share sheet. */
+  media?: Partial<CardMediaKit>;
 }) {
   const close = useModalClose();
   const [setId, setSetId] = useState<string | null>(null);
-  const photoPicker = useMemo(
-    () => (pickPhoto === undefined ? loadCardPhotoPicker() : pickPhoto),
-    [pickPhoto],
-  );
+  const kit = useMemo<CardMediaKit>(() => {
+    const base = defaultKit();
+    const support = media?.support ?? base.support;
+    return {
+      ...base,
+      ...media,
+      support,
+      pick:
+        media?.pick !== undefined
+          ? media.pick
+          : media?.support
+            ? loadCardMediaPicker(support)
+            : base.pick,
+    };
+  }, [media]);
 
-  // Any leftover image from an interrupted share is removed on open.
+  // Any leftover file from an interrupted share is removed on open.
   useEffect(() => {
     clearCardFiles();
     return clearCardFiles;
   }, []);
 
   if (kind === "goal") {
-    return <GoalComposer goalId={id} onClose={close} pickPhoto={photoPicker} />;
+    return <GoalComposer goalId={id} onClose={close} kit={kit} />;
+  }
+  if (kind === "set") {
+    // R1 (RD-36): straight from Edit set, with no picker step.
+    return <SetComposer loggedSetId={id} onClose={close} kit={kit} />;
   }
   if (setId) {
     return (
@@ -116,7 +179,7 @@ export function ProgressCardScreen({
         loggedSetId={setId}
         onBack={() => setSetId(null)}
         onClose={close}
-        pickPhoto={photoPicker}
+        kit={kit}
       />
     );
   }
@@ -316,11 +379,11 @@ function SetPicker({
 function GoalComposer({
   goalId,
   onClose,
-  pickPhoto,
+  kit,
 }: {
   goalId: string;
   onClose: () => void;
-  pickPhoto: PickPhoto | null;
+  kit: CardMediaKit;
 }) {
   const q = useGoalCardSource(goalId);
   const title = CARD_COPY.composerTitle;
@@ -330,7 +393,7 @@ function GoalComposer({
         initial={q.data}
         left={CANCEL(onClose)}
         onClose={onClose}
-        pickPhoto={pickPhoto}
+        kit={kit}
       />
     );
   }
@@ -353,32 +416,26 @@ function SetComposer({
   loggedSetId,
   onBack,
   onClose,
-  pickPhoto,
+  kit,
 }: {
   loggedSetId: string;
-  onBack: () => void;
+  /** Back to the picker; absent when opened straight on a set. */
+  onBack?: () => void;
   onClose: () => void;
-  pickPhoto: PickPhoto | null;
+  kit: CardMediaKit;
 }) {
   const q = useSetCardSource(loggedSetId);
   const title = CARD_COPY.composerTitle;
-  const back = {
-    label: "Back",
-    hint: "Returns to the list of sets",
-    onPress: onBack,
-  };
+  const left = onBack
+    ? { label: "Back", hint: "Returns to the list of sets", onPress: onBack }
+    : CANCEL(onClose);
   if (q.data !== undefined) {
     return (
-      <Composer
-        initial={q.data}
-        left={back}
-        onClose={onClose}
-        pickPhoto={pickPhoto}
-      />
+      <Composer initial={q.data} left={left} onClose={onClose} kit={kit} />
     );
   }
   if (q.isPending) {
-    return <Loading title={title} onClose={onClose} left={back} />;
+    return <Loading title={title} onClose={onClose} left={left} />;
   }
   const text = unavailableText(q.error, "set");
   if (text) return <Unavailable title={title} text={text} onClose={onClose} />;
@@ -394,116 +451,270 @@ function SetComposer({
   );
 }
 
-/** M3: the preview, the style, what's on the card, and Share. */
+type Note = { message: string; settings?: boolean };
+
+/** What a picker result says to the lifter, if anything. */
+function mediaNote(result: Exclude<CardMediaResult, CardMedia | null>): Note {
+  switch (result) {
+    case "denied":
+      return { message: CARD_COPY.cameraDenied, settings: true };
+    case "no-camera":
+      return { message: CARD_COPY.noCamera };
+    case "too-short":
+      return { message: CARD_COPY.videoTooShort };
+    case "too-large":
+      return { message: CARD_COPY.videoTooLarge };
+    case "failed":
+      return { message: CARD_COPY.videoUnusable };
+  }
+}
+
+/** M3: the preview, the template, the background, the details, and Share. */
 function Composer({
   initial,
   left,
   onClose,
-  pickPhoto,
+  kit,
 }: {
   initial: CardSourceDto;
   left: { label: string; hint: string; onPress: () => void };
   onClose: () => void;
-  pickPhoto: PickPhoto | null;
+  kit: CardMediaKit;
 }) {
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width: screenWidth } = useWindowDimensions();
+  const window = useWindowDimensions();
+  const reduceMotion = useReduceMotion();
   const refresh = useRefreshCardSource();
   const canvas = useRef<CardCanvasHandle>(null);
+  const VideoLayer = useMemo(
+    () => loadCardVideoLayer(kit.support.video),
+    [kit.support.video],
+  );
   const [source, setSource] = useState<CardSourceDto>(initial);
-  const [style, setStyle] = useState<CardStyle>(CARD_DEFAULT_STYLE);
+  const [template, setTemplate] = useState<CardTemplate>(CARD_DEFAULT_TEMPLATE);
+  const [background, setBackground] = useState<CardBackground>("dark");
   const [selection, setSelection] = useState<CardSelection>(
     CARD_DEFAULT_SELECTION,
   );
-  const [photo, setPhoto] = useState<string | null>(null);
-  const [photoNote, setPhotoNote] = useState<string | null>(null);
+  const [media, setMedia] = useState<CardMedia | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
   const [canvasStatus, setCanvasStatus] = useState<CardCanvasStatus>("drawing");
   const [attempt, setAttempt] = useState(0);
   const [changed, setChanged] = useState(false);
   const [preparing, setPreparing] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [failure, setFailure] = useState<{
+    message: string;
+    retry: boolean;
+  } | null>(null);
+  const [snapshots, setSnapshots] = useState<{
+    key: string;
+    images: string[];
+  } | null>(null);
   /** The "can't make a card" words once the source went away (or ineligible). */
   const [gone, setGone] = useState<string | null>(null);
+  const exporting = useRef<AbortController | null>(null);
+  const announced = useRef(0);
 
   const lines = useMemo(
     () => cardLines(source, selection),
     [source, selection],
   );
   const summary = useMemo(() => cardSummary(lines), [lines]);
-  const size = cardPreviewSize(screenWidth);
-  const styles = CARD_STYLES.filter((s) => s !== "photo" || pickPhoto);
+  const pageWidth = window.width - spacing.lg * 2;
+  const size = composerCardSize(window, pageWidth);
+  const busy = preparing || progress !== null;
 
-  async function choosePhoto(): Promise<boolean> {
-    if (!pickPhoto) return false;
-    setPhotoNote(null);
-    const result = await pickPhoto();
-    if (result === null) return false;
-    if (result === "denied") {
-      setPhotoNote(CARD_COPY.photoPermission);
+  // The picked clip is the picker's own cache copy: delete it when it is
+  // replaced, removed, or the composer closes (RD-40). Cancel any export.
+  const videoUri = media?.kind === "video" ? media.uri : null;
+  useEffect(() => {
+    if (!videoUri) return;
+    return () => deleteLocalImage(videoUri);
+  }, [videoUri]);
+  useEffect(() => () => exporting.current?.abort(), []);
+
+  // The neighbour pages: every template drawn small, once per content change.
+  const photoKey = media?.kind === "photo" ? media.base64.length : 0;
+  const snapKey = JSON.stringify([lines, background, photoKey]);
+  useEffect(() => {
+    if (canvasStatus !== "ready" || snapshots?.key === snapKey) return;
+    let alive = true;
+    const scale = 2;
+    canvas.current
+      ?.snapshots(CARD_TEMPLATES, {
+        width: size.width * scale,
+        height: size.height * scale,
+      })
+      .then(
+        (images) => alive && setSnapshots({ key: snapKey, images }),
+        () => undefined,
+      );
+    return () => {
+      alive = false;
+    };
+  }, [canvasStatus, snapKey, snapshots?.key, size.width, size.height]);
+
+  async function openMedia(from: CardMediaFrom) {
+    if (!kit.pick || busy) return;
+    setNote(null);
+    const result = await kit.pick(from, { video: kit.support.video });
+    if (result === null) return;
+    if (typeof result === "string") {
+      setNote(
+        result === "denied" && from === "library"
+          ? { message: CARD_COPY.photoPermission, settings: true }
+          : mediaNote(result),
+      );
+      return;
+    }
+    setMedia(result);
+    setBackground(result.kind);
+  }
+
+  function removeMedia() {
+    setMedia(null);
+    setNote(null);
+    if (background === "photo" || background === "video") {
+      setBackground("dark");
+    }
+  }
+
+  /** The media menu (design §16.3): camera, library, remove. */
+  function showMediaMenu() {
+    const actions: { label: string; run: () => void }[] = [];
+    if (kit.support.camera) {
+      actions.push({
+        label: CARD_COPY.mediaMenu.camera,
+        run: () => void openMedia("camera"),
+      });
+    }
+    actions.push({
+      label: CARD_COPY.mediaMenu.library,
+      run: () => void openMedia("library"),
+    });
+    if (media) {
+      actions.push({ label: CARD_COPY.mediaMenu.remove, run: removeMedia });
+    }
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        options: [...actions.map((a) => a.label), CARD_COPY.mediaMenu.cancel],
+        cancelButtonIndex: actions.length,
+        destructiveButtonIndex: media ? actions.length - 1 : undefined,
+      },
+      (index) => actions[index]?.run(),
+    );
+  }
+
+  function pressMediaChip() {
+    if (busy) return;
+    if (!media || background === media.kind) showMediaMenu();
+    else setBackground(media.kind);
+  }
+
+  /** Re-read first (RD-14, RD-39). False when nothing should be exported. */
+  async function stillCurrent(): Promise<boolean> {
+    let fresh: CardSourceDto;
+    try {
+      fresh = await refresh(source);
+    } catch (error) {
+      const text = unavailableText(error, source.kind);
+      if (text) setGone(text);
+      else
+        setFailure({
+          message: changeFailureMessage(error, "make the image"),
+          retry: false,
+        });
       return false;
     }
-    if (result === "failed") {
-      setPhotoNote(CARD_COPY.photoFailed);
+    if (!sameCardContent(source, fresh)) {
+      // The saved values moved: redraw, say so, and export nothing yet.
+      setSource(fresh);
+      setChanged(true);
+      void haptic.warning();
       return false;
     }
-    setPhoto(result.base64);
+    setChanged(false);
     return true;
   }
 
-  async function chooseStyle(next: CardStyle) {
-    // The export uses the style Share was pressed with (review #5).
-    if (next === style || preparing) return;
-    // The shared control already gives the selection haptic.
-    if (next === "photo" && !photo && !(await choosePhoto())) return;
-    setStyle(next);
+  async function shareImage() {
+    let base64: string;
+    try {
+      base64 = (await canvas.current?.exportImage(background)) ?? "";
+      if (!base64) throw new Error("export");
+    } catch {
+      setFailure({ message: CARD_COPY.renderFailed, retry: false });
+      return;
+    }
+    try {
+      const outcome = await kit.shareImage(
+        base64,
+        cardFileName(source, cardImageFormat(background).extension),
+      );
+      if (outcome === "shared") void haptic.success();
+    } catch {
+      setFailure({ message: CARD_COPY.renderFailed, retry: false });
+    }
   }
 
-  function toggle(key: keyof CardSelection, value: boolean) {
-    setSelection((s) => ({ ...s, [key]: value }));
+  async function shareVideo(video: Extract<CardMedia, { kind: "video" }>) {
+    let overlay: string;
+    try {
+      overlay = (await canvas.current?.exportImage("video")) ?? "";
+      if (!overlay) throw new Error("export");
+    } catch {
+      setFailure({ message: CARD_COPY.videoFailed, retry: true });
+      return;
+    }
+    const controller = new AbortController();
+    exporting.current = controller;
+    announced.current = 0;
+    setProgress(0);
+    try {
+      const file = await kit.exportVideo({
+        sourceUri: video.uri,
+        overlayBase64: overlay,
+        fileName: cardFileName(source, "mp4"),
+        signal: controller.signal,
+        onProgress: (fraction) => {
+          setProgress(fraction);
+          // Design §16.9: announce at 25 % steps.
+          const step = Math.floor(fraction * 4) * 25;
+          if (step > announced.current && step < 100) {
+            announced.current = step;
+            AccessibilityInfo.announceForAccessibility(CARD_COPY.making(step));
+          }
+        },
+      });
+      setProgress(null);
+      AccessibilityInfo.announceForAccessibility(CARD_COPY.videoDone);
+      const outcome = await kit.shareFile(file);
+      if (outcome === "shared") void haptic.success();
+    } catch (error) {
+      clearCardFiles();
+      if (!(error instanceof CardVideoCancelled)) {
+        setFailure({ message: CARD_COPY.videoFailed, retry: true });
+        void haptic.warning();
+      }
+    } finally {
+      if (exporting.current === controller) exporting.current = null;
+      setProgress(null);
+    }
   }
 
   async function share() {
-    if (preparing) return;
+    if (busy) return;
     setPreparing(true);
     setFailure(null);
     try {
-      let fresh: CardSourceDto;
-      try {
-        fresh = await refresh(source);
-      } catch (error) {
-        const text = unavailableText(error, source.kind);
-        if (text) {
-          setGone(text);
-        } else {
-          setFailure(changeFailureMessage(error, "make the image"));
-        }
-        return;
-      }
-      if (!sameCardContent(source, fresh)) {
-        // The saved values moved: redraw, say so, and export nothing yet.
-        setSource(fresh);
-        setChanged(true);
-        void haptic.warning();
-        return;
-      }
-      setChanged(false);
-      let base64: string;
-      try {
-        base64 = (await canvas.current?.exportImage(style)) ?? "";
-        if (!base64) throw new Error("export");
-      } catch {
-        setFailure(CARD_COPY.renderFailed);
-        return;
-      }
-      try {
-        const outcome = await shareCardImage(
-          base64,
-          cardFileName(source, cardImageFormat(style).extension),
-        );
-        if (outcome === "shared") void haptic.success();
-      } catch {
-        setFailure(CARD_COPY.renderFailed);
+      if (!(await stillCurrent())) return;
+      if (background === "video" && media?.kind === "video") {
+        setPreparing(false);
+        await shareVideo(media);
+      } else {
+        await shareImage();
       }
     } finally {
       setPreparing(false);
@@ -521,21 +732,30 @@ function Composer({
   }
 
   const identity = source.identity;
-  // Trimmed exactly as cardLines does, so no switch draws nothing (review #7).
+  // Trimmed exactly as cardLines does, so no chip draws nothing (review #7).
   const hasDisplayName = Boolean(identity.displayName?.trim());
   const hasUsername = Boolean(identity.username?.trim());
-  const switches: { key: keyof CardSelection; label: string }[] = [
-    { key: "date", label: CARD_COPY.switches.date },
+  const details: { key: keyof CardSelection; label: string }[] = [
+    { key: "date", label: CARD_COPY.details.date },
     ...(source.kind === "goal" && source.achieved
-      ? [{ key: "achieved" as const, label: CARD_COPY.switches.achieved }]
+      ? [{ key: "achieved" as const, label: CARD_COPY.details.achieved }]
       : []),
     ...(hasDisplayName
-      ? [{ key: "displayName" as const, label: CARD_COPY.switches.displayName }]
+      ? [{ key: "displayName" as const, label: CARD_COPY.details.displayName }]
       : []),
     ...(hasUsername
-      ? [{ key: "username" as const, label: CARD_COPY.switches.username }]
+      ? [{ key: "username" as const, label: CARD_COPY.details.username }]
       : []),
   ];
+
+  const isVideo = background === "video" && media?.kind === "video";
+  const mediaLabel = !media
+    ? kit.support.video
+      ? CARD_COPY.media
+      : CARD_COPY.photoChip
+    : media.kind === "photo"
+      ? CARD_COPY.mediaPhoto
+      : CARD_COPY.mediaVideo(formatClipLength(media.seconds));
 
   return (
     <>
@@ -564,62 +784,126 @@ function Composer({
               }}
             />
           ) : null}
-          {failure ? <Banner message={failure} /> : null}
-          <CardCanvas
-            ref={canvas}
-            lines={lines}
-            style={style}
-            photo={photo}
-            width={size.width}
-            height={size.height}
-            summary={summary}
-            attempt={attempt}
-            onStatus={setCanvasStatus}
-          />
-          <View style={{ gap: spacing.sm }}>
-            <SegmentedControl
-              label={CARD_COPY.styleLabel}
-              options={styles.map((s) => ({
-                value: s,
-                label: CARD_COPY.styles[s],
-              }))}
-              value={style}
-              onChange={(s) => void chooseStyle(s)}
+          {failure ? (
+            <Banner
+              message={failure.message}
+              action={
+                failure.retry
+                  ? { label: CARD_COPY.tryAgain, onPress: () => void share() }
+                  : undefined
+              }
             />
-            {style === "photo" ? (
-              <View style={{ alignItems: "flex-start" }}>
-                <Button
-                  label={CARD_COPY.changePhoto}
-                  variant="text"
-                  disabled={preparing}
-                  onPress={() => void choosePhoto()}
-                />
-              </View>
-            ) : null}
-            {photoNote ? <Banner message={photoNote} /> : null}
-          </View>
-          <GroupedList header={CARD_COPY.showOnCard}>
-            {switches.map((sw) => (
-              <SwitchRow
-                key={sw.key}
-                label={sw.label}
-                value={selection[sw.key]}
-                disabled={preparing}
-                onChange={(v) => toggle(sw.key, v)}
+          ) : null}
+          <TemplatePager
+            template={template}
+            onChange={setTemplate}
+            pageWidth={pageWidth}
+            card={size}
+            snapshots={snapshots?.key === snapKey ? snapshots.images : null}
+            summary={summary}
+            disabled={busy}
+            live={
+              <CardCanvas
+                ref={canvas}
+                lines={lines}
+                template={template}
+                background={background}
+                photo={media?.kind === "photo" ? media.base64 : null}
+                video={
+                  media?.kind === "video"
+                    ? { uri: media.uri, span: cardVideoSpan(media.seconds) }
+                    : null
+                }
+                VideoLayer={VideoLayer}
+                still={reduceMotion || progress !== null}
+                width={size.width}
+                height={size.height}
+                summary={summary}
+                attempt={attempt}
+                onStatus={setCanvasStatus}
+              />
+            }
+          />
+          <ChipRow label={CARD_COPY.backgroundLabel}>
+            {(["dark", "light"] as const).map((b) => (
+              <Chip
+                key={b}
+                role="radio"
+                label={CARD_COPY.backgrounds[b]}
+                selected={background === b}
+                disabled={busy}
+                onPress={() => setBackground(b)}
               />
             ))}
-          </GroupedList>
+            {kit.pick ? (
+              <Chip
+                role="radio"
+                testID="card-media-chip"
+                label={mediaLabel}
+                selected={background === "photo" || background === "video"}
+                disabled={busy}
+                icon={media?.kind === "video" ? "video" : "photo.on.rectangle"}
+                thumbnail={media?.kind === "photo" ? media.base64 : null}
+                hint={
+                  media && background !== media.kind
+                    ? undefined
+                    : CARD_COPY.mediaMenu.library
+                }
+                onPress={pressMediaChip}
+              />
+            ) : null}
+          </ChipRow>
+          {media?.kind === "video" && isTrimmed(media.seconds) ? (
+            <Text size="sm" tone="muted" testID="card-first-seconds">
+              {CARD_COPY.firstSeconds(formatClipLength(media.seconds))}
+            </Text>
+          ) : null}
+          {kit.pick && !kit.support.video ? (
+            <Text size="sm" tone="muted">
+              {CARD_COPY.needsUpdate}
+            </Text>
+          ) : null}
+          {note ? (
+            <Banner
+              message={note.message}
+              action={
+                note.settings
+                  ? {
+                      label: CARD_COPY.openSettings,
+                      onPress: () => void Linking.openSettings(),
+                    }
+                  : undefined
+              }
+            />
+          ) : null}
+          <ChipRow label={CARD_COPY.detailsLabel}>
+            {details.map((d) => (
+              <Chip
+                key={d.key}
+                role="switch"
+                label={d.label}
+                selected={selection[d.key]}
+                disabled={busy}
+                onPress={() =>
+                  setSelection((s) => ({ ...s, [d.key]: !s[d.key] }))
+                }
+              />
+            ))}
+          </ChipRow>
           {!hasDisplayName && !hasUsername ? (
             <Text size="sm" tone="muted">
               {CARD_COPY.identityMissing}
             </Text>
           ) : null}
           <Text size="sm" tone="muted">
-            {CARD_COPY.exportNote}
+            {isVideo ? CARD_COPY.exportNoteVideo : CARD_COPY.exportNote}
           </Text>
         </ScrollView>
         <View
           style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: spacing.md,
             paddingHorizontal: spacing.lg,
             paddingTop: spacing.sm,
             paddingBottom: Math.max(insets.bottom, spacing.lg),
@@ -628,49 +912,41 @@ function Composer({
             backgroundColor: colors.background,
           }}
         >
-          <Button
-            label={preparing ? CARD_COPY.preparing : CARD_COPY.share}
-            size="lg"
-            loading={preparing}
-            disabled={canvasStatus !== "ready"}
-            accessibilityHint="Opens the share sheet with this image"
-            onPress={() => void share()}
-          />
+          {progress !== null ? (
+            <>
+              <ExportProgress fraction={progress} />
+              <Button
+                label={CARD_COPY.cancelExport}
+                accessibilityLabel={CARD_COPY.cancelExportLabel}
+                variant="secondary"
+                size="md"
+                accessibilityHint="Stops making the video"
+                onPress={() => exporting.current?.abort()}
+              />
+            </>
+          ) : (
+            <Button
+              label={
+                preparing
+                  ? CARD_COPY.preparing
+                  : isVideo
+                    ? CARD_COPY.shareVideo
+                    : CARD_COPY.share
+              }
+              size="lg"
+              style={{ flex: 1 }}
+              loading={preparing}
+              disabled={canvasStatus !== "ready"}
+              accessibilityHint={
+                isVideo
+                  ? "Makes the video, then opens the share sheet"
+                  : "Opens the share sheet with this image"
+              }
+              onPress={() => void share()}
+            />
+          )}
         </View>
       </View>
     </>
-  );
-}
-
-function SwitchRow({
-  label,
-  value,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  value: boolean;
-  disabled?: boolean;
-  onChange: (value: boolean) => void;
-}) {
-  const { spacing } = useTheme();
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.md,
-        minHeight: 44,
-        paddingHorizontal: spacing.md,
-      }}
-    >
-      <Text style={{ flex: 1 }}>{label}</Text>
-      <Switch
-        value={value}
-        disabled={disabled}
-        onValueChange={onChange}
-        accessibilityLabel={label}
-      />
-    </View>
   );
 }

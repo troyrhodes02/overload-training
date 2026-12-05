@@ -1,0 +1,61 @@
+import { useEffect } from "react";
+import { useVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
+
+/**
+ * The card preview's video (Pitch 28 R1, design §16.5, RD-41): the picked
+ * clip, muted, looping its first `span` seconds, cover-fit under the card's
+ * transparent overlay. With Reduce Motion it holds the first frame. It never
+ * takes the audio session from other apps.
+ *
+ * Loaded only on a build with expo-video's native module (the R1 build,
+ * `cardMediaSupport().video`), through `loadCardVideoLayer` in CardCanvas.
+ */
+/** Back to the first frame (outside the component: the player is native state). */
+function rewind(player: VideoPlayer) {
+  player.currentTime = 0;
+}
+
+export function CardVideoLayer({
+  uri,
+  span,
+  still,
+}: {
+  uri: string;
+  span: number;
+  still: boolean;
+}) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.muted = true;
+    p.loop = true;
+    p.audioMixingMode = "mixWithOthers";
+    p.timeUpdateEventInterval = 0.25;
+  });
+
+  useEffect(() => {
+    if (still) {
+      player.pause();
+      rewind(player);
+      return;
+    }
+    player.play();
+    // Loop the span the export uses, not the whole clip.
+    const sub = player.addListener("timeUpdate", ({ currentTime }) => {
+      if (currentTime >= span) rewind(player);
+    });
+    return () => sub.remove();
+  }, [player, span, still]);
+
+  return (
+    <VideoView
+      player={player}
+      contentFit="cover"
+      nativeControls={false}
+      allowsPictureInPicture={false}
+      allowsVideoFrameAnalysis={false}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+    />
+  );
+}

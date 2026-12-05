@@ -1,0 +1,124 @@
+import { Directory, File, Paths } from "expo-file-system";
+import { CARD_VIDEO } from "@overload/shared/cards/video";
+import {
+  cardVideoErrorCode,
+  cardVideoModule,
+  type CardVideoErrorCode,
+} from "../../modules/overload-card-video";
+import { hasScreenshotModules } from "../account/native-picker";
+
+/**
+ * Card videos on the iPhone (Pitch 28 R1, spec §21.3, RD-33, RD-34, RD-40).
+ * The card's transparent overlay is written as a PNG next to the output in
+ * the app's cache (`progress-cards/`), and the native module composites the
+ * lifter's clip under it into a silent 1080 × 1920 MP4. Nothing is uploaded;
+ * `card-share.ts` deletes the folder after the share sheet closes, on
+ * cancel, and whenever the composer opens.
+ */
+
+export type CardMediaSupport = {
+  /** The photo picker (any build with the image modules). */
+  photo: boolean;
+  /** The camera and video: only a build with the card video module. */
+  camera: boolean;
+  video: boolean;
+};
+
+/** What this build can do. An older build keeps Photo from the library. */
+export function cardMediaSupport(
+  deps: {
+    pickers?: () => boolean;
+    module?: () => unknown;
+  } = {},
+): CardMediaSupport {
+  const pickers = (deps.pickers ?? hasScreenshotModules)();
+  const native = pickers && (deps.module ?? cardVideoModule)() !== null;
+  return { photo: pickers, camera: native, video: native };
+}
+
+export class CardVideoCancelled extends Error {
+  constructor() {
+    super("cancelled");
+    this.name = "CardVideoCancelled";
+  }
+}
+
+export class CardVideoFailed extends Error {
+  readonly code: CardVideoErrorCode | null;
+  constructor(code: CardVideoErrorCode | null) {
+    super(code ?? "failed");
+    this.name = "CardVideoFailed";
+    this.code = code;
+  }
+}
+
+const cardsDir = () => new Directory(Paths.cache, "progress-cards");
+
+/**
+ * Make the card video. Resolves with the MP4's file; rejects with
+ * CardVideoCancelled when `signal` aborts (the partial file is gone), or
+ * CardVideoFailed. The overlay PNG is deleted either way.
+ */
+export async function exportCardVideo(options: {
+  sourceUri: string;
+  overlayBase64: string;
+  fileName: string;
+  onProgress: (fraction: number) => void;
+  signal: AbortSignal;
+}): Promise<File> {
+  const mod = cardVideoModule();
+  if (!mod) throw new CardVideoFailed(null);
+  if (options.signal.aborted) throw new CardVideoCancelled();
+
+  let overlay: File;
+  let output: File;
+  try {
+    const dir = cardsDir();
+    dir.create({ intermediates: true, idempotent: true });
+    overlay = new File(dir, "overlay.png");
+    overlay.create({ overwrite: true });
+    await overlay.write(options.overlayBase64, { encoding: "base64" });
+    output = new File(dir, options.fileName);
+    if (output.exists) output.delete();
+  } catch {
+    throw new CardVideoFailed("ERR_CARD_VIDEO_OVERLAY");
+  }
+
+  const subscription = mod.addListener("onProgress", (event) =>
+    options.onProgress(Math.max(0, Math.min(1, event.progress))),
+  );
+  const onAbort = () => mod.cancel();
+  options.signal.addEventListener("abort", onAbort);
+  try {
+    await mod.exportVideo({
+      sourceUri: options.sourceUri,
+      overlayUri: overlay.uri,
+      outputUri: output.uri,
+      maxSeconds: CARD_VIDEO.maxSeconds,
+      minSeconds: CARD_VIDEO.minSeconds,
+    });
+    if (options.signal.aborted) throw new CardVideoCancelled();
+    options.onProgress(1);
+    return output;
+  } catch (error) {
+    deleteQuietly(output);
+    if (error instanceof CardVideoCancelled) throw error;
+    const code = cardVideoErrorCode(error);
+    if (code === "ERR_CARD_VIDEO_CANCELLED" || options.signal.aborted) {
+      throw new CardVideoCancelled();
+    }
+    throw new CardVideoFailed(code);
+  } finally {
+    subscription.remove();
+    options.signal.removeEventListener("abort", onAbort);
+    deleteQuietly(overlay);
+  }
+}
+
+function deleteQuietly(file: File) {
+  try {
+    if (file.exists) file.delete();
+  } catch {
+    // The folder is swept on the next open.
+  }
+}

@@ -1,4 +1,5 @@
 import {
+  type ComponentType,
   forwardRef,
   useCallback,
   useEffect,
@@ -10,11 +11,12 @@ import {
 import { View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import {
-  CARD_DEFAULT_TEMPLATE,
   cardImageFormat,
-  type CardLines,
   type CardBackground,
+  type CardLines,
+  type CardTemplate,
 } from "@overload/shared/cards/content";
+import { CARD_PALETTE } from "@overload/shared/cards/render";
 import { Skeleton } from "../ui/Skeleton";
 import { useTheme } from "../ui/ThemeProvider";
 import {
@@ -36,9 +38,27 @@ import { loadCardAssets, type CardInitAssets } from "./card-assets";
  */
 
 export type CardCanvasHandle = {
-  /** The current drawing, encoded for `style` (PNG, or JPEG for Photo). */
+  /**
+   * The current drawing, encoded for `background`: PNG, JPEG for Photo, and
+   * for Video the transparent overlay PNG the native module composites.
+   */
   exportImage(background: CardBackground): Promise<string>;
+  /** Each template drawn small (JPEG base64), for the carousel (RD-37). */
+  snapshots(
+    templates: readonly CardTemplate[],
+    size: { width: number; height: number },
+  ): Promise<string[]>;
 };
+
+type VideoLayer = ComponentType<{ uri: string; span: number; still: boolean }>;
+
+/** The video layer, or null on a build without expo-video (RD-34). */
+export function loadCardVideoLayer(available: boolean): VideoLayer | null {
+  if (!available) return null;
+  // Required only on the R1 build, so an older one never evaluates expo-video.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require("./CardVideoLayer").CardVideoLayer;
+}
 
 export type CardCanvasStatus = "drawing" | "ready" | "failed";
 
@@ -56,9 +76,16 @@ export const CardCanvas = forwardRef<
   CardCanvasHandle,
   {
     lines: CardLines;
-    style: CardBackground;
-    /** Base64 JPEG for the Photo style; memory only. */
+    template: CardTemplate;
+    background: CardBackground;
+    /** Base64 JPEG for the Photo background; memory only. */
     photo: string | null;
+    /** The picked clip for the Video background (the cache file). */
+    video?: { uri: string; span: number } | null;
+    /** The video layer (null hides video); `loadCardVideoLayer`. */
+    VideoLayer?: VideoLayer | null;
+    /** Reduce Motion: the video holds its first frame (RD-41). */
+    still?: boolean;
     width: number;
     height: number;
     summary: string;
@@ -71,8 +98,12 @@ export const CardCanvas = forwardRef<
 >(function CardCanvas(
   {
     lines,
-    style,
+    template,
+    background,
     photo,
+    video = null,
+    VideoLayer = null,
+    still = false,
     width,
     height,
     summary,
@@ -164,7 +195,7 @@ export const CardCanvas = forwardRef<
     enqueue({
       type: "draw",
       lines,
-      design: { template: CARD_DEFAULT_TEMPLATE, background: style },
+      design: { template, background },
     }).then(
       (r) => {
         if (r.type === "done") {
@@ -180,7 +211,7 @@ export const CardCanvas = forwardRef<
         status.current?.("failed");
       },
     );
-  }, [enqueue, generation, lines, style, photo, attempt]);
+  }, [enqueue, generation, lines, template, background, photo, attempt]);
 
   useEffect(
     () => () => {
@@ -208,9 +239,23 @@ export const CardCanvas = forwardRef<
         }
         return reply.base64;
       },
+      async snapshots(templates, size) {
+        const reply = await enqueue({
+          type: "snapshots",
+          lines,
+          background,
+          templates,
+          width: Math.round(size.width),
+          height: Math.round(size.height),
+        });
+        if (reply.type !== "snapshots") throw new Error("snapshots");
+        return reply.images;
+      },
     }),
-    [enqueue],
+    [enqueue, lines, background],
   );
+
+  const playing = background === "video" && video && VideoLayer;
 
   return (
     <View
@@ -226,8 +271,13 @@ export const CardCanvas = forwardRef<
         borderWidth: 1,
         borderColor: colors.border,
         alignSelf: "center",
+        // Under the clip: the card's own dark, never a new color.
+        backgroundColor: playing ? CARD_PALETTE.dark.background : undefined,
       }}
     >
+      {playing ? (
+        <VideoLayer uri={video.uri} span={video.span} still={still} />
+      ) : null}
       <View
         pointerEvents="none"
         accessibilityElementsHidden

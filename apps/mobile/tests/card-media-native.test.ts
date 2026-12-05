@@ -127,5 +127,48 @@ describe("the native video module", () => {
     );
     expect(composer).not.toMatch(/withMediaType: \.audio/);
     expect(composer).not.toMatch(/URLSession|http/);
+    expect(swift).not.toMatch(/URLSession|https?:/);
+  });
+
+  it("asks the device for a camera before the picker opens one (no-camera case)", () => {
+    const swift = fs.readFileSync(
+      path.resolve(
+        __dirname,
+        "../modules/overload-card-video/ios/OverloadCardVideoModule.swift",
+      ),
+      "utf8",
+    );
+    expect(swift).toMatch(
+      /AsyncFunction\("cameraAvailable"\)[\s\S]*isSourceTypeAvailable\(\.camera\)[\s\S]*runOnQueue\(\.main\)/,
+    );
+  });
+});
+
+describe("the card code on the iPhone uploads nothing (RD-36, RD-40)", () => {
+  const dir = path.resolve(__dirname, "../src/cards");
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => /\.(ts|tsx)$/.test(f))
+    .map((f) => [f, fs.readFileSync(path.join(dir, f), "utf8")] as const);
+
+  it("covers the media, video, and share modules", () => {
+    expect(files.map(([f]) => f)).toEqual(
+      expect.arrayContaining([
+        "card-media.ts",
+        "card-video.ts",
+        "card-share.ts",
+        "CardCanvas.tsx",
+        "CardVideoLayer.tsx",
+        "ProgressCardScreen.tsx",
+      ]),
+    );
+  });
+
+  it("no fetch, upload, storage client, or remote URL in any card module", () => {
+    const NETWORK =
+      /\bfetch\s*\(|XMLHttpRequest|FormData|sendBeacon|WebSocket|uploadAsync|createUploadTask|@supabase|supabase\.storage|https?:\/\//;
+    expect(
+      files.filter(([, code]) => NETWORK.test(code)).map(([f]) => f),
+    ).toEqual([]);
   });
 });

@@ -8,7 +8,7 @@
  * without EXIF, resized, re-encoded, and its files deleted at once.
  */
 import vm from "node:vm";
-import { Share } from "react-native";
+import { ActionSheetIOS, Linking, Share } from "react-native";
 import {
   fireEvent,
   render,
@@ -39,16 +39,26 @@ import {
 import {
   CardWriteFailed,
   SAVE_TO_CAMERA_ROLL,
+  canSaveToPhotos,
+  shareCardFile,
   shareCardImage,
 } from "../src/cards/card-share";
-import { pickCardPhoto } from "../src/cards/card-photo";
-import { cardPreviewSize, progressCardHref } from "../src/cards/card-model";
+import { pickCardMedia, videoFrom } from "../src/cards/card-media";
+import {
+  CardVideoCancelled,
+  CardVideoFailed,
+  cardMediaSupport,
+  exportCardVideo,
+} from "../src/cards/card-video";
+import { composerCardSize, progressCardHref } from "../src/cards/card-model";
 import { CARD_CANVAS_TIMING } from "../src/cards/CardCanvas";
 import { focusManager, type QueryClient } from "@tanstack/react-query";
 import {
   ProgressCardScreen,
-  loadCardPhotoPicker,
+  loadCardMediaPicker,
+  type CardMediaKit,
 } from "../src/cards/ProgressCardScreen";
+import { EditSetScreen } from "../src/workout/EditSetScreen";
 import { GoalScreen } from "../src/goals/GoalScreen";
 import { LoggedWorkoutScreen } from "../src/history/LoggedWorkoutScreen";
 import { haptic } from "../src/ui/haptics";
@@ -75,8 +85,16 @@ jest.mock("expo-router", () => ({
         unstable_headerLeftItems?: (
           p: object,
         ) => { element?: React.ReactNode }[];
+        unstable_headerRightItems?: (
+          p: object,
+        ) => { element?: React.ReactNode }[];
       };
-    }) => <>{options?.unstable_headerLeftItems?.({})[0]?.element}</>,
+    }) => (
+      <>
+        {options?.unstable_headerLeftItems?.({})[0]?.element}
+        {options?.unstable_headerRightItems?.({})[0]?.element}
+      </>
+    ),
   },
   get router() {
     return mockRouter;
@@ -100,7 +118,34 @@ jest.mock("../src/cards/card-assets", () => ({
 }));
 jest.mock("expo-image-picker", () => ({
   launchImageLibraryAsync: jest.fn(),
+  launchCameraAsync: jest.fn(),
+  requestCameraPermissionsAsync: jest.fn(),
   getMediaLibraryPermissionsAsync: jest.fn(),
+}));
+/** The R1 native video module; null is a build without it (RD-34). */
+type MockVideoModule = {
+  exportVideo: jest.Mock;
+  cancel: jest.Mock;
+  cameraAvailable: jest.Mock;
+  addListener: jest.Mock;
+  emit: (progress: number) => void;
+};
+let mockVideoModule: MockVideoModule | null = null;
+jest.mock("../modules/overload-card-video", () => ({
+  ...jest.requireActual("../modules/overload-card-video"),
+  cardVideoModule: () => mockVideoModule,
+}));
+/** expo-video: the preview layer records what it was given. */
+const mockVideoLayer: { uri: string | null; still: boolean | null } = {
+  uri: null,
+  still: null,
+};
+jest.mock("../src/cards/CardVideoLayer", () => ({
+  CardVideoLayer: (p: { uri: string; still: boolean }) => {
+    mockVideoLayer.uri = p.uri;
+    mockVideoLayer.still = p.still;
+    return null;
+  },
 }));
 jest.mock("expo-image-manipulator", () => ({
   ImageManipulator: { manipulate: jest.fn() },
@@ -197,6 +242,12 @@ jest.mock("react-native-webview", () => {
             say({ type: "failed", id: m.id, stage: m.type });
           } else if (m.type === "export") {
             say({ type: "exported", id: m.id, base64: `IMG(${m.mime})` });
+          } else if (m.type === "snapshots") {
+            say({
+              type: "snapshots",
+              id: m.id,
+              images: (m.templates as string[]).map((t) => `SNAP(${t})`),
+            });
           } else {
             say({ type: "done", id: m.id });
           }
@@ -231,6 +282,9 @@ beforeEach(() => {
   mockWeb.requests = [];
   mockWeb.fail.clear();
   mockWeb.hold.clear();
+  mockVideoModule = null;
+  mockVideoLayer.uri = null;
+  mockVideoLayer.still = null;
   CARD_CANVAS_TIMING.replyTimeoutMs = 15_000;
   shareSpy = jest.spyOn(Share, "share").mockImplementation(async (c) => {
     mockFs.push(`share ${(c as { url: string }).url}`);
@@ -287,14 +341,29 @@ const WORKOUT: WorkoutCardSetsDto = {
 const requestsOf = (type: string) =>
   mockWeb.requests.filter((r) => r.type === type);
 
+/** A build without the pickers (RD-34). */
+const NO_MEDIA: Partial<CardMediaKit> = {
+  support: { photo: false, camera: false, video: false },
+  pick: null,
+};
+const ALL_MEDIA = { photo: true, camera: true, video: true };
+/** A kit with this picker, on a build with (or without) the R1 module. */
+function withPicker(
+  pick: CardMediaKit["pick"],
+  support = ALL_MEDIA,
+  extra: Partial<CardMediaKit> = {},
+): Partial<CardMediaKit> {
+  return { support, pick, ...extra };
+}
+
 async function openGoalComposer(
   extra: Record<string, unknown> = {},
-  pickPhoto: Parameters<typeof ProgressCardScreen>[0]["pickPhoto"] = null,
+  media: Partial<CardMediaKit> = NO_MEDIA,
 ) {
   serve({ "GET /cards/goals/goal-1": GOAL, ...extra });
   await render(
     <Providers>
-      <ProgressCardScreen kind="goal" id="goal-1" pickPhoto={pickPhoto} />
+      <ProgressCardScreen kind="goal" id="goal-1" media={media} />
     </Providers>,
   );
   await waitFor(() =>
@@ -306,7 +375,7 @@ async function openGoalComposer(
 
 // ---------------------------------------------------------------- M1
 
-describe("M1 entry buttons", () => {
+describe("M1 entry points (R1: icons, design §16.2)", () => {
   const archived = (outcome: "completed" | "manual") => ({
     kind: "archived",
     goalId: "goal-1",
@@ -328,7 +397,7 @@ describe("M1 entry buttons", () => {
     newGoalHref: null,
   });
 
-  it("a reached goal offers Share achievement, which opens the goal card", async () => {
+  it("a reached goal has a header share icon, which opens the goal card", async () => {
     serve({ "GET /goals/goal-1": archived("completed") });
     await render(
       <Providers>
@@ -406,7 +475,7 @@ describe("M1 entry buttons", () => {
     [false, true, false],
     [true, false, false],
   ])(
-    "finished %s with sets %s → Share a set shown %s",
+    "finished %s with sets %s → the share icon shown %s",
     async (finished, withSets, shown) => {
       mockApi.request.mockImplementation(async (raw: string) => {
         const path = raw.replace(/\?fields=core$/, "");
@@ -415,32 +484,70 @@ describe("M1 entry buttons", () => {
           return { workout: { status: "complete" }, progression: [] };
         throw new ApiError("not_found", "nope", 404);
       });
+      const sheet = jest
+        .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+        .mockImplementation(() => undefined);
       await render(
         <Providers>
           <LoggedWorkoutScreen loggedSessionId="ls-1" inProgress={false} />
         </Providers>,
       );
       await screen.findByText(/Old Gym/);
-      const button = screen.queryByRole("button", { name: CARD_COPY.shareSet });
+      // The two large R0 buttons are gone in every case.
+      expect(
+        screen.queryByRole("button", { name: CARD_COPY.shareSet }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: CARD_COPY.menuStructure }),
+      ).toBeNull();
+      const icon = screen.queryByRole("button", { name: CARD_COPY.shareIcon });
       if (!shown) {
-        expect(button).toBeNull();
+        expect(icon).toBeNull();
         return;
       }
-      expect(button).not.toBeNull();
-      expect(button!.props.accessibilityHint).toBe(CARD_COPY.shareSetHint);
-      await fireEvent.press(button!);
-      expect(mockRouter.push).toHaveBeenCalledWith(
+      expect(icon!.props.accessibilityHint).toBe(CARD_COPY.shareIconHint);
+      await fireEvent.press(icon!);
+      const [options, choose] = sheet.mock.calls[0];
+      expect(options.options).toEqual([
+        CARD_COPY.menuStructure,
+        CARD_COPY.menuSetCard,
+        "Cancel",
+      ]);
+      expect(options.cancelButtonIndex).toBe(2);
+      choose(1);
+      expect(mockRouter.push).toHaveBeenLastCalledWith(
         "/progress-card?kind=workout&id=ls-1",
       );
+      choose(0);
+      expect(mockRouter.push).toHaveBeenLastCalledWith(
+        expect.stringMatching(/^\/share-workout\?.*structure.*ls-1/),
+      );
+      choose(2);
+      expect(mockRouter.push).toHaveBeenCalledTimes(2);
+      sheet.mockRestore();
     },
   );
 
-  it("hrefs and the preview size", () => {
+  it("hrefs and the composer's card size", () => {
     expect(progressCardHref("workout", "a/b")).toBe(
       "/progress-card?kind=workout&id=a%2Fb",
     );
-    expect(cardPreviewSize(393)).toEqual({ width: 244, height: 434 });
-    expect(cardPreviewSize(1024)).toEqual({ width: 280, height: 498 });
+    expect(progressCardHref("set", "set-2")).toBe(
+      "/progress-card?kind=set&id=set-2",
+    );
+    // About half an iPhone's height, 9:16.
+    expect(composerCardSize({ height: 852 }, 361)).toEqual({
+      width: 240,
+      height: 426,
+    });
+    // Never wider than 80 % of the page.
+    expect(composerCardSize({ height: 2000 }, 361).width).toBeLessThanOrEqual(
+      289,
+    );
+    // A large text size shrinks the card so Share stays reachable.
+    expect(
+      composerCardSize({ height: 852, fontScale: 1.6 }, 361).height,
+    ).toBeLessThan(426);
   });
 });
 
@@ -485,7 +592,17 @@ describe("the web view page and its bridge", () => {
       }
     }
     const context: Record<string, unknown> = {
-      document: { getElementById: () => canvas, fonts: { add() {} } },
+      document: {
+        getElementById: () => canvas,
+        // Offscreen canvases for the carousel's snapshots.
+        createElement: () => ({
+          width: 0,
+          height: 0,
+          getContext: () => ctx,
+          toDataURL: (mime: string) => `data:${mime};base64,U05BUA==`,
+        }),
+        fonts: { add() {} },
+      },
       Image,
       Promise,
       JSON,
@@ -551,6 +668,36 @@ describe("the web view page and its bridge", () => {
       { type: "failed", id: 1, stage: "draw" },
       { type: "exported", id: 2, base64: "QUJD" },
     ]);
+  });
+
+  it("snapshots draws every template, small, as JPEGs (R1, RD-37)", async () => {
+    const p = page();
+    const lines = cardLines(SET, CARD_DEFAULT_SELECTION);
+    p.send({
+      type: "snapshots",
+      id: 1,
+      lines,
+      background: "video",
+      templates: ["classic", "spotlight", "panel"],
+      width: 480,
+      height: 852,
+    });
+    await settle();
+    expect(p.posts.slice(1)).toEqual([
+      {
+        type: "snapshots",
+        id: 1,
+        images: ["U05BUA==", "U05BUA==", "U05BUA=="],
+      },
+    ]);
+    // Each template drew the card's lines and the lockup's word.
+    expect(p.texts.filter((t) => t === "Overload")).toHaveLength(3);
+    expect(
+      parseReply(JSON.stringify({ type: "snapshots", id: 1, images: ["a"] })),
+    ).toEqual({ type: "snapshots", id: 1, images: ["a"] });
+    expect(
+      parseReply(JSON.stringify({ type: "snapshots", id: 1, images: [1] })),
+    ).toBeNull();
   });
 
   it("the page loads nothing from the network and allows no navigation", () => {
@@ -626,8 +773,11 @@ describe("sharing the image file", () => {
 
 // ---------------------------------------------------------------- photo
 
-describe("the card photo", () => {
-  const picker = ImagePicker.launchImageLibraryAsync as jest.Mock;
+describe("the card's photo or video (card-media, RD-30, RD-40)", () => {
+  const library = ImagePicker.launchImageLibraryAsync as jest.Mock;
+  const camera = ImagePicker.launchCameraAsync as jest.Mock;
+  const cameraPermission =
+    ImagePicker.requestCameraPermissionsAsync as jest.Mock;
   const manipulate = ImageManipulator.manipulate as jest.Mock;
 
   function manipulator(base64: string | undefined = "UEhPVE8=") {
@@ -635,6 +785,8 @@ describe("the card photo", () => {
     const saveAsync = jest.fn(async () => ({
       uri: "file:///cache/manipulated.jpg",
       base64,
+      width: 1440,
+      height: 1920,
     }));
     manipulate.mockReturnValue({
       resize,
@@ -643,15 +795,34 @@ describe("the card photo", () => {
     });
     return { resize, saveAsync };
   }
+  const nativeModule = (camera = true): MockVideoModule => ({
+    exportVideo: jest.fn(),
+    cancel: jest.fn(),
+    cameraAvailable: jest.fn(async () => camera),
+    addListener: jest.fn(() => ({ remove: jest.fn() })),
+    emit: () => undefined,
+  });
 
-  it("picks without EXIF, covers the card, re-encodes, and deletes both files", async () => {
-    picker.mockResolvedValue({
+  it("a library photo: no EXIF, covers the card, re-encoded, both files deleted", async () => {
+    library.mockResolvedValue({
       canceled: false,
-      assets: [{ uri: "file:///cache/picked.heic", width: 3024, height: 4032 }],
+      assets: [
+        {
+          uri: "file:///cache/picked.heic",
+          width: 3024,
+          height: 4032,
+          type: "image",
+        },
+      ],
     });
     const m = manipulator();
-    await expect(pickCardPhoto()).resolves.toEqual({ base64: "UEhPVE8=" });
-    expect(picker).toHaveBeenCalledWith(
+    await expect(pickCardMedia("library", { video: false })).resolves.toEqual({
+      kind: "photo",
+      base64: "UEhPVE8=",
+      width: 1440,
+      height: 1920,
+    });
+    expect(library).toHaveBeenCalledWith(
       expect.objectContaining({ mediaTypes: ["images"], exif: false }),
     );
     expect(m.resize).toHaveBeenCalledWith({ width: 1440, height: 1920 });
@@ -666,29 +837,134 @@ describe("the card photo", () => {
     ]);
   });
 
-  it("cancel is null; a denied library is 'denied'; a broken image is 'failed'", async () => {
-    picker.mockResolvedValueOnce({ canceled: true, assets: null });
-    await expect(pickCardPhoto()).resolves.toBeNull();
+  it("the R1 build offers videos from the library, and keeps the clip's file", async () => {
+    library.mockResolvedValue({
+      canceled: false,
+      assets: [
+        {
+          uri: "file:///cache/ImagePicker/clip.mov",
+          width: 1920,
+          height: 1080,
+          type: "video",
+          duration: 72_000,
+          fileSize: 50_000_000,
+        },
+      ],
+    });
+    await expect(pickCardMedia("library", { video: true })).resolves.toEqual({
+      kind: "video",
+      uri: "file:///cache/ImagePicker/clip.mov",
+      seconds: 72,
+      bytes: 50_000_000,
+      width: 1920,
+      height: 1080,
+    });
+    expect(library).toHaveBeenCalledWith(
+      expect.objectContaining({ mediaTypes: ["images", "videos"] }),
+    );
+    // Kept for the preview and the export; the composer deletes it later.
+    expect(mockFs).toEqual([]);
+  });
 
-    picker.mockRejectedValueOnce(new Error("denied"));
+  it("too short, too large, and a video on a build without video are refused and deleted", () => {
+    const clip = (duration: number, fileSize: number) => ({
+      uri: "file:///cache/c.mov",
+      width: 1080,
+      height: 1920,
+      duration,
+      fileSize,
+    });
+    expect(videoFrom(clip(990, 1000))).toBe("too-short");
+    expect(videoFrom(clip(1000, 1000))).toMatchObject({ seconds: 1 });
+    expect(videoFrom(clip(5000, 1024 ** 3 + 1))).toBe("too-large");
+    expect(mockFs).toEqual([
+      "delete file:///cache/c.mov",
+      "delete file:///cache/c.mov",
+    ]);
+  });
+
+  it("the camera: asks the device first, then permission; photo or video up to 30 s", async () => {
+    mockVideoModule = nativeModule(true);
+    cameraPermission.mockResolvedValue({ granted: true });
+    camera.mockResolvedValue({ canceled: true, assets: null });
+    await expect(pickCardMedia("camera", { video: true })).resolves.toBeNull();
+    expect(camera).toHaveBeenCalledWith({
+      mediaTypes: ["images", "videos"],
+      videoMaxDuration: 30,
+      quality: 1,
+      exif: false,
+    });
+  });
+
+  it("no camera on the device: never opens the picker (it would end the app)", async () => {
+    mockVideoModule = nativeModule(false);
+    await expect(pickCardMedia("camera", { video: true })).resolves.toBe(
+      "no-camera",
+    );
+    expect(cameraPermission).not.toHaveBeenCalled();
+    expect(camera).not.toHaveBeenCalled();
+    // A build without the module has no camera either.
+    mockVideoModule = null;
+    await expect(pickCardMedia("camera", { video: true })).resolves.toBe(
+      "no-camera",
+    );
+  });
+
+  it("camera denied is 'denied'; library cancel is null; a broken image is 'failed'", async () => {
+    mockVideoModule = nativeModule(true);
+    cameraPermission.mockResolvedValueOnce({ granted: false });
+    await expect(pickCardMedia("camera", { video: true })).resolves.toBe(
+      "denied",
+    );
+    expect(camera).not.toHaveBeenCalled();
+
+    library.mockResolvedValueOnce({ canceled: true, assets: null });
+    await expect(pickCardMedia("library", { video: true })).resolves.toBeNull();
+
+    library.mockRejectedValueOnce(new Error("denied"));
     (
       ImagePicker.getMediaLibraryPermissionsAsync as jest.Mock
     ).mockResolvedValueOnce({ status: "denied" });
-    await expect(pickCardPhoto()).resolves.toBe("denied");
+    await expect(pickCardMedia("library", { video: true })).resolves.toBe(
+      "denied",
+    );
 
-    picker.mockResolvedValueOnce({
+    library.mockResolvedValueOnce({
       canceled: false,
-      assets: [{ uri: "file:///cache/picked.jpg", width: 10, height: 10 }],
+      assets: [
+        {
+          uri: "file:///cache/picked.jpg",
+          width: 10,
+          height: 10,
+          type: "image",
+        },
+      ],
     });
     manipulate.mockImplementationOnce(() => {
       throw new Error("decode");
     });
-    await expect(pickCardPhoto()).resolves.toBe("failed");
+    await expect(pickCardMedia("library", { video: true })).resolves.toBe(
+      "failed",
+    );
     expect(mockFs).toContain("delete file:///cache/picked.jpg");
   });
 
-  it("a build without the picker offers no photo", () => {
-    expect(loadCardPhotoPicker(() => false)).toBeNull();
+  it("what this build can do (RD-34)", () => {
+    expect(
+      cardMediaSupport({ pickers: () => false, module: () => ({}) }),
+    ).toEqual({ photo: false, camera: false, video: false });
+    expect(
+      cardMediaSupport({ pickers: () => true, module: () => null }),
+    ).toEqual({ photo: true, camera: false, video: false });
+    expect(
+      cardMediaSupport({ pickers: () => true, module: () => ({}) }),
+    ).toEqual({ photo: true, camera: true, video: true });
+    expect(
+      loadCardMediaPicker({ photo: false, camera: false, video: false }),
+    ).toBeNull();
+    expect(
+      loadCardMediaPicker({ photo: true, camera: false, video: false }),
+    ).toBe(pickCardMedia);
   });
 });
 
@@ -709,23 +985,24 @@ describe("M3 composer", () => {
     const last = requestsOf("draw").at(-1)!;
     expect(last.lines).toEqual(cardLines(GOAL, CARD_DEFAULT_SELECTION));
     expect(
-      screen.getByRole("switch", { name: "Display name" }).props.value,
+      screen.getByRole("switch", { name: "Display name" }).props
+        .accessibilityState.checked,
     ).toBe(false);
-    expect(screen.getByRole("switch", { name: "Username" }).props.value).toBe(
-      false,
-    );
-    expect(screen.getByRole("switch", { name: "Date" }).props.value).toBe(true);
+    expect(
+      screen.getByRole("switch", { name: "Username" }).props.accessibilityState
+        .checked,
+    ).toBe(false);
+    expect(
+      screen.getByRole("switch", { name: "Date" }).props.accessibilityState
+        .checked,
+    ).toBe(true);
     // The fonts and the mark arrive before the first drawing.
     expect(mockWeb.requests[0].type).toBe("init");
   });
 
   it("a switch redraws the card with exactly that line", async () => {
     await openGoalComposer();
-    await fireEvent(
-      screen.getByRole("switch", { name: "Username" }),
-      "valueChange",
-      true,
-    );
+    await fireEvent.press(screen.getByRole("switch", { name: "Username" }));
     await waitFor(() =>
       expect(requestsOf("draw").at(-1)!.lines).toEqual(
         cardLines(GOAL, { ...CARD_DEFAULT_SELECTION, username: true }),
@@ -819,7 +1096,7 @@ describe("M3 composer", () => {
     serve({ "GET /cards/goals/goal-1": GOAL });
     await render(
       <Providers>
-        <ProgressCardScreen kind="goal" id="goal-1" pickPhoto={null} />
+        <ProgressCardScreen kind="goal" id="goal-1" media={NO_MEDIA} />
       </Providers>,
     );
     expect(await screen.findByText(CARD_COPY.renderFailed)).toBeTruthy();
@@ -850,7 +1127,7 @@ describe("M3 composer", () => {
     serve({ "GET /cards/goals/goal-1": error });
     await render(
       <Providers>
-        <ProgressCardScreen kind="goal" id="goal-1" pickPhoto={null} />
+        <ProgressCardScreen kind="goal" id="goal-1" media={NO_MEDIA} />
       </Providers>,
     );
     expect(await screen.findByText(text)).toBeTruthy();
@@ -867,20 +1144,36 @@ describe("M3 composer", () => {
 
 // ---------------------------------------------------------------- photo in M3
 
+/** Open the media menu from the chip and choose `label` (or Cancel). */
+async function chooseMedia(chipName: RegExp | string, label: string) {
+  const sheet = jest
+    .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+    .mockImplementationOnce((options, choose) => {
+      const i = options.options.indexOf(label);
+      choose(i < 0 ? options.cancelButtonIndex! : i);
+    });
+  await fireEvent.press(screen.getByRole("radio", { name: chipName }));
+  const options = sheet.mock.calls.at(-1)?.[0].options;
+  sheet.mockRestore();
+  return options;
+}
+
 describe("M3 photo", () => {
-  it("no picker in the build: no Photo choice", async () => {
-    await openGoalComposer({}, null);
-    expect(screen.queryByRole("button", { name: "Photo" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Dark" })).toBeTruthy();
+  it("no picker in the build: no media chip", async () => {
+    await openGoalComposer({}, NO_MEDIA);
+    expect(screen.queryByTestId("card-media-chip")).toBeNull();
+    expect(screen.getByRole("radio", { name: "Dark" })).toBeTruthy();
   });
 
-  it("a cancelled picker keeps the previous style", async () => {
+  it("a cancelled picker keeps the previous background", async () => {
     const pick = jest.fn(async () => null);
-    await openGoalComposer({}, pick);
-    await fireEvent.press(screen.getByRole("button", { name: "Photo" }));
-    await waitFor(() => expect(pick).toHaveBeenCalled());
+    await openGoalComposer({}, withPicker(pick));
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    await waitFor(() =>
+      expect(pick).toHaveBeenCalledWith("library", { video: true }),
+    );
     expect(
-      screen.getByRole("button", { name: "Dark" }).props.accessibilityState,
+      screen.getByRole("radio", { name: "Dark" }).props.accessibilityState,
     ).toMatchObject({ selected: true });
     expect(
       requestsOf("draw").every(
@@ -889,18 +1182,37 @@ describe("M3 photo", () => {
     ).toBe(true);
   });
 
-  it("a denied library says so and Dark keeps working", async () => {
-    await openGoalComposer({}, async () => "denied" as const);
-    await fireEvent.press(screen.getByRole("button", { name: "Photo" }));
+  it("a denied library says so, offers Settings, and Dark keeps working", async () => {
+    const settings = jest
+      .spyOn(Linking, "openSettings")
+      .mockResolvedValue(undefined);
+    await openGoalComposer(
+      {},
+      withPicker(async () => "denied" as const),
+    );
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
     expect(await screen.findByText(CARD_COPY.photoPermission)).toBeTruthy();
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.openSettings }),
+    );
+    expect(settings).toHaveBeenCalled();
     expect(
       screen.getByRole("button", { name: CARD_COPY.share }),
     ).not.toBeDisabled();
+    settings.mockRestore();
   });
 
   it("a chosen photo is drawn from memory and shared as a JPEG", async () => {
-    await openGoalComposer({}, async () => ({ base64: "UEhPVE8=" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Photo" }));
+    await openGoalComposer(
+      {},
+      withPicker(async () => ({
+        kind: "photo" as const,
+        base64: "UEhPVE8=",
+        width: 1440,
+        height: 1920,
+      })),
+    );
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
     await waitFor(() =>
       expect(
         (requestsOf("draw").at(-1)!.design as { background: string })
@@ -909,8 +1221,9 @@ describe("M3 photo", () => {
     );
     expect(requestsOf("photo").at(-1)!.base64).toBe("UEhPVE8=");
     expect(
-      screen.getByRole("button", { name: CARD_COPY.changePhoto }),
-    ).toBeTruthy();
+      screen.getByRole("radio", { name: CARD_COPY.mediaPhoto }).props
+        .accessibilityState,
+    ).toMatchObject({ selected: true });
     await waitFor(() =>
       expect(
         screen.getByRole("button", { name: CARD_COPY.share }),
@@ -944,7 +1257,7 @@ describe("M2 choose a set", () => {
     });
     await render(
       <Providers>
-        <ProgressCardScreen kind="workout" id="ls-1" pickPhoto={null} />
+        <ProgressCardScreen kind="workout" id="ls-1" media={NO_MEDIA} />
       </Providers>,
     );
     expect(await screen.findByText(CARD_COPY.pickerIntro)).toBeTruthy();
@@ -980,7 +1293,7 @@ describe("M2 choose a set", () => {
     });
     await render(
       <Providers>
-        <ProgressCardScreen kind="workout" id="ls-1" pickPhoto={null} />
+        <ProgressCardScreen kind="workout" id="ls-1" media={NO_MEDIA} />
       </Providers>,
     );
     expect(await screen.findByText(CARD_COPY.notFinished)).toBeTruthy();
@@ -995,7 +1308,7 @@ describe("M2 choose a set", () => {
     });
     await render(
       <Providers>
-        <ProgressCardScreen kind="workout" id="ls-1" pickPhoto={null} />
+        <ProgressCardScreen kind="workout" id="ls-1" media={NO_MEDIA} />
       </Providers>,
     );
     expect(await screen.findByText(CARD_COPY.noSets)).toBeTruthy();
@@ -1005,7 +1318,7 @@ describe("M2 choose a set", () => {
     serve({ "GET /cards/workouts/ls-1": new ApiError("network", "offline") });
     await render(
       <Providers>
-        <ProgressCardScreen kind="workout" id="ls-1" pickPhoto={null} />
+        <ProgressCardScreen kind="workout" id="ls-1" media={NO_MEDIA} />
       </Providers>,
     );
     expect(
@@ -1022,7 +1335,7 @@ describe("review fixes (PR #414)", () => {
     serve({ "GET /cards/goals/goal-1": GOAL });
     await render(
       <Providers seed={(c) => (client = c)}>
-        <ProgressCardScreen kind="goal" id="goal-1" pickPhoto={null} />
+        <ProgressCardScreen kind="goal" id="goal-1" media={NO_MEDIA} />
       </Providers>,
     );
     await waitFor(() =>
@@ -1030,11 +1343,7 @@ describe("review fixes (PR #414)", () => {
         screen.getByRole("button", { name: CARD_COPY.share }),
       ).not.toBeDisabled(),
     );
-    await fireEvent(
-      screen.getByRole("switch", { name: "Username" }),
-      "valueChange",
-      true,
-    );
+    await fireEvent.press(screen.getByRole("switch", { name: "Username" }));
     const reads = () =>
       mockApi.request.mock.calls.filter(([p]) => p === "/cards/goals/goal-1")
         .length;
@@ -1049,9 +1358,10 @@ describe("review fixes (PR #414)", () => {
     await client!.refetchQueries({ queryKey: ["card-goal", "goal-1"] });
     await new Promise((r) => setTimeout(r, 20));
     expect(reads()).toBe(before + 1);
-    expect(screen.getByRole("switch", { name: "Username" }).props.value).toBe(
-      true,
-    );
+    expect(
+      screen.getByRole("switch", { name: "Username" }).props.accessibilityState
+        .checked,
+    ).toBe(true);
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     focusManager.setFocused(undefined);
   });
@@ -1061,11 +1371,7 @@ describe("review fixes (PR #414)", () => {
     await openGoalComposer();
     // The page is about to be killed: the next draw gets no answer.
     mockWeb.hold.add("draw");
-    await fireEvent(
-      screen.getByRole("switch", { name: "Date" }),
-      "valueChange",
-      false,
-    );
+    await fireEvent.press(screen.getByRole("switch", { name: "Date" }));
     await waitFor(() =>
       expect(requestsOf("draw").at(-1)!.lines).toEqual(
         cardLines(GOAL, { ...CARD_DEFAULT_SELECTION, date: false }),
@@ -1087,27 +1393,30 @@ describe("review fixes (PR #414)", () => {
     ).not.toBeDisabled();
   });
 
-  it("#5 the style can't change while the image is being prepared", async () => {
+  it("#5 the background can't change while the image is being prepared", async () => {
     let release: (v: unknown) => void = () => undefined;
     let reads = 0;
-    const pick = jest.fn(async () => ({ base64: "UEhPVE8=" }));
+    const pick = jest.fn(async () => null);
     await openGoalComposer(
       {
         "GET /cards/goals/goal-1": () =>
           ++reads === 1 ? GOAL : new Promise((r) => (release = r)),
       },
-      pick,
+      withPicker(pick),
     );
     await fireEvent.press(
       screen.getByRole("button", { name: CARD_COPY.share }),
     );
-    await fireEvent.press(screen.getByRole("button", { name: "Photo" }));
-    expect(pick).not.toHaveBeenCalled();
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions");
+    await fireEvent.press(screen.getByRole("radio", { name: CARD_COPY.media }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Light" }));
+    expect(sheet).not.toHaveBeenCalled();
+    sheet.mockRestore();
     release(GOAL);
     await waitFor(() => expect(shareSpy).toHaveBeenCalled());
     expect(requestsOf("export").at(-1)).toMatchObject({ mime: "image/png" });
     expect(
-      screen.getByRole("button", { name: "Dark" }).props.accessibilityState,
+      screen.getByRole("radio", { name: "Dark" }).props.accessibilityState,
     ).toMatchObject({ selected: true });
   });
 
@@ -1135,11 +1444,550 @@ describe("review fixes (PR #414)", () => {
     });
     await render(
       <Providers>
-        <ProgressCardScreen kind="goal" id="goal-1" pickPhoto={null} />
+        <ProgressCardScreen kind="goal" id="goal-1" media={NO_MEDIA} />
       </Providers>,
     );
     expect(await screen.findByText(CARD_COPY.identityMissing)).toBeTruthy();
     expect(screen.queryByRole("switch", { name: "Display name" })).toBeNull();
     expect(screen.queryByRole("switch", { name: "Username" })).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------- R1
+
+describe("R1 composer (design §16.3, RD-37, RD-38)", () => {
+  const drawn = () =>
+    requestsOf("draw").at(-1)!.design as {
+      template: string;
+      background: string;
+    };
+
+  it("the template pager: swipe, VoiceOver adjust, name, dots, snapshots", async () => {
+    await openGoalComposer();
+    expect(drawn()).toEqual({ template: "classic", background: "dark" });
+    const pager = screen.getByTestId("card-template-pager");
+    expect(pager.props.accessibilityRole).toBe("adjustable");
+    expect(pager.props.accessibilityLabel).toBe(
+      `${CARD_COPY.templatePosition("Classic", 0, 3)}. ${cardSummary(
+        cardLines(GOAL, CARD_DEFAULT_SELECTION),
+      )}`,
+    );
+    expect(pager.props.accessibilityHint).toBe(CARD_COPY.templateHint);
+    // The neighbour pages are snapshots from the same renderer.
+    await waitFor(() =>
+      expect(screen.getByTestId("card-snapshot-spotlight")).toBeTruthy(),
+    );
+    expect(requestsOf("snapshots").at(-1)).toMatchObject({
+      templates: ["classic", "spotlight", "panel"],
+      background: "dark",
+    });
+    // A swipe that settles on page 2.
+    const scroll = screen.getByTestId("card-template-scroll");
+    const pageWidth = (scroll.props.style as { width: number }).width;
+    await fireEvent(scroll, "scrollBeginDrag");
+    await fireEvent(scroll, "momentumScrollEnd", {
+      nativeEvent: { contentOffset: { x: pageWidth, y: 0 } },
+    });
+    await waitFor(() => expect(drawn().template).toBe("spotlight"));
+    expect(
+      screen.getByTestId("card-template-name", {
+        includeHiddenElements: true,
+      }),
+    ).toHaveTextContent("Spotlight");
+    expect(haptic.selection).toHaveBeenCalled();
+    // VoiceOver: swipe up / down.
+    await fireEvent(pager, "accessibilityAction", {
+      nativeEvent: { actionName: "increment" },
+    });
+    await waitFor(() => expect(drawn().template).toBe("panel"));
+    await fireEvent(pager, "accessibilityAction", {
+      nativeEvent: { actionName: "increment" },
+    });
+    expect(drawn().template).toBe("panel");
+    await fireEvent(pager, "accessibilityAction", {
+      nativeEvent: { actionName: "decrement" },
+    });
+    await waitFor(() => expect(drawn().template).toBe("spotlight"));
+    // Branding has no switch, on any template.
+    expect(screen.queryByText(/branding/i)).toBeNull();
+  });
+
+  it("background chips are radios; details are switches (identity off)", async () => {
+    await openGoalComposer();
+    await fireEvent.press(screen.getByRole("radio", { name: "Light" }));
+    await waitFor(() => expect(drawn().background).toBe("light"));
+    expect(
+      screen.getByRole("radio", { name: "Light" }).props.accessibilityState,
+    ).toMatchObject({ selected: true });
+    const name = screen.getByRole("switch", { name: "Display name" });
+    expect(name.props.accessibilityState).toMatchObject({ checked: false });
+    expect(
+      screen.getByRole("switch", { name: CARD_COPY.details.achieved }).props
+        .accessibilityState,
+    ).toMatchObject({ checked: true });
+  });
+
+  it("the media menu: camera and library; Remove once media is set", async () => {
+    const pick = jest.fn(async () => ({
+      kind: "photo" as const,
+      base64: "UEhPVE8=",
+      width: 1440,
+      height: 1920,
+    }));
+    await openGoalComposer({}, withPicker(pick));
+    expect(
+      await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.camera),
+    ).toEqual([
+      CARD_COPY.mediaMenu.camera,
+      CARD_COPY.mediaMenu.library,
+      CARD_COPY.mediaMenu.cancel,
+    ]);
+    expect(pick).toHaveBeenCalledWith("camera", { video: true });
+    await waitFor(() => expect(drawn().background).toBe("photo"));
+    // Dark, then the chip makes the photo the background again (no menu).
+    await fireEvent.press(screen.getByRole("radio", { name: "Dark" }));
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions");
+    await fireEvent.press(
+      screen.getByRole("radio", { name: CARD_COPY.mediaPhoto }),
+    );
+    expect(sheet).not.toHaveBeenCalled();
+    sheet.mockRestore();
+    await waitFor(() => expect(drawn().background).toBe("photo"));
+    // Now the chip opens the menu, with Remove.
+    expect(
+      await chooseMedia(CARD_COPY.mediaPhoto, CARD_COPY.mediaMenu.remove),
+    ).toEqual([
+      CARD_COPY.mediaMenu.camera,
+      CARD_COPY.mediaMenu.library,
+      CARD_COPY.mediaMenu.remove,
+      CARD_COPY.mediaMenu.cancel,
+    ]);
+    await waitFor(() => expect(drawn().background).toBe("dark"));
+    expect(screen.getByRole("radio", { name: CARD_COPY.media })).toBeTruthy();
+    // Cancel changes nothing.
+    pick.mockClear();
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.cancel);
+    expect(pick).not.toHaveBeenCalled();
+  });
+
+  it("an older build: Photo from the library only, and a note", async () => {
+    const pick = jest.fn(async () => null);
+    await openGoalComposer(
+      {},
+      withPicker(pick, { photo: true, camera: false, video: false }),
+    );
+    expect(
+      await chooseMedia(CARD_COPY.photoChip, CARD_COPY.mediaMenu.library),
+    ).toEqual([CARD_COPY.mediaMenu.library, CARD_COPY.mediaMenu.cancel]);
+    expect(pick).toHaveBeenCalledWith("library", { video: false });
+    expect(screen.getByText(CARD_COPY.needsUpdate)).toBeTruthy();
+  });
+
+  it.each([
+    ["denied", CARD_COPY.cameraDenied, true],
+    ["no-camera", CARD_COPY.noCamera, false],
+    ["too-short", CARD_COPY.videoTooShort, false],
+    ["too-large", CARD_COPY.videoTooLarge, false],
+    ["failed", CARD_COPY.videoUnusable, false],
+  ] as const)(
+    "camera result %s says so; Dark keeps working",
+    async (result, text, settings) => {
+      await openGoalComposer(
+        {},
+        withPicker(async () => result),
+      );
+      await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.camera);
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(
+        screen.queryByRole("button", { name: CARD_COPY.openSettings }) !== null,
+      ).toBe(settings);
+      expect(drawn().background).toBe("dark");
+      expect(
+        screen.getByRole("button", { name: CARD_COPY.share }),
+      ).not.toBeDisabled();
+    },
+  );
+});
+
+describe("R1 video cards (design §16.7, spec §21.3)", () => {
+  const CLIP = {
+    kind: "video" as const,
+    uri: "file:///cache/ImagePicker/clip.mov",
+    seconds: 72,
+    bytes: 50_000_000,
+    width: 1920,
+    height: 1080,
+  };
+  const output = { uri: "file:///cache/progress-cards/out.mp4" };
+  type CardFile = Awaited<ReturnType<CardMediaKit["exportVideo"]>>;
+
+  /** An export that reports progress and waits to be released or cancelled. */
+  function controllableExport() {
+    let finish: (ok: boolean) => void = () => undefined;
+    const exportVideo = jest.fn(
+      (o: Parameters<CardMediaKit["exportVideo"]>[0]) =>
+        new Promise<CardFile>((resolve, reject) => {
+          o.onProgress(0.3);
+          o.signal.addEventListener("abort", () =>
+            reject(new CardVideoCancelled()),
+          );
+          finish = (ok) =>
+            ok
+              ? resolve(output as unknown as CardFile)
+              : reject(new CardVideoFailed("ERR_CARD_VIDEO_EXPORT"));
+        }),
+    );
+    return { exportVideo, finish: (ok: boolean) => finish(ok) };
+  }
+
+  async function openWithVideo(
+    kit: Partial<CardMediaKit>,
+    extra: Record<string, unknown> = {},
+  ) {
+    await openGoalComposer(
+      extra,
+      withPicker(async () => CLIP, ALL_MEDIA, kit),
+    );
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: CARD_COPY.shareVideo }),
+      ).not.toBeDisabled(),
+    );
+  }
+
+  it("a picked clip plays under the overlay; a long one uses its first 30 s", async () => {
+    await openWithVideo({});
+    expect(
+      (requestsOf("draw").at(-1)!.design as { background: string }).background,
+    ).toBe("video");
+    expect(mockVideoLayer.uri).toBe(CLIP.uri);
+    expect(mockVideoLayer.still).toBe(false);
+    expect(
+      screen.getByRole("radio", { name: CARD_COPY.mediaVideo("1:12") }),
+    ).toBeTruthy();
+    expect(screen.getByTestId("card-first-seconds")).toHaveTextContent(
+      CARD_COPY.firstSeconds("1:12"),
+    );
+    expect(screen.getByText(CARD_COPY.exportNoteVideo)).toBeTruthy();
+  });
+
+  it("Share video: re-reads, overlay PNG, progress, the module, the share sheet", async () => {
+    const ex = controllableExport();
+    const shareFile = jest.fn(async () => "shared" as const);
+    await openWithVideo({ exportVideo: ex.exportVideo, shareFile });
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.shareVideo }),
+    );
+    expect(await screen.findByText(CARD_COPY.making(30))).toBeTruthy();
+    expect(
+      mockApi.request.mock.calls.filter(([p]) => p === "/cards/goals/goal-1"),
+    ).toHaveLength(2);
+    expect(requestsOf("export").at(-1)).toMatchObject({ mime: "image/png" });
+    expect(ex.exportVideo).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceUri: CLIP.uri,
+        overlayBase64: "IMG(image/png)",
+        fileName: "overload-goal-2026-11-29.mp4",
+      }),
+    );
+    // The preview holds still while the video is made.
+    expect(mockVideoLayer.still).toBe(true);
+    ex.finish(true);
+    await waitFor(() => expect(shareFile).toHaveBeenCalledWith(output));
+    await waitFor(() => expect(haptic.success).toHaveBeenCalled());
+    expect(
+      screen.getByRole("button", { name: CARD_COPY.shareVideo }),
+    ).toBeTruthy();
+    // Nothing was written to the account, and the clip never left the phone.
+    expect(
+      mockApi.request.mock.calls.filter(
+        ([, o]) => o?.method && o.method !== "GET",
+      ),
+    ).toEqual([]);
+    expect(JSON.stringify(mockApi.request.mock.calls)).not.toContain(
+      "clip.mov",
+    );
+  });
+
+  it("Cancel stops at once: no share, no error, files swept", async () => {
+    const ex = controllableExport();
+    const shareFile = jest.fn();
+    await openWithVideo({ exportVideo: ex.exportVideo, shareFile });
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.shareVideo }),
+    );
+    await fireEvent.press(
+      await screen.findByRole("button", { name: CARD_COPY.cancelExportLabel }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: CARD_COPY.shareVideo }),
+      ).toBeTruthy(),
+    );
+    expect(shareFile).not.toHaveBeenCalled();
+    expect(screen.queryByText(CARD_COPY.videoFailed)).toBeNull();
+    expect(mockFs).toContain("rmdir file:///cache/progress-cards");
+  });
+
+  it("a failed export says so with Try again, keeping the clip and choices", async () => {
+    const ex = controllableExport();
+    const shareFile = jest.fn(async () => "shared" as const);
+    await openWithVideo({ exportVideo: ex.exportVideo, shareFile });
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.shareVideo }),
+    );
+    await screen.findByText(CARD_COPY.making(30));
+    ex.finish(false);
+    expect(await screen.findByText(CARD_COPY.videoFailed)).toBeTruthy();
+    expect(haptic.warning).toHaveBeenCalled();
+    expect(mockVideoLayer.uri).toBe(CLIP.uri);
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.tryAgain }),
+    );
+    await waitFor(() => expect(ex.exportVideo).toHaveBeenCalledTimes(2));
+    ex.finish(true);
+    await waitFor(() => expect(shareFile).toHaveBeenCalled());
+  });
+
+  it("a changed source stops before any encoding (RD-39)", async () => {
+    const ex = controllableExport();
+    let reads = 0;
+    const changed = { ...GOAL, achieved: { weightLbs: 315, reps: 1 } };
+    await openWithVideo(
+      { exportVideo: ex.exportVideo },
+      { "GET /cards/goals/goal-1": () => (++reads === 1 ? GOAL : changed) },
+    );
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.shareVideo }),
+    );
+    expect(await screen.findByText(CARD_COPY.goalChanged)).toBeTruthy();
+    expect(ex.exportVideo).not.toHaveBeenCalled();
+  });
+
+  it("the clip's file is deleted when it is removed", async () => {
+    await openWithVideo({});
+    await chooseMedia(CARD_COPY.mediaVideo("1:12"), CARD_COPY.mediaMenu.remove);
+    await waitFor(() => expect(mockFs).toContain(`delete ${CLIP.uri}`));
+  });
+});
+
+describe("R1 native wrapper and sharing", () => {
+  function nativeModule() {
+    let listener: ((e: { progress: number }) => void) | null = null;
+    const remove = jest.fn();
+    const m: MockVideoModule & { remove: jest.Mock } = {
+      exportVideo: jest.fn(async () => ({ uri: "x", seconds: 30 })),
+      cancel: jest.fn(),
+      cameraAvailable: jest.fn(async () => true),
+      addListener: jest.fn((_e: string, cb: typeof listener) => {
+        listener = cb;
+        return { remove };
+      }),
+      emit: (progress: number) => listener?.({ progress }),
+      remove,
+    };
+    return m;
+  }
+
+  it("exportCardVideo writes the overlay, calls the module, reports progress, cleans up", async () => {
+    const m = nativeModule();
+    m.exportVideo.mockImplementation(async () => {
+      m.emit(0.5);
+      return { uri: "file:///cache/progress-cards/v.mp4", seconds: 30 };
+    });
+    mockVideoModule = m;
+    const progress: number[] = [];
+    const file = await exportCardVideo({
+      sourceUri: "file:///cache/clip.mov",
+      overlayBase64: "T1ZFUg==",
+      fileName: "v.mp4",
+      onProgress: (f) => progress.push(f),
+      signal: new AbortController().signal,
+    });
+    expect(file.uri).toBe("file:///cache/progress-cards/v.mp4");
+    expect(m.exportVideo).toHaveBeenCalledWith({
+      sourceUri: "file:///cache/clip.mov",
+      overlayUri: "file:///cache/progress-cards/overlay.png",
+      outputUri: "file:///cache/progress-cards/v.mp4",
+      maxSeconds: 30,
+      minSeconds: 1,
+    });
+    expect(progress).toEqual([0.5, 1]);
+    expect(mockFs).toContain(
+      "write file:///cache/progress-cards/overlay.png base64 T1ZFUg==",
+    );
+    expect(mockFs.at(-1)).toBe(
+      "delete file:///cache/progress-cards/overlay.png",
+    );
+    expect(m.remove).toHaveBeenCalled();
+  });
+
+  it("cancel asks the module to stop and rejects as cancelled; a failure carries its code", async () => {
+    const m = nativeModule();
+    const controller = new AbortController();
+    m.exportVideo.mockImplementation(
+      () =>
+        new Promise((_r, reject) => {
+          m.cancel.mockImplementation(() =>
+            reject(
+              Object.assign(new Error("x"), {
+                code: "ERR_CARD_VIDEO_CANCELLED",
+              }),
+            ),
+          );
+        }),
+    );
+    mockVideoModule = m;
+    const run = exportCardVideo({
+      sourceUri: "file:///c.mov",
+      overlayBase64: "T1ZFUg==",
+      fileName: "v.mp4",
+      onProgress: () => undefined,
+      signal: controller.signal,
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    controller.abort();
+    await expect(run).rejects.toBeInstanceOf(CardVideoCancelled);
+    expect(m.cancel).toHaveBeenCalled();
+    expect(mockFs).toContain("delete file:///cache/progress-cards/v.mp4");
+
+    m.exportVideo.mockRejectedValueOnce(
+      Object.assign(new Error("x"), { code: "ERR_CARD_VIDEO_NO_VIDEO" }),
+    );
+    await expect(
+      exportCardVideo({
+        sourceUri: "file:///c.mov",
+        overlayBase64: "T1ZFUg==",
+        fileName: "v.mp4",
+        onProgress: () => undefined,
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toMatchObject({ code: "ERR_CARD_VIDEO_NO_VIDEO" });
+
+    mockVideoModule = null;
+    await expect(
+      exportCardVideo({
+        sourceUri: "file:///c.mov",
+        overlayBase64: "T1ZFUg==",
+        fileName: "v.mp4",
+        onProgress: () => undefined,
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toBeInstanceOf(CardVideoFailed);
+  });
+
+  it("Save Image / Save Video are offered only on the R1 build (RD-32)", async () => {
+    expect(canSaveToPhotos(() => null)).toBe(false);
+    expect(canSaveToPhotos(() => ({}))).toBe(true);
+    const file = { uri: "file:///cache/progress-cards/v.mp4" } as Parameters<
+      typeof shareCardFile
+    >[0];
+    await shareCardFile(file, { saveToPhotos: true });
+    expect(shareSpy).toHaveBeenLastCalledWith({ url: file.uri }, {});
+    await shareCardFile(file, { saveToPhotos: false });
+    expect(shareSpy).toHaveBeenLastCalledWith(
+      { url: file.uri },
+      { excludedActivityTypes: [SAVE_TO_CAMERA_ROLL] },
+    );
+    expect(mockFs.at(-1)).toBe("rmdir file:///cache/progress-cards");
+  });
+});
+
+describe("R1 per-set entry (Edit set, RD-36)", () => {
+  const record = (finished: boolean) =>
+    ({
+      detail: {
+        loggedSessionId: "ls-1",
+        sessionName: "Lower",
+        dateIso: "2026-11-27",
+        dateLabel: "Fri, Nov 27",
+        gymName: "Old Gym",
+        finished,
+        exercises: [
+          {
+            loggedExerciseId: "le-1",
+            exerciseId: "e1",
+            historyHref: "",
+            performedName: "Barbell Squat",
+            plannedName: "Barbell Squat",
+            swapped: false,
+            archived: false,
+            skipped: false,
+            requiresExternalWeight: true,
+            plannedSets: 1,
+            sets: [
+              {
+                loggedSetId: "set-1",
+                setNumber: 1,
+                weightLbs: 225,
+                reps: 5,
+                rir: null,
+                extra: false,
+              },
+            ],
+          },
+        ],
+      },
+      summary: null,
+      goals: [],
+    }) as unknown as LoggedWorkoutDetailViewDto;
+
+  it.each([
+    ["history", true, true],
+    ["history", false, false],
+    ["workout", true, false],
+  ] as const)(
+    "from %s, finished %s → Share as card shown %s",
+    async (from, finished, shown) => {
+      mockApi.request.mockImplementation(async (raw: string) => {
+        const path = raw.replace(/\?fields=core$/, "");
+        if (path === "/history/ls-1") return record(finished);
+        throw new ApiError("not_found", "nope", 404);
+      });
+      await render(
+        <Providers>
+          <EditSetScreen
+            loggedSessionId="ls-1"
+            loggedSetId="set-1"
+            from={from}
+          />
+        </Providers>,
+      );
+      if (from === "history") await screen.findByText("Barbell Squat");
+      else await new Promise((r) => setTimeout(r, 20));
+      const row = screen.queryByRole("button", {
+        name: CARD_COPY.shareAsCard,
+      });
+      if (!shown) {
+        expect(row).toBeNull();
+        return;
+      }
+      expect(row!.props.accessibilityHint).toBe(CARD_COPY.shareAsCardHint);
+      await fireEvent.press(row!);
+      expect(mockRouter.push).toHaveBeenCalledWith(
+        "/progress-card?kind=set&id=set-1",
+      );
+    },
+  );
+
+  it("kind=set opens the composer straight on the set, with Cancel", async () => {
+    serve({ "GET /cards/sets/set-2": SET });
+    await render(
+      <Providers>
+        <ProgressCardScreen kind="set" id="set-2" media={NO_MEDIA} />
+      </Providers>,
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: CARD_COPY.share }),
+      ).not.toBeDisabled(),
+    );
+    expect(requestsOf("draw").at(-1)!.lines).toEqual(
+      cardLines(SET, CARD_DEFAULT_SELECTION),
+    );
+    expect(screen.queryByText(CARD_COPY.pickerIntro)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 });
