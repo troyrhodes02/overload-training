@@ -359,3 +359,69 @@ A development build runs whatever JavaScript Metro serves without checking that 
   - the camera and library (photo and video), the video preview, the export, and the share sheet;
   - the Spotlight and compact overlays as drawn on the device.
 - **Nothing reached Production:** no merge into `main`, no `production` channel, and no TestFlight upload.
+
+### 9.8 Refinement R3: native media fix and framing controls (2026-12-05)
+
+Tickets:
+- OVE-307: identifiable builds;
+- OVE-308: the framing engine;
+- OVE-309: iPhone Adjust mode;
+- OVE-310: web Adjust and delivery.
+
+Spec §21.7 and RD-56 to RD-63; design §17.
+
+**Why camera and video were unavailable (RD-56).**
+- **What your Diagnostics showed:** build runtime `2e4a65d9cd`; photo picker Available; card camera and video missing.
+- **Cause:** that binary is a pre-R1 Overload Dev build (`c22ac9a0` or `f4c6f802`) running R1's JavaScript from the development server. A development build never checks that the JavaScript matches the binary. R1 build `f3cdf8d0` was never on the phone.
+- **Why it went unnoticed:** every Overload Dev build was labelled "0.1.0 (1)", so the binaries looked alike.
+- **The fix:** each development build now gets its own build number, and Diagnostics shows it.
+
+**R3-0: Install the R3 build (required; it replaces Overload Dev in place, and your sign-in stays).**
+1. On the iPhone, open `https://expo.dev/accounts/wtrhodes/projects/overload/builds/086c1d0e-42e8-499c-90e8-627d47a41494` and tap **Install**.
+2. Open Overload Dev → **More → Diagnostics → Native capabilities**. Expected:
+   - **Installed build:** `0.1.0 (2)`;
+   - **Build runtime:** `4f0548ab4d`;
+   - **Card camera and video**, **Video playback**, and **Photo picker:** all **Available**;
+   - no "Install the latest Overload Dev build" footer.
+3. If Installed build still reads `0.1.0 (1)`, the old binary is still installed. Delete Overload Dev from the home screen, then repeat step 1.
+
+| Build | Value |
+| --- | --- |
+| EAS build | `086c1d0e-42e8-499c-90e8-627d47a41494` (development profile, channel `staging`) |
+| Version | 0.1.0 (2) |
+| Runtime and fingerprint | `4f0548ab4d9ee727de57f7cd31fbb60741653ad6` |
+| Checked in the IPA | `OverloadCardVideo` (with `videoInfo` and the framing compositor), `ExpoVideo.framework`, `ExpoImageManipulator.framework`, the image picker, and the camera, microphone, photos, and add-to-Photos usage strings |
+
+**R3-1: Camera and video (`p28-cards@example.com`).** These are the R1 checks R1-3 to R1-5, now on the right build:
+- take a photo; choose a photo; record a video; choose a video;
+- a video card's preview plays;
+- **Share video** makes a video that plays in Photos, with the card on every frame;
+- **Save Video** and **Save Image** appear in the share sheet.
+
+**R3-2: Framing a photo.** Choose a portrait photo, then tap **Adjust** (beside the media chip).
+- The card gets a blue ring, the chips give way to "Pinch to zoom. Drag to move. Fill, 100 %", and the toolbar replaces Share.
+- **Drag:** the photo moves under the card's text and lockup, which stay put. It stops at the photo's edge: no empty band ever appears in Fill.
+- **Pinch:** it zooms about your fingers, from 100 % to 400 %, with a light tick at each end. Pinching in stops at 100 %.
+- While adjusting, swiping doesn't change the template and the screen doesn't scroll.
+- **Fit** shows the whole photo on the dark backdrop. **Fill** covers the card again.
+- **Flip** mirrors the photo only; the text and the Overload lockup read normally.
+- **Reset** returns to Fill at 100 %, centered and unflipped.
+- **Done** brings back the chips and Share. Swipe templates: the framing stays.
+- **Share**, then **Save Image**: the image in Photos matches the preview exactly (crop, zoom, position, flip).
+
+**R3-3: Framing a video.** Choose a landscape clip and a portrait clip, then repeat R3-2.
+- The preview plays with the framing as you adjust it.
+- **Share video**, then **Save Video**. On every frame of the saved video, the crop, zoom, position, and flip match the preview, and the card isn't mirrored.
+- Check one short clip (1–5 s) and one long clip (over 30 s; the video uses its first 30 s).
+- Choosing a new photo or video starts it unframed (Fill, 100 %).
+
+**R3-4: VoiceOver (optional).** In Adjust mode the card reads "Photo or video, Fill, 100 %". Swipe up or down to zoom. The actions rotor offers Move left, Move right, Move up, and Move down.
+
+**R3-5: Web (staging URL, same account).** On a set or goal card, choose a photo or video, then click **Adjust**:
+- drag the preview; Ctrl/⌘ + scroll or pinch to zoom; use the Zoom slider;
+- Fill/Fit, Flip, and Reset;
+- template tiles and the download keep the framing.
+
+**Pass:** every export matches its preview, nothing is uploaded, and no new permission prompts appear.
+
+**Device behaviour stays unverified until you complete R3-0 to R3-3.** The run checked the code, the IPA's contents, the Swift compositor (on this Mac), and the web in Chrome. It could not use a physical iPhone.

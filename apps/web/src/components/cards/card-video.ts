@@ -1,5 +1,13 @@
 "use client";
 
+import type { CardFraming } from "@overload/shared/cards/content";
+import {
+  CARD_FIT_BACKDROP,
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  drawCardMedia,
+  type Card2D,
+} from "@overload/shared/cards/render";
 import {
   CARD_VIDEO,
   cardVideoSpan,
@@ -121,24 +129,31 @@ export function disposeCardVideo(video: CardVideoSource) {
   URL.revokeObjectURL(video.url);
 }
 
-/** Draw one frame: black, the video cover-fit and centered, then the overlay. */
+/**
+ * Draw one frame: the backdrop, the video placed by the card's framing (R3,
+ * RD-57: the shared `drawCardMedia`, so the preview, the tiles, and the
+ * recording frame it alike; no framing is Fill, centered, as R1 drew), then
+ * the overlay, which is never framed or flipped.
+ */
 export function drawVideoFrame(
   ctx: CanvasRenderingContext2D,
   video: HTMLVideoElement,
   overlay: CanvasImageSource | null,
   size: { width: number; height: number } = ctx.canvas,
+  framing?: CardFraming,
 ) {
   const W = size.width;
   const H = size.height;
-  ctx.fillStyle = "#000";
+  ctx.fillStyle = CARD_FIT_BACKDROP;
   ctx.fillRect(0, 0, W, H);
   const vw = video.videoWidth;
   const vh = video.videoHeight;
   if (vw > 0 && vh > 0) {
-    const scale = Math.max(W / vw, H / vh);
-    const dw = vw * scale;
-    const dh = vh * scale;
-    ctx.drawImage(video, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    // The placement is in card pixels; scale to this canvas.
+    ctx.save();
+    ctx.scale(W / CARD_WIDTH, H / CARD_HEIGHT);
+    drawCardMedia(ctx as unknown as Card2D, video, vw, vh, framing);
+    ctx.restore();
   }
   if (overlay) ctx.drawImage(overlay, 0, 0, W, H);
 }
@@ -198,8 +213,10 @@ export async function recordCardVideo(options: {
   type: CardRecorderType;
   onProgress: (fraction: number) => void;
   signal: AbortSignal;
+  /** How the clip sits on every recorded frame (R3, RD-57). */
+  framing?: CardFraming;
 }): Promise<Blob> {
-  const { video, overlay, type, onProgress, signal } = options;
+  const { video, overlay, type, onProgress, signal, framing } = options;
   const span = cardVideoSpan(options.seconds);
   if (span < CARD_VIDEO.minSeconds) throw new Error("too short");
   if (signal.aborted) throw new CardVideoCancelled();
@@ -219,7 +236,7 @@ export async function recordCardVideo(options: {
     video.currentTime = 0;
     await seeked;
   }
-  drawVideoFrame(ctx, video, overlay);
+  drawVideoFrame(ctx, video, overlay, canvas, framing);
 
   const stream = canvas.captureStream(CARD_VIDEO.fps);
   const recorder = new MediaRecorder(stream, {
@@ -281,7 +298,7 @@ export async function recordCardVideo(options: {
     const tick = () => {
       if (finished) return;
       lastTick = Date.now();
-      drawVideoFrame(ctx, video, overlay);
+      drawVideoFrame(ctx, video, overlay, canvas, framing);
       const t = video.currentTime;
       onProgress(Math.min(1, t / span));
       if (t >= span || video.ended) {
@@ -325,12 +342,13 @@ export function startVideoPreview(options: {
   span: number;
   follow: boolean;
   still: boolean;
+  framing?: CardFraming;
 }): () => void {
-  const { ctx, video, overlay, span, follow, still } = options;
+  const { ctx, video, overlay, span, follow, still, framing } = options;
   const raf = { id: 0 };
   const loop = () => {
     if (!follow && video.currentTime >= span) video.currentTime = 0;
-    drawVideoFrame(ctx, video, overlay);
+    drawVideoFrame(ctx, video, overlay, ctx.canvas, framing);
     raf.id = requestAnimationFrame(loop);
   };
   if (!follow) {

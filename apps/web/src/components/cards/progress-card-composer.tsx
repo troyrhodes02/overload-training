@@ -12,6 +12,7 @@ import Link from "next/link";
 import {
   Check,
   ChevronLeft,
+  Crop,
   Download,
   Film,
   ImageIcon,
@@ -24,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { refreshCardSourceAction } from "@/app/(app)/cards/actions";
+import { AdjustPanel, useFramingGestures } from "./card-adjust";
 import {
   CARD_DEFAULT_BACKGROUND,
   CARD_DEFAULT_SELECTION,
@@ -35,10 +37,15 @@ import {
   cardSummary,
   sameCardContent,
   type CardBackground,
+  type CardFraming,
   type CardLines,
   type CardSelection,
   type CardTemplate,
 } from "@overload/shared/cards/content";
+import {
+  describeCardFraming,
+  resetCardFraming,
+} from "@overload/shared/cards/framing";
 import { CARD_COPY } from "@overload/shared/cards/copy";
 import {
   CARD_HEIGHT,
@@ -141,7 +148,10 @@ function isVideoFile(file: File): boolean {
 
 type Assets = { mark: HTMLImageElement | null; family: string | undefined };
 
-/** Draw a still card (Dark, Light, Photo), or the transparent overlay (Video). */
+/**
+ * Draw a still card (Dark, Light, Photo), or the transparent overlay (Video).
+ * `framing` places the photo (R3, RD-57); the overlay never takes it.
+ */
 function drawCard(
   ctx: CanvasRenderingContext2D,
   lines: CardLines,
@@ -149,11 +159,12 @@ function drawCard(
   background: CardBackground,
   assets: Assets,
   photo: ImageBitmap | null,
+  framing?: CardFraming,
 ) {
   drawProgressCard(
     ctx as unknown as Card2D,
     lines,
-    { template, background },
+    framing ? { template, background, framing } : { template, background },
     {
       mark: assets.mark as CardImage | null,
       photo: photo as CardImage | null,
@@ -299,6 +310,10 @@ export function ProgressCardComposer({
     null,
   );
   const [mediaVersion, setMediaVersion] = useState(0);
+  /** How the photo or video sits (R3, RD-57/58): kept across templates,
+   *  reset with new media, never sent or stored. */
+  const [framing, setFraming] = useState<CardFraming>(resetCardFraming);
+  const [adjusting, setAdjusting] = useState(false);
   const [gone, setGone] = useState<string | null>(null);
   const [webShare, setWebShare] = useState(false);
 
@@ -310,8 +325,33 @@ export function ProgressCardComposer({
   const isVideo = background === "video" && media?.kind === "video";
   const photo = media?.kind === "photo" ? media.bitmap : null;
   const recording = status === "recording";
+  // The media is the background: it can be framed (design §17.3).
+  const framed = media !== null && background === media.kind;
+  const mediaWidth =
+    media?.kind === "photo"
+      ? media.bitmap.width
+      : (media?.video.element.videoWidth ?? 0);
+  const mediaHeight =
+    media?.kind === "photo"
+      ? media.bitmap.height
+      : (media?.video.element.videoHeight ?? 0);
+  const mediaSize = useMemo(
+    () =>
+      mediaWidth > 0 && mediaHeight > 0
+        ? { width: mediaWidth, height: mediaHeight }
+        : null,
+    [mediaWidth, mediaHeight],
+  );
+  const cardFraming = framed ? framing : undefined;
+  const inAdjust = adjusting && framed && mediaSize !== null;
   // What the card shows; a prepared file is good only for the same key.
-  const designKey = JSON.stringify([lines, template, background, mediaVersion]);
+  const designKey = JSON.stringify([
+    lines,
+    template,
+    background,
+    mediaVersion,
+    cardFraming ?? null,
+  ]);
   const ready = prepared?.key === designKey ? prepared.file : null;
   const shareReady = status === "share-ready" && ready !== null;
   const busy =
@@ -359,7 +399,7 @@ export function ProgressCardComposer({
     if (!ctx || !assets) return;
     const frame = requestAnimationFrame(() => {
       try {
-        drawCard(ctx, lines, template, background, assets, photo);
+        drawCard(ctx, lines, template, background, assets, photo, cardFraming);
         setDrawFailed(false);
       } catch {
         setDrawFailed(true);
@@ -367,7 +407,16 @@ export function ProgressCardComposer({
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [assets, lines, template, background, photo, isVideo, attempt]);
+  }, [
+    assets,
+    lines,
+    template,
+    background,
+    photo,
+    cardFraming,
+    isVideo,
+    attempt,
+  ]);
 
   // Video: the overlay is redrawn on change; the frames loop the first 30 s.
   useEffect(() => {
@@ -398,13 +447,23 @@ export function ProgressCardComposer({
         follow: recording,
         // Reduce Motion holds the first frame (design §16.9).
         still: prefersReducedMotion(),
+        framing: cardFraming,
       });
     });
     return () => {
       cancelAnimationFrame(frame);
       stop.fn();
     };
-  }, [isVideo, assets, media, lines, template, recording, attempt]);
+  }, [
+    isVideo,
+    assets,
+    media,
+    lines,
+    template,
+    recording,
+    cardFraming,
+    attempt,
+  ]);
 
   // Template tiles: the same renderer at a quarter size.
   const drawTile = useCallback(
@@ -412,10 +471,13 @@ export function ProgressCardComposer({
       if (!assets) return;
       if (isVideo && media?.kind === "video") {
         // The tile's transform scales the card's own coordinates.
-        drawVideoFrame(ctx, media.video.element, null, {
-          width: CARD_WIDTH,
-          height: CARD_HEIGHT,
-        });
+        drawVideoFrame(
+          ctx,
+          media.video.element,
+          null,
+          { width: CARD_WIDTH, height: CARD_HEIGHT },
+          cardFraming,
+        );
         const overlay = document.createElement("canvas");
         overlay.width = CARD_WIDTH;
         overlay.height = CARD_HEIGHT;
@@ -425,9 +487,9 @@ export function ProgressCardComposer({
         ctx.drawImage(overlay, 0, 0);
         return;
       }
-      drawCard(ctx, lines, t, background, assets, photo);
+      drawCard(ctx, lines, t, background, assets, photo, cardFraming);
     },
-    [assets, isVideo, media, lines, background, photo],
+    [assets, isVideo, media, lines, background, photo, cardFraming],
   );
 
   function set(key: keyof CardSelection) {
@@ -490,6 +552,7 @@ export function ProgressCardComposer({
         return;
       }
       setMedia({ kind: "video", video: result.video });
+      setFraming(resetCardFraming());
       setMediaVersion((v) => v + 1);
       setBackground("video");
       return;
@@ -504,6 +567,7 @@ export function ProgressCardComposer({
         return;
       }
       setMedia({ kind: "photo", bitmap });
+      setFraming(resetCardFraming());
       setMediaVersion((v) => v + 1);
       setBackground("photo");
     } catch {
@@ -578,6 +642,8 @@ export function ProgressCardComposer({
         type: recorder,
         onProgress: setProgress,
         signal: controller.signal,
+        // Every recorded frame is framed like the preview (RD-57).
+        framing: cardFraming,
       });
       setStatus("ready");
       return new File([blob], cardFileName(source, recorder.extension), {
@@ -658,6 +724,14 @@ export function ProgressCardComposer({
     }
   }
 
+  const gestures = useFramingGestures({
+    canvasRef,
+    enabled: inAdjust && !busy,
+    framing,
+    media: mediaSize,
+    onChange: setFraming,
+  });
+
   if (gone) {
     return (
       <section className="space-y-4">
@@ -702,11 +776,22 @@ export function ProgressCardComposer({
             width={CARD_WIDTH}
             height={CARD_HEIGHT}
             role="img"
-            aria-label={cardSummary(lines)}
+            aria-label={
+              inAdjust
+                ? `${cardSummary(lines)} ${CARD_COPY.adjust.media}, ${describeCardFraming(framing)}`
+                : cardSummary(lines)
+            }
+            aria-describedby={inAdjust ? "card-adjust-hint" : undefined}
+            tabIndex={inAdjust ? 0 : undefined}
             data-testid="card-preview"
             className={`block aspect-[9/16] w-full rounded-xl border border-border bg-black shadow-sm ${
               assets ? "" : "invisible"
+            } ${
+              inAdjust
+                ? "cursor-grab touch-none ring-2 ring-primary ring-offset-2 ring-offset-background outline-none active:cursor-grabbing"
+                : ""
             }`}
+            {...gestures}
           />
           {assets ? null : <Skeleton className="absolute inset-0 rounded-xl" />}
         </div>
@@ -815,7 +900,32 @@ export function ProgressCardComposer({
               >
                 {CARD_COPY.mediaWeb}
               </Button>
+              {framed && mediaSize ? (
+                <Button
+                  variant="outline"
+                  className="h-11"
+                  disabled={busy}
+                  aria-expanded={inAdjust}
+                  aria-controls="card-adjust-panel"
+                  title={CARD_COPY.adjust.actionHint}
+                  onClick={() => setAdjusting((a) => !a)}
+                >
+                  <Crop aria-hidden className="size-4" />
+                  {CARD_COPY.adjust.action}
+                </Button>
+              ) : null}
             </div>
+            {inAdjust && mediaSize ? (
+              <div id="card-adjust-panel">
+                <AdjustPanel
+                  framing={framing}
+                  media={mediaSize}
+                  disabled={busy}
+                  onChange={setFraming}
+                  onDone={() => setAdjusting(false)}
+                />
+              </div>
+            ) : null}
             <input
               ref={fileRef}
               type="file"

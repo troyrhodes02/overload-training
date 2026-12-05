@@ -4,14 +4,14 @@ import type { CardFraming } from "@overload/shared/cards/content";
 import { CARD_COPY } from "@overload/shared/cards/copy";
 import { CARD_FRAMING_LIMITS } from "@overload/shared/cards/render";
 import {
-  cardPixelsPerPoint,
   describeCardFraming,
+  framingFromPointers,
   isDefaultCardFraming,
-  panCardFraming,
-  pinchCardFraming,
   stepCardMove,
   stepCardZoom,
   type CardMediaSize,
+  type FramingGestureStart,
+  type FramingPointer,
 } from "@overload/shared/cards/framing";
 import { Button } from "../ui/Button";
 import { haptic } from "../ui/haptics";
@@ -28,64 +28,7 @@ import { Chip } from "./ComposerControls";
  * renderer and the video export frame with.
  */
 
-export type FramingTouch = { pageX: number; pageY: number };
-
-/** Where a gesture started: the framing then, and the fingers then. */
-export type FramingGestureStart = {
-  framing: CardFraming;
-  touches: readonly FramingTouch[];
-  /** The card's top-left on the screen, in points. */
-  origin: { x: number; y: number };
-};
-
-/**
- * The framing for the fingers now (pure). One finger drags. Two fingers
- * pinch about the point between them, and that point follows the fingers,
- * as in Photos. `previewWidth` is the card's width on screen, in points.
- */
-export function framingFromTouches(
-  start: FramingGestureStart,
-  touches: readonly FramingTouch[],
-  media: CardMediaSize,
-  previewWidth: number,
-): CardFraming {
-  const k = cardPixelsPerPoint(previewWidth);
-  const [a0, b0] = start.touches;
-  const [a, b] = touches;
-  if (!a0 || !a) return start.framing;
-  if (b0 && b) {
-    const d0 = Math.hypot(b0.pageX - a0.pageX, b0.pageY - a0.pageY);
-    const d = Math.hypot(b.pageX - a.pageX, b.pageY - a.pageY);
-    const focal0 = {
-      x: ((a0.pageX + b0.pageX) / 2 - start.origin.x) * k,
-      y: ((a0.pageY + b0.pageY) / 2 - start.origin.y) * k,
-    };
-    const focal = {
-      x: ((a.pageX + b.pageX) / 2 - start.origin.x) * k,
-      y: ((a.pageY + b.pageY) / 2 - start.origin.y) * k,
-    };
-    const zoomed = pinchCardFraming(
-      start.framing,
-      d0 > 0 ? d / d0 : 1,
-      focal0,
-      media,
-    );
-    return panCardFraming(
-      zoomed,
-      focal.x - focal0.x,
-      focal.y - focal0.y,
-      media,
-    );
-  }
-  return panCardFraming(
-    start.framing,
-    (a.pageX - a0.pageX) * k,
-    (a.pageY - a0.pageY) * k,
-    media,
-  );
-}
-
-function touchesOf(e: GestureResponderEvent): FramingTouch[] {
+function touchesOf(e: GestureResponderEvent): FramingPointer[] {
   return (e.nativeEvent.touches ?? [])
     .slice(0, 2)
     .map((t) => ({ pageX: t.pageX, pageY: t.pageY }));
@@ -144,7 +87,7 @@ export function FramingSurface({
       begin(e);
       return;
     }
-    const next = framingFromTouches(s, touches, media, width);
+    const next = framingFromPointers(s, touches, media, width);
     const was = latest.current;
     if (next.zoom !== was.zoom || next.x !== was.x || next.y !== was.y) {
       if (touches.length > 1 && atLimit(next.zoom) && !atLimit(was.zoom)) {
