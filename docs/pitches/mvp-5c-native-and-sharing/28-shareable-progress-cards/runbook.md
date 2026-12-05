@@ -334,3 +334,28 @@ A development build runs whatever JavaScript Metro serves without checking that 
 **R2-3: Compact overlays.** On a photo, all three templates leave most of the photo visible. Classic is a small block at the bottom left, Spotlight a lower-third, and Panel a shorter panel. The text is still easy to read on a bright photo, and the Overload lockup is visible. Turn the date and the identity chips on and off: they appear and disappear as before.
 
 **Pass:** each export (image and video) matches its preview; nothing is clipped; no new permission prompts.
+
+**Staging delivery (revision).**
+- **Feature PR:** #431, squash-merged into `staging` as `32430cb` on 2026-12-05. The Vercel staging deployment succeeded.
+  - Ticket PRs: #429 (OVE-304 Diagnostics) and #430 (OVE-305 and OVE-306 renderer, tests, docs). Both include the independent review's fixes.
+- **No new build.** The iOS fingerprint is still `a2f8b0386b99686a4b0c8cdebb713942ac6217da`, so build `f3cdf8d0` runs it.
+- **Staging OTA:** published with `npm run mobile:update:staging`, to the **`staging` channel only**.
+
+  | Field | Value |
+  | --- | --- |
+  | Update group | `49731ab0-6a81-46f5-a643-d49ae82f5d81` |
+  | iOS update | `01a2485a-4ec3-7583-9404-05d0dadc66f2` |
+  | Runtime | `a2f8b0386b99686a4b0c8cdebb713942ac6217da` |
+  | Commit | `32430cb` |
+
+- **Checks run on the feature branch:**
+  - lint, typecheck, format;
+  - unit tests: mobile 1011, web and shared 3114, workspace boundaries;
+  - integration: 131 suites, 2158 tests;
+  - production build, with no server secret in the client bundle;
+  - Playwright `cards` and `cards-video`: 7 of 7 (one flake on the first run passed 4 of 4 on repeat).
+- **Unverified until R2-0 to R2-3 are done on the iPhone:**
+  - the phone's actual runtime;
+  - the camera and library (photo and video), the video preview, the export, and the share sheet;
+  - the Spotlight and compact overlays as drawn on the device.
+- **Nothing reached Production:** no merge into `main`, no `production` channel, and no TestFlight upload.
