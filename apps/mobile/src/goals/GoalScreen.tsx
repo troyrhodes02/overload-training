@@ -19,6 +19,8 @@ import { useTheme } from "../ui/ThemeProvider";
 import { changeFailureMessage } from "../workout/messages";
 import { GoalProgressBar } from "./GoalProgressBar";
 import { GoalReachedCard } from "./GoalReachedCard";
+import { CARD_COPY } from "@overload/shared/cards/copy";
+import { progressCardHref } from "../cards/card-model";
 import {
   archiveGoalConfirmation,
   archivedNote,
@@ -298,6 +300,15 @@ function ArchivedBody({
           {`Set ${g.createdLabel}`}
         </Text>
       </View>
+      {/* Pitch 28 M1: a card of a reached goal only, never a manual archive. */}
+      {g.outcome === "completed" ? (
+        <Button
+          label={CARD_COPY.shareAchievement}
+          variant="secondary"
+          accessibilityHint={CARD_COPY.shareAchievementHint}
+          onPress={() => router.push(progressCardHref("goal", g.goalId))}
+        />
+      ) : null}
       <GroupedList>
         <ListRow
           title="Exercise history"
