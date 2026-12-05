@@ -34,6 +34,9 @@ import { useTheme } from "../ui/ThemeProvider";
  * settled page shows `live` (the canvas, video included) over its snapshot;
  * the others show snapshots while they slide. To VoiceOver it is one
  * adjustable element: "Template, Classic, 1 of 3", then the card summary.
+ * In Adjust mode (R3, RD-59) `adjust` lies over the card and takes the
+ * touches, the pages don't scroll, and the pager steps aside for VoiceOver
+ * so the adjustable photo or video is reachable.
  */
 export function TemplatePager({
   template,
@@ -44,6 +47,7 @@ export function TemplatePager({
   summary,
   disabled,
   live,
+  adjust,
 }: {
   template: CardTemplate;
   onChange: (template: CardTemplate) => void;
@@ -54,6 +58,8 @@ export function TemplatePager({
   summary: string;
   disabled: boolean;
   live: ReactNode;
+  /** The framing surface, in Adjust mode only. */
+  adjust?: ReactNode;
 }) {
   const { colors, radius, spacing } = useTheme();
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -76,9 +82,11 @@ export function TemplatePager({
     }
   }
 
+  const locked = disabled || Boolean(adjust);
+
   function step(by: 1 | -1) {
     const t = CARD_TEMPLATES[index + by];
-    if (!t || disabled) return;
+    if (!t || locked) return;
     void haptic.selection();
     onChange(t);
   }
@@ -87,8 +95,8 @@ export function TemplatePager({
   return (
     <View style={{ gap: spacing.sm }}>
       <View
-        accessible
-        accessibilityRole="adjustable"
+        accessible={!adjust}
+        accessibilityRole={adjust ? undefined : "adjustable"}
         accessibilityLabel={`${CARD_COPY.templatePosition(name, index, CARD_TEMPLATES.length)}. ${summary}`}
         accessibilityHint={CARD_COPY.templateHint}
         accessibilityValue={{ text: name }}
@@ -103,7 +111,7 @@ export function TemplatePager({
           testID="card-template-scroll"
           horizontal
           pagingEnabled
-          scrollEnabled={!disabled}
+          scrollEnabled={!locked}
           showsHorizontalScrollIndicator={false}
           onScrollBeginDrag={() => setSliding(true)}
           onMomentumScrollEnd={settle}
@@ -160,6 +168,22 @@ export function TemplatePager({
         >
           {live}
         </View>
+        {adjust ? (
+          <View
+            pointerEvents="box-none"
+            style={{
+              position: "absolute",
+              top: 0,
+              bottom: 0,
+              left: 0,
+              right: 0,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            {adjust}
+          </View>
+        ) : null}
       </View>
       <View
         style={{
@@ -209,8 +233,9 @@ export function Chip({
   label: string;
   accessibilityLabel?: string;
   selected: boolean;
-  /** "radio" for the background, "switch" for a detail (RD-38). */
-  role: "radio" | "switch";
+  /** "radio" for the background, "switch" for a detail (RD-38), "button"
+   *  for an action (R3: Adjust). */
+  role: "radio" | "switch" | "button";
   onPress: () => void;
   disabled?: boolean;
   icon?: SymbolViewProps["name"];
@@ -229,7 +254,9 @@ export function Chip({
       accessibilityState={
         role === "switch"
           ? { checked: selected, disabled: !!disabled }
-          : { selected, disabled: !!disabled }
+          : role === "button"
+            ? { disabled: !!disabled }
+            : { selected, disabled: !!disabled }
       }
       disabled={disabled}
       testID={testID}

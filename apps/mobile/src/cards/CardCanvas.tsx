@@ -13,10 +13,15 @@ import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import {
   cardImageFormat,
   type CardBackground,
+  type CardFraming,
   type CardLines,
   type CardTemplate,
 } from "@overload/shared/cards/content";
-import { CARD_PALETTE } from "@overload/shared/cards/render";
+import {
+  CARD_FIT_BACKDROP,
+  CARD_WIDTH,
+  placeCardMedia,
+} from "@overload/shared/cards/render";
 import { Skeleton } from "../ui/Skeleton";
 import { useTheme } from "../ui/ThemeProvider";
 import {
@@ -50,7 +55,46 @@ export type CardCanvasHandle = {
   ): Promise<string[]>;
 };
 
-type VideoLayer = ComponentType<{ uri: string; span: number; still: boolean }>;
+/** Where the clip sits in the preview, in points (R3, RD-61). */
+export type CardVideoPlacement = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  flip: boolean;
+};
+
+type VideoLayer = ComponentType<{
+  uri: string;
+  span: number;
+  still: boolean;
+  placement?: CardVideoPlacement | null;
+}>;
+
+/**
+ * The clip's place in a preview `previewWidth` points wide: the renderer's
+ * own placement (the one the export frames every frame with), scaled from
+ * card pixels to points. Null when the clip's size isn't known: the layer
+ * then covers the card, as R1 did.
+ */
+export function videoPlacement(
+  video: { width?: number; height?: number },
+  framing: CardFraming | undefined,
+  previewWidth: number,
+): CardVideoPlacement | null {
+  const w = video.width ?? 0;
+  const h = video.height ?? 0;
+  if (!(w > 0 && h > 0) || !(previewWidth > 0)) return null;
+  const p = placeCardMedia(w, h, framing);
+  const k = previewWidth / CARD_WIDTH;
+  return {
+    left: p.left * k,
+    top: p.top * k,
+    width: p.width * k,
+    height: p.height * k,
+    flip: p.flip,
+  };
+}
 
 /** The video layer, or null on a build without expo-video (RD-34). */
 export function loadCardVideoLayer(available: boolean): VideoLayer | null {
@@ -80,8 +124,16 @@ export const CardCanvas = forwardRef<
     background: CardBackground;
     /** Base64 JPEG for the Photo background; memory only. */
     photo: string | null;
-    /** The picked clip for the Video background (the cache file). */
-    video?: { uri: string; span: number } | null;
+    /** How the photo or video sits on the card (R3, RD-57). */
+    framing?: CardFraming;
+    /** The picked clip for the Video background (the cache file), with its
+     *  displayed size (RD-61). */
+    video?: {
+      uri: string;
+      span: number;
+      width?: number;
+      height?: number;
+    } | null;
     /** The video layer (null hides video); `loadCardVideoLayer`. */
     VideoLayer?: VideoLayer | null;
     /** Reduce Motion: the video holds its first frame (RD-41). */
@@ -101,6 +153,7 @@ export const CardCanvas = forwardRef<
     template,
     background,
     photo,
+    framing,
     video = null,
     VideoLayer = null,
     still = false,
@@ -126,6 +179,12 @@ export const CardCanvas = forwardRef<
   const [drawn, setDrawn] = useState(false);
   const status = useRef(onStatus);
   status.current = onStatus;
+  /** One draw in flight; while it is, only the latest request waits (RD-62):
+   *  a pinch asks for a drawing per touch move, and the page draws the last. */
+  const drawing = useRef<{
+    busy: boolean;
+    next: Extract<CardBridgeRequest, { type: "draw" }> | null;
+  }>({ busy: false, next: null });
 
   const send = useCallback(
     (request: CardBridgeRequest): Promise<CardBridgeReply> =>
@@ -189,29 +248,54 @@ export const CardCanvas = forwardRef<
     void enqueue({ type: "photo", base64: photo });
   }, [enqueue, generation, photo]);
 
+  const draw = useCallback(
+    (request: Extract<CardBridgeRequest, { type: "draw" }>) => {
+      if (drawing.current.busy) {
+        drawing.current.next = request;
+        return;
+      }
+      drawing.current.busy = true;
+      status.current?.("drawing");
+      const after = () => {
+        drawing.current.busy = false;
+        const next = drawing.current.next;
+        drawing.current.next = null;
+        if (next) draw(next);
+      };
+      enqueue(request)
+        .then(
+          (r) => {
+            // A newer drawing is waiting: it decides the status.
+            if (drawing.current.next) return;
+            if (r.type === "done") {
+              setDrawn(true);
+              status.current?.("ready");
+            } else {
+              status.current?.("failed");
+            }
+          },
+          (error: unknown) => {
+            if (drawing.current.next) return;
+            // Superseded by the reloaded page's own redraw.
+            if (error instanceof Error && error.message === RELOADED) return;
+            status.current?.("failed");
+          },
+        )
+        .finally(after);
+    },
+    [enqueue],
+  );
+
   useEffect(() => {
     if (generation === 0) return;
-    status.current?.("drawing");
-    enqueue({
+    draw({
       type: "draw",
       lines,
-      design: { template, background },
-    }).then(
-      (r) => {
-        if (r.type === "done") {
-          setDrawn(true);
-          status.current?.("ready");
-        } else {
-          status.current?.("failed");
-        }
-      },
-      (error: unknown) => {
-        // Superseded by the reloaded page's own redraw.
-        if (error instanceof Error && error.message === RELOADED) return;
-        status.current?.("failed");
-      },
-    );
-  }, [enqueue, generation, lines, template, background, photo, attempt]);
+      design: framing
+        ? { template, background, framing }
+        : { template, background },
+    });
+  }, [draw, generation, lines, template, background, framing, photo, attempt]);
 
   useEffect(
     () => () => {
@@ -244,6 +328,7 @@ export const CardCanvas = forwardRef<
           type: "snapshots",
           lines,
           background,
+          ...(framing ? { framing } : {}),
           templates,
           width: Math.round(size.width),
           height: Math.round(size.height),
@@ -252,10 +337,11 @@ export const CardCanvas = forwardRef<
         return reply.images;
       },
     }),
-    [enqueue, lines, background],
+    [enqueue, lines, background, framing],
   );
 
   const playing = background === "video" && video && VideoLayer;
+  const placement = playing ? videoPlacement(video, framing, width) : null;
 
   return (
     <View
@@ -271,12 +357,17 @@ export const CardCanvas = forwardRef<
         borderWidth: 1,
         borderColor: colors.border,
         alignSelf: "center",
-        // Under the clip: the card's own dark, never a new color.
-        backgroundColor: playing ? CARD_PALETTE.dark.background : undefined,
+        // Under the clip: Fit's backdrop, the card's own near-black (RD-57).
+        backgroundColor: playing ? CARD_FIT_BACKDROP : undefined,
       }}
     >
       {playing ? (
-        <VideoLayer uri={video.uri} span={video.span} still={still} />
+        <VideoLayer
+          uri={video.uri}
+          span={video.span}
+          still={still}
+          placement={placement}
+        />
       ) : null}
       <View
         pointerEvents="none"

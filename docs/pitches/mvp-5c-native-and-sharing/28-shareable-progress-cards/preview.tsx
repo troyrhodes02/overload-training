@@ -31,11 +31,19 @@
  *           detail chips), video ready, making the video, video failed
  *   R1 M — the iPhone workout share sheet, Edit set "Share as card", the
  *          composer carousel, media menu, camera denied, making the video
+ *
+ * Refinement R3 (design §17, 2026-12-05): framing the photo or video.
+ *   R3 M — the Adjust chip beside the media chip; Adjust mode (pinch, drag,
+ *          Fill/Fit, Flip, Reset, Done) over the card, templates paused
+ *   R3 W4 — the web's Adjust panel: drag, zoom slider, Fill/Fit, Flip, Reset
  */
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import {
   Check,
   ChevronLeft,
+  Crop,
+  FlipHorizontal2,
+  RotateCcw,
   ChevronRight,
   CircleCheck,
   Download,
@@ -797,18 +805,39 @@ function Lockup({ color, size = 1 }: { color: string; size?: number }) {
   );
 }
 
+/* R3 framing (design §17, RD-57): the renderer's placement rules, inline. */
+type Framing = { mode: "fill" | "fit"; zoom: number; x: number; y: number; flip: boolean };
+const DEFAULT_FRAMING: Framing = { mode: "fill", zoom: 1, x: 0, y: 0, flip: false };
+/** The mock clip: a landscape 16:9 frame, so Fill crops and Fit letterboxes. */
+const MOCK_MEDIA = { width: 1920, height: 1080 };
+function place(f: Framing) {
+  const { width: w, height: h } = MOCK_MEDIA;
+  const zoom = Math.min(4, Math.max(1, f.zoom));
+  const base = f.mode === "fill" ? Math.max(1080 / w, 1920 / h) : Math.min(1080 / w, 1920 / h);
+  const dw = w * base * zoom;
+  const dh = h * base * zoom;
+  const mx = Math.abs(dw - 1080) / 2;
+  const my = Math.abs(dh - 1920) / 2;
+  const x = Math.min(mx, Math.max(-mx, f.x));
+  const y = Math.min(my, Math.max(-my, f.y));
+  return { left: (1080 - dw) / 2 + x, top: (1920 - dh) / 2 + y, width: dw, height: dh };
+}
+
 function TemplateCard({
   source,
   sel,
   template,
   background,
   width,
+  framing,
 }: {
   source: Source;
   sel: Selection;
   template: Template;
   background: Background;
   width: number;
+  /** R3: how the photo or video sits; absent = Fill, centered. */
+  framing?: Framing;
 }) {
   const l = cardLines(source, { ...sel, branding: true });
   const media = background === "photo" || background === "video";
@@ -847,7 +876,25 @@ function TemplateCard({
           textShadow: shadow,
         }}
       >
-        {media ? <div className="absolute inset-0" style={{ background: MEDIA_BG }} /> : null}
+        {media && framing ? (
+          <>
+            {/* Fit's backdrop where the media doesn't reach (CARD_FIT_BACKDROP). */}
+            <div className="absolute inset-0" style={{ background: "#0b0b0c" }} />
+            <div
+              className="absolute"
+              style={{
+                ...place(framing),
+                background: MEDIA_BG,
+                transform: framing.flip ? "scaleX(-1)" : undefined,
+              }}
+            >
+              {/* A landmark, so the flip is visible in the mock. */}
+              <div className="absolute rounded-full bg-amber-300/80" style={{ left: "18%", top: "22%", width: 160, height: 160 }} />
+            </div>
+          </>
+        ) : media ? (
+          <div className="absolute inset-0" style={{ background: MEDIA_BG }} />
+        ) : null}
         {background === "video" ? (
           <div className="absolute right-10 top-10 rounded-full bg-black/60 px-6 py-2 text-[36px] text-white">▶ 0:24</div>
         ) : null}
@@ -1308,6 +1355,121 @@ function R1NativeComposer({ source, state }: { source: Source; state: "ready" | 
   );
 }
 
+/* ─────────────────────── R3: framing the photo or video ─────────────────────── */
+
+type AdjustState = "entry" | "adjust" | "fit" | "flipped";
+
+const ADJUSTED: Record<Exclude<AdjustState, "entry">, Framing> = {
+  adjust: { mode: "fill", zoom: 1.6, x: -220, y: 120, flip: false },
+  fit: { mode: "fit", zoom: 1, x: 0, y: 0, flip: false },
+  flipped: { mode: "fill", zoom: 1.6, x: -220, y: 120, flip: true },
+};
+
+/** iPhone (design §17.2): the Adjust chip, then Adjust mode over the card. */
+function R3NativeAdjust({ state }: { state: AdjustState }) {
+  const framing = state === "entry" ? DEFAULT_FRAMING : ADJUSTED[state];
+  const adjusting = state !== "entry";
+  return (
+    <Phone
+      title="Progress card"
+      left="Cancel"
+      footer={
+        adjusting ? (
+          <div className="grid grid-cols-3 gap-2 text-sm" role="toolbar" aria-label="Adjust the photo or video">
+            <div className="col-span-3 flex h-11 rounded-full bg-secondary p-1" role="radiogroup" aria-label="Fill or Fit">
+              {(["fill", "fit"] as const).map((m) => (
+                <span key={m} role="radio" aria-checked={framing.mode === m} className={`flex flex-1 items-center justify-center rounded-full ${framing.mode === m ? "bg-background font-medium shadow-sm" : "text-muted-foreground"}`}>
+                  {m === "fill" ? "Fill" : "Fit"}
+                </span>
+              ))}
+            </div>
+            <span role="switch" aria-checked={framing.flip} className={`flex h-11 items-center justify-center gap-2 rounded-full ${framing.flip ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>
+              <FlipHorizontal2 className="size-4" /> Flip
+            </span>
+            <span className="flex h-11 items-center justify-center gap-2 rounded-full bg-secondary">
+              <RotateCcw className="size-4" /> Reset
+            </span>
+            <span className="flex h-11 items-center justify-center rounded-full bg-primary font-medium text-primary-foreground">Done</span>
+          </div>
+        ) : (
+          <Button className="h-12 w-full"><Share className="size-4" /> Share video</Button>
+        )
+      }
+    >
+      <div className={`mx-auto w-fit rounded-xl ${adjusting ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : ""}`}>
+        <TemplateCard source={SET} sel={DEFAULTS} template="spotlight" background="video" width={adjusting ? 270 : 250} framing={framing} />
+      </div>
+      {adjusting ? (
+        <p className="text-center text-xs text-muted-foreground">
+          Pinch to zoom. Drag to move. {framing.mode === "fill" ? "Fill" : "Fit"}, {Math.round(framing.zoom * 100)} %{framing.flip ? ", flipped" : ""}
+        </p>
+      ) : (
+        <>
+          <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            {TEMPLATES.map((t, i) => (<span key={t.id} className={`size-2 rounded-full ${i === 1 ? "bg-foreground" : "bg-border"}`} />))}
+            <span className="ml-2 font-medium text-foreground">Spotlight</span>
+          </div>
+          <div className="flex flex-wrap gap-2 text-sm">
+            {["Dark", "Light"].map((b) => (
+              <span key={b} className="flex h-11 items-center rounded-full border border-border px-4">{b}</span>
+            ))}
+            <span className="flex h-11 items-center gap-2 rounded-full border border-primary bg-primary/10 px-4 font-medium">
+              <Film className="size-4" /> Video · 0:24
+            </span>
+            <span className="flex h-11 items-center gap-2 rounded-full border border-border px-4">
+              <Crop className="size-4" /> Adjust
+            </span>
+          </div>
+        </>
+      )}
+    </Phone>
+  );
+}
+
+/** Web (design §17.3): the Adjust panel beside the preview. */
+function R3WebAdjust() {
+  const [framing, setFraming] = useState<Framing>(ADJUSTED.adjust);
+  return (
+    <div className="grid gap-6 md:grid-cols-[300px_1fr]">
+      <div className="cursor-grab rounded-xl ring-2 ring-primary ring-offset-2 ring-offset-background" title="Drag to move">
+        <TemplateCard source={SET} sel={DEFAULTS} template="classic" background="photo" width={300} framing={framing} />
+      </div>
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-medium">Adjust photo</h2>
+          <Button size="sm">Done</Button>
+        </div>
+        <p className="text-sm text-muted-foreground">Drag the preview to move it. Pinch, or scroll with Ctrl or ⌘, to zoom.</p>
+        <div className="space-y-2">
+          <Label htmlFor="zoom">Zoom</Label>
+          <input
+            id="zoom"
+            type="range"
+            min={100}
+            max={400}
+            value={Math.round(framing.zoom * 100)}
+            onChange={(e) => setFraming({ ...framing, zoom: Number(e.target.value) / 100 })}
+            className="w-full accent-primary"
+            aria-valuetext={`${Math.round(framing.zoom * 100)} %`}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <ToggleGroup type="single" value={framing.mode} onValueChange={(v) => v && setFraming({ ...DEFAULT_FRAMING, mode: v as Framing["mode"], flip: framing.flip })} variant="outline">
+            <ToggleGroupItem value="fill">Fill</ToggleGroupItem>
+            <ToggleGroupItem value="fit">Fit</ToggleGroupItem>
+          </ToggleGroup>
+          <Button variant="outline" aria-pressed={framing.flip} onClick={() => setFraming({ ...framing, flip: !framing.flip })}>
+            <FlipHorizontal2 className="size-4" /> Flip
+          </Button>
+          <Button variant="ghost" onClick={() => setFraming(DEFAULT_FRAMING)}>
+            <RotateCcw className="size-4" /> Reset
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ───────────────────────────── preview chrome ───────────────────────────── */
 
 const SCREENS = [
@@ -1345,6 +1507,11 @@ const SCREENS = [
   "R1 M Composer: camera denied",
   "R1 M Composer: video",
   "R1 M Making the video",
+  "R3 M Composer: Adjust chip",
+  "R3 M Adjust: Fill, zoomed and moved",
+  "R3 M Adjust: Fit",
+  "R3 M Adjust: Flipped",
+  "R3 W4 Adjust panel",
 ] as const;
 
 export default function ProgressCardsPreview() {
@@ -1432,6 +1599,16 @@ export default function ProgressCardsPreview() {
         return <R1NativeComposer source={SET} state="video" />;
       case "R1 M Making the video":
         return <R1NativeComposer source={SET} state="making" />;
+      case "R3 M Composer: Adjust chip":
+        return <R3NativeAdjust state="entry" />;
+      case "R3 M Adjust: Fill, zoomed and moved":
+        return <R3NativeAdjust state="adjust" />;
+      case "R3 M Adjust: Fit":
+        return <R3NativeAdjust state="fit" />;
+      case "R3 M Adjust: Flipped":
+        return <R3NativeAdjust state="flipped" />;
+      case "R3 W4 Adjust panel":
+        return <R3WebAdjust />;
     }
   }, [screen, webShare]);
 
