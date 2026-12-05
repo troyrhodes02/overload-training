@@ -76,6 +76,21 @@ export function readCardNativeModules(
   };
 }
 
+/**
+ * "0.1.0 (12)": the installed binary's version and build number (OVE-307).
+ * Every Overload Dev build before R3 was "0.1.0 (1)", so a pre-R1 binary and
+ * the R1 build looked the same; each development build now has its own
+ * number (eas.json `autoIncrement`).
+ */
+export function formatAppBuild(
+  version: string | null | undefined,
+  build: string | null | undefined,
+): string {
+  const v = version?.trim() || "—";
+  const b = build?.trim();
+  return b ? `${v} (${b})` : v;
+}
+
 export function describeNativeCapabilities(
   i: NativeCapabilityInput,
 ): NativeCapabilities {

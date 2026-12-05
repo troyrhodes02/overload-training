@@ -11,7 +11,10 @@ import {
   SPOTLIGHT,
   SPOTLIGHT_SIZE,
   CARD_WIDTH,
+  CARD_FIT_BACKDROP,
+  drawCardMedia,
   drawProgressCard,
+  placeCardMedia,
   type Card2D,
   type CardAssets,
   type CardImage,
@@ -24,6 +27,7 @@ import {
   CARD_TEMPLATES,
   cardLines,
   type CardBackground,
+  type CardFraming,
   type CardLines,
   type CardTemplate,
 } from "@overload/shared/cards/content";
@@ -65,7 +69,11 @@ type Call =
       w: number;
       h: number;
     }
-  | { op: "image"; name: string; x: number; y: number; w: number; h: number };
+  | { op: "image"; name: string; x: number; y: number; w: number; h: number }
+  // R3: the media's flip, and the restore that ends it (other saves and
+  // restores, which change no transform, are not recorded).
+  | { op: "translate" | "scale"; x: number; y: number }
+  | { op: "restore" };
 
 /** Deterministic metrics: every glyph is 0.56 em wide. */
 function sizeOf(font: string): number {
@@ -84,6 +92,7 @@ function recorder(): { ctx: Card2D; calls: Call[] } {
   let gradients = 0;
   GRADIENTS.clear();
   let points: [number, number][] = [];
+  const saved: boolean[] = [];
   const ctx: Card2D & { fillStyle: unknown } = {
     fillStyle: "#000",
     font: "10px sans-serif",
@@ -158,8 +167,20 @@ function recorder(): { ctx: Card2D; calls: Call[] } {
         toString: () => id,
       } as never;
     },
-    save() {},
-    restore() {},
+    save() {
+      saved.push(false);
+    },
+    restore() {
+      if (saved.pop()) calls.push({ op: "restore" });
+    },
+    translate(x, y) {
+      if (saved.length) saved[saved.length - 1] = true;
+      calls.push({ op: "translate", x, y });
+    },
+    scale(x, y) {
+      if (saved.length) saved[saved.length - 1] = true;
+      calls.push({ op: "scale", x, y });
+    },
   };
   return { ctx, calls };
 }
@@ -1048,5 +1069,190 @@ describe("templates × backgrounds × card types (R1, RD-25–RD-28)", () => {
     expect(a).not.toEqual(b);
     expect(b).not.toEqual(c);
     expect(a).not.toEqual(c);
+  });
+});
+
+describe("media framing in the renderer (R3, RD-57)", () => {
+  const lines = cardLines(goal, CARD_DEFAULT_SELECTION);
+  const drawFramed = (
+    framing: CardFraming | undefined,
+    template: CardTemplate = "classic",
+    background: CardBackground = "photo",
+  ) => {
+    const { ctx, calls } = recorder();
+    drawProgressCard(ctx, lines, { template, background, framing }, assets);
+    return calls;
+  };
+  // The card's own media base is the same near-black as the Fit backdrop
+  // (CARD_PALETTE.media.background): count the full-card fills of it.
+  const backdrops = (calls: Call[]) =>
+    calls.filter(
+      (c) =>
+        c.op === "rect" &&
+        c.fill === CARD_FIT_BACKDROP &&
+        c.w === CARD_WIDTH &&
+        c.h === CARD_HEIGHT,
+    ).length;
+  const photoCall = (calls: Call[]) =>
+    calls.find(
+      (c): c is Extract<Call, { op: "image" }> =>
+        c.op === "image" && c.name === "photo",
+    )!;
+
+  it("no framing, and the default framing, draw exactly what R1 drew (cover, centered)", () => {
+    const before = drawFramed(undefined);
+    const p = photoCall(before);
+    expect([p.x, p.y, p.w, p.h]).toEqual([-180, 0, 1440, 1920]);
+    expect(
+      drawFramed({ mode: "fill", zoom: 1, x: 0, y: 0, flip: false }),
+    ).toEqual(before);
+    // No transform and no backdrop when nothing is framed.
+    expect(before.some((c) => c.op === "translate" || c.op === "scale")).toBe(
+      false,
+    );
+    expect(backdrops(before)).toBe(1); // the card's base only
+  });
+
+  it("draws the photo at the shared placement for every framing", () => {
+    for (const framing of [
+      { mode: "fill" as const, zoom: 2.5, x: 120, y: -300, flip: false },
+      { mode: "fit" as const, zoom: 1, x: 0, y: 400, flip: true },
+      { mode: "fit" as const, zoom: 3, x: -500, y: 0, flip: false },
+    ]) {
+      const want = placeCardMedia(photo.width, photo.height, framing);
+      const got = photoCall(drawFramed(framing));
+      expect(got.x).toBeCloseTo(want.left, 6);
+      expect(got.y).toBeCloseTo(want.top, 6);
+      expect(got.w).toBeCloseTo(want.width, 6);
+      expect(got.h).toBeCloseTo(want.height, 6);
+    }
+  });
+
+  it("the flip mirrors the photo only: transform, photo, restore, then scrims and text", () => {
+    const framing = {
+      mode: "fill" as const,
+      zoom: 2,
+      x: 200,
+      y: 0,
+      flip: true,
+    };
+    for (const template of CARD_TEMPLATES) {
+      const calls = drawFramed(framing, template);
+      const p = placeCardMedia(photo.width, photo.height, framing);
+      const iT = calls.findIndex((c) => c.op === "translate");
+      const iS = calls.findIndex((c) => c.op === "scale");
+      const iPhoto = calls.findIndex(
+        (c) => c.op === "image" && c.name === "photo",
+      );
+      const iRestore = calls.findIndex((c) => c.op === "restore");
+      expect(calls[iT]).toEqual({
+        op: "translate",
+        x: 2 * p.left + p.width,
+        y: 0,
+      });
+      expect(calls[iS]).toEqual({ op: "scale", x: -1, y: 1 });
+      expect(iT).toBeLessThan(iS);
+      expect(iS).toBeLessThan(iPhoto);
+      expect(iRestore).toBe(iPhoto + 1);
+      // Exactly one transform pair, and everything else is drawn after it
+      // is undone: the text, the mark, the scrims are never mirrored.
+      expect(calls.filter((c) => c.op === "translate")).toHaveLength(1);
+      expect(calls.filter((c) => c.op === "scale")).toHaveLength(1);
+      const after = calls.slice(iRestore + 1);
+      expect(after.some((c) => c.op === "text")).toBe(true);
+      expect(after.some((c) => c.op === "image" && c.name === "mark")).toBe(
+        true,
+      );
+      expect(
+        calls
+          .slice(0, iRestore)
+          .some(
+            (c) => c.op === "text" || (c.op === "image" && c.name === "mark"),
+          ),
+      ).toBe(false);
+    }
+  });
+
+  it("Fit lays the dark backdrop under the photo; Fill at any zoom or offset shows none", () => {
+    const fit = drawFramed({ mode: "fit", zoom: 1, x: 0, y: 0, flip: false });
+    expect(backdrops(fit)).toBe(2); // the base, then the backdrop
+    const iPhoto = fit.findIndex((c) => c.op === "image" && c.name === "photo");
+    const lastBackdrop = fit.reduce(
+      (at, c, i) => (c.op === "rect" && c.fill === CARD_FIT_BACKDROP ? i : at),
+      -1,
+    );
+    expect(lastBackdrop).toBeLessThan(iPhoto);
+    for (const framing of [
+      { mode: "fill" as const, zoom: 1, x: 9999, y: -9999, flip: false },
+      { mode: "fill" as const, zoom: 4, x: -9999, y: 9999, flip: true },
+      { mode: "fill" as const, zoom: 0.1, x: 400, y: 400, flip: false },
+    ]) {
+      const calls = drawFramed(framing);
+      expect(backdrops(calls)).toBe(1);
+      const p = photoCall(calls);
+      expect(p.x).toBeLessThanOrEqual(0.001);
+      expect(p.y).toBeLessThanOrEqual(0.001);
+      expect(p.x + p.w).toBeGreaterThanOrEqual(CARD_WIDTH - 0.001);
+      expect(p.y + p.h).toBeGreaterThanOrEqual(CARD_HEIGHT - 0.001);
+    }
+  });
+
+  it("framing never moves the text, the lockup, or the scrims (they stay anchored)", () => {
+    for (const template of CARD_TEMPLATES) {
+      const strip = (calls: Call[]) =>
+        calls.filter(
+          (c) =>
+            !(c.op === "image" && c.name === "photo") &&
+            c.op !== "translate" &&
+            c.op !== "scale" &&
+            c.op !== "restore" &&
+            !(c.op === "rect" && c.fill === CARD_FIT_BACKDROP),
+        );
+      const plain = strip(drawFramed(undefined, template));
+      for (const framing of [
+        { mode: "fit" as const, zoom: 1.7, x: -100, y: 220, flip: true },
+        { mode: "fill" as const, zoom: 3, x: 300, y: -500, flip: false },
+      ]) {
+        expect(strip(drawFramed(framing, template))).toEqual(plain);
+      }
+    }
+  });
+
+  it("the video overlay ignores framing (the frames are framed by the compositor)", () => {
+    const framing = { mode: "fit" as const, zoom: 2, x: 50, y: 50, flip: true };
+    for (const template of CARD_TEMPLATES) {
+      expect(drawFramed(framing, template, "video")).toEqual(
+        drawFramed(undefined, template, "video"),
+      );
+    }
+  });
+
+  it("drawCardMedia (the web's video frames) uses the same placement", () => {
+    const { ctx, calls } = recorder();
+    const frame = { name: "frame", width: 1920, height: 1080 };
+    const framing = {
+      mode: "fill" as const,
+      zoom: 1.5,
+      x: -300,
+      y: 100,
+      flip: true,
+    };
+    drawCardMedia(ctx, frame, 1920, 1080, framing);
+    const want = placeCardMedia(1920, 1080, framing);
+    const img = calls.find((c) => c.op === "image") as Extract<
+      Call,
+      { op: "image" }
+    >;
+    expect(img).toMatchObject({ name: "frame" });
+    expect(img.x).toBeCloseTo(want.left, 6);
+    expect(img.y).toBeCloseTo(want.top, 6);
+    expect(img.w).toBeCloseTo(want.width, 6);
+    expect(img.h).toBeCloseTo(want.height, 6);
+    expect(calls.map((c) => c.op)).toEqual([
+      "translate",
+      "scale",
+      "image",
+      "restore",
+    ]);
   });
 });

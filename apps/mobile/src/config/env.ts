@@ -31,6 +31,14 @@ export const APP_VERSION: string = Constants.expoConfig?.version ?? "0.0.0";
 export const BUILD_NUMBER: string | null =
   Application.nativeBuildVersion ?? null;
 
+/**
+ * The installed binary's own version (CFBundleShortVersionString). Unlike
+ * APP_VERSION, Metro's JavaScript can't change it: Diagnostics shows it with
+ * BUILD_NUMBER so the owner can tell which build is installed (OVE-307).
+ */
+export const NATIVE_APP_VERSION: string | null =
+  Application.nativeApplicationVersion ?? null;
+
 /** "Production", "Staging", "Staging · local API", or "Misconfigured". */
 export const ENVIRONMENT_LABEL: string = environmentLabel(ENV);
 

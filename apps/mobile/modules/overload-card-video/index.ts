@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule, type NativeModule } from "expo";
+import type { CardFraming } from "@overload/shared/cards/content";
 
 /**
  * Pitch 28 R1 (spec §21.3, RD-33): the on-device card video compositor.
@@ -19,7 +20,12 @@ export type CardVideoExportOptions = {
   outputUri: string;
   maxSeconds: number;
   minSeconds: number;
+  /** R3 (RD-57): how the clip sits in the card; absent = Fill, centered. */
+  framing?: CardFraming;
 };
+
+/** The clip as it plays: its track's orientation applied (R3, RD-61). */
+export type CardVideoInfo = { width: number; height: number; seconds: number };
 
 export type CardVideoExportResult = { uri: string; seconds: number };
 
@@ -37,6 +43,8 @@ declare class OverloadCardVideoModule extends NativeModule<Events> {
   cancel(): void;
   /** False on a simulator or a device whose camera is restricted. */
   cameraAvailable(): Promise<boolean>;
+  /** R3: the size the export frames (and so the preview must frame). */
+  videoInfo(uri: string): Promise<CardVideoInfo>;
 }
 
 let cached: OverloadCardVideoModule | null | undefined;

@@ -8,4 +8,4 @@ out=$(mktemp -d "${TMPDIR:-/tmp}/overload-card-video.XXXXXX")
 trap 'rm -rf "$out"' EXIT
 say -o "$out/speech.aiff" "Overload progress card harness, with a sound track."
 swiftc -O "$here/../ios/CardVideoComposer.swift" "$here/main.swift" -o "$out/harness"
-"$out/harness" "$out"
+"$out/harness" "$out" "$here/framing-fixtures.json"

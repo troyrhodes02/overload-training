@@ -25,9 +25,17 @@ import {
   formatCardSet,
   sameCardContent,
   type CardBackground,
+  type CardFraming,
   type CardSelection,
   type CardTemplate,
 } from "@overload/shared/cards/content";
+import {
+  describeCardFraming,
+  flipCardFraming,
+  isDefaultCardFraming,
+  resetCardFraming,
+  setCardFramingMode,
+} from "@overload/shared/cards/framing";
 import {
   cardVideoSpan,
   formatClipLength,
@@ -75,6 +83,7 @@ import {
   ExportProgress,
   TemplatePager,
 } from "./ComposerControls";
+import { AdjustBar, FramingSurface } from "./FramingControls";
 
 /**
  * The progress card modal (Pitch 28 design §15–§16, spec §7.2, §21.3,
@@ -189,14 +198,19 @@ export function ProgressCardScreen({
 function Header({
   title,
   left,
+  locked = false,
 }: {
   title: string;
   left: { label: string; hint: string; onPress: () => void };
+  /** Adjust mode (R3): the sheet can't be swiped away, so a downward drag
+   *  moves the photo instead of closing the composer. */
+  locked?: boolean;
 }) {
   return (
     <Stack.Screen
       options={{
         title,
+        gestureEnabled: !locked,
         ...headerActions({
           left: (
             <Button
@@ -498,6 +512,10 @@ function Composer({
     CARD_DEFAULT_SELECTION,
   );
   const [media, setMedia] = useState<CardMedia | null>(null);
+  /** How the photo or video sits (R3, RD-57/58): kept across templates,
+   *  reset with new media, never sent or stored. */
+  const [framing, setFraming] = useState<CardFraming>(resetCardFraming);
+  const [adjusting, setAdjusting] = useState(false);
   const [note, setNote] = useState<Note | null>(null);
   const [canvasStatus, setCanvasStatus] = useState<CardCanvasStatus>("drawing");
   const [attempt, setAttempt] = useState(0);
@@ -540,9 +558,11 @@ function Composer({
 
   // The neighbour pages: every template drawn small, once per content change.
   const photoKey = media?.kind === "photo" ? media.base64.length : 0;
-  const snapKey = JSON.stringify([lines, background, photoKey]);
+  const snapKey = JSON.stringify([lines, background, photoKey, framing]);
   useEffect(() => {
-    if (canvasStatus !== "ready" || snapshots?.key === snapKey) return;
+    // Adjust mode hides the neighbour pages: draw them once it's done.
+    if (adjusting || canvasStatus !== "ready" || snapshots?.key === snapKey)
+      return;
     let alive = true;
     const scale = 2;
     canvas.current
@@ -557,7 +577,14 @@ function Composer({
     return () => {
       alive = false;
     };
-  }, [canvasStatus, snapKey, snapshots?.key, size.width, size.height]);
+  }, [
+    adjusting,
+    canvasStatus,
+    snapKey,
+    snapshots?.key,
+    size.width,
+    size.height,
+  ]);
 
   async function openMedia(from: CardMediaFrom) {
     if (!kit.pick || busy) return;
@@ -573,11 +600,14 @@ function Composer({
       return;
     }
     setMedia(result);
+    setFraming(resetCardFraming());
     setBackground(result.kind);
   }
 
   function removeMedia() {
     setMedia(null);
+    setFraming(resetCardFraming());
+    setAdjusting(false);
     setNote(null);
     if (background === "photo" || background === "video") {
       setBackground("dark");
@@ -680,6 +710,8 @@ function Composer({
         sourceUri: video.uri,
         overlayBase64: overlay,
         fileName: cardFileName(source, "mp4"),
+        // Every exported frame is framed like the preview (RD-57).
+        ...(isDefaultCardFraming(framing) ? {} : { framing }),
         signal: controller.signal,
         onProgress: (fraction) => {
           setProgress(fraction);
@@ -708,6 +740,7 @@ function Composer({
   }
 
   async function share() {
+    if (adjusting) return;
     // Busy (every control disabled) from the tap until the share sheet closes:
     // two exports would share one overlay and output file (review R1 #1).
     if (busy || sharing.current) return;
@@ -755,6 +788,13 @@ function Composer({
   ];
 
   const isVideo = background === "video" && media?.kind === "video";
+  // The media is the background: it can be framed (design §17.2).
+  const framed =
+    media !== null &&
+    background === media.kind &&
+    (media.kind === "photo" || kit.support.videoFraming === true);
+  const mediaSize = media ? { width: media.width, height: media.height } : null;
+  const inAdjust = adjusting && framed && mediaSize !== null;
   const mediaLabel = !media
     ? kit.support.video
       ? CARD_COPY.media
@@ -765,10 +805,12 @@ function Composer({
 
   return (
     <>
-      <Header title={CARD_COPY.composerTitle} left={left} />
+      <Header title={CARD_COPY.composerTitle} left={left} locked={inAdjust} />
       <View style={{ flex: 1, backgroundColor: colors.background }}>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
+          // Adjust mode: one finger moves the media, not the screen.
+          scrollEnabled={!inAdjust}
           contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
         >
           {changed ? (
@@ -808,6 +850,17 @@ function Composer({
             snapshots={snapshots?.key === snapKey ? snapshots.images : null}
             summary={summary}
             disabled={busy}
+            adjust={
+              inAdjust && mediaSize ? (
+                <FramingSurface
+                  framing={framing}
+                  media={mediaSize}
+                  width={size.width}
+                  height={size.height}
+                  onChange={setFraming}
+                />
+              ) : undefined
+            }
             live={
               <CardCanvas
                 ref={canvas}
@@ -815,9 +868,15 @@ function Composer({
                 template={template}
                 background={background}
                 photo={media?.kind === "photo" ? media.base64 : null}
+                framing={framed ? framing : undefined}
                 video={
                   media?.kind === "video"
-                    ? { uri: media.uri, span: cardVideoSpan(media.seconds) }
+                    ? {
+                        uri: media.uri,
+                        span: cardVideoSpan(media.seconds),
+                        width: media.width,
+                        height: media.height,
+                      }
                     : null
                 }
                 VideoLayer={VideoLayer}
@@ -830,80 +889,110 @@ function Composer({
               />
             }
           />
-          <ChipRow label={CARD_COPY.backgroundLabel}>
-            {(["dark", "light"] as const).map((b) => (
-              <Chip
-                key={b}
-                role="radio"
-                label={CARD_COPY.backgrounds[b]}
-                selected={background === b}
-                disabled={busy}
-                onPress={() => setBackground(b)}
-              />
-            ))}
-            {kit.pick ? (
-              <Chip
-                role="radio"
-                testID="card-media-chip"
-                label={mediaLabel}
-                selected={background === "photo" || background === "video"}
-                disabled={busy}
-                icon={media?.kind === "video" ? "video" : "photo.on.rectangle"}
-                thumbnail={media?.kind === "photo" ? media.base64 : null}
-                hint={
-                  media && background !== media.kind
-                    ? undefined
-                    : CARD_COPY.mediaMenu.library
-                }
-                onPress={pressMediaChip}
-              />
-            ) : null}
-          </ChipRow>
-          {media?.kind === "video" && isTrimmed(media.seconds) ? (
-            <Text size="sm" tone="muted" testID="card-first-seconds">
-              {CARD_COPY.firstSeconds(formatClipLength(media.seconds))}
+          {inAdjust ? (
+            <Text
+              size="sm"
+              tone="muted"
+              style={{ textAlign: "center" }}
+              testID="card-adjust-hint"
+            >
+              {`${CARD_COPY.adjust.gestureHint} ${describeCardFraming(framing)}`}
             </Text>
-          ) : null}
-          {kit.pick && !kit.support.video ? (
-            <Text size="sm" tone="muted">
-              {CARD_COPY.needsUpdate}
-            </Text>
-          ) : null}
-          {note ? (
-            <Banner
-              message={note.message}
-              action={
-                note.settings
-                  ? {
-                      label: CARD_COPY.openSettings,
-                      onPress: () => void Linking.openSettings(),
+          ) : (
+            <>
+              <ChipRow label={CARD_COPY.backgroundLabel}>
+                {(["dark", "light"] as const).map((b) => (
+                  <Chip
+                    key={b}
+                    role="radio"
+                    label={CARD_COPY.backgrounds[b]}
+                    selected={background === b}
+                    disabled={busy}
+                    onPress={() => setBackground(b)}
+                  />
+                ))}
+                {kit.pick ? (
+                  <Chip
+                    role="radio"
+                    testID="card-media-chip"
+                    label={mediaLabel}
+                    selected={background === "photo" || background === "video"}
+                    disabled={busy}
+                    icon={
+                      media?.kind === "video" ? "video" : "photo.on.rectangle"
                     }
-                  : undefined
-              }
-            />
-          ) : null}
-          <ChipRow label={CARD_COPY.detailsLabel}>
-            {details.map((d) => (
-              <Chip
-                key={d.key}
-                role="switch"
-                label={d.label}
-                selected={selection[d.key]}
-                disabled={busy}
-                onPress={() =>
-                  setSelection((s) => ({ ...s, [d.key]: !s[d.key] }))
-                }
-              />
-            ))}
-          </ChipRow>
-          {!hasDisplayName && !hasUsername ? (
-            <Text size="sm" tone="muted">
-              {CARD_COPY.identityMissing}
-            </Text>
-          ) : null}
-          <Text size="sm" tone="muted">
-            {isVideo ? CARD_COPY.exportNoteVideo : CARD_COPY.exportNote}
-          </Text>
+                    thumbnail={media?.kind === "photo" ? media.base64 : null}
+                    hint={
+                      media && background !== media.kind
+                        ? undefined
+                        : CARD_COPY.mediaMenu.library
+                    }
+                    onPress={pressMediaChip}
+                  />
+                ) : null}
+                {framed ? (
+                  <Chip
+                    role="button"
+                    testID="card-adjust"
+                    label={CARD_COPY.adjust.action}
+                    selected={false}
+                    disabled={busy || canvasStatus === "failed"}
+                    icon="crop"
+                    hint={CARD_COPY.adjust.actionHint}
+                    onPress={() => {
+                      setFailure(null);
+                      setAdjusting(true);
+                    }}
+                  />
+                ) : null}
+              </ChipRow>
+              {media?.kind === "video" && isTrimmed(media.seconds) ? (
+                <Text size="sm" tone="muted" testID="card-first-seconds">
+                  {CARD_COPY.firstSeconds(formatClipLength(media.seconds))}
+                </Text>
+              ) : null}
+              {kit.pick && !kit.support.video ? (
+                <Text size="sm" tone="muted">
+                  {CARD_COPY.needsUpdate}
+                </Text>
+              ) : null}
+              {note ? (
+                <Banner
+                  message={note.message}
+                  action={
+                    note.settings
+                      ? {
+                          label: CARD_COPY.openSettings,
+                          onPress: () => void Linking.openSettings(),
+                        }
+                      : undefined
+                  }
+                />
+              ) : null}
+              <ChipRow label={CARD_COPY.detailsLabel}>
+                {details.map((d) => (
+                  <Chip
+                    key={d.key}
+                    role="switch"
+                    label={d.label}
+                    selected={selection[d.key]}
+                    disabled={busy}
+                    onPress={() =>
+                      setSelection((s) => ({ ...s, [d.key]: !s[d.key] }))
+                    }
+                  />
+                ))}
+              </ChipRow>
+              {!hasDisplayName && !hasUsername ? (
+                <Text size="sm" tone="muted">
+                  {CARD_COPY.identityMissing}
+                </Text>
+              ) : null}
+              <Text size="sm" tone="muted">
+                {isVideo ? CARD_COPY.exportNoteVideo : CARD_COPY.exportNote}
+              </Text>
+            </>
+          )}
         </ScrollView>
         <View
           style={{
@@ -918,7 +1007,17 @@ function Composer({
             backgroundColor: colors.background,
           }}
         >
-          {progress !== null ? (
+          {inAdjust && mediaSize ? (
+            <AdjustBar
+              framing={framing}
+              onMode={(mode) =>
+                setFraming((f) => setCardFramingMode(f, mode, mediaSize))
+              }
+              onFlip={() => setFraming((f) => flipCardFraming(f, mediaSize))}
+              onReset={() => setFraming(resetCardFraming())}
+              onDone={() => setAdjusting(false)}
+            />
+          ) : progress !== null ? (
             <>
               <ExportProgress fraction={progress} />
               <Button

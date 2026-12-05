@@ -1,10 +1,13 @@
 import { useEffect } from "react";
 import { useVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
+import type { CardVideoPlacement } from "./CardCanvas";
 
 /**
  * The card preview's video (Pitch 28 R1, design §16.5, RD-41): the picked
- * clip, muted, looping its first `span` seconds, cover-fit under the card's
- * transparent overlay. With Reduce Motion it holds the first frame. It never
+ * clip, muted, looping its first `span` seconds, under the card's
+ * transparent overlay. R3 (RD-57, RD-61): placed, sized, and mirrored by
+ * the renderer's placement (`placement`, in points), the same rule the
+ * export frames every frame with; without one it covers the card. With Reduce Motion it holds the first frame. It never
  * takes the audio session from other apps.
  *
  * Loaded only on a build with expo-video's native module (the R1 build,
@@ -19,10 +22,12 @@ export function CardVideoLayer({
   uri,
   span,
   still,
+  placement = null,
 }: {
   uri: string;
   span: number;
   still: boolean;
+  placement?: CardVideoPlacement | null;
 }) {
   const player = useVideoPlayer(uri, (p) => {
     p.muted = true;
@@ -48,14 +53,25 @@ export function CardVideoLayer({
   return (
     <VideoView
       player={player}
-      contentFit="cover"
+      contentFit={placement ? "fill" : "cover"}
       nativeControls={false}
       allowsPictureInPicture={false}
       allowsVideoFrameAnalysis={false}
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+      style={
+        placement
+          ? {
+              position: "absolute",
+              left: placement.left,
+              top: placement.top,
+              width: placement.width,
+              height: placement.height,
+              transform: placement.flip ? [{ scaleX: -1 }] : undefined,
+            }
+          : { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }
+      }
     />
   );
 }

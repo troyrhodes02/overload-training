@@ -5,12 +5,22 @@ import UIKit
 // File URLs in, a file URL out: nothing is uploaded, and the caller deletes
 // the output once it is shared (RD-36).
 
+struct CardFramingRecord: Record {
+  @Field var mode: String = "fill"
+  @Field var zoom: Double = 1
+  @Field var x: Double = 0
+  @Field var y: Double = 0
+  @Field var flip: Bool = false
+}
+
 struct CardVideoExportOptions: Record {
   @Field var sourceUri: String = ""
   @Field var overlayUri: String = ""
   @Field var outputUri: String = ""
   @Field var maxSeconds: Double = 30
   @Field var minSeconds: Double = 1
+  /// R3: absent from an older JavaScript bundle, which means Fill, centered.
+  @Field var framing: CardFramingRecord? = nil
 }
 
 private func fileURL(_ uri: String) -> URL? {
@@ -61,6 +71,9 @@ public class OverloadCardVideoModule: Module {
       var o = CardVideoOptions(source: source, overlay: overlay, output: output)
       o.maxSeconds = options.maxSeconds
       o.minSeconds = options.minSeconds
+      if let f = options.framing {
+        o.framing = CardFraming(mode: f.mode, zoom: f.zoom, x: f.x, y: f.y, flip: f.flip)
+      }
       Task {
         do {
           // The module lives as long as the app; a strong `self` is fine.
@@ -85,6 +98,23 @@ public class OverloadCardVideoModule: Module {
           promise.reject(cardVideoException("ERR_CARD_VIDEO_EXPORT", "The video could not be made."))
         }
         self.clearComposer(ifRunning: composer)
+      }
+    }
+
+    // R3 (RD-61): the clip's size as it plays and its length, so the preview
+    // frames it with the very numbers `exportVideo` will.
+    AsyncFunction("videoInfo") { (uri: String, promise: Promise) in
+      guard let url = fileURL(uri) else {
+        promise.reject(cardVideoException("ERR_CARD_VIDEO_NO_VIDEO", "Card videos are made from files on this iPhone."))
+        return
+      }
+      Task {
+        do {
+          let info = try await cardVideoInfo(url)
+          promise.resolve(["width": info.width, "height": info.height, "seconds": info.seconds])
+        } catch {
+          promise.reject(cardVideoException("ERR_CARD_VIDEO_NO_VIDEO", "The file has no video."))
+        }
       }
     }
 
