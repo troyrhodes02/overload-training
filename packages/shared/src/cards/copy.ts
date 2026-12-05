@@ -95,4 +95,12 @@ export const CARD_COPY = {
   openSettings: "Open Settings",
   videoDone: "Video ready",
   videoDownloaded: "Video downloaded",
+  videoShareReady:
+    "The video is ready. Choose Share… again to open the share sheet.",
+  exportNoteVideo:
+    "Only your clip and what's on the card are in the video. It has no sound. Once shared, it can't be taken back.",
+  needsUpdate: "Update Overload to use the camera and video.",
+  photoChip: "Photo",
+  chooseSet: "Choose a set",
+  workoutBack: "Workout",
 } as const;
