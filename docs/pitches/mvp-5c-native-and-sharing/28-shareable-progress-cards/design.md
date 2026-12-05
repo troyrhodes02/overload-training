@@ -581,26 +581,59 @@ Nothing else on these screens changes, and nothing else in the app gains a share
 Three layouts, each on the 1080 × 1920 canvas within the same safe area (x 96–984, y 240–1640), using the same lines and the same type family. They differ in composition, hierarchy, and treatment, not just color.
 
 ```text
- CLASSIC                    SPOTLIGHT                  PANEL
+ CLASSIC                    SPOTLIGHT (broadcast)      PANEL
 ┌──────────────┐           ┌──────────────┐           ┌──────────────┐
-│▣ Overload    │           │              │           │              │
-│              │           │  GOAL REACHED│           │  (photo or   │
-│              │           │ Barbell Bench│           │   video is   │
-│              │           │              │           │   the hero)  │
-│ GOAL REACHED │           │     315      │           │┌────────────┐│
-│ Barbell Bench│           │   lb × 1     │           ││GOAL REACHED││
-│ 315 lb × 1   │           │ Reached with…│           ││Barbell Ben…││
-│ Reached with…│           │ ──────────── │           ││315 lb × 1  ││
-│ ──────────── │           │Reached Nov 30│           ││Reached with││
-│ Reached Nov… │           │  ▣ Overload  │           ││──────▣ Over││
+│▣ Overload    │           │▣ Overload [TRAINING HL]│ │              │
+│              │           │━━━──────────────│        │  (photo or   │
+│              │           │   (photo or  //│         │   video is   │
+│              │           │   video seen  //         │   the hero)  │
+│ GOAL REACHED │           │█LOGGED SET   ◣│           │┌────────────┐│
+│ Barbell Bench│           │█LEG PRESS   ◣ │           ││GOAL REACHED││
+│ 315 lb × 1   │           │┃WEIGHT  │REPS │          ││Barbell Ben…││
+│ Reached with…│           │┃310 lb  │ 11  │          ││315 lb × 1  ││
+│ ──────────── │           │┃────────┴──── │          ││Reached with││
+│ Reached Nov… │           │Dec 3, 2026 ///│           ││──────▣ Over││
 └──────────────┘           └──────────────┘           └┴────────────┴┘
 ```
 
 1. **Classic**, the shipped layout: left-aligned, bottom-anchored text block, and the lockup at the top left. Calm and editorial.
-2. **Spotlight**: centered composition. The eyebrow and name sit above, then the **number** set huge (up to 320 px, tabular), with its unit and reps on the next line ("lb × 1", or "reps" for bodyweight). The optional second line and meta are centered below, and the lockup is centered near the safe-area floor. It celebrates the figure.
+2. **Spotlight** (revised 2026-12-05, OVE-305, RD-51): a modern sports-broadcast scoreboard, detailed in §16.4.1. A header with the lockup and a **TRAINING HIGHLIGHT** tag, the middle of the card left open for the photo or video, and at the bottom a blue title slab with the exercise in capitals on a scoreboard that sets **WEIGHT** and **REPS** side by side with a divider. The footer holds the date and a small accent graphic. It replaces the earlier centered big-number layout.
 3. **Panel**: a rounded panel (radius 48) across the safe width at the bottom holds all the text. The lockup is inside the panel's footer, right-aligned beside the meta, so the top of the card is left clear for the lifter's photo or video. Panel fill: Dark `#141416`, Light `#ffffff` with a `#e4e4e8` hairline, media black at 62 %.
 
 Every template draws every line `cardLines` gives and nothing else. Name wrapping, result shrinking, and ellipsis rules are as in §4, applied to each template's text width.
+
+#### 16.4.1 Spotlight, the broadcast scoreboard (OVE-305)
+
+A fixed layout on the shared canvas, the same on every background, with no image analysis. Positions are canvas pixels (1080 × 1920); everything sits in the safe area.
+
+| Part | Treatment |
+| --- | --- |
+| **Header** (y 240) | The lockup at 0.66 × at the top left. A **TRAINING HIGHLIGHT** tag right-aligned to x 984: white Inter semibold 22 px, tracked 0.12 em, on a solid `#0159fd` box (36 px tall). Under both, 26 px below the lockup: an **accent rule**, a 96 × 5 px accent segment, then a 2 px hairline to the right edge. |
+| **Middle** | Left open. On Photo and Video the frame shows through. On Dark and Light, three faint diagonal bands in the accent (7 % on Dark, 6 % on Light) sit in the empty space. |
+| **Title slab** | A solid `#0159fd` box, its right end cut at an angle (32 px), sitting on the scoreboard's top edge. It holds the eyebrow ("LOGGED SET", "GOAL REACHED"; white 90 %, 22 px, tracked) and then the **exercise name in capitals** (white, Inter semibold 44 px, stepping to 32 px; up to 3 lines; wrapping as in §4). At least 360 px wide, growing to the name, never past the safe width. |
+| **Scoreboard** | A 640 px lower-third at the left of the safe area, 32 px padding, a 5 px accent spine on its left edge. Fill: Dark `#141416`, Light `#ffffff` with a `#e4e4e8` hairline edge, Photo and Video `rgba(10, 12, 16, 0.74)` (translucent). Two areas side by side, WEIGHT (58 %) and REPS, split by a 2 px divider. Each has a small tracked label (22 px, muted) over its figure. The figures share one size, 128 px stepping down by 4 to 64 px until both fit, on one baseline, tabular. The unit sits beside the weight on the **same baseline** at 0.34 × (never under 22 px): "310 lb". |
+| **Second line** | Under a hairline inside the board, 28 px medium, muted: "Reached with 320 lb × 1" on a goal. |
+| **Footer** (bottom 1640) | The meta line at the left (the optional date, display name, and username; 28 px, muted; ellipsized). At the right, three slanted accent bars (100 %, 60 %, 30 %), 12 × 28 px. |
+
+**Values.** The board shows exactly what the result line says, split: weight in pounds and reps for a weighted set; the target weight and reps for a goal (how it was reached is the second line). A **bodyweight** set shows **LOAD · Bodyweight** in the first area (the word set smaller, fitted to the area) and **REPS** in the second, so "Bodyweight" appears once. Overload records pounds only, so the unit is always "lb" (RD-54).
+
+**Color and contrast.** White on `#0159fd` is 5.5 : 1 (the tag and the name); the eyebrow at 90 % white is 4.7 : 1. Dark text on Light's white board and light text on the Dark board follow the shipped palette. On media, the scoreboard (74 % dark) and the slab carry the text, and the top and bottom fades keep the header and footer readable on any frame.
+
+#### 16.4.2 Compact overlays (owner review on iPhone, 2026-12-05, OVE-306, RD-55)
+
+The owner approved all three designs on a real iPhone with a photo, but the overlays covered too much of it. Each template keeps its composition and shrinks inside the unchanged 1080 × 1920 canvas, so the photo or video is the focus.
+
+| Template | R1 | Compact |
+| --- | --- | --- |
+| **Classic** | Lockup 1 ×; eyebrow 36; name 72 → 56; result 168 → 96; second 44; meta 36 | Lockup 0.8 ×; eyebrow 26; name 52 → 40; result 120 → 64; second 32; meta 28 (about 28 % smaller; the block is about 28 % shorter) |
+| **Spotlight** | Slab name 64 → 44; board the full safe width, figures 192 → 88; labels 28 | Slab name 44 → 32; board a 640 px lower-third, figures 128 → 64; labels 22 (heading and board about a third smaller) |
+| **Panel** | Padding 56, radius 48; eyebrow 32; name 60 → 48; result 136 → 80; second 40; meta 32; lockup 0.7 × | Padding 40, radius 36; eyebrow 24; name 42 → 34; result 96 → 56; second 28; meta 24; lockup 0.55 × (the panel about 30 % shorter, same bottom placement and width) |
+
+**Less darkening.** On Photo and Video the full-card scrim is now a whisper (8 % for Classic and Spotlight, 6 % for Panel). Classic darkens only from 200 px above its text block to the bottom (58 % at the block, 70 % at the floor). Spotlight fades from 160 px above its slab to 66 % by the footer, because its slab and board carry their own text. Panel's panel carries everything, so nothing else is darkened. Classic and Spotlight keep a short top fade (50 % to clear over 340 px) behind the lockup.
+
+**Legibility.** No text is smaller than 22 px on the canvas (about 8 pt on a full-screen story). Long names still wrap to three lines and ellipsize; 9999.99 lb still fits in every template by stepping down; the date, identity, and lockup are unchanged in behavior.
+
+**How it differs.** Classic is an editorial left-aligned text block with the lockup alone at the top. Panel is one rounded card holding everything with the lockup inside. Spotlight is the only one with a header bar, a title slab, labeled stat areas, and a footer graphic. It does not reuse the earlier centered big number, and it is not a bottom-aligned poster.
 
 ### 16.5 Backgrounds and media
 
@@ -611,9 +644,10 @@ Every template draws every line `cardLines` gives and nothing else. Name wrappin
 | Video | The same cover and scrim, every frame, plus the live overlay. On the iPhone the preview plays the clip (muted, looping its first 30 s) behind the overlay; the web preview does the same on its canvas. |
 
 **Scrims for media** keep every line and the brand readable on any frame:
-- **Classic:** 30 % black over the whole card, deepening to 78 % over the bottom 55 % (as before), plus a **top fade** from 55 % black to clear over the top 420 px, behind the lockup.
-- **Spotlight:** 45 % black over the whole card, plus a soft center band.
-- **Panel:** 20 % black over the whole card. The panel itself (62 % black) carries all text and the lockup.
+Compact (§16.4.2, RD-55):
+- **Classic:** 8 % black over the whole card; a **top fade** from 50 % black to clear over the top 340 px, behind the lockup; and a bottom fade from clear 200 px above the text block to 58 % at the block and 70 % at the floor.
+- **Spotlight:** 8 % over the whole card; the same top fade behind the header; and a fade from clear 160 px above the title slab, to 30 % at the slab and 66 % by the footer line. The title slab and the translucent scoreboard carry the result (§16.4.1).
+- **Panel:** 6 % over the whole card. The panel itself (62 % black) carries all text and the lockup.
 
 On media, all text is drawn with a soft shadow (black 40 %, 12 px blur).
 
@@ -632,7 +666,7 @@ On media, all text is drawn with a soft shadow (black 40 %, 12 px blur).
 
 The **Overload branding** switch is removed. Every exported image and every video frame carries the lockup: the mark plus "Overload" in Inter semibold.
 - **Classic:** top left.
-- **Spotlight:** centered near the floor.
+- **Spotlight:** top left in the header, beside the TRAINING HIGHLIGHT tag.
 - **Panel:** inside the panel.
 
 On Dark the wordmark is `#f2f2f3`, on Light `#0e0e10`, and on media white with the shadow and scrim above. It is never translucent, tiled, or placed across the result. There is no paid removal.

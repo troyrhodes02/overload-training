@@ -472,6 +472,11 @@ The three endpoints sit in the endpoint registry, so `mobile-api-guards` and the
 | RD-48 | The iPhone carousel keeps one live canvas, fixed over the settled page, with snapshot images on every page under it. The canvas hides while a page slides. | Moving the canvas between pages would remount its web view (and reload the fonts) on every change. One web view (RD-37) is kept. | RD-37; implementation (OVE-302) |
 | RD-49 | The video preview also holds its first frame while a video is being made. Snapshots of a video background draw the overlay over the card's dark (`CARD_PALETTE.dark.background`). | Less work on the device during the export. The theme guard forbids new color literals. | RD-41; `tests/theme.test.ts` |
 | RD-50 | The independent R1 review's five findings were fixed before staging, not deferred. The fixes: Share busy from tap to sheet (iPhone), web Cancel after the clip's end settling, detail switches disabled while preparing (web), Cancel during the overlay write, and locked native state. A stale web media pick is also released. | Each could make a wrong or stuck export, or put a switched-off detail on a shared video. The Swift fix changed the fingerprint once more, so the Overload Dev build is `f3cdf8d0`, not `a9256c0b`. | Review (OVE-303); RD-39, RD-40 |
+| RD-51 | Spotlight is replaced by a sports-broadcast scoreboard. It has a header with the lockup and a fixed **TRAINING HIGHLIGHT** tag; a blue title slab with the eyebrow and the exercise name in capitals; a board with **WEIGHT** (with "lb" on the same baseline) and **REPS** split by a divider; the second line under a hairline; and a footer with the meta line and three accent bars. `CardLines.figure` becomes `CardLines.stats`. A bodyweight set shows `LOAD · Bodyweight` and `REPS`, so the word appears once. TRAINING HIGHLIGHT is decoration, the same on every card. It is not a new fact, and `cardSummary` is unchanged. | The owner approved this direction and rejected a typographic tweak and a bottom-aligned poster. Splitting the same formatted numbers keeps every value traceable to `result`. | Owner request; design §16.4.1 (OVE-305) |
+| RD-52 | Spotlight on Photo and Video keeps the frame visible. Its panels (an opaque slab, and a board at 74 % dark) carry the text, and darkening is limited to a short top fade and a bottom fade below the board. On Dark and Light, three faint accent bands fill the empty middle. No image analysis decides placement. The layout is fixed. | The owner asked for layered translucent panels with the media still visible. Contrast comes from the panels, not from a full-card scrim. | Owner request; design §16.4.1, §16.5 |
+| RD-53 | "Update Overload to use the camera and video" is correct behavior: it appears when the running binary lacks the `OverloadCardVideo` module. Build `f3cdf8d0` contains the module; this was verified in its IPA, in `ExpoModulesProvider`, and in the module name on both sides. A development build loads Metro's JavaScript without checking the runtime, so an older Overload Dev binary can run R1 JavaScript and show the note. More → Diagnostics now has a **Native capabilities** section: the build runtime, the JavaScript runtime (from Metro's or the update's manifest), the photo picker, card camera and video, and video playback. When both runtimes are known and differ, it says to install the latest Overload Dev build. The change is JavaScript only, so no new build is needed. | The cause is a device/build state the code cannot fix, so the code makes it visible instead of guessing. The cause on the owner's phone stays **unverified** until Diagnostics is read on it. | OVE-304; evidence in runbook §9 |
+| RD-54 | Cards show pounds only ("lb"). The owner's request mentioned kg, but Overload stores and enters every weight in pounds (`weightLbs`), and no unit preference exists. A kg card would need a unit setting the product does not have. | No unit conversion is added in a card refinement. A later pitch that adds units would give `CardStat.unit` a second value. | CLAUDE.md (weights are pounds); spec §4 |
+| RD-55 | Compact overlays, from the owner's review on a real iPhone. In all three templates the type and panels shrink about 25–35 % inside the unchanged 1080 × 1920 canvas. On media, the full-card scrim drops to a whisper (8 %, or 6 % for Panel). Classic and Spotlight darken only from just above their text block to the bottom, plus a 340 px top fade behind the lockup. No canvas text is under 22 px. Sizes are named constants (`CLASSIC`, `SPOTLIGHT_SIZE`, `PANEL`), and tests pin the reduction against R1. | The owner approved all three designs, but the overlays hid the photo. Shrinking the graphics, not the canvas, keeps exports at story size. Local fades keep text contrast at 4.5 : 1 or better on a white frame. | Owner feedback 2026-12-05; design §16.4.2 (OVE-306) |
 
 ## 18. Open questions
 
@@ -522,12 +527,12 @@ The owner approved R1 after the first version worked on a real iPhone. Design §
 - `CARD_TEMPLATES = ["classic", "spotlight", "panel"]` and `CardTemplate`. `CARD_DEFAULT_TEMPLATE = "classic"`.
 - `CARD_BACKGROUNDS = ["dark", "light", "photo", "video"]` and `CardBackground`. These replace `CARD_STYLES` and `CardStyle`. `CARD_DEFAULT_BACKGROUND = "dark"`.
 - `CardSelection` loses `branding`, because branding is mandatory (RD-27). `CARD_DEFAULT_SELECTION = { date: true, achieved: true, displayName: false, username: false }`.
-- `CardLines` loses `branding` and gains `figure: { amount: string; tail: string }`, the Spotlight split:
-  - a weighted set: `"225"` / `"lb × 5"`;
-  - a bodyweight set: `"12"` / `"reps"`;
-  - a goal: the target split the same way.
+- `CardLines` loses `branding` and gains `stats: CardStat[]`, the Spotlight scoreboard (revised by RD-51; it replaced the first R1 `figure` split):
+  - a weighted set: `WEIGHT "225" "lb"`, then `REPS "5"`;
+  - a bodyweight set: `LOAD "Bodyweight"` (a word, `word: true`), then `REPS "12"`;
+  - a goal: the target, split the same way.
 
-  `figure` is derived from the same numbers and formatters as `result` and is never a new value. `cardSummary` always ends with "Overload".
+  `stats` is derived from the same numbers and formatters as `result` and is never a new value. `cardSummary` always ends with "Overload".
 - `cardImageFormat(background)`: PNG for dark and light, JPEG 0.92 for photo. It is called for the image of a still card, and for the transparent PNG overlay of a video card.
 - `cardFileName(source, extension)`, where the extension is `png`, `jpg`, `mp4`, or `webm`.
 
@@ -647,7 +652,7 @@ export function pickRecorderType(isSupported: (mime: string) => boolean):
 - **Shared (web unit):**
   - every template × goal and set × each background draws through the recording context with no throw, inside the safe area, and with the lockup on every background (mandatory branding);
   - video draws no opaque background fill;
-  - `figure` for weighted, bodyweight, and goal sources;
+  - `stats` for weighted, bodyweight, and goal sources (RD-51);
   - `cardSummary` ends with "Overload";
   - `checkCardVideo` boundaries (0.99 s, 1 s, 30 s, 31 s, 1 GB ± 1 byte), `cardVideoSpan`, `formatClipLength`, and `pickRecorderType` order and fallbacks;
   - identity off by default and no branding switch;
@@ -687,3 +692,24 @@ export function pickRecorderType(isSupported: (mime: string) => boolean):
 6. The web composes video too and downloads or shares an MP4, or a WebM where MP4 isn't available.
 7. Every export re-reads the source first, identity starts off, and nothing new is drawn beyond `cardLines`.
 8. Nothing is uploaded, stored, or written. The full suite is green.
+
+### 21.6 Revision: camera/video diagnosis, broadcast Spotlight, compact overlays (2026-12-05)
+
+Tickets: OVE-304 (camera and video on the owner's iPhone), OVE-305 (Spotlight broadcast), OVE-306 (compact overlays). Decisions RD-51 to RD-55.
+
+- **Shared** (`content.ts`, `render.ts`): `CardStat` and `cardStats`; the new `drawSpotlight`; compact Classic and Panel; the media scrims; the `SPOTLIGHT`, `SPOTLIGHT_SIZE`, `CLASSIC`, `PANEL`, `CARD_TOP_FADE`, and `CARD_HIGHLIGHT_TAG` constants. `render-source.generated.ts` is regenerated, and the web, the iPhone WebView, image exports, and video overlays all draw with it.
+- **iPhone** (`src/diagnostics/native-capabilities.ts`, Diagnostics screen): the Native capabilities section (RD-53). It is JavaScript only, so the runtime stays `a2f8b038` and no new build is needed.
+- **Tests:**
+  - `stats` content for every source kind;
+  - the Spotlight composition on all four backgrounds: header, slab, board, divider, same-baseline unit, footer;
+  - bodyweight, goal, 9999.99 × 99, and a long name;
+  - the media scrims and the middle left clear;
+  - the compact reduction against R1, with identity, date, lockup, and values kept on every template and background;
+  - the capability rows, the mismatch message, and never a mismatch claimed when a runtime is unknown;
+  - the module name matching on both sides.
+- **Acceptance:**
+  1. Spotlight matches design §16.4.1 on every background and card kind.
+  2. All three templates match §16.4.2, and the preview, export, and video overlay are the same drawing.
+  3. Diagnostics names the build and JavaScript runtimes and the card modules.
+  4. The owner's iPhone checks (runbook §9) are **unverified** until the owner runs them.
+

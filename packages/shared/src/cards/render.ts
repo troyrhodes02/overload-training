@@ -86,9 +86,39 @@ export const CARD_PALETTE: Record<Tone, Palette> = {
 
 /** The full-card scrim each template puts over a photo or video frame. */
 export const CARD_MEDIA_SCRIM = {
-  classic: "rgba(0, 0, 0, 0.3)",
-  spotlight: "rgba(0, 0, 0, 0.45)",
-  panel: "rgba(0, 0, 0, 0.2)",
+  // Compact overlays (R1, RD-55): the frame is the focus. A whisper over the
+  // whole card; each template darkens only from just above its own text
+  // block to the bottom (`bottomFade`), and Classic and Spotlight fade the
+  // top behind the lockup.
+  classic: "rgba(0, 0, 0, 0.08)",
+  spotlight: "rgba(0, 0, 0, 0.08)",
+  panel: "rgba(0, 0, 0, 0.06)",
+} as const;
+
+/** The top fade behind the lockup on media (Classic and Spotlight). */
+export const CARD_TOP_FADE = { height: 340, alpha: 0.5 } as const;
+
+/**
+ * Spotlight, the broadcast scoreboard (R1, RD-51, RD-52): the accent blue
+ * of the title slab and the tag (white text at 5.5:1; the eyebrow at 90 % white, 4.7:1), the accent of the
+ * rules and footer bars per tone, and the scoreboard's surface per tone.
+ */
+export const SPOTLIGHT = {
+  slab: "#0159fd",
+  slabText: "#ffffff",
+  slabMuted: "rgba(255, 255, 255, 0.9)",
+  accent: { dark: "#2f7bff", light: "#0159fd", media: "#2f7bff" },
+  board: {
+    dark: "#141416",
+    light: "#ffffff",
+    media: "rgba(10, 12, 16, 0.74)",
+  },
+  boardEdge: { dark: null, light: "#e4e4e8", media: null },
+  /** The faint diagonal stripes behind the middle on Dark and Light. */
+  stripe: {
+    dark: "rgba(47, 123, 255, 0.07)",
+    light: "rgba(1, 89, 253, 0.06)",
+  },
 } as const;
 
 const TEXT_SHADOW = { color: "rgba(0, 0, 0, 0.4)", blur: 12 };
@@ -141,6 +171,9 @@ export type CardAssets = {
 };
 
 const DEFAULT_FAMILY = "Inter, system-ui, sans-serif";
+
+/** Spotlight's header tag (R1, RD-51): a fixed label, the same on every card. */
+export const CARD_HIGHLIGHT_TAG = "TRAINING HIGHLIGHT";
 const ELLIPSIS = "…";
 
 type Weight = 400 | 500 | 600;
@@ -151,6 +184,7 @@ type Pen = {
   family: string;
   palette: Palette;
   media: boolean;
+  tone: Tone;
 };
 
 function setFont(ctx: Card2D, family: string, weight: Weight, size: number) {
@@ -344,12 +378,7 @@ function drawBackground(pen: Pen, design: CardDesign, photo: CardImage | null) {
 
   if (!pen.media) {
     if (template === "spotlight") {
-      // A faint band of light behind the centered figure.
-      verticalGradient(ctx, 360, 1560, [
-        [0, palette.glowFrom],
-        [0.5, palette.glowTo],
-        [1, palette.glowFrom],
-      ]);
+      drawSpotlightStripes(pen);
     } else if (template === "classic") {
       verticalGradient(ctx, Math.round(CARD_HEIGHT * 0.45), CARD_HEIGHT, [
         [0, palette.glowFrom],
@@ -363,21 +392,65 @@ function drawBackground(pen: Pen, design: CardDesign, photo: CardImage | null) {
   // any photo or frame.
   ctx.fillStyle = CARD_MEDIA_SCRIM[template];
   ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
-  if (template === "classic") {
-    verticalGradient(ctx, 0, 420, [
-      [0, "rgba(0, 0, 0, 0.55)"],
+  if (template !== "panel") {
+    verticalGradient(ctx, 0, CARD_TOP_FADE.height, [
+      [0, `rgba(0, 0, 0, ${CARD_TOP_FADE.alpha})`],
       [1, "rgba(0, 0, 0, 0)"],
     ]);
-    verticalGradient(ctx, Math.round(CARD_HEIGHT * 0.45), CARD_HEIGHT, [
-      [0, palette.glowFrom],
-      [1, palette.glowTo],
-    ]);
-  } else if (template === "spotlight") {
-    verticalGradient(ctx, 360, 1560, [
-      [0, "rgba(0, 0, 0, 0)"],
-      [0.5, "rgba(0, 0, 0, 0.25)"],
-      [1, "rgba(0, 0, 0, 0)"],
-    ]);
+  }
+}
+
+/**
+ * On media, darken from `lead` px above a text block's top to the bottom
+ * of the card: clear, then `at` at the block, deepening to `end`. Only the
+ * part of the frame behind the text is darkened (RD-55).
+ */
+function bottomFade(
+  pen: Pen,
+  blockTop: number,
+  at: number,
+  end: number,
+  lead = 200,
+) {
+  if (!pen.media) return;
+  const from = Math.max(0, blockTop - lead);
+  const span = CARD_HEIGHT - from;
+  verticalGradient(pen.ctx, from, CARD_HEIGHT, [
+    [0, "rgba(0, 0, 0, 0)"],
+    [Math.min(1, (blockTop - from) / span), `rgba(0, 0, 0, ${at})`],
+    [1, `rgba(0, 0, 0, ${end})`],
+  ]);
+}
+
+/** A parallelogram (or trapezoid) from four corners. */
+function quad(ctx: Card2D, points: [number, number][], color: string) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(points[0][0], points[0][1]);
+  for (const [x, y] of points.slice(1)) ctx.lineTo(x, y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Spotlight on Dark or Light: three faint diagonal bands across the middle. */
+function drawSpotlightStripes(pen: Pen) {
+  const color =
+    pen.tone === "light" ? SPOTLIGHT.stripe.light : SPOTLIGHT.stripe.dark;
+  for (const [x, w] of [
+    [520, 150],
+    [720, 90],
+    [860, 44],
+  ] as const) {
+    quad(
+      pen.ctx,
+      [
+        [x + 260, 420],
+        [x + 260 + w, 420],
+        [x + w - 200, 1100],
+        [x - 200, 1100],
+      ],
+      color,
+    );
   }
 }
 
@@ -462,24 +535,43 @@ function drawRows(
   }
 }
 
-/** Classic (the shipped layout): left-aligned, bottom-anchored; lockup top-left. */
+/**
+ * Classic (the shipped layout): left-aligned, bottom-anchored; lockup
+ * top-left. Compact (RD-55): about 28 % smaller type than R1, so the photo
+ * or video carries the card.
+ */
+export const CLASSIC = {
+  lockup: 0.8,
+  eyebrow: 26,
+  name: [52, 50, 48, 44, 40],
+  result: { from: 120, to: 64, step: 4 },
+  second: 32,
+  meta: 28,
+} as const;
+
 function drawClassic(pen: Pen, lines: CardLines, mark: CardImage | null) {
   const { ctx, family, palette } = pen;
-  drawLockup(pen, mark, CARD_SAFE.left, CARD_SAFE.top, 1);
-
-  const name = layoutName(pen, lines.name, [72, 68, 64, 60, 56], SAFE_WIDTH);
-  const result = layoutLine(pen, lines.result, 168, 96, 8, SAFE_WIDTH);
+  const name = layoutName(pen, lines.name, [...CLASSIC.name], SAFE_WIDTH);
+  const r = CLASSIC.result;
+  const result = layoutLine(
+    pen,
+    lines.result,
+    r.from,
+    r.to,
+    r.step,
+    SAFE_WIDTH,
+  );
   const rows: Row[] = [
     {
       kind: "text",
       text: lines.eyebrow,
-      size: 36,
+      size: CLASSIC.eyebrow,
       weight: 600,
       color: palette.eyebrow,
-      height: 44,
+      height: 32,
       tracking: true,
     },
-    { kind: "gap", height: 20 },
+    { kind: "gap", height: 14 },
     ...name.lines.map((t): Row => ({
       kind: "text",
       text: t,
@@ -488,7 +580,7 @@ function drawClassic(pen: Pen, lines: CardLines, mark: CardImage | null) {
       color: palette.text,
       height: Math.round(name.size * 1.1),
     })),
-    { kind: "gap", height: 32 },
+    { kind: "gap", height: 22 },
     {
       kind: "text",
       text: result.text,
@@ -500,144 +592,339 @@ function drawClassic(pen: Pen, lines: CardLines, mark: CardImage | null) {
   ];
   if (lines.second) {
     rows.push(
-      { kind: "gap", height: 20 },
+      { kind: "gap", height: 14 },
       {
         kind: "text",
         text: lines.second,
-        size: 44,
+        size: CLASSIC.second,
         weight: 500,
         color: palette.muted,
-        height: 54,
+        height: 40,
       },
     );
   }
   if (lines.meta) {
-    setFont(ctx, family, 400, 36);
+    setFont(ctx, family, 400, CLASSIC.meta);
     rows.push(
-      { kind: "gap", height: 40 },
-      { kind: "rule", height: 2, width: SAFE_WIDTH },
-      { kind: "gap", height: 32 },
-      {
-        kind: "text",
-        text: ellipsize(ctx, lines.meta, SAFE_WIDTH),
-        size: 36,
-        weight: 400,
-        color: palette.muted,
-        height: 44,
-      },
-    );
-  }
-  drawRows(pen, rows, CARD_SAFE.bottom - total(rows), { left: CARD_SAFE.left });
-}
-
-const SPOTLIGHT_LOCKUP = 0.875;
-
-/** Spotlight: centered, the number set huge; lockup centered at the floor. */
-function drawSpotlight(pen: Pen, lines: CardLines, mark: CardImage | null) {
-  const { ctx, family, palette } = pen;
-  const name = layoutName(pen, lines.name, [64, 60, 56, 52], SAFE_WIDTH);
-  const amount = layoutLine(pen, lines.figure.amount, 320, 160, 16, SAFE_WIDTH);
-  const tail = layoutLine(pen, lines.figure.tail, 88, 56, 8, SAFE_WIDTH);
-  const rows: Row[] = [
-    {
-      kind: "text",
-      text: lines.eyebrow,
-      size: 36,
-      weight: 600,
-      color: palette.eyebrow,
-      height: 44,
-      tracking: true,
-    },
-    { kind: "gap", height: 24 },
-    ...name.lines.map((t): Row => ({
-      kind: "text",
-      text: t,
-      size: name.size,
-      weight: 600,
-      color: palette.text,
-      height: Math.round(name.size * 1.15),
-    })),
-    { kind: "gap", height: 64 },
-    {
-      kind: "text",
-      text: amount.text,
-      size: amount.size,
-      weight: 600,
-      color: palette.text,
-      height: amount.size,
-    },
-    { kind: "gap", height: 16 },
-    {
-      kind: "text",
-      text: tail.text,
-      size: tail.size,
-      weight: 600,
-      color: palette.text,
-      height: tail.size,
-    },
-  ];
-  if (lines.second) {
-    rows.push(
-      { kind: "gap", height: 36 },
-      {
-        kind: "text",
-        text: lines.second,
-        size: 44,
-        weight: 500,
-        color: palette.muted,
-        height: 54,
-      },
-    );
-  }
-  if (lines.meta) {
-    setFont(ctx, family, 400, 36);
-    rows.push(
-      { kind: "gap", height: 40 },
-      { kind: "rule", height: 2, width: 360 },
       { kind: "gap", height: 28 },
+      { kind: "rule", height: 2, width: SAFE_WIDTH },
+      { kind: "gap", height: 22 },
       {
         kind: "text",
         text: ellipsize(ctx, lines.meta, SAFE_WIDTH),
-        size: 36,
+        size: CLASSIC.meta,
         weight: 400,
         color: palette.muted,
-        height: 44,
+        height: 34,
       },
     );
   }
-
-  // The lockup sits on the safe-area floor; the block is centered above it.
-  const lockupHeight = Math.round(MARK_SIZE * SPOTLIGHT_LOCKUP);
-  const lockupTop = CARD_SAFE.bottom - lockupHeight;
-  const room = lockupTop - 64 - CARD_SAFE.top;
-  const top = CARD_SAFE.top + Math.max(0, (room - total(rows)) / 2);
-  drawRows(pen, rows, top, "center");
-  const width = lockupWidth(pen, SPOTLIGHT_LOCKUP, mark);
-  drawLockup(pen, mark, CENTER_X - width / 2, lockupTop, SPOTLIGHT_LOCKUP);
+  const top = CARD_SAFE.bottom - total(rows);
+  bottomFade(pen, top, 0.58, 0.7);
+  drawLockup(pen, mark, CARD_SAFE.left, CARD_SAFE.top, CLASSIC.lockup);
+  drawRows(pen, rows, top, { left: CARD_SAFE.left });
 }
 
-const PANEL = { left: 72, right: 1008, padding: 56, radius: 48 };
-const PANEL_LOCKUP = 0.7;
+/** Inter's figure height as a share of the font size (digits: no descenders). */
+const FIGURE_HEIGHT = 0.73;
+
+/**
+ * Spotlight's sizes (R1 revision, RD-51; compact, RD-55): the title slab
+ * and the scoreboard about a third smaller than first drawn, the board a
+ * fixed 640 px lower-third rather than the full width.
+ */
+export const SPOTLIGHT_SIZE = {
+  lockup: 0.66,
+  tag: 22,
+  slabEyebrow: 22,
+  name: [44, 42, 40, 38, 36, 34, 32],
+  board: 640,
+  label: 22,
+  figure: { from: 128, to: 64, step: 4 },
+  second: 28,
+  meta: 28,
+} as const;
+
+/**
+ * Spotlight (R1 revision, RD-51): a sports-broadcast scoreboard. A header
+ * with the lockup and a TRAINING HIGHLIGHT tag over an accent rule; the
+ * middle left open for the photo or video; at the bottom a blue title slab
+ * (the eyebrow and the exercise name, upper case) on a scoreboard with
+ * WEIGHT and REPS side by side; a footer with the meta line and three
+ * accent bars.
+ */
+function drawSpotlight(pen: Pen, lines: CardLines, mark: CardImage | null) {
+  const { ctx, family, palette, tone } = pen;
+  const S = SPOTLIGHT_SIZE;
+  const accent = SPOTLIGHT.accent[tone];
+  const left = CARD_SAFE.left;
+  const right = CARD_SAFE.right;
+  const keepMedia = pen.media;
+
+  /* Layout first (bottom up): footer, scoreboard, title slab. */
+  const footerH = 34;
+  const footerTop = CARD_SAFE.bottom - footerH;
+  const barsW = 3 * 12 + 2 * 8 + 10;
+
+  const boardPad = 32;
+  const boardW = S.board;
+  const inner = boardW - boardPad * 2; // 576
+  const gutter = 48;
+  const two = lines.stats.length > 1;
+  // A word stat ("Bodyweight") is fitted on its own; figures share one size.
+  const isFigure = (i: number) => !lines.stats[i].word;
+  const cols = two ? [Math.round((inner - gutter) * 0.58), 0] : [inner, 0];
+  if (two) cols[1] = inner - gutter - cols[0];
+  const unitGap = 10;
+  const unitOf = (size: number) => Math.max(22, Math.round(size * 0.34));
+  const statWidth = (i: number, size: number) => {
+    const st = lines.stats[i];
+    const v = widthOf(pen, st.value, 600, size);
+    return st.unit ? v + unitGap + widthOf(pen, st.unit, 500, unitOf(size)) : v;
+  };
+  let figure: number = S.figure.from;
+  while (
+    figure > S.figure.to &&
+    lines.stats.some((_, i) => isFigure(i) && statWidth(i, figure) > cols[i])
+  ) {
+    figure -= S.figure.step;
+  }
+  const labelH = 26;
+  const labelGap = 10;
+  const figureH = Math.round(figure * FIGURE_HEIGHT);
+  let boardH = boardPad + labelH + labelGap + figureH + boardPad;
+  let second: string | null = null;
+  // The second line gets a strip unless a stat already shows it.
+  if (lines.second && !lines.stats.some((st) => st.value === lines.second)) {
+    setFont(ctx, family, 500, S.second);
+    second = ellipsize(ctx, lines.second, inner);
+    boardH += 2 + 18 + 34 - 8;
+  }
+  const boardBottom = footerTop - 28;
+  const boardTop = boardBottom - boardH;
+
+  const slabPad = 22;
+  const slant = 32;
+  const name = layoutName(
+    pen,
+    lines.name.toLocaleUpperCase("en-US"),
+    [...S.name],
+    right - left - slabPad * 2 - slant,
+  );
+  const nameLineH = Math.round(name.size * 1.08);
+  const eyebrowW = widthOf(pen, lines.eyebrow, 600, S.slabEyebrow, true);
+  const nameW = Math.max(
+    ...name.lines.map((l) => widthOf(pen, l, 600, name.size)),
+  );
+  const slabW = Math.min(
+    right - left,
+    Math.max(360, Math.max(eyebrowW, nameW) + slabPad * 2 + slant),
+  );
+  const eyebrowH = 26;
+  const slabH =
+    slabPad + eyebrowH + 6 + name.lines.length * nameLineH + slabPad - 6;
+  const slabTop = boardTop - slabH;
+
+  // On media: clear above the slab, light behind the panels (they carry
+  // their own text), deep by the footer line, which sits on the frame.
+  if (pen.media) {
+    const from = Math.max(0, slabTop - 160);
+    const span = CARD_HEIGHT - from;
+    verticalGradient(ctx, from, CARD_HEIGHT, [
+      [0, "rgba(0, 0, 0, 0)"],
+      [(slabTop - from) / span, "rgba(0, 0, 0, 0.3)"],
+      [(footerTop - 24 - from) / span, "rgba(0, 0, 0, 0.66)"],
+      [1, "rgba(0, 0, 0, 0.7)"],
+    ]);
+  }
+
+  /* Header: the lockup left, the tag right, then the accent rule. */
+  drawLockup(pen, mark, left, CARD_SAFE.top, S.lockup);
+  const lockupH = Math.round(MARK_SIZE * S.lockup);
+  const tag = CARD_HIGHLIGHT_TAG;
+  const tagW = widthOf(pen, tag, 600, S.tag, true) + 28;
+  const tagH = 36;
+  const tagTop = CARD_SAFE.top + (lockupH - tagH) / 2;
+  ctx.fillStyle = SPOTLIGHT.slab;
+  ctx.fillRect(right - tagW, tagTop, tagW, tagH);
+  pen.media = false; // no shadow on a solid fill
+  text(
+    pen,
+    tag,
+    right - tagW + 14,
+    tagTop + 8,
+    600,
+    S.tag,
+    SPOTLIGHT.slabText,
+    true,
+  );
+  pen.media = keepMedia;
+  const ruleY = CARD_SAFE.top + lockupH + 26;
+  ctx.fillStyle = accent;
+  ctx.fillRect(left, ruleY, 96, 5);
+  ctx.fillStyle = palette.rule;
+  ctx.fillRect(left + 106, ruleY + 2, right - left - 106, 2);
+
+  /* Footer: the meta line left, three accent bars right. */
+  for (let i = 0; i < 3; i++) {
+    const x = right - barsW + i * 20;
+    const alpha = [1, 0.6, 0.3][i];
+    ctx.save();
+    if ("globalAlpha" in ctx)
+      (ctx as { globalAlpha: number }).globalAlpha = alpha;
+    quad(
+      ctx,
+      [
+        [x + 10, footerTop + 3],
+        [x + 22, footerTop + 3],
+        [x + 12, footerTop + 31],
+        [x, footerTop + 31],
+      ],
+      accent,
+    );
+    ctx.restore();
+  }
+  if (lines.meta) {
+    setFont(ctx, family, 400, S.meta);
+    text(
+      pen,
+      ellipsize(ctx, lines.meta, right - left - barsW - 32),
+      left,
+      footerTop + 2,
+      400,
+      S.meta,
+      palette.muted,
+    );
+  }
+
+  /* Board first (its top edge sits under the slab), then the slab. */
+  const edge = SPOTLIGHT.boardEdge[tone];
+  if (edge) {
+    ctx.fillStyle = edge;
+    ctx.fillRect(left - 2, boardTop, boardW + 4, boardH + 2);
+  }
+  ctx.fillStyle = SPOTLIGHT.board[tone];
+  ctx.fillRect(left, boardTop, boardW, boardH);
+  ctx.fillStyle = accent;
+  ctx.fillRect(left, boardTop, 5, boardH); // the accent spine
+  quad(
+    ctx,
+    [
+      [left, slabTop],
+      [left + slabW, slabTop],
+      [left + slabW - slant, boardTop],
+      [left, boardTop],
+    ],
+    SPOTLIGHT.slab,
+  );
+
+  pen.media = false; // panels are opaque enough; no text shadow on them
+  let y = slabTop + slabPad - 4;
+  text(
+    pen,
+    lines.eyebrow,
+    left + slabPad,
+    y,
+    600,
+    S.slabEyebrow,
+    SPOTLIGHT.slabMuted,
+    true,
+  );
+  y += eyebrowH + 6;
+  for (const line of name.lines) {
+    text(pen, line, left + slabPad, y, 600, name.size, SPOTLIGHT.slabText);
+    y += nameLineH;
+  }
+
+  // Stat labels, then the figures on one baseline, with units beside them.
+  const labelTop = boardTop + boardPad;
+  const baseline = labelTop + labelH + labelGap + figureH;
+  let x = left + boardPad;
+  lines.stats.forEach((st, i) => {
+    text(pen, st.label, x, labelTop, 600, S.label, palette.muted, true);
+    ctx.textBaseline = "alphabetic";
+    if (!isFigure(i)) {
+      const word = layoutLine(pen, st.value, 48, 28, 2, cols[i]);
+      text(pen, word.text, x, baseline, 600, word.size, palette.text);
+    } else {
+      text(pen, st.value, x, baseline, 600, figure, palette.text);
+    }
+    if (st.unit) {
+      const vw = widthOf(pen, st.value, 600, figure);
+      text(
+        pen,
+        st.unit,
+        x + vw + unitGap,
+        baseline,
+        500,
+        unitOf(figure),
+        palette.muted,
+      );
+    }
+    ctx.textBaseline = "top";
+    if (i === 0 && two) {
+      ctx.fillStyle = palette.rule;
+      ctx.fillRect(
+        x + cols[0] + gutter / 2 - 1,
+        labelTop,
+        2,
+        baseline - labelTop,
+      );
+      x += cols[0] + gutter;
+    }
+  });
+  if (second) {
+    const ruleTop = baseline + boardPad - 8;
+    ctx.fillStyle = palette.rule;
+    ctx.fillRect(left + boardPad, ruleTop, inner, 2);
+    text(
+      pen,
+      second,
+      left + boardPad,
+      ruleTop + 18,
+      500,
+      S.second,
+      palette.muted,
+    );
+  }
+  pen.media = keepMedia;
+}
+
+/** Panel, compact (RD-55): about 30 % shorter, smaller type, same place. */
+export const PANEL = {
+  left: 72,
+  right: 1008,
+  padding: 40,
+  radius: 36,
+  lockup: 0.55,
+  eyebrow: 24,
+  name: [42, 40, 38, 36, 34],
+  result: { from: 96, to: 56, step: 4 },
+  second: 28,
+  meta: 24,
+} as const;
+const PANEL_LOCKUP = PANEL.lockup;
 
 /** Panel: every line in a rounded panel at the bottom; lockup in its footer. */
 function drawPanel(pen: Pen, lines: CardLines, mark: CardImage | null) {
   const { ctx, family, palette } = pen;
-  const inner = PANEL.right - PANEL.left - PANEL.padding * 2; // 824
+  const inner = PANEL.right - PANEL.left - PANEL.padding * 2; // 856
   const textLeft = PANEL.left + PANEL.padding;
 
-  const name = layoutName(pen, lines.name, [60, 56, 52, 48], inner);
-  const result = layoutLine(pen, lines.result, 136, 80, 8, inner);
+  const name = layoutName(pen, lines.name, [...PANEL.name], inner);
+  const r = PANEL.result;
+  const result = layoutLine(pen, lines.result, r.from, r.to, r.step, inner);
   const rows: Row[] = [
     {
       kind: "text",
       text: lines.eyebrow,
-      size: 32,
+      size: PANEL.eyebrow,
       weight: 600,
       color: palette.eyebrow,
-      height: 40,
+      height: 30,
       tracking: true,
     },
-    { kind: "gap", height: 16 },
+    { kind: "gap", height: 10 },
     ...name.lines.map((t): Row => ({
       kind: "text",
       text: t,
@@ -646,7 +933,7 @@ function drawPanel(pen: Pen, lines: CardLines, mark: CardImage | null) {
       color: palette.text,
       height: Math.round(name.size * 1.12),
     })),
-    { kind: "gap", height: 28 },
+    { kind: "gap", height: 18 },
     {
       kind: "text",
       text: result.text,
@@ -658,27 +945,27 @@ function drawPanel(pen: Pen, lines: CardLines, mark: CardImage | null) {
   ];
   if (lines.second) {
     rows.push(
-      { kind: "gap", height: 16 },
+      { kind: "gap", height: 10 },
       {
         kind: "text",
         text: lines.second,
-        size: 40,
+        size: PANEL.second,
         weight: 500,
         color: palette.muted,
-        height: 50,
+        height: 36,
       },
     );
   }
   rows.push(
-    { kind: "gap", height: 40 },
+    { kind: "gap", height: 26 },
     { kind: "rule", height: 2, width: inner },
-    { kind: "gap", height: 28 },
+    { kind: "gap", height: 18 },
   );
 
   // Footer: the meta line on the left, the lockup on the right.
   const lockupH = Math.round(MARK_SIZE * PANEL_LOCKUP);
   const lockupW = lockupWidth(pen, PANEL_LOCKUP, mark);
-  const footer = Math.max(lockupH, 40);
+  const footer = Math.max(lockupH, 30);
   const height = PANEL.padding * 2 + total(rows) + footer;
   const top = CARD_SAFE.bottom - height;
 
@@ -709,16 +996,16 @@ function drawPanel(pen: Pen, lines: CardLines, mark: CardImage | null) {
   drawRows(pen, rows, y, { left: textLeft });
   y += total(rows);
   if (lines.meta) {
-    setFont(ctx, family, 400, 32);
-    const room = inner - lockupW - 32;
+    setFont(ctx, family, 400, PANEL.meta);
+    const room = inner - lockupW - 24;
     const meta = ellipsize(ctx, lines.meta, room);
     text(
       pen,
       meta,
       textLeft,
-      y + (footer - 32) / 2 - 2,
+      y + (footer - PANEL.meta) / 2 - 2,
       400,
-      32,
+      PANEL.meta,
       palette.muted,
     );
   }
@@ -758,6 +1045,7 @@ export function drawProgressCard(
     family: assets.fontFamily || DEFAULT_FAMILY,
     palette: CARD_PALETTE[tone],
     media,
+    tone,
   };
   const mark = assets.mark || null;
 

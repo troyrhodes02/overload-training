@@ -23,6 +23,7 @@
  *
  * Refinement R1 (design §16, 2026-12-05) adds, and supersedes W2/W4/M3 where
  * they differ:
+ *   R1 Spotlight broadcast — the scoreboard template (design §16.4, RD-51);
  *   R1 Templates — Classic, Spotlight, Panel × Dark, Light, Photo, Video;
  *                  branding always on
  *   R1 W2 — the share icon and menu; a card icon on each set row
@@ -31,7 +32,7 @@
  *   R1 M — the iPhone workout share sheet, Edit set "Share as card", the
  *          composer carousel, media menu, camera denied, making the video
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import {
   Check,
   ChevronLeft,
@@ -749,16 +750,32 @@ const TEMPLATES: { id: Template; name: string }[] = [
   { id: "panel", name: "Panel" },
 ];
 
-/** The big number and its tail, as Spotlight splits it ("315" / "lb × 1"). */
-function figure(source: Source): { amount: string; tail: string } {
+/**
+ * Spotlight's scoreboard (design §16.4, RD-51): WEIGHT (with "lb") then
+ * REPS, or LOAD "Bodyweight" then REPS. The same numbers as the result line.
+ */
+type Stat = { label: "WEIGHT" | "LOAD" | "REPS"; value: string; unit: string | null; word?: true };
+function stats(source: Source): Stat[] {
   if (source.kind === "goal") {
-    const [amount, ...rest] = source.targetLabel.split(" ");
-    return { amount, tail: rest.join(" ") };
+    const [weight, , , reps] = source.targetLabel.split(" "); // "315 lb × 1"
+    return [
+      { label: "WEIGHT", value: weight, unit: "lb" },
+      { label: "REPS", value: reps, unit: null },
+    ];
   }
+  const repsStat: Stat = { label: "REPS", value: String(source.reps), unit: null };
   return source.weightLabel === null
-    ? { amount: String(source.reps), tail: source.reps === 1 ? "rep" : "reps" }
-    : { amount: source.weightLabel, tail: `lb × ${source.reps}` };
+    ? [{ label: "LOAD", value: "Bodyweight", unit: null, word: true }, repsStat]
+    : [{ label: "WEIGHT", value: source.weightLabel, unit: "lb" }, repsStat];
 }
+
+/** Spotlight's colors (shared renderer `SPOTLIGHT`): the slab, the accent, the board. */
+const SPOT = {
+  slab: "#0159fd",
+  accent: { dark: "#2f7bff", light: "#0159fd", media: "#2f7bff" },
+  board: { dark: "#141416", light: "#ffffff", media: "rgba(10,12,16,0.74)" },
+  stripe: { dark: "rgba(47,123,255,0.07)", light: "rgba(1,89,253,0.06)" },
+};
 
 const MEDIA_BG =
   "radial-gradient(60% 40% at 35% 30%, #7a8796 0%, transparent 70%), radial-gradient(50% 35% at 70% 55%, #4b5563 0%, transparent 70%), linear-gradient(160deg, #9aa4ad 0%, #3f4650 60%, #22262b 100%)";
@@ -803,11 +820,13 @@ function TemplateCard({
     !media
       ? c.glow
       : template === "classic"
-        ? "linear-gradient(180deg, rgba(0,0,0,0.55) 0px, rgba(0,0,0,0.30) 420px, rgba(0,0,0,0.30) 45%, rgba(0,0,0,0.78) 100%)"
+        ? "linear-gradient(180deg, rgba(0,0,0,0.54) 0px, rgba(0,0,0,0.08) 340px, rgba(0,0,0,0.08) 55%, rgba(0,0,0,0.61) 66%, rgba(0,0,0,0.72) 100%)"
         : template === "spotlight"
-          ? "linear-gradient(180deg, rgba(0,0,0,0.45), rgba(0,0,0,0.6) 50%, rgba(0,0,0,0.45))"
-          : "rgba(0,0,0,0.20)";
-  const f = figure(source);
+          ? "linear-gradient(180deg, rgba(0,0,0,0.54) 0px, rgba(0,0,0,0.08) 340px, rgba(0,0,0,0.08) 57%, rgba(0,0,0,0.36) 65%, rgba(0,0,0,0.69) 82%, rgba(0,0,0,0.72) 100%)"
+          : "rgba(0,0,0,0.06)";
+  // Compact overlays (design §16.4.2, RD-55): R1's type × about 0.72.
+  const k = 0.72;
+  const tone = media ? "media" : background === "light" ? "light" : "dark";
   return (
     <div
       role="img"
@@ -837,17 +856,17 @@ function TemplateCard({
         {template === "classic" ? (
           <>
             <div className="absolute" style={{ left: 96, top: 240 }}>
-              <Lockup color={brandColor} />
+              <Lockup color={brandColor} size={0.8} />
             </div>
             <div className="absolute flex flex-col" style={{ left: 96, right: 96, bottom: 280 }}>
-              <span style={{ fontSize: 36, fontWeight: 600, letterSpacing: "0.12em", color: c.eyebrow }}>{l.eyebrow}</span>
-              <span style={{ marginTop: 20, fontSize: nameSize(l.name), lineHeight: 1.12, fontWeight: 600, color: c.text }}>{l.name}</span>
-              <span style={{ marginTop: 32, fontSize: resultSize(l.result), lineHeight: 1, fontWeight: 600, color: c.text, whiteSpace: "nowrap" }}>{l.result}</span>
-              {l.second ? <span style={{ marginTop: 20, fontSize: 44, fontWeight: 500, color: c.muted }}>{l.second}</span> : null}
+              <span style={{ fontSize: 26, fontWeight: 600, letterSpacing: "0.12em", color: c.eyebrow }}>{l.eyebrow}</span>
+              <span style={{ marginTop: 14, fontSize: Math.round(nameSize(l.name) * k), lineHeight: 1.1, fontWeight: 600, color: c.text }}>{l.name}</span>
+              <span style={{ marginTop: 22, fontSize: Math.round(resultSize(l.result) * k), lineHeight: 1, fontWeight: 600, color: c.text, whiteSpace: "nowrap" }}>{l.result}</span>
+              {l.second ? <span style={{ marginTop: 14, fontSize: 32, fontWeight: 500, color: c.muted }}>{l.second}</span> : null}
               {l.meta ? (
                 <>
-                  <div style={{ marginTop: 40, height: 2, background: c.rule }} />
-                  <span style={{ marginTop: 32, fontSize: 36, color: c.muted }}>{l.meta}</span>
+                  <div style={{ marginTop: 28, height: 2, background: c.rule }} />
+                  <span style={{ marginTop: 22, fontSize: 28, color: c.muted }}>{l.meta}</span>
                 </>
               ) : null}
             </div>
@@ -855,22 +874,7 @@ function TemplateCard({
         ) : null}
 
         {template === "spotlight" ? (
-          <div className="absolute flex flex-col items-center text-center" style={{ left: 96, right: 96, top: 420, bottom: 280 }}>
-            <span style={{ fontSize: 36, fontWeight: 600, letterSpacing: "0.12em", color: c.eyebrow }}>{l.eyebrow}</span>
-            <span style={{ marginTop: 24, fontSize: Math.min(64, nameSize(l.name)), lineHeight: 1.15, fontWeight: 600, color: c.text }}>{l.name}</span>
-            <span style={{ marginTop: 72, fontSize: f.amount.length > 5 ? 220 : 320, lineHeight: 0.9, fontWeight: 600, letterSpacing: "-0.04em", color: c.text }}>{f.amount}</span>
-            <span style={{ marginTop: 24, fontSize: 88, fontWeight: 600, color: c.text }}>{f.tail}</span>
-            {l.second ? <span style={{ marginTop: 40, fontSize: 44, fontWeight: 500, color: c.muted }}>{l.second}</span> : null}
-            {l.meta ? (
-              <>
-                <div style={{ marginTop: 48, height: 2, width: 360, background: c.rule }} />
-                <span style={{ marginTop: 32, fontSize: 36, color: c.muted }}>{l.meta}</span>
-              </>
-            ) : null}
-            <div className="absolute bottom-0">
-              <Lockup color={brandColor} size={0.85} />
-            </div>
-          </div>
+          <SpotlightBroadcast l={l} stats={stats(source)} tone={tone} c={c} brandColor={brandColor} />
         ) : null}
 
         {template === "panel" ? (
@@ -880,24 +884,172 @@ function TemplateCard({
               left: 72,
               right: 72,
               bottom: 280,
-              padding: 56,
-              borderRadius: 48,
+              padding: 40,
+              borderRadius: 36,
               background: media ? "rgba(0,0,0,0.62)" : background === "light" ? "#ffffff" : "#141416",
               border: background === "light" ? "2px solid #e4e4e8" : "none",
               textShadow: "none",
             }}
           >
-            <span style={{ fontSize: 32, fontWeight: 600, letterSpacing: "0.12em", color: c.eyebrow }}>{l.eyebrow}</span>
-            <span style={{ marginTop: 16, fontSize: Math.min(60, nameSize(l.name)), lineHeight: 1.12, fontWeight: 600, color: c.text }}>{l.name}</span>
-            <span style={{ marginTop: 28, fontSize: Math.min(136, resultSize(l.result)), lineHeight: 1, fontWeight: 600, color: c.text, whiteSpace: "nowrap" }}>{l.result}</span>
-            {l.second ? <span style={{ marginTop: 16, fontSize: 40, fontWeight: 500, color: c.muted }}>{l.second}</span> : null}
-            <div style={{ marginTop: 40, height: 2, background: c.rule }} />
-            <div className="flex items-center justify-between" style={{ marginTop: 28, gap: 24 }}>
-              <span style={{ fontSize: 32, color: c.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.meta ?? ""}</span>
-              <Lockup color={brandColor} size={0.7} />
+            <span style={{ fontSize: 24, fontWeight: 600, letterSpacing: "0.12em", color: c.eyebrow }}>{l.eyebrow}</span>
+            <span style={{ marginTop: 10, fontSize: Math.min(42, Math.round(nameSize(l.name) * k)), lineHeight: 1.12, fontWeight: 600, color: c.text }}>{l.name}</span>
+            <span style={{ marginTop: 18, fontSize: Math.min(96, Math.round(resultSize(l.result) * k)), lineHeight: 1, fontWeight: 600, color: c.text, whiteSpace: "nowrap" }}>{l.result}</span>
+            {l.second ? <span style={{ marginTop: 10, fontSize: 28, fontWeight: 500, color: c.muted }}>{l.second}</span> : null}
+            <div style={{ marginTop: 26, height: 2, background: c.rule }} />
+            <div className="flex items-center justify-between" style={{ marginTop: 18, gap: 24 }}>
+              <span style={{ fontSize: 24, color: c.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.meta ?? ""}</span>
+              <Lockup color={brandColor} size={0.55} />
             </div>
           </div>
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Spotlight (R1 revision, design §16.4, RD-51): a sports-broadcast
+ * scoreboard. Header: the lockup left, a TRAINING HIGHLIGHT tag right, an
+ * accent rule. The middle stays open for the photo or video. At the bottom:
+ * a blue title slab (eyebrow, the name in capitals, an angled end) on a
+ * scoreboard with WEIGHT and REPS side by side and a divider, the second
+ * line under a hairline. Footer: the date or meta left, three accent bars
+ * right. On Dark and Light, three faint diagonal bands fill the middle.
+ */
+function SpotlightBroadcast({
+  l,
+  stats: st,
+  tone,
+  c,
+  brandColor,
+}: {
+  l: { eyebrow: string; name: string; second: string | null; meta: string | null };
+  stats: Stat[];
+  tone: "dark" | "light" | "media";
+  c: { text: string; muted: string; rule: string };
+  brandColor: string;
+}) {
+  const accent = SPOT.accent[tone];
+  const longest = Math.max(...st.filter((s) => !s.word).map((s) => s.value.length + (s.unit ? 1.2 : 0)));
+  const figure = longest > 6 ? 68 : longest > 4.5 ? 100 : 128;
+  const strip = l.second && !st.some((s) => s.value === l.second) ? l.second : null;
+  const name = l.name.toUpperCase();
+  const nameSize = name.length > 40 ? 32 : name.length > 22 ? 38 : 44;
+  return (
+    <>
+      {tone !== "media" ? (
+        <svg className="absolute inset-0" width={1080} height={1920} aria-hidden>
+          {[[520, 150], [720, 90], [860, 44]].map(([x, w]) => (
+            <polygon key={x} points={`${x + 260},420 ${x + 260 + w},420 ${x + w - 200},1100 ${x - 200},1100`} fill={SPOT.stripe[tone]} />
+          ))}
+        </svg>
+      ) : null}
+
+      {/* Header */}
+      <div className="absolute flex items-center justify-between" style={{ left: 96, right: 96, top: 240, height: 42 }}>
+        <Lockup color={brandColor} size={0.66} />
+        <span style={{ background: SPOT.slab, color: "#ffffff", fontSize: 22, fontWeight: 600, letterSpacing: "0.12em", padding: "6px 14px", textShadow: "none" }}>
+          TRAINING HIGHLIGHT
+        </span>
+      </div>
+      <div className="absolute flex items-center" style={{ left: 96, right: 96, top: 308, gap: 10 }}>
+        <div style={{ width: 96, height: 5, background: accent }} />
+        <div style={{ flex: 1, height: 2, background: c.rule }} />
+      </div>
+
+      {/* Title slab + scoreboard, anchored above the footer */}
+      <div className="absolute flex flex-col" style={{ left: 96, width: 640, bottom: 1920 - 1578, textShadow: "none" }}>
+        <div
+          className="self-start"
+          style={{
+            background: SPOT.slab,
+            padding: "18px 54px 16px 22px",
+            minWidth: 360,
+            maxWidth: 888,
+            clipPath: "polygon(0 0, 100% 0, calc(100% - 32px) 100%, 0 100%)",
+          }}
+        >
+          <div style={{ fontSize: 22, fontWeight: 600, letterSpacing: "0.12em", color: "rgba(255,255,255,0.9)" }}>{l.eyebrow}</div>
+          <div style={{ marginTop: 6, fontSize: nameSize, lineHeight: 1.08, fontWeight: 600, color: "#ffffff" }}>{name}</div>
+        </div>
+        <div
+          style={{
+            background: SPOT.board[tone],
+            border: tone === "light" ? "2px solid #e4e4e8" : "none",
+            borderLeft: `5px solid ${accent}`,
+            padding: "32px 32px 32px 27px",
+          }}
+        >
+          <div className="flex items-stretch" style={{ gap: 48 }}>
+            {st.map((s, i) => (
+              <Fragment key={s.label}>
+                {i > 0 ? <div style={{ width: 2, marginLeft: -25, marginRight: -25, background: c.rule }} /> : null}
+                <div className="flex flex-col" style={{ flex: i === 0 ? "0 0 58%" : "1 1 auto", minWidth: 0 }}>
+                  <span style={{ fontSize: 22, fontWeight: 600, letterSpacing: "0.12em", color: c.muted }}>{s.label}</span>
+                  <span className="flex items-baseline" style={{ marginTop: 10, gap: 10, whiteSpace: "nowrap" }}>
+                    <span style={{ fontSize: s.word ? 48 : figure, lineHeight: s.word ? 1.6 : 0.95, fontWeight: 600, letterSpacing: s.word ? 0 : "-0.03em", color: c.text }}>{s.value}</span>
+                    {s.unit ? <span style={{ fontSize: Math.max(22, Math.round(figure * 0.34)), fontWeight: 500, color: c.muted }}>{s.unit}</span> : null}
+                  </span>
+                </div>
+              </Fragment>
+            ))}
+          </div>
+          {strip ? (
+            <>
+              <div style={{ marginTop: 24, height: 2, background: c.rule }} />
+              <div style={{ marginTop: 18, fontSize: 28, fontWeight: 500, color: c.muted }}>{strip}</div>
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Footer: meta left, three accent bars right */}
+      <div className="absolute flex items-center justify-between" style={{ left: 96, right: 96, top: 1606, height: 34 }}>
+        <span style={{ fontSize: 28, color: c.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.meta ?? ""}</span>
+        <span className="flex" style={{ gap: 8 }}>
+          {[1, 0.6, 0.3].map((o) => (
+            <span key={o} style={{ width: 12, height: 28, background: accent, opacity: o, transform: "skewX(-18deg)" }} />
+          ))}
+        </span>
+      </div>
+    </>
+  );
+}
+
+/* ── R1 Spotlight broadcast (design §16.4): the approved composition ── */
+
+const LEG_PRESS: SetSource = { kind: "set", exerciseName: "Leg Press", weightLabel: "310", reps: 11, dateLabel: "Dec 3, 2026" };
+
+function SpotlightScreen() {
+  return (
+    <div className="space-y-8">
+      <div className="space-y-2">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Leg Press 310 lb × 11 · every background</p>
+        <div className="flex flex-wrap gap-4">
+          {(["dark", "light", "photo", "video"] as const).map((bg) => (
+            <TemplateCard key={bg} source={LEG_PRESS} sel={DEFAULTS} template="spotlight" background={bg} width={240} />
+          ))}
+        </div>
+      </div>
+      <div className="space-y-2">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Goal · bodyweight · long name with identity · 4-digit weight on video</p>
+        <div className="flex flex-wrap gap-4">
+          <TemplateCard source={GOAL} sel={{ ...DEFAULTS, username: true }} template="spotlight" background="photo" width={240} />
+          <TemplateCard source={BODYWEIGHT_SET} sel={DEFAULTS} template="spotlight" background="light" width={240} />
+          <TemplateCard source={LONG_SET} sel={{ ...DEFAULTS, displayName: true, username: true }} template="spotlight" background="dark" width={240} />
+          <TemplateCard source={{ ...LEG_PRESS, exerciseName: "Hack Squat", weightLabel: "9999.99", reps: 100 }} sel={DEFAULTS} template="spotlight" background="video" width={240} />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">The three templates on the same photo: different compositions</p>
+        <div className="flex flex-wrap gap-4">
+          {TEMPLATES.map((t) => (
+            <div key={t.id} className="space-y-1">
+              <TemplateCard source={LEG_PRESS} sel={DEFAULTS} template={t.id} background="photo" width={200} />
+              <p className="text-center text-xs text-muted-foreground">{t.name}</p>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -1178,6 +1330,7 @@ const SCREENS = [
   "Not reached",
   "Card gallery (all styles)",
   "M3 Native composer",
+  "R1 Spotlight broadcast",
   "R1 Templates (all backgrounds)",
   "R1 W2 Workout share icon",
   "R1 W2 Workout share menu",
@@ -1249,6 +1402,8 @@ export default function ProgressCardsPreview() {
         );
       case "M3 Native composer":
         return <NativeComposer source={GOAL} />;
+      case "R1 Spotlight broadcast":
+        return <SpotlightScreen />;
       case "R1 Templates (all backgrounds)":
         return <TemplateGallery />;
       case "R1 W2 Workout share icon":
