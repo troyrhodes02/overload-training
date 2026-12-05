@@ -51,7 +51,7 @@ export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
     id: "2026-12-04-progress-cards",
     date: "2026-12-04",
     title: "Progress cards",
-    body: "Turn a reached goal or a set you're proud of into an image or a short video for your story. Tap the share icon on a reached goal or a finished workout, or share one of its sets, then pick a template and a background: dark, light, or your own photo or video. Videos are made on your device and have no sound. You choose what's on the card; your name stays off unless you add it.",
+    body: "Turn a reached goal or a set you're proud of into an image or a short video for your story: tap the share icon on a reached goal or a finished workout, or share one of its sets. Pick a template and a background: dark, light, or your own photo or video, which you can zoom, move, flip, or fit. Videos are made on your device with no sound, and your name stays off unless you add it.",
     significant: true,
     audience: "internal",
   },

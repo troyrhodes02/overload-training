@@ -12,9 +12,9 @@ import {
 import type { CardFraming } from "@overload/shared/cards/content";
 import { videoPlacement } from "../src/cards/CardCanvas";
 import {
-  framingFromTouches,
+  framingFromPointers as framingFromTouches,
   type FramingGestureStart,
-} from "../src/cards/FramingControls";
+} from "@overload/shared/cards/framing";
 import { withDisplaySize, type CardVideo } from "../src/cards/card-media";
 
 let mockModule: { videoInfo: jest.Mock } | null = null;

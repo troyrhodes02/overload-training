@@ -161,3 +161,62 @@ export function describeCardFraming(f: CardFraming): string {
   if (f.flip) parts.push("flipped");
   return parts.join(", ");
 }
+
+/** A finger or pointer, in screen points (or CSS pixels) on the page. */
+export type FramingPointer = { pageX: number; pageY: number };
+
+/** Where a gesture started: the framing then, and the fingers then. */
+export type FramingGestureStart = {
+  framing: CardFraming;
+  touches: readonly FramingPointer[];
+  /** The card's top-left on the screen. */
+  origin: { x: number; y: number };
+};
+
+/**
+ * The framing for the fingers (or pointers) now. One drags. Two pinch about
+ * the point between them, and that point follows them, as in Photos.
+ * `previewWidth` is the card's width on screen, in the same units as the
+ * pointers. Both composers use it (RD-59).
+ */
+export function framingFromPointers(
+  start: FramingGestureStart,
+  touches: readonly FramingPointer[],
+  media: CardMediaSize,
+  previewWidth: number,
+): CardFraming {
+  const k = cardPixelsPerPoint(previewWidth);
+  const [a0, b0] = start.touches;
+  const [a, b] = touches;
+  if (!a0 || !a) return start.framing;
+  if (b0 && b) {
+    const d0 = Math.hypot(b0.pageX - a0.pageX, b0.pageY - a0.pageY);
+    const d = Math.hypot(b.pageX - a.pageX, b.pageY - a.pageY);
+    const focal0 = {
+      x: ((a0.pageX + b0.pageX) / 2 - start.origin.x) * k,
+      y: ((a0.pageY + b0.pageY) / 2 - start.origin.y) * k,
+    };
+    const focal = {
+      x: ((a.pageX + b.pageX) / 2 - start.origin.x) * k,
+      y: ((a.pageY + b.pageY) / 2 - start.origin.y) * k,
+    };
+    const zoomed = pinchCardFraming(
+      start.framing,
+      d0 > 0 ? d / d0 : 1,
+      focal0,
+      media,
+    );
+    return panCardFraming(
+      zoomed,
+      focal.x - focal0.x,
+      focal.y - focal0.y,
+      media,
+    );
+  }
+  return panCardFraming(
+    start.framing,
+    (a.pageX - a0.pageX) * k,
+    (a.pageY - a0.pageY) * k,
+    media,
+  );
+}

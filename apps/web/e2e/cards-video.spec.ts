@@ -220,6 +220,121 @@ test.describe("web video cards", () => {
     }
   });
 
+  test("a framed clip (R3: Fit and flipped) is framed on every recorded frame; the card is never mirrored", async ({
+    page,
+  }) => {
+    await open(page);
+    const result = await page.evaluate(async () => {
+      type Api = Record<string, (...a: unknown[]) => unknown>;
+      const w = window as unknown as {
+        __cards: Api & { CARD_DEFAULT_SELECTION: unknown };
+        makeClip: (s: number) => Promise<File>;
+      };
+      const api = w.__cards;
+      const type = api.cardRecorderType() as {
+        mime: string;
+        extension: string;
+      } | null;
+      if (!type) return { error: "no recorder" };
+      const loaded = (await api.loadCardVideo(await w.makeClip(2.5))) as {
+        ok: boolean;
+        video: { element: HTMLVideoElement; seconds: number };
+      };
+      if (!loaded.ok) return { error: "load" };
+      const lines = api.cardLines(
+        {
+          kind: "set",
+          loggedSetId: "s",
+          loggedSessionId: "w",
+          exerciseName: "Hack Squat",
+          weightLbs: 405,
+          reps: 8,
+          performedOnIso: "2026-12-01",
+          identity: { displayName: null, username: null },
+        },
+        api.CARD_DEFAULT_SELECTION,
+      );
+      const overlay = document.createElement("canvas");
+      overlay.width = 1080;
+      overlay.height = 1920;
+      api.drawProgressCard(
+        overlay.getContext("2d"),
+        lines,
+        { template: "classic", background: "video" },
+        {},
+      );
+      const blob = (await api.recordCardVideo({
+        video: loaded.video.element,
+        overlay,
+        seconds: loaded.video.seconds,
+        type,
+        onProgress: () => undefined,
+        signal: new AbortController().signal,
+        framing: { mode: "fit", zoom: 1, x: 0, y: 0, flip: true },
+      })) as Blob;
+      const out = document.createElement("video");
+      out.muted = true;
+      out.src = URL.createObjectURL(blob);
+      await new Promise((r) => (out.onloadeddata = r));
+      const canvas = document.createElement("canvas");
+      canvas.width = 1080;
+      canvas.height = 1920;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+      async function frameAt(t: number) {
+        await new Promise<void>((r) => {
+          out.onseeked = () => r();
+          out.currentTime = t;
+        });
+        ctx.drawImage(out, 0, 0, 1080, 1920);
+        const px = (x: number, y: number) =>
+          Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3));
+        const white = (x0: number, y0: number, x1: number, y1: number) => {
+          const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+          let n = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 200) n++;
+          }
+          return n;
+        };
+        return {
+          // Fit: a 16:9 band across the card's middle (y 656 to 1264).
+          left: px(300, 960),
+          right: px(800, 960),
+          above: px(540, 560),
+          lockupLeft: white(96, 240, 500, 304),
+          lockupMirror: white(580, 240, 984, 304),
+        };
+      }
+      return {
+        first: await frameAt(0.2),
+        last: await frameAt(Math.max(0.3, loaded.video.seconds - 0.4)),
+      };
+    });
+    expect(result).not.toHaveProperty("error");
+    const r = result as Record<
+      "first" | "last",
+      {
+        left: number[];
+        right: number[];
+        above: number[];
+        lockupLeft: number;
+        lockupMirror: number;
+      }
+    >;
+    for (const f of [r.first, r.last]) {
+      // Flipped: the clip's blue half is now on the left, red on the right.
+      expect(f.left[2]).toBeGreaterThan(100);
+      expect(f.left[0]).toBeLessThan(80);
+      expect(f.right[0]).toBeGreaterThan(100);
+      expect(f.right[2]).toBeLessThan(80);
+      // Fit: above the band is the dark backdrop, not the clip.
+      expect(Math.max(...f.above)).toBeLessThan(40);
+      // The lockup is where Classic puts it, not mirrored.
+      expect(f.lockupLeft).toBeGreaterThan(200);
+      expect(f.lockupMirror).toBeLessThan(f.lockupLeft / 4);
+    }
+  });
+
   test("cancel stops at once and gives no file", async ({ page }) => {
     await open(page);
     const outcome = await page.evaluate(async () => {
