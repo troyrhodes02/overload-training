@@ -39,6 +39,9 @@ export function useGoalCardSource(goalId: string, enabled = true) {
     enabled,
     staleTime: 0,
     gcTime: 0,
+    // Freshness is checked at Share (RD-14); no refetch behind an open card.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 
@@ -54,6 +57,9 @@ export function useSetCardSource(loggedSetId: string, enabled = true) {
     enabled,
     staleTime: 0,
     gcTime: 0,
+    // Freshness is checked at Share (RD-14); no refetch behind an open card.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 
@@ -72,6 +78,9 @@ export function useWorkoutCardSets(loggedSessionId: string, enabled = true) {
     enabled,
     staleTime: 0,
     gcTime: 0,
+    // Freshness is checked at Share (RD-14); no refetch behind an open card.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 

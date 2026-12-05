@@ -30,6 +30,8 @@ export const CARD_COPY = {
   choosePhoto: "Choose photo",
   changePhoto: "Change photo",
   preparing: "Preparing the image…",
+  shareReady:
+    "The image is ready. Choose Share… again to open the share sheet.",
   photoFailed: "Couldn't use that photo. Try another, or pick Dark or Light.",
   photoPermission:
     "Overload can't open your photos. You can allow it in Settings, or use Dark or Light.",

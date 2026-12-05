@@ -43,6 +43,8 @@ import {
 } from "../src/cards/card-share";
 import { pickCardPhoto } from "../src/cards/card-photo";
 import { cardPreviewSize, progressCardHref } from "../src/cards/card-model";
+import { CARD_CANVAS_TIMING } from "../src/cards/CardCanvas";
+import { focusManager, type QueryClient } from "@tanstack/react-query";
 import {
   ProgressCardScreen,
   loadCardPhotoPicker,
@@ -156,7 +158,11 @@ type Request = { type: string; id: number; [k: string]: unknown };
 const mockWeb = {
   requests: [] as Request[],
   fail: new Set<string>(),
+  /** Request types the page leaves unanswered (a page about to be killed). */
+  hold: new Set<string>(),
   props: null as null | Record<string, unknown>,
+  /** Deliver a message from the page, as if it had posted it. */
+  emit: (_m: object): void => undefined,
 };
 jest.mock("react-native-webview", () => {
   const React = jest.requireActual<typeof import("react")>("react");
@@ -179,12 +185,14 @@ jest.mock("react-native-webview", () => {
             }),
           0,
         );
+      mockWeb.emit = say;
       React.useImperativeHandle(ref, () => ({
         injectJavaScript(script: string) {
           const m = JSON.parse(
             script.slice(script.indexOf("(") + 1, script.lastIndexOf(")")),
           ) as Request;
           mockWeb.requests.push(m);
+          if (mockWeb.hold.has(m.type)) return;
           if (mockWeb.fail.has(m.type)) {
             say({ type: "failed", id: m.id, stage: m.type });
           } else if (m.type === "export") {
@@ -222,6 +230,8 @@ beforeEach(() => {
   mockWriteFails = false;
   mockWeb.requests = [];
   mockWeb.fail.clear();
+  mockWeb.hold.clear();
+  CARD_CANVAS_TIMING.replyTimeoutMs = 15_000;
   shareSpy = jest.spyOn(Share, "share").mockImplementation(async (c) => {
     mockFs.push(`share ${(c as { url: string }).url}`);
     return { action: Share.sharedAction, activityType: undefined };
@@ -975,5 +985,135 @@ describe("M2 choose a set", () => {
     expect(
       await screen.findByRole("button", { name: "Try again" }),
     ).toBeTruthy();
+  });
+});
+
+// ---------------------------------------------------------------- review fixes
+
+describe("review fixes (PR #414)", () => {
+  it("#3 a failed background refetch never replaces the open composer", async () => {
+    let client: QueryClient | null = null;
+    serve({ "GET /cards/goals/goal-1": GOAL });
+    await render(
+      <Providers seed={(c) => (client = c)}>
+        <ProgressCardScreen kind="goal" id="goal-1" pickPhoto={null} />
+      </Providers>,
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: CARD_COPY.share }),
+      ).not.toBeDisabled(),
+    );
+    await fireEvent(
+      screen.getByRole("switch", { name: "Username" }),
+      "valueChange",
+      true,
+    );
+    const reads = () =>
+      mockApi.request.mock.calls.filter(([p]) => p === "/cards/goals/goal-1")
+        .length;
+    const before = reads();
+    // Returning to the app does not refetch behind the card.
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(reads()).toBe(before);
+    // Even a refetch that fails keeps the composer and the choices.
+    serve({ "GET /cards/goals/goal-1": new ApiError("network", "offline") });
+    await client!.refetchQueries({ queryKey: ["card-goal", "goal-1"] });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(reads()).toBe(before + 1);
+    expect(screen.getByRole("switch", { name: "Username" }).props.value).toBe(
+      true,
+    );
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    focusManager.setFocused(undefined);
+  });
+
+  it("#4 a reloaded page's stale request never marks a good drawing failed", async () => {
+    CARD_CANVAS_TIMING.replyTimeoutMs = 60;
+    await openGoalComposer();
+    // The page is about to be killed: the next draw gets no answer.
+    mockWeb.hold.add("draw");
+    await fireEvent(
+      screen.getByRole("switch", { name: "Date" }),
+      "valueChange",
+      false,
+    );
+    await waitFor(() =>
+      expect(requestsOf("draw").at(-1)!.lines).toEqual(
+        cardLines(GOAL, { ...CARD_DEFAULT_SELECTION, date: false }),
+      ),
+    );
+    // The reloaded page says ready and answers again.
+    mockWeb.hold.clear();
+    mockWeb.emit({ type: "ready" });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: CARD_COPY.share }),
+      ).not.toBeDisabled(),
+    );
+    // Well past the old request's timeout: still fine.
+    await new Promise((r) => setTimeout(r, 150));
+    expect(screen.queryByText(CARD_COPY.renderFailed)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: CARD_COPY.share }),
+    ).not.toBeDisabled();
+  });
+
+  it("#5 the style can't change while the image is being prepared", async () => {
+    let release: (v: unknown) => void = () => undefined;
+    let reads = 0;
+    const pick = jest.fn(async () => ({ base64: "UEhPVE8=" }));
+    await openGoalComposer(
+      {
+        "GET /cards/goals/goal-1": () =>
+          ++reads === 1 ? GOAL : new Promise((r) => (release = r)),
+      },
+      pick,
+    );
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.share }),
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Photo" }));
+    expect(pick).not.toHaveBeenCalled();
+    release(GOAL);
+    await waitFor(() => expect(shareSpy).toHaveBeenCalled());
+    expect(requestsOf("export").at(-1)).toMatchObject({ mime: "image/png" });
+    expect(
+      screen.getByRole("button", { name: "Dark" }).props.accessibilityState,
+    ).toMatchObject({ selected: true });
+  });
+
+  it("#6 a source no longer eligible at Share says so in its own words", async () => {
+    let reads = 0;
+    await openGoalComposer({
+      "GET /cards/goals/goal-1": () => {
+        if (++reads === 1) return GOAL;
+        throw new ApiError("invalid_state_transition", "not reached", 400);
+      },
+    });
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.share }),
+    );
+    expect(await screen.findByText(CARD_COPY.notReached)).toBeTruthy();
+    expect(shareSpy).not.toHaveBeenCalled();
+  });
+
+  it("#7 a blank display name or username gets no switch", async () => {
+    serve({
+      "GET /cards/goals/goal-1": {
+        ...GOAL,
+        identity: { displayName: "   ", username: " " },
+      },
+    });
+    await render(
+      <Providers>
+        <ProgressCardScreen kind="goal" id="goal-1" pickPhoto={null} />
+      </Providers>,
+    );
+    expect(await screen.findByText(CARD_COPY.identityMissing)).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: "Display name" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Username" })).toBeNull();
   });
 });

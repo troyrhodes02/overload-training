@@ -41,7 +41,9 @@ export type CardCanvasHandle = {
 
 export type CardCanvasStatus = "drawing" | "ready" | "failed";
 
-const REPLY_TIMEOUT_MS = 15_000;
+/** How long a request waits for the page (mutable for tests only). */
+export const CARD_CANVAS_TIMING = { replyTimeoutMs: 15_000 };
+const RELOADED = "reloaded";
 
 type Pending = {
   resolve: (r: CardBridgeReply) => void;
@@ -100,7 +102,7 @@ export const CardCanvas = forwardRef<
         const timer = setTimeout(() => {
           pending.current.delete(id);
           reject(new Error("timeout"));
-        }, REPLY_TIMEOUT_MS);
+        }, CARD_CANVAS_TIMING.replyTimeoutMs);
         pending.current.set(id, { resolve, reject, timer });
         web.current?.injectJavaScript(deliverScript(id, request));
       }),
@@ -125,6 +127,14 @@ export const CardCanvas = forwardRef<
       const reply = parseReply(event.nativeEvent.data);
       if (!reply) return;
       if (reply.type === "ready") {
+        // A reloaded page never answers what the old one was sent: settle
+        // those now, so no stale timeout marks a good drawing failed
+        // (review #4). Draws ignore it; an export reports it.
+        for (const p of pending.current.values()) {
+          clearTimeout(p.timer);
+          p.reject(new Error(RELOADED));
+        }
+        pending.current.clear();
         // A (re)loaded page: send the assets first, then redraw everything.
         chain.current = loadAssets()
           .then((assets) => send({ type: "init", ...assets }))
@@ -159,7 +169,11 @@ export const CardCanvas = forwardRef<
           status.current?.("failed");
         }
       },
-      () => status.current?.("failed"),
+      (error: unknown) => {
+        // Superseded by the reloaded page's own redraw.
+        if (error instanceof Error && error.message === RELOADED) return;
+        status.current?.("failed");
+      },
     );
   }, [enqueue, generation, lines, style, photo, attempt]);
 
