@@ -88,6 +88,7 @@ export function ListRow({
   selected,
   valuePlacement = "trailing",
   tourAnchor,
+  icon,
 }: {
   title: string;
   /** A second line under the title that explains this row, as in iOS Settings. */
@@ -103,6 +104,8 @@ export function ListRow({
   valuePlacement?: ListRowValuePlacement;
   /** The tour points at this row (Pitch 21k). */
   tourAnchor?: string;
+  /** A leading SF Symbol in the accent (Pitch 28 R1: Share as card). */
+  icon?: React.ComponentProps<typeof Symbol>["name"];
 }) {
   const { colors, spacing, controlHeight } = useTheme();
   const label =
@@ -127,6 +130,9 @@ export function ListRow({
         value never shrinks below what it measured, so a short value ("12",
         "Barbell") never breaks either, at any text size.
       */}
+      {icon ? (
+        <Symbol name={icon} size={18} color={colors.primaryText} />
+      ) : null}
       <View testID="list-row-title" style={{ flex: 1, gap: spacing.xxs }}>
         <Text tone={tone === "destructive" ? "destructive" : "default"}>
           {title}

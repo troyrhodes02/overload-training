@@ -1,27 +1,43 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import Link from "next/link";
-import { ChevronLeft, Download, Share2 } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  Download,
+  Film,
+  ImageIcon,
+  Share,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
+import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { refreshCardSourceAction } from "@/app/(app)/cards/actions";
 import {
+  CARD_DEFAULT_BACKGROUND,
   CARD_DEFAULT_SELECTION,
-  CARD_DEFAULT_STYLE,
-  CARD_STYLES,
-  cardExportFormat,
+  CARD_DEFAULT_TEMPLATE,
+  CARD_TEMPLATES,
   cardFileName,
+  cardImageFormat,
   cardLines,
   cardSummary,
   sameCardContent,
+  type CardBackground,
+  type CardLines,
   type CardSelection,
-  type CardStyle,
+  type CardTemplate,
 } from "@overload/shared/cards/content";
 import { CARD_COPY } from "@overload/shared/cards/copy";
 import {
@@ -31,20 +47,49 @@ import {
   type Card2D,
   type CardImage,
 } from "@overload/shared/cards/render";
+import {
+  cardVideoSpan,
+  formatClipLength,
+  isTrimmed,
+  type CardRecorderType,
+} from "@overload/shared/cards/video";
 import type { CardSourceDto } from "@overload/shared/contracts/cards";
+import {
+  CardVideoCancelled,
+  cardRecorderType,
+  disposeCardVideo,
+  drawVideoFrame,
+  loadCardVideo,
+  recordCardVideo,
+  startVideoPreview,
+  type CardVideoSource,
+} from "./card-video";
 
 /**
- * W4 — the progress card composer (Pitch 28 design §12, spec §7.1). The card
- * is drawn on THIS device by the one shared renderer; the image is the
- * preview's pixels. Nothing is uploaded or stored: the photo is decoded in
- * memory, the selections are component state, and the only server call is
- * the read-only re-read before an export (RD-14).
+ * W4 — the progress card composer (Pitch 28 design §12 and §16.3, spec §7.1
+ * and §21.2). The card is drawn on THIS device by the one shared renderer;
+ * the image is the preview's pixels, and a video is recorded from the same
+ * frames in this tab. Nothing is uploaded or stored: media is decoded in
+ * memory (object URLs revoked on change and on leave), the selections are
+ * component state, and the only server call is the read-only re-read
+ * before an export (RD-14).
  */
 
 type Status =
-  "ready" | "preparing" | "render-failed" | "changed" | "share-ready";
+  | "ready"
+  | "preparing"
+  | "recording"
+  | "render-failed"
+  | "video-failed"
+  | "changed"
+  | "share-ready";
+
+type Media =
+  | { kind: "photo"; bitmap: ImageBitmap }
+  | { kind: "video"; video: CardVideoSource };
 
 const MARK_SRC = "/brand/overload-mark.png";
+const TILE = { width: 270, height: 480 };
 
 function loadMark(): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -71,43 +116,146 @@ async function loadInter(): Promise<string | undefined> {
   return family;
 }
 
-function canShareFiles(): boolean {
+function canShareFile(file: File): boolean {
   try {
-    const probe = new File([""], "probe.png", { type: "image/png" });
     return Boolean(
       typeof navigator !== "undefined" &&
-      navigator.canShare?.({ files: [probe] }),
+      navigator.canShare?.({ files: [file] }),
     );
   } catch {
     return false;
   }
 }
 
-function SwitchRow({
-  id,
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function isVideoFile(file: File): boolean {
+  if (file.type) return file.type.startsWith("video/");
+  return /\.(mov|mp4|m4v|webm)$/i.test(file.name);
+}
+
+type Assets = { mark: HTMLImageElement | null; family: string | undefined };
+
+/** Draw a still card (Dark, Light, Photo), or the transparent overlay (Video). */
+function drawCard(
+  ctx: CanvasRenderingContext2D,
+  lines: CardLines,
+  template: CardTemplate,
+  background: CardBackground,
+  assets: Assets,
+  photo: ImageBitmap | null,
+) {
+  drawProgressCard(
+    ctx as unknown as Card2D,
+    lines,
+    { template, background },
+    {
+      mark: assets.mark as CardImage | null,
+      photo: photo as CardImage | null,
+      fontFamily: assets.family,
+    },
+  );
+}
+
+/** A live mini render of one template, for the template picker. */
+function TemplateTile({
+  template,
+  selected,
+  focusable,
+  disabled,
+  draw,
+  onSelect,
+  onKeyDown,
+  tileRef,
+}: {
+  template: CardTemplate;
+  selected: boolean;
+  focusable: boolean;
+  disabled: boolean;
+  draw: (ctx: CanvasRenderingContext2D, template: CardTemplate) => void;
+  onSelect: () => void;
+  onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => void;
+  tileRef: (el: HTMLButtonElement | null) => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!ctx) return;
+    ctx.save();
+    ctx.setTransform(
+      TILE.width / CARD_WIDTH,
+      0,
+      0,
+      TILE.height / CARD_HEIGHT,
+      0,
+      0,
+    );
+    try {
+      draw(ctx, template);
+    } catch {
+      // The big preview reports a failure; a tile just stays as it was.
+    }
+    ctx.restore();
+  }, [draw, template]);
+  return (
+    <button
+      ref={tileRef}
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      tabIndex={focusable ? 0 : -1}
+      disabled={disabled}
+      onClick={onSelect}
+      onKeyDown={onKeyDown}
+      className="group flex min-w-0 flex-col items-center gap-1.5 rounded-lg p-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+    >
+      <canvas
+        ref={canvasRef}
+        width={TILE.width}
+        height={TILE.height}
+        aria-hidden
+        className={`block aspect-[9/16] w-full rounded-md border bg-muted ${
+          selected
+            ? "border-primary ring-2 ring-primary"
+            : "border-border group-hover:border-foreground/40"
+        }`}
+      />
+      <span
+        className={`text-xs ${selected ? "font-medium text-foreground" : "text-muted-foreground"}`}
+      >
+        {CARD_COPY.templates[template]}
+      </span>
+    </button>
+  );
+}
+
+function DetailToggle({
   label,
-  checked,
+  pressed,
   onChange,
   disabled,
 }: {
-  id: string;
   label: string;
-  checked: boolean;
+  pressed: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
 }) {
   return (
-    <div className="flex min-h-11 items-center justify-between gap-4 px-4">
-      <Label htmlFor={id} className="text-sm font-normal">
-        {label}
-      </Label>
-      <Switch
-        id={id}
-        checked={checked}
-        onCheckedChange={onChange}
-        disabled={disabled}
-      />
-    </div>
+    <Toggle
+      variant="outline"
+      pressed={pressed}
+      onPressedChange={onChange}
+      disabled={disabled}
+      className="h-11 rounded-full px-4"
+    >
+      {pressed ? <Check aria-hidden className="size-4" /> : null}
+      {label}
+    </Toggle>
   );
 }
 
@@ -122,25 +270,35 @@ export function ProgressCardComposer({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const tileRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const abortRef = useRef<AbortController | null>(null);
+  /** The latest pick; an older pick that finishes later, or one that finishes
+   *  after the composer closed, is released instead of shown (review R1). */
+  const pickRef = useRef(0);
   const [source, setSource] = useState(initialSource);
-  const [style, setStyle] = useState<CardStyle>(CARD_DEFAULT_STYLE);
+  const [template, setTemplate] = useState<CardTemplate>(CARD_DEFAULT_TEMPLATE);
+  const [background, setBackground] = useState<CardBackground>(
+    CARD_DEFAULT_BACKGROUND,
+  );
   const [selection, setSelection] = useState<CardSelection>(
     CARD_DEFAULT_SELECTION,
   );
-  const [photo, setPhoto] = useState<ImageBitmap | null>(null);
-  const [photoFailed, setPhotoFailed] = useState(false);
-  const [assets, setAssets] = useState<{
-    mark: HTMLImageElement | null;
-    family: string | undefined;
-  } | null>(null);
+  const [media, setMedia] = useState<Media | null>(null);
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const [assets, setAssets] = useState<Assets | null>(null);
+  const [recorder, setRecorder] = useState<CardRecorderType | null>(null);
   const [status, setStatus] = useState<Status>("ready");
+  const [progress, setProgress] = useState(0);
   // A failed drawing blocks export until "Try again" redraws (review #2).
   const [drawFailed, setDrawFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // Safari lets navigator.share run only inside a fresh click. When the
-  // re-read outlasts it, the encoded file waits here for the next click,
-  // and any change to the card discards it (review #1).
-  const [prepared, setPrepared] = useState<File | null>(null);
+  // re-read (or a recording) outlasts it, the encoded file waits here for
+  // the next click, and any change to the card discards it (review #1).
+  const [prepared, setPrepared] = useState<{ file: File; key: string } | null>(
+    null,
+  );
+  const [mediaVersion, setMediaVersion] = useState(0);
   const [gone, setGone] = useState<string | null>(null);
   const [webShare, setWebShare] = useState(false);
 
@@ -149,37 +307,59 @@ export function ProgressCardComposer({
     [source, selection],
   );
   const id = source.kind === "goal" ? source.goalId : source.loggedSetId;
-  const busy = status === "preparing" || assets === null || drawFailed;
+  const isVideo = background === "video" && media?.kind === "video";
+  const photo = media?.kind === "photo" ? media.bitmap : null;
+  const recording = status === "recording";
+  // What the card shows; a prepared file is good only for the same key.
+  const designKey = JSON.stringify([lines, template, background, mediaVersion]);
+  const ready = prepared?.key === designKey ? prepared.file : null;
+  const shareReady = status === "share-ready" && ready !== null;
+  const busy =
+    status === "preparing" || recording || assets === null || drawFailed;
 
-  // Fonts and the mark, once; the browser-share probe.
+  // Fonts and the mark, once; the share and recorder probes.
   useEffect(() => {
     let live = true;
     void Promise.all([loadMark(), loadInter()]).then(([mark, family]) => {
       if (!live) return;
       setAssets({ mark, family });
-      setWebShare(canShareFiles());
+      setWebShare(
+        canShareFile(new File([""], "probe.png", { type: "image/png" })),
+      );
+      setRecorder(cardRecorderType());
     });
     return () => {
       live = false;
     };
   }, []);
 
-  // The photo lives in memory only; release it when replaced or on leave.
-  useEffect(() => () => photo?.close(), [photo]);
-
-  // Redraw on every change (next frame).
+  // Media lives in memory only; release it when replaced or on leave.
+  useEffect(
+    () => () => {
+      if (media?.kind === "photo") media.bitmap.close();
+      if (media?.kind === "video") disposeCardVideo(media.video);
+    },
+    [media],
+  );
+  // Leaving mid-recording stops it and drops the chunks; a pick still
+  // loading is released when it lands.
   useEffect(() => {
+    // Mounted (again, under StrictMode's re-run): picks are accepted.
+    if (pickRef.current < 0) pickRef.current = 0;
+    return () => {
+      abortRef.current?.abort();
+      pickRef.current = -1;
+    };
+  }, []);
+
+  // Still cards: redraw on every change (next frame).
+  useEffect(() => {
+    if (isVideo) return;
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx || !assets) return;
     const frame = requestAnimationFrame(() => {
-      setPrepared(null);
-      setStatus((s) => (s === "share-ready" ? "ready" : s));
       try {
-        drawProgressCard(ctx as unknown as Card2D, lines, style, {
-          mark: assets.mark as CardImage | null,
-          photo: photo as CardImage | null,
-          fontFamily: assets.family,
-        });
+        drawCard(ctx, lines, template, background, assets, photo);
         setDrawFailed(false);
       } catch {
         setDrawFailed(true);
@@ -187,44 +367,152 @@ export function ProgressCardComposer({
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [assets, lines, style, photo, attempt]);
+  }, [assets, lines, template, background, photo, isVideo, attempt]);
+
+  // Video: the overlay is redrawn on change; the frames loop the first 30 s.
+  useEffect(() => {
+    if (!isVideo || !assets || media?.kind !== "video") return;
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!ctx) return;
+    const stop = { fn: () => {} };
+    const frame = requestAnimationFrame(() => {
+      const overlay = document.createElement("canvas");
+      overlay.width = CARD_WIDTH;
+      overlay.height = CARD_HEIGHT;
+      const octx = overlay.getContext("2d");
+      try {
+        if (!octx) throw new Error("no canvas");
+        drawCard(octx, lines, template, "video", assets, null);
+        setDrawFailed(false);
+      } catch {
+        setDrawFailed(true);
+        setStatus("render-failed");
+        return;
+      }
+      stop.fn = startVideoPreview({
+        ctx,
+        video: media.video.element,
+        overlay,
+        span: cardVideoSpan(media.video.seconds),
+        // While recording, the recorder drives the clip; the preview follows.
+        follow: recording,
+        // Reduce Motion holds the first frame (design §16.9).
+        still: prefersReducedMotion(),
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      stop.fn();
+    };
+  }, [isVideo, assets, media, lines, template, recording, attempt]);
+
+  // Template tiles: the same renderer at a quarter size.
+  const drawTile = useCallback(
+    (ctx: CanvasRenderingContext2D, t: CardTemplate) => {
+      if (!assets) return;
+      if (isVideo && media?.kind === "video") {
+        // The tile's transform scales the card's own coordinates.
+        drawVideoFrame(ctx, media.video.element, null, {
+          width: CARD_WIDTH,
+          height: CARD_HEIGHT,
+        });
+        const overlay = document.createElement("canvas");
+        overlay.width = CARD_WIDTH;
+        overlay.height = CARD_HEIGHT;
+        const octx = overlay.getContext("2d");
+        if (!octx) return;
+        drawCard(octx, lines, t, "video", assets, null);
+        ctx.drawImage(overlay, 0, 0);
+        return;
+      }
+      drawCard(ctx, lines, t, background, assets, photo);
+    },
+    [assets, isVideo, media, lines, background, photo],
+  );
 
   function set(key: keyof CardSelection) {
     return (value: boolean) => setSelection((s) => ({ ...s, [key]: value }));
   }
 
-  function chooseStyle(value: string) {
-    if (!(CARD_STYLES as readonly string[]).includes(value)) return;
-    if (value === "photo" && !photo) {
-      // Photo becomes the style only once a photo has decoded.
-      fileRef.current?.click();
-      return;
-    }
-    setPhotoFailed(false);
-    setStyle(value as CardStyle);
+  function chooseTemplate(next: CardTemplate) {
+    setTemplate(next);
   }
 
-  async function onPhoto(file: File | undefined) {
+  function onTileKey(index: number) {
+    return (e: KeyboardEvent<HTMLButtonElement>) => {
+      const step =
+        e.key === "ArrowRight" || e.key === "ArrowDown"
+          ? 1
+          : e.key === "ArrowLeft" || e.key === "ArrowUp"
+            ? -1
+            : 0;
+      if (!step) return;
+      e.preventDefault();
+      const next =
+        (index + step + CARD_TEMPLATES.length) % CARD_TEMPLATES.length;
+      chooseTemplate(CARD_TEMPLATES[next]);
+      tileRefs.current[next]?.focus();
+    };
+  }
+
+  function chooseBackground(value: string) {
+    if (value === "dark" || value === "light") {
+      setBackground(value);
+    } else if (value === "media" && media) {
+      setBackground(media.kind);
+    }
+  }
+
+  async function onMedia(file: File | undefined) {
     if (fileRef.current) fileRef.current.value = "";
-    if (!file) return;
+    if (!file || pickRef.current < 0) return;
+    const pick = ++pickRef.current;
+    const stale = () => pickRef.current !== pick;
+    setMediaError(null);
+    if (isVideoFile(file)) {
+      if (!recorder) {
+        setMediaError(CARD_COPY.videoUnusable);
+        return;
+      }
+      const result = await loadCardVideo(file);
+      if (stale()) {
+        if (result.ok) disposeCardVideo(result.video);
+        return;
+      }
+      if (!result.ok) {
+        setMediaError(
+          result.reason === "too-large"
+            ? CARD_COPY.videoTooLarge
+            : result.reason === "too-short"
+              ? CARD_COPY.videoTooShort
+              : CARD_COPY.videoUnusable,
+        );
+        return;
+      }
+      setMedia({ kind: "video", video: result.video });
+      setMediaVersion((v) => v + 1);
+      setBackground("video");
+      return;
+    }
     try {
       // Decoded on the device; re-encoding on export drops EXIF (RD-10).
       const bitmap = await createImageBitmap(file, {
         imageOrientation: "from-image",
       });
-      setPhoto(bitmap);
-      setPhotoFailed(false);
-      setStyle("photo");
+      if (stale()) {
+        bitmap.close();
+        return;
+      }
+      setMedia({ kind: "photo", bitmap });
+      setMediaVersion((v) => v + 1);
+      setBackground("photo");
     } catch {
-      setPhotoFailed(true);
+      if (!stale()) setMediaError(CARD_COPY.photoFailed);
     }
   }
 
-  /** Re-read, compare, then encode the canvas (RD-14). Null = nothing to export. */
-  async function exportImage(): Promise<File | null> {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    setStatus("preparing");
+  /** Re-read and compare (RD-14). False when the card can't be exported as is. */
+  async function stillCurrent(): Promise<boolean> {
     const fresh = await refreshCardSourceAction({ kind: source.kind, id });
     if (!fresh.ok) {
       if (
@@ -235,14 +523,22 @@ export function ProgressCardComposer({
       } else {
         setStatus("render-failed");
       }
-      return null;
+      return false;
     }
     if (!sameCardContent(source, fresh.data)) {
       setSource(fresh.data);
       setStatus("changed");
-      return null;
+      return false;
     }
-    const format = cardExportFormat(style);
+    return true;
+  }
+
+  async function exportImage(): Promise<File | null> {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    setStatus("preparing");
+    if (!(await stillCurrent())) return null;
+    const format = cardImageFormat(background);
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, format.mime, format.quality),
     );
@@ -251,17 +547,58 @@ export function ProgressCardComposer({
       return null;
     }
     setStatus("ready");
-    return new File([blob], cardFileName(source, style), {
+    return new File([blob], cardFileName(source, format.extension), {
       type: format.mime,
     });
   }
 
-  async function download() {
-    const file = await exportImage().catch(() => {
-      setStatus("render-failed");
+  async function exportVideo(): Promise<File | null> {
+    if (media?.kind !== "video" || !recorder || !assets) return null;
+    setStatus("preparing");
+    if (!(await stillCurrent())) return null;
+    // A fresh overlay from the re-read lines (they matched, so identical).
+    const overlay = document.createElement("canvas");
+    overlay.width = CARD_WIDTH;
+    overlay.height = CARD_HEIGHT;
+    const octx = overlay.getContext("2d");
+    if (!octx) {
+      setStatus("video-failed");
+      return null;
+    }
+    drawCard(octx, lines, template, "video", assets, null);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setProgress(0);
+    setStatus("recording");
+    try {
+      const blob = await recordCardVideo({
+        video: media.video.element,
+        overlay,
+        seconds: media.video.seconds,
+        type: recorder,
+        onProgress: setProgress,
+        signal: controller.signal,
+      });
+      setStatus("ready");
+      return new File([blob], cardFileName(source, recorder.extension), {
+        type: blob.type,
+      });
+    } catch (error) {
+      setStatus(error instanceof CardVideoCancelled ? "ready" : "video-failed");
+      return null;
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+    }
+  }
+
+  function exportFile(): Promise<File | null> {
+    return (isVideo ? exportVideo() : exportImage()).catch(() => {
+      setStatus(isVideo ? "video-failed" : "render-failed");
       return null;
     });
-    if (!file) return;
+  }
+
+  function save(file: File) {
     const url = URL.createObjectURL(file);
     const a = document.createElement("a");
     a.href = url;
@@ -270,7 +607,16 @@ export function ProgressCardComposer({
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 0);
-    toast.success(CARD_COPY.downloaded);
+    toast.success(
+      file.type.startsWith("video/")
+        ? CARD_COPY.videoDownloaded
+        : CARD_COPY.downloaded,
+    );
+  }
+
+  async function download() {
+    const file = await exportFile();
+    if (file) save(file);
   }
 
   /** Opens the sheet; false when the browser wants a fresh click first. */
@@ -281,27 +627,33 @@ export function ProgressCardComposer({
       const name = (error as { name?: string })?.name;
       if (name === "NotAllowedError") return false;
       // Cancelling the share sheet is not an error.
-      if (name !== "AbortError") setStatus("render-failed");
+      if (name !== "AbortError") {
+        setStatus(
+          file.type.startsWith("video/") ? "video-failed" : "render-failed",
+        );
+      }
     }
     return true;
   }
 
   async function share() {
-    if (prepared) {
+    if (ready) {
       // Called straight from the click, before any await (review #1).
-      const file = prepared;
+      const file = ready;
       setPrepared(null);
       setStatus("ready");
       if (!(await openSheet(file))) setStatus("render-failed");
       return;
     }
-    const file = await exportImage().catch(() => {
-      setStatus("render-failed");
-      return null;
-    });
+    const file = await exportFile();
     if (!file) return;
+    // This browser can share images but not this video: download it.
+    if (!canShareFile(file)) {
+      save(file);
+      return;
+    }
     if (!(await openSheet(file))) {
-      setPrepared(file);
+      setPrepared({ file, key: designKey });
       setStatus("share-ready");
     }
   }
@@ -325,6 +677,13 @@ export function ProgressCardComposer({
   const hasDisplayName = Boolean(displayName?.trim());
   const hasUsername = Boolean(username?.trim());
   const hasAchieved = source.kind === "goal" && source.achieved !== null;
+  const mediaLabel =
+    media?.kind === "video"
+      ? CARD_COPY.mediaVideo(formatClipLength(media.video.seconds))
+      : CARD_COPY.photoChip;
+  const backgroundValue =
+    background === "photo" || background === "video" ? "media" : background;
+  const percent = Math.round(progress * 100);
 
   return (
     <section className="space-y-5 pb-24 md:pb-0">
@@ -344,14 +703,15 @@ export function ProgressCardComposer({
             height={CARD_HEIGHT}
             role="img"
             aria-label={cardSummary(lines)}
-            className={`block aspect-[9/16] w-full rounded-xl border border-border shadow-sm ${
+            data-testid="card-preview"
+            className={`block aspect-[9/16] w-full rounded-xl border border-border bg-black shadow-sm ${
               assets ? "" : "invisible"
             }`}
           />
           {assets ? null : <Skeleton className="absolute inset-0 rounded-xl" />}
         </div>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           {status === "changed" ? (
             <Alert>
               <AlertDescription>
@@ -361,15 +721,21 @@ export function ProgressCardComposer({
               </AlertDescription>
             </Alert>
           ) : null}
-          {status === "share-ready" ? (
+          {shareReady ? (
             <Alert>
-              <AlertDescription>{CARD_COPY.shareReady}</AlertDescription>
+              <AlertDescription>
+                {ready?.type.startsWith("video/")
+                  ? CARD_COPY.videoShareReady
+                  : CARD_COPY.shareReady}
+              </AlertDescription>
             </Alert>
           ) : null}
-          {status === "render-failed" ? (
+          {status === "render-failed" || status === "video-failed" ? (
             <Alert variant="destructive">
               <AlertDescription className="flex items-center justify-between gap-3">
-                {CARD_COPY.renderFailed}
+                {status === "video-failed"
+                  ? CARD_COPY.videoFailed
+                  : CARD_COPY.renderFailed}
                 <Button
                   size="sm"
                   variant="outline"
@@ -385,134 +751,200 @@ export function ProgressCardComposer({
           ) : null}
 
           <div className="space-y-2">
-            <p id="card-style-label" className="text-sm font-medium">
-              {CARD_COPY.styleLabel}
+            <p id="card-template-label" className="text-sm font-medium">
+              {CARD_COPY.templateLabel}
             </p>
-            <ToggleGroup
-              type="single"
-              value={style}
-              onValueChange={chooseStyle}
-              variant="outline"
-              className="w-full"
-              disabled={busy}
-              aria-labelledby="card-style-label"
+            <div
+              role="radiogroup"
+              aria-labelledby="card-template-label"
+              className="-mx-1 grid max-w-[22rem] grid-cols-3 gap-2"
             >
-              {CARD_STYLES.map((s) => (
-                <ToggleGroupItem
-                  key={s}
-                  value={s}
-                  className="h-11 flex-1"
-                  // Re-pick a photo by tapping Photo again.
-                  onClick={
-                    s === "photo" && style === "photo"
-                      ? () => fileRef.current?.click()
-                      : undefined
-                  }
-                >
-                  {CARD_COPY.styles[s]}
-                </ToggleGroupItem>
+              {CARD_TEMPLATES.map((t, i) => (
+                <TemplateTile
+                  key={t}
+                  template={t}
+                  selected={t === template}
+                  focusable={t === template}
+                  disabled={busy}
+                  draw={drawTile}
+                  onSelect={() => chooseTemplate(t)}
+                  onKeyDown={onTileKey(i)}
+                  tileRef={(el) => {
+                    tileRefs.current[i] = el;
+                  }}
+                />
               ))}
-            </ToggleGroup>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p id="card-background-label" className="text-sm font-medium">
+              {CARD_COPY.backgroundLabel}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <ToggleGroup
+                type="single"
+                value={backgroundValue}
+                onValueChange={chooseBackground}
+                variant="outline"
+                disabled={busy}
+                aria-labelledby="card-background-label"
+              >
+                <ToggleGroupItem value="dark" className="h-11 px-3">
+                  {CARD_COPY.backgrounds.dark}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="light" className="h-11 px-3">
+                  {CARD_COPY.backgrounds.light}
+                </ToggleGroupItem>
+                {media ? (
+                  <ToggleGroupItem value="media" className="h-11 px-3">
+                    {media.kind === "video" ? (
+                      <Film aria-hidden className="size-4" />
+                    ) : (
+                      <ImageIcon aria-hidden className="size-4" />
+                    )}
+                    {mediaLabel}
+                  </ToggleGroupItem>
+                ) : null}
+              </ToggleGroup>
+              <Button
+                variant="outline"
+                className="h-11"
+                disabled={busy}
+                onClick={() => fileRef.current?.click()}
+              >
+                {CARD_COPY.mediaWeb}
+              </Button>
+            </div>
             <input
               ref={fileRef}
               type="file"
-              accept="image/*"
+              accept={recorder ? "image/*,video/*" : "image/*"}
               className="sr-only"
               tabIndex={-1}
               aria-hidden
               data-testid="card-photo-input"
-              onChange={(e) => void onPhoto(e.target.files?.[0])}
+              onChange={(e) => void onMedia(e.target.files?.[0])}
             />
-            {style === "photo" ? (
-              <Button
-                variant="link"
-                className="h-auto px-0"
-                onClick={() => fileRef.current?.click()}
-                disabled={busy}
-              >
-                {CARD_COPY.changePhoto}
-              </Button>
+            {media?.kind === "video" && isTrimmed(media.video.seconds) ? (
+              <p className="text-sm text-muted-foreground">
+                {CARD_COPY.firstSeconds(formatClipLength(media.video.seconds))}
+              </p>
             ) : null}
-            {photoFailed ? (
+            {mediaError ? (
               <p role="alert" className="text-sm text-destructive">
-                {CARD_COPY.photoFailed}
+                {mediaError}
               </p>
             ) : null}
           </div>
 
           <div className="space-y-2">
-            <p className="text-sm font-medium">{CARD_COPY.showOnCard}</p>
-            <div className="divide-y divide-border rounded-lg border border-border bg-card">
-              <SwitchRow
-                id="card-date"
-                label={CARD_COPY.switches.date}
-                checked={selection.date}
+            <p className="text-sm font-medium">{CARD_COPY.detailsLabel}</p>
+            <div className="flex flex-wrap gap-2">
+              <DetailToggle
+                label={CARD_COPY.details.date}
+                pressed={selection.date}
                 onChange={set("date")}
+                disabled={busy}
               />
               {hasAchieved ? (
-                <SwitchRow
-                  id="card-achieved"
-                  label={CARD_COPY.switches.achieved}
-                  checked={selection.achieved}
+                <DetailToggle
+                  label={CARD_COPY.details.achieved}
+                  pressed={selection.achieved}
                   onChange={set("achieved")}
+                  disabled={busy}
                 />
               ) : null}
               {hasDisplayName ? (
-                <SwitchRow
-                  id="card-display-name"
-                  label={CARD_COPY.switches.displayName}
-                  checked={selection.displayName}
+                <DetailToggle
+                  label={CARD_COPY.details.displayName}
+                  pressed={selection.displayName}
                   onChange={set("displayName")}
+                  disabled={busy}
                 />
               ) : null}
               {hasUsername ? (
-                <SwitchRow
-                  id="card-username"
-                  label={CARD_COPY.switches.username}
-                  checked={selection.username}
+                <DetailToggle
+                  label={CARD_COPY.details.username}
+                  pressed={selection.username}
                   onChange={set("username")}
+                  disabled={busy}
                 />
               ) : null}
-              {!hasDisplayName && !hasUsername ? (
-                <p className="px-4 py-3 text-sm text-muted-foreground">
-                  {CARD_COPY.identityMissing}
-                </p>
-              ) : null}
-              <SwitchRow
-                id="card-branding"
-                label={CARD_COPY.switches.branding}
-                checked={selection.branding}
-                onChange={set("branding")}
-              />
             </div>
+            {!hasDisplayName && !hasUsername ? (
+              <p className="text-sm text-muted-foreground">
+                {CARD_COPY.identityMissing}
+              </p>
+            ) : null}
           </div>
 
           <p className="text-xs text-muted-foreground">
-            {CARD_COPY.exportNote}
+            {isVideo ? CARD_COPY.exportNoteVideo : CARD_COPY.exportNote}
           </p>
 
           {/* Actions: fixed thumb bar on phones, inline at md+. */}
-          <div className="fixed inset-x-0 bottom-0 z-10 flex gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
-            <Button
-              className="h-11 flex-1 md:flex-none"
-              disabled={busy}
-              onClick={() => void download()}
-            >
-              <Download aria-hidden className="size-4" />
-              {status === "preparing"
-                ? CARD_COPY.preparing
-                : CARD_COPY.download}
-            </Button>
-            {webShare ? (
-              <Button
-                variant="outline"
-                className="h-11"
-                disabled={busy}
-                onClick={() => void share()}
-              >
-                <Share2 aria-hidden className="size-4" /> {CARD_COPY.webShare}
-              </Button>
-            ) : null}
+          <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
+            {recording ? (
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={percent}
+                    aria-label={CARD_COPY.making(percent)}
+                    className="h-2 overflow-hidden rounded-full bg-muted"
+                  >
+                    <div
+                      className="h-full bg-primary transition-[width]"
+                      style={{ width: `${percent}%` }}
+                    />
+                  </div>
+                  <p
+                    className="text-xs text-muted-foreground"
+                    aria-live="polite"
+                  >
+                    {CARD_COPY.making(percent)} {CARD_COPY.keepOpen}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  className="h-11"
+                  onClick={() => abortRef.current?.abort()}
+                >
+                  {CARD_COPY.cancelExport}
+                </Button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                {webShare ? (
+                  <Button
+                    className="h-11 flex-1 md:flex-none"
+                    disabled={busy}
+                    onClick={() => void share()}
+                  >
+                    <Share aria-hidden className="size-4" />
+                    {isVideo ? CARD_COPY.shareVideo : CARD_COPY.webShare}
+                  </Button>
+                ) : null}
+                <Button
+                  variant={webShare ? "outline" : "default"}
+                  className="h-11 flex-1 md:flex-none"
+                  disabled={busy}
+                  onClick={() => void download()}
+                >
+                  <Download aria-hidden className="size-4" />
+                  {status === "preparing"
+                    ? isVideo
+                      ? CARD_COPY.making(0)
+                      : CARD_COPY.preparing
+                    : isVideo
+                      ? CARD_COPY.downloadVideo
+                      : CARD_COPY.download}
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       </div>

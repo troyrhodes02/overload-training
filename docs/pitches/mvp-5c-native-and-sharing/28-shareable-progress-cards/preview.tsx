@@ -20,14 +20,28 @@
  *   States — loading, render failed, changed since opened, gone, not reached,
  *            not finished, no sets, identity missing, long name, bodyweight
  *   M3  The native composer's layout at iPhone width (design §15 governs)
+ *
+ * Refinement R1 (design §16, 2026-12-05) adds, and supersedes W2/W4/M3 where
+ * they differ:
+ *   R1 Templates — Classic, Spotlight, Panel × Dark, Light, Photo, Video;
+ *                  branding always on
+ *   R1 W2 — the share icon and menu; a card icon on each set row
+ *   R1 W4 — the visual-first web composer (template tiles, background,
+ *           detail chips), video ready, making the video, video failed
+ *   R1 M — the iPhone workout share sheet, Edit set "Share as card", the
+ *          composer carousel, media menu, camera denied, making the video
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
   Download,
+  Film,
   ImageIcon,
+  ListTree,
+  Share,
   Share2,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -720,6 +734,428 @@ function NativeComposer({ source }: { source: Source }) {
   );
 }
 
+/* ═══════════════════ Refinement R1 (design §16, 2026-12-05) ═══════════════════
+ * Templates (Classic, Spotlight, Panel) × backgrounds (Dark, Light, Photo,
+ * Video); branding always on; icon-led entry points; the visual-first
+ * composers; video export progress. The application draws every template
+ * with the shared canvas renderer; these boxes are the visual contract.
+ */
+
+type Template = "classic" | "spotlight" | "panel";
+type Background = "dark" | "light" | "photo" | "video";
+const TEMPLATES: { id: Template; name: string }[] = [
+  { id: "classic", name: "Classic" },
+  { id: "spotlight", name: "Spotlight" },
+  { id: "panel", name: "Panel" },
+];
+
+/** The big number and its tail, as Spotlight splits it ("315" / "lb × 1"). */
+function figure(source: Source): { amount: string; tail: string } {
+  if (source.kind === "goal") {
+    const [amount, ...rest] = source.targetLabel.split(" ");
+    return { amount, tail: rest.join(" ") };
+  }
+  return source.weightLabel === null
+    ? { amount: String(source.reps), tail: source.reps === 1 ? "rep" : "reps" }
+    : { amount: source.weightLabel, tail: `lb × ${source.reps}` };
+}
+
+const MEDIA_BG =
+  "radial-gradient(60% 40% at 35% 30%, #7a8796 0%, transparent 70%), radial-gradient(50% 35% at 70% 55%, #4b5563 0%, transparent 70%), linear-gradient(160deg, #9aa4ad 0%, #3f4650 60%, #22262b 100%)";
+
+function Lockup({ color, size = 1 }: { color: string; size?: number }) {
+  return (
+    <div className="flex items-center" style={{ gap: 20 * size }}>
+      <div
+        style={{
+          width: 64 * size,
+          height: 64 * size,
+          background: "#0459fd",
+          clipPath:
+            "polygon(30% 5%, 82% 5%, 62% 25%, 40% 25%, 25% 42%, 25% 62%, 8% 78%, 3% 72%, 3% 37%)",
+        }}
+      />
+      <span style={{ fontSize: 44 * size, fontWeight: 600, letterSpacing: "-0.02em", color }}>Overload</span>
+    </div>
+  );
+}
+
+function TemplateCard({
+  source,
+  sel,
+  template,
+  background,
+  width,
+}: {
+  source: Source;
+  sel: Selection;
+  template: Template;
+  background: Background;
+  width: number;
+}) {
+  const l = cardLines(source, { ...sel, branding: true });
+  const media = background === "photo" || background === "video";
+  const c = STYLE[media ? "photo" : background];
+  const scale = width / 1080;
+  const shadow = media ? "0 0 12px rgba(0,0,0,0.4)" : undefined;
+  const brandColor = background === "light" ? "#0e0e10" : media ? "#ffffff" : "#f2f2f3";
+  const scrim =
+    !media
+      ? c.glow
+      : template === "classic"
+        ? "linear-gradient(180deg, rgba(0,0,0,0.55) 0px, rgba(0,0,0,0.30) 420px, rgba(0,0,0,0.30) 45%, rgba(0,0,0,0.78) 100%)"
+        : template === "spotlight"
+          ? "linear-gradient(180deg, rgba(0,0,0,0.45), rgba(0,0,0,0.6) 50%, rgba(0,0,0,0.45))"
+          : "rgba(0,0,0,0.20)";
+  const f = figure(source);
+  return (
+    <div
+      role="img"
+      aria-label={cardSummary(source, { ...sel, branding: true })}
+      className="relative overflow-hidden rounded-xl border border-border"
+      style={{ width, height: width * (16 / 9) }}
+    >
+      <div
+        aria-hidden
+        className="absolute left-0 top-0 origin-top-left"
+        style={{
+          width: 1080,
+          height: 1920,
+          transform: `scale(${scale})`,
+          background: c.bg,
+          fontFamily: "Inter, ui-sans-serif, system-ui",
+          fontVariantNumeric: "tabular-nums",
+          textShadow: shadow,
+        }}
+      >
+        {media ? <div className="absolute inset-0" style={{ background: MEDIA_BG }} /> : null}
+        {background === "video" ? (
+          <div className="absolute right-10 top-10 rounded-full bg-black/60 px-6 py-2 text-[36px] text-white">▶ 0:24</div>
+        ) : null}
+        <div className="absolute inset-0" style={{ background: scrim }} />
+
+        {template === "classic" ? (
+          <>
+            <div className="absolute" style={{ left: 96, top: 240 }}>
+              <Lockup color={brandColor} />
+            </div>
+            <div className="absolute flex flex-col" style={{ left: 96, right: 96, bottom: 280 }}>
+              <span style={{ fontSize: 36, fontWeight: 600, letterSpacing: "0.12em", color: c.eyebrow }}>{l.eyebrow}</span>
+              <span style={{ marginTop: 20, fontSize: nameSize(l.name), lineHeight: 1.12, fontWeight: 600, color: c.text }}>{l.name}</span>
+              <span style={{ marginTop: 32, fontSize: resultSize(l.result), lineHeight: 1, fontWeight: 600, color: c.text, whiteSpace: "nowrap" }}>{l.result}</span>
+              {l.second ? <span style={{ marginTop: 20, fontSize: 44, fontWeight: 500, color: c.muted }}>{l.second}</span> : null}
+              {l.meta ? (
+                <>
+                  <div style={{ marginTop: 40, height: 2, background: c.rule }} />
+                  <span style={{ marginTop: 32, fontSize: 36, color: c.muted }}>{l.meta}</span>
+                </>
+              ) : null}
+            </div>
+          </>
+        ) : null}
+
+        {template === "spotlight" ? (
+          <div className="absolute flex flex-col items-center text-center" style={{ left: 96, right: 96, top: 420, bottom: 280 }}>
+            <span style={{ fontSize: 36, fontWeight: 600, letterSpacing: "0.12em", color: c.eyebrow }}>{l.eyebrow}</span>
+            <span style={{ marginTop: 24, fontSize: Math.min(64, nameSize(l.name)), lineHeight: 1.15, fontWeight: 600, color: c.text }}>{l.name}</span>
+            <span style={{ marginTop: 72, fontSize: f.amount.length > 5 ? 220 : 320, lineHeight: 0.9, fontWeight: 600, letterSpacing: "-0.04em", color: c.text }}>{f.amount}</span>
+            <span style={{ marginTop: 24, fontSize: 88, fontWeight: 600, color: c.text }}>{f.tail}</span>
+            {l.second ? <span style={{ marginTop: 40, fontSize: 44, fontWeight: 500, color: c.muted }}>{l.second}</span> : null}
+            {l.meta ? (
+              <>
+                <div style={{ marginTop: 48, height: 2, width: 360, background: c.rule }} />
+                <span style={{ marginTop: 32, fontSize: 36, color: c.muted }}>{l.meta}</span>
+              </>
+            ) : null}
+            <div className="absolute bottom-0">
+              <Lockup color={brandColor} size={0.85} />
+            </div>
+          </div>
+        ) : null}
+
+        {template === "panel" ? (
+          <div
+            className="absolute flex flex-col"
+            style={{
+              left: 72,
+              right: 72,
+              bottom: 280,
+              padding: 56,
+              borderRadius: 48,
+              background: media ? "rgba(0,0,0,0.62)" : background === "light" ? "#ffffff" : "#141416",
+              border: background === "light" ? "2px solid #e4e4e8" : "none",
+              textShadow: "none",
+            }}
+          >
+            <span style={{ fontSize: 32, fontWeight: 600, letterSpacing: "0.12em", color: c.eyebrow }}>{l.eyebrow}</span>
+            <span style={{ marginTop: 16, fontSize: Math.min(60, nameSize(l.name)), lineHeight: 1.12, fontWeight: 600, color: c.text }}>{l.name}</span>
+            <span style={{ marginTop: 28, fontSize: Math.min(136, resultSize(l.result)), lineHeight: 1, fontWeight: 600, color: c.text, whiteSpace: "nowrap" }}>{l.result}</span>
+            {l.second ? <span style={{ marginTop: 16, fontSize: 40, fontWeight: 500, color: c.muted }}>{l.second}</span> : null}
+            <div style={{ marginTop: 40, height: 2, background: c.rule }} />
+            <div className="flex items-center justify-between" style={{ marginTop: 28, gap: 24 }}>
+              <span style={{ fontSize: 32, color: c.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.meta ?? ""}</span>
+              <Lockup color={brandColor} size={0.7} />
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function TemplateGallery() {
+  return (
+    <div className="space-y-6">
+      {(["dark", "light", "photo", "video"] as const).map((bg) => (
+        <div key={bg} className="space-y-2">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{bg}</p>
+          <div className="flex flex-wrap gap-4">
+            {TEMPLATES.map((t) => (
+              <div key={t.id} className="space-y-1">
+                <TemplateCard source={GOAL} sel={{ ...DEFAULTS, username: true }} template={t.id} background={bg} width={180} />
+                <TemplateCard source={BODYWEIGHT_SET} sel={DEFAULTS} template={t.id} background={bg} width={180} />
+                <p className="text-center text-xs text-muted-foreground">{t.name}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ── R1 web entry points (design §16.2) ── */
+
+function R1WebWorkout({ menuOpen }: { menuOpen: boolean }) {
+  return (
+    <section className="space-y-3">
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="flex items-center text-sm text-muted-foreground"><ChevronLeft className="size-4" /> Push Day 1</p>
+          <p className="text-sm text-muted-foreground">Monday, November 30 · Downtown Gym</p>
+        </div>
+        <div className="relative">
+          <Button variant="ghost" size="icon" aria-label="Share"><Share className="size-5" /></Button>
+          {menuOpen ? (
+            <div role="menu" className="absolute right-0 z-10 mt-1 w-60 rounded-md border border-border bg-popover p-1 text-sm shadow-md">
+              <div role="menuitem" className="flex items-center gap-2 rounded px-2 py-2 hover:bg-accent"><ListTree className="size-4" /> Share workout structure</div>
+              <div role="menuitem" className="flex items-center gap-2 rounded px-2 py-2 hover:bg-accent"><ImageIcon className="size-4" /> Share a set as a card</div>
+            </div>
+          ) : null}
+        </div>
+      </div>
+      <div className="rounded-lg border border-border bg-card p-4">
+        <p className="text-sm font-medium"><span className="text-primary">Barbell Bench Press</span> <span className="font-normal text-muted-foreground">(as planned)</span></p>
+        <div className="mt-2 space-y-1 text-sm tabular-nums">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="flex items-center justify-between">
+              <span>Set {n} &nbsp; 225 lbs × 5</span>
+              <span className="flex items-center gap-1">
+                <Button variant="ghost" size="icon" className="size-8" aria-label={`Make a card of set ${n}`}><ImageIcon className="size-4" /></Button>
+                <Button variant="ghost" size="sm">Edit</Button>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ── R1 web composer (design §16.3) ── */
+
+function R1WebComposer({ source, state }: { source: Source; state: "ready" | "video" | "making" | "video-failed" }) {
+  const [template, setTemplate] = useState<Template>("classic");
+  const [bg, setBg] = useState<Background>(state === "ready" ? "dark" : "video");
+  const [sel, setSel] = useState<Selection>(DEFAULTS);
+  const video = bg === "video";
+  const chips: [keyof Selection, string][] = [
+    ["date", "Date"],
+    ...(source.kind === "goal" ? ([["achieved", "Reached with"]] as [keyof Selection, string][]) : []),
+    ["displayName", "Display name"],
+    ["username", "Username"],
+  ];
+  return (
+    <section className="space-y-4">
+      <p className="flex items-center text-sm text-muted-foreground"><ChevronLeft className="size-4" /> Back</p>
+      <h1 className="text-xl font-semibold">Progress card</h1>
+      <div className="grid gap-6 md:grid-cols-[300px_1fr]">
+        <TemplateCard source={source} sel={sel} template={template} background={bg} width={300} />
+        <div className="space-y-5">
+          <div className="space-y-2">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Template</p>
+            <div role="radiogroup" aria-label="Template" className="flex snap-x gap-3 overflow-x-auto pb-1">
+              {TEMPLATES.map((t) => (
+                <button key={t.id} role="radio" aria-checked={template === t.id} onClick={() => setTemplate(t.id)}
+                  className={`snap-start space-y-1 rounded-lg p-1 ${template === t.id ? "ring-2 ring-primary" : "ring-1 ring-border"}`}>
+                  <TemplateCard source={source} sel={sel} template={t.id} background={bg} width={64} />
+                  <span className="block text-center text-xs">{t.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Background</p>
+            <div className="flex flex-wrap gap-2">
+              <ToggleGroup type="single" variant="outline" value={bg === "dark" || bg === "light" ? bg : ""} onValueChange={(v) => v && setBg(v as Background)}>
+                <ToggleGroupItem value="dark">Dark</ToggleGroupItem>
+                <ToggleGroupItem value="light">Light</ToggleGroupItem>
+              </ToggleGroup>
+              <Button variant={video || bg === "photo" ? "secondary" : "outline"} size="sm" onClick={() => setBg("video")}>
+                <Film className="size-4" /> {video ? "Video · 0:24" : "Photo or video…"}
+              </Button>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Details</p>
+            <div className="flex flex-wrap gap-2">
+              {chips.map(([k, label]) => (
+                <Button key={k} size="sm" variant={sel[k] ? "secondary" : "outline"} aria-pressed={sel[k]} onClick={() => setSel({ ...sel, [k]: !sel[k] })}>
+                  {sel[k] ? <Check className="size-4" /> : null} {label}
+                </Button>
+              ))}
+            </div>
+          </div>
+          {state === "making" ? (
+            <div className="space-y-2" role="status">
+              <div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full w-[68%] bg-primary" /></div>
+              <div className="flex items-center justify-between text-sm">
+                <span>Making your video… 68%. Keep this tab open.</span>
+                <Button variant="ghost" size="sm">Cancel</Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <Button><Share className="size-4" /> Share…</Button>
+              <Button variant="outline"><Download className="size-4" /> {video ? "Download video" : "Download image"}</Button>
+            </div>
+          )}
+          {state === "video-failed" ? (
+            <Alert variant="destructive"><AlertDescription className="flex items-center justify-between gap-3">Couldn&apos;t make the video. Try again, or use a photo. <Button size="sm" variant="outline">Try again</Button></AlertDescription></Alert>
+          ) : null}
+          <p className="text-xs text-muted-foreground">Only what&apos;s on the card is in the image. Once shared, it can&apos;t be taken back.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ── R1 native (design §16.2, §16.3) at iPhone width ── */
+
+function Phone({ title, left, right, children, footer }: { title: string; left?: string; right?: ReactNode; children: ReactNode; footer?: ReactNode }) {
+  return (
+    <div className="mx-auto w-[390px] overflow-hidden rounded-[2rem] border border-border bg-background">
+      <div className="flex h-11 items-center justify-between border-b border-border px-4 text-sm">
+        <span className="w-16 text-primary">{left ?? ""}</span>
+        <span className="font-semibold">{title}</span>
+        <span className="flex w-16 justify-end text-primary">{right}</span>
+      </div>
+      <div className="space-y-4 p-4">{children}</div>
+      {footer ? <div className="border-t border-border p-4 pb-8">{footer}</div> : null}
+    </div>
+  );
+}
+
+function R1NativeWorkout({ sheet }: { sheet: boolean }) {
+  return (
+    <div className="relative">
+      <Phone title="Push Day 1" left="‹ History" right={<Share className="size-5" aria-label="Share" />}>
+        <p className="text-sm text-muted-foreground">Monday, November 30 · Downtown Gym</p>
+        <div className="divide-y divide-border rounded-xl border border-border bg-card text-sm">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="flex h-11 items-center justify-between px-4"><span>Set {n}</span><span className="text-muted-foreground">225 lb × 5 ›</span></div>
+          ))}
+        </div>
+      </Phone>
+      {sheet ? (
+        <div className="absolute inset-x-0 bottom-0 mx-auto w-[390px] space-y-2 bg-black/30 p-2 pt-40">
+          <div className="divide-y divide-border rounded-2xl bg-card text-center text-primary">
+            <div className="py-3">Share workout structure</div>
+            <div className="py-3">Share a set as a card</div>
+          </div>
+          <div className="rounded-2xl bg-card py-3 text-center font-semibold text-primary">Cancel</div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function R1NativeEditSet() {
+  return (
+    <Phone title="Edit set 2" left="Cancel" right={<span className="text-muted-foreground">Save</span>}>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-lg border border-border p-3 text-2xl font-semibold tabular-nums">225<span className="text-sm text-muted-foreground"> lb</span></div>
+        <div className="rounded-lg border border-border p-3 text-2xl font-semibold tabular-nums">5<span className="text-sm text-muted-foreground"> reps</span></div>
+      </div>
+      <div className="flex h-11 items-center justify-between rounded-xl border border-border bg-card px-4 text-sm">
+        <span className="flex items-center gap-2 text-primary"><Share className="size-4" /> Share as card</span><ChevronRight className="size-4 text-muted-foreground" />
+      </div>
+    </Phone>
+  );
+}
+
+function R1NativeComposer({ source, state }: { source: Source; state: "ready" | "video" | "making" | "media-menu" | "camera-denied" }) {
+  const [index, setIndex] = useState(0);
+  const video = state === "video" || state === "making";
+  const bg: Background = video ? "video" : "dark";
+  return (
+    <div className="relative">
+      <Phone
+        title="Progress card"
+        left="Cancel"
+        footer={
+          state === "making" ? (
+            <div className="space-y-2" role="status">
+              <div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full w-[68%] bg-primary" /></div>
+              <div className="flex items-center justify-between text-sm"><span>Making your video… 68%</span><span className="text-primary">Cancel</span></div>
+            </div>
+          ) : (
+            <Button className="h-12 w-full"><Share className="size-4" /> {video ? "Share video" : "Share"}</Button>
+          )
+        }
+      >
+        <div className="flex items-center justify-center gap-2">
+          <button aria-label="Previous template" onClick={() => setIndex((index + 2) % 3)} className="text-muted-foreground"><ChevronLeft className="size-5" /></button>
+          <TemplateCard source={source} sel={DEFAULTS} template={TEMPLATES[index].id} background={bg} width={250} />
+          <button aria-label="Next template" onClick={() => setIndex((index + 1) % 3)} className="text-muted-foreground"><ChevronRight className="size-5" /></button>
+        </div>
+        <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+          {TEMPLATES.map((t, i) => (<span key={t.id} className={`size-2 rounded-full ${i === index ? "bg-foreground" : "bg-border"}`} />))}
+          <span className="ml-2 font-medium text-foreground">{TEMPLATES[index].name}</span>
+        </div>
+        {state === "camera-denied" ? (
+          <Alert><AlertDescription className="text-xs">Overload can&apos;t use the camera. You can allow it in Settings, or choose from your library. <span className="text-primary">Open Settings</span></AlertDescription></Alert>
+        ) : null}
+        <div className="flex gap-2 text-sm">
+          {["Dark", "Light"].map((b) => (
+            <span key={b} className={`flex h-11 items-center rounded-full border px-4 ${!video && b === "Dark" ? "border-primary bg-primary/10 font-medium" : "border-border"}`}>{b}</span>
+          ))}
+          <span className={`flex h-11 items-center gap-2 rounded-full border px-4 ${video ? "border-primary bg-primary/10 font-medium" : "border-border"}`}>
+            <Film className="size-4" /> {video ? "Video · 0:24" : "Photo or video"}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2 text-sm">
+          {[["Date", true], ...(source.kind === "goal" ? [["Reached with", true] as const] : []), ["Display name", false], ["Username", false]].map(([label, on]) => (
+            <span key={String(label)} className={`flex h-11 items-center gap-1 rounded-full border px-4 ${on ? "border-primary bg-primary/10" : "border-border text-muted-foreground"}`}>
+              {on ? <Check className="size-4" /> : null}{label}
+            </span>
+          ))}
+        </div>
+      </Phone>
+      {state === "media-menu" ? (
+        <div className="absolute inset-x-0 bottom-0 mx-auto w-[390px] space-y-2 bg-black/30 p-2 pt-60">
+          <div className="divide-y divide-border rounded-2xl bg-card text-center text-primary">
+            <div className="py-3">Take Photo or Video</div>
+            <div className="py-3">Choose from Library</div>
+            <div className="py-3 text-destructive">Remove Photo or Video</div>
+          </div>
+          <div className="rounded-2xl bg-card py-3 text-center font-semibold text-primary">Cancel</div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /* ───────────────────────────── preview chrome ───────────────────────────── */
 
 const SCREENS = [
@@ -742,6 +1178,20 @@ const SCREENS = [
   "Not reached",
   "Card gallery (all styles)",
   "M3 Native composer",
+  "R1 Templates (all backgrounds)",
+  "R1 W2 Workout share icon",
+  "R1 W2 Workout share menu",
+  "R1 W4 Composer",
+  "R1 W4 Video",
+  "R1 W4 Making the video",
+  "R1 W4 Video failed",
+  "R1 M Workout share sheet",
+  "R1 M Edit set: Share as card",
+  "R1 M Composer",
+  "R1 M Composer: media menu",
+  "R1 M Composer: camera denied",
+  "R1 M Composer: video",
+  "R1 M Making the video",
 ] as const;
 
 export default function ProgressCardsPreview() {
@@ -799,6 +1249,34 @@ export default function ProgressCardsPreview() {
         );
       case "M3 Native composer":
         return <NativeComposer source={GOAL} />;
+      case "R1 Templates (all backgrounds)":
+        return <TemplateGallery />;
+      case "R1 W2 Workout share icon":
+        return <R1WebWorkout menuOpen={false} />;
+      case "R1 W2 Workout share menu":
+        return <R1WebWorkout menuOpen />;
+      case "R1 W4 Composer":
+        return <R1WebComposer source={GOAL} state="ready" />;
+      case "R1 W4 Video":
+        return <R1WebComposer source={SET} state="video" />;
+      case "R1 W4 Making the video":
+        return <R1WebComposer source={SET} state="making" />;
+      case "R1 W4 Video failed":
+        return <R1WebComposer source={SET} state="video-failed" />;
+      case "R1 M Workout share sheet":
+        return <R1NativeWorkout sheet />;
+      case "R1 M Edit set: Share as card":
+        return <R1NativeEditSet />;
+      case "R1 M Composer":
+        return <R1NativeComposer source={GOAL} state="ready" />;
+      case "R1 M Composer: media menu":
+        return <R1NativeComposer source={SET} state="media-menu" />;
+      case "R1 M Composer: camera denied":
+        return <R1NativeComposer source={SET} state="camera-denied" />;
+      case "R1 M Composer: video":
+        return <R1NativeComposer source={SET} state="video" />;
+      case "R1 M Making the video":
+        return <R1NativeComposer source={SET} state="making" />;
     }
   }, [screen, webShare]);
 

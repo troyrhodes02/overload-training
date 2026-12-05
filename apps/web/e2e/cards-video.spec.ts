@@ -1,0 +1,321 @@
+import path from "node:path";
+import { buildSync } from "esbuild";
+import { test, expect, type Page } from "@playwright/test";
+
+/**
+ * Pitch 28 R1 — web video cards in a real browser (spec §21.2, §21.4). The
+ * composer's own recorder (`components/cards/card-video.ts`) and the shared
+ * renderer are bundled into a blank page; a landscape clip made in the page
+ * is turned into a card video, and the result is decoded and its pixels
+ * read back: portrait 1080 × 1920, cover-cropped (not stretched), with the
+ * card's text and lockup on the first and last frames. Nothing leaves the
+ * page: no server, no network.
+ */
+
+const WEB = path.resolve(__dirname, "..");
+
+function bundle(): string {
+  const result = buildSync({
+    stdin: {
+      contents: `
+        import * as video from "./src/components/cards/card-video";
+        import { drawProgressCard } from "@overload/shared/cards/render";
+        import { cardLines, CARD_DEFAULT_SELECTION } from "@overload/shared/cards/content";
+        globalThis.__cards = { ...video, drawProgressCard, cardLines, CARD_DEFAULT_SELECTION };
+      `,
+      resolveDir: WEB,
+      loader: "ts",
+    },
+    bundle: true,
+    format: "iife",
+    platform: "browser",
+    write: false,
+    logLevel: "silent",
+    tsconfig: path.join(WEB, "tsconfig.json"),
+  });
+  return result.outputFiles[0].text;
+}
+
+const SCRIPT = bundle();
+
+async function open(page: Page) {
+  await page.setContent("<!doctype html><html><body></body></html>");
+  await page.addScriptTag({ content: SCRIPT });
+  await page.evaluate(() => {
+    // A landscape clip, recorded in the page: left half red, right half blue.
+    (window as unknown as { makeClip: unknown }).makeClip = async (
+      seconds: number,
+      width = 1280,
+      height = 720,
+    ) => {
+      const c = document.createElement("canvas");
+      c.width = width;
+      c.height = height;
+      const x = c.getContext("2d")!;
+      const draw = () => {
+        x.fillStyle = "#ff0000";
+        x.fillRect(0, 0, width / 2, height);
+        x.fillStyle = "#0000ff";
+        x.fillRect(width / 2, 0, width / 2, height);
+      };
+      draw();
+      const rec = new MediaRecorder(c.captureStream(30), {
+        mimeType: "video/webm",
+      });
+      const chunks: Blob[] = [];
+      rec.ondataavailable = (e) => chunks.push(e.data);
+      const timer = setInterval(draw, 33);
+      rec.start(100);
+      await new Promise((r) => setTimeout(r, seconds * 1000));
+      await new Promise<void>((r) => {
+        rec.onstop = () => r();
+        rec.stop();
+      });
+      clearInterval(timer);
+      return new File(chunks, "clip.webm", { type: "video/webm" });
+    };
+  });
+}
+
+test.describe("web video cards", () => {
+  test.setTimeout(60_000);
+
+  test("a landscape clip becomes a portrait card video with the card on every frame", async ({
+    page,
+  }) => {
+    await open(page);
+    const result = await page.evaluate(async () => {
+      type Api = Record<string, (...a: unknown[]) => unknown>;
+      const w = window as unknown as {
+        __cards: Api & { CARD_DEFAULT_SELECTION: unknown };
+        makeClip: (s: number) => Promise<File>;
+      };
+      const api = w.__cards;
+      const type = api.cardRecorderType() as {
+        mime: string;
+        extension: string;
+      } | null;
+      if (!type) return { error: "no recorder" };
+      const file = await w.makeClip(2.5);
+      const loaded = (await api.loadCardVideo(file)) as {
+        ok: boolean;
+        video: { element: HTMLVideoElement; seconds: number };
+        reason?: string;
+      };
+      if (!loaded.ok) return { error: `load ${loaded.reason}` };
+
+      const lines = api.cardLines(
+        {
+          kind: "set",
+          loggedSetId: "s",
+          loggedSessionId: "w",
+          exerciseName: "Hack Squat",
+          weightLbs: 405,
+          reps: 8,
+          performedOnIso: "2026-12-01",
+          identity: { displayName: null, username: null },
+        },
+        api.CARD_DEFAULT_SELECTION,
+      );
+      const overlay = document.createElement("canvas");
+      overlay.width = 1080;
+      overlay.height = 1920;
+      api.drawProgressCard(
+        overlay.getContext("2d"),
+        lines,
+        { template: "classic", background: "video" },
+        {},
+      );
+      const progress: number[] = [];
+      const blob = (await api.recordCardVideo({
+        video: loaded.video.element,
+        overlay,
+        seconds: loaded.video.seconds,
+        type,
+        onProgress: (p: number) => progress.push(p),
+        signal: new AbortController().signal,
+      })) as Blob;
+
+      // Decode the result and read pixels back.
+      const out = document.createElement("video");
+      out.muted = true;
+      out.src = URL.createObjectURL(blob);
+      await new Promise((r) => (out.onloadeddata = r));
+      const canvas = document.createElement("canvas");
+      canvas.width = 1080;
+      canvas.height = 1920;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+      async function frameAt(t: number) {
+        await new Promise<void>((r) => {
+          out.onseeked = () => r();
+          out.currentTime = t;
+        });
+        ctx.drawImage(out, 0, 0, 1080, 1920);
+        const px = (x: number, y: number) =>
+          Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3));
+        // Near-white pixels inside a box: the card's text.
+        const white = (x0: number, y0: number, x1: number, y1: number) => {
+          const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+          let n = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 200) n++;
+          }
+          return n;
+        };
+        return {
+          left: px(300, 900),
+          right: px(800, 900),
+          lockup: white(96, 240, 500, 304),
+          result: white(96, 1200, 984, 1640),
+        };
+      }
+      const first = await frameAt(0.2);
+      const last = await frameAt(Math.max(0.3, loaded.video.seconds - 0.4));
+      return {
+        mime: blob.type,
+        size: blob.size,
+        width: out.videoWidth,
+        height: out.videoHeight,
+        progressEnd: progress.at(-1),
+        progressMonotonic: progress.every(
+          (p, i) => i === 0 || p >= progress[i - 1],
+        ),
+        first,
+        last,
+        extension: type.extension,
+      };
+    });
+    expect(result).not.toHaveProperty("error");
+    const r = result as {
+      mime: string;
+      size: number;
+      width: number;
+      height: number;
+      progressEnd: number;
+      progressMonotonic: boolean;
+      extension: string;
+      first: {
+        left: number[];
+        right: number[];
+        lockup: number;
+        result: number;
+      };
+      last: { left: number[]; right: number[]; lockup: number; result: number };
+    };
+    expect(r.mime).toBe(r.extension === "mp4" ? "video/mp4" : "video/webm");
+    expect(r.size).toBeGreaterThan(1000);
+    expect([r.width, r.height]).toEqual([1080, 1920]);
+    expect(r.progressEnd).toBe(1);
+    expect(r.progressMonotonic).toBe(true);
+    for (const f of [r.first, r.last]) {
+      // Cover-cropped landscape: red left of center, blue right (darkened by
+      // the scrim), never stretched to one color.
+      expect(f.left[0]).toBeGreaterThan(100);
+      expect(f.left[2]).toBeLessThan(80);
+      expect(f.right[2]).toBeGreaterThan(100);
+      expect(f.right[0]).toBeLessThan(80);
+      // The lockup and the result are drawn into the frame.
+      expect(f.lockup).toBeGreaterThan(200);
+      expect(f.result).toBeGreaterThan(2000);
+    }
+  });
+
+  test("cancel stops at once and gives no file", async ({ page }) => {
+    await open(page);
+    const outcome = await page.evaluate(async () => {
+      type Api = Record<string, (...a: unknown[]) => unknown>;
+      const w = window as unknown as {
+        __cards: Api;
+        makeClip: (s: number) => Promise<File>;
+      };
+      const api = w.__cards;
+      const type = api.cardRecorderType();
+      const loaded = (await api.loadCardVideo(await w.makeClip(3))) as {
+        video: { element: HTMLVideoElement; seconds: number };
+      };
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), 500);
+      const started = Date.now();
+      try {
+        await api.recordCardVideo({
+          video: loaded.video.element,
+          overlay: document.createElement("canvas"),
+          seconds: loaded.video.seconds,
+          type,
+          onProgress: () => undefined,
+          signal: controller.signal,
+        });
+        return { name: "finished", ms: Date.now() - started };
+      } catch (e) {
+        return { name: (e as Error).name, ms: Date.now() - started };
+      }
+    });
+    expect(outcome.name).toBe("CardVideoCancelled");
+    expect(outcome.ms).toBeLessThan(1500);
+  });
+
+  test("cancel as the clip ends still settles, as cancelled (review R1 #2)", async ({
+    page,
+  }) => {
+    await open(page);
+    const outcome = await page.evaluate(async () => {
+      type Api = Record<string, (...a: unknown[]) => unknown>;
+      const w = window as unknown as {
+        __cards: Api;
+        makeClip: (s: number) => Promise<File>;
+      };
+      const api = w.__cards;
+      const type = api.cardRecorderType();
+      const loaded = (await api.loadCardVideo(await w.makeClip(2))) as {
+        video: { element: HTMLVideoElement; seconds: number };
+      };
+      const controller = new AbortController();
+      const run = (async () => {
+        try {
+          await api.recordCardVideo({
+            video: loaded.video.element,
+            overlay: document.createElement("canvas"),
+            seconds: loaded.video.seconds,
+            type,
+            // The pump has stopped when it reports 1; Cancel lands then.
+            onProgress: (f: number) => {
+              if (f >= 1) controller.abort();
+            },
+            signal: controller.signal,
+          });
+          return "finished";
+        } catch (e) {
+          return (e as Error).name;
+        }
+      })();
+      const hung = new Promise<string>((r) =>
+        setTimeout(() => r("hung"), 8000),
+      );
+      return Promise.race([run, hung]);
+    });
+    expect(outcome).toBe("CardVideoCancelled");
+  });
+
+  test("a clip under 1 s is refused, and a file the browser can't play is unusable", async ({
+    page,
+  }) => {
+    await open(page);
+    const reasons = await page.evaluate(async () => {
+      type Api = Record<string, (...a: unknown[]) => unknown>;
+      const w = window as unknown as {
+        __cards: Api;
+        makeClip: (s: number) => Promise<File>;
+      };
+      const short = (await w.__cards.loadCardVideo(await w.makeClip(0.4))) as {
+        reason?: string;
+      };
+      const junk = (await w.__cards.loadCardVideo(
+        new File([new Uint8Array(4096).fill(7)], "x.mp4", {
+          type: "video/mp4",
+        }),
+      )) as { reason?: string };
+      return [short.reason, junk.reason];
+    });
+    expect(reasons).toEqual(["too-short", "unusable"]);
+  });
+});

@@ -7,14 +7,25 @@
  * a plan or session name, or anything about another set. Identity (display
  * name, username) appears only when its switch is on AND the value exists.
  * Nothing here labels a result a PR, a record, a best, a percentage, or an
- * e1RM (spec RD-8).
+ * e1RM (spec RD-8). Overload branding is on every card (R1, RD-27): there
+ * is no switch for it.
  */
 import type { CardSourceDto } from "../contracts/cards";
 import { formatGoalTarget } from "../goals/progress";
 import { formatWeightLbs } from "../logging/weight";
 
-export const CARD_STYLES = ["dark", "light", "photo"] as const;
-export type CardStyle = (typeof CARD_STYLES)[number];
+/** The layouts (R1, RD-25): composition differs, the content never does. */
+export const CARD_TEMPLATES = ["classic", "spotlight", "panel"] as const;
+export type CardTemplate = (typeof CARD_TEMPLATES)[number];
+export const CARD_DEFAULT_TEMPLATE: CardTemplate = "classic";
+
+/** What sits behind a template (R1, RD-26). Video is drawn as an overlay. */
+export const CARD_BACKGROUNDS = ["dark", "light", "photo", "video"] as const;
+export type CardBackground = (typeof CARD_BACKGROUNDS)[number];
+export const CARD_DEFAULT_BACKGROUND: CardBackground = "dark";
+
+/** A template on a background: everything the renderer needs besides lines. */
+export type CardDesign = { template: CardTemplate; background: CardBackground };
 
 /** What the lifter chose to show. Client state only: never sent, never stored. */
 export type CardSelection = {
@@ -23,7 +34,6 @@ export type CardSelection = {
   achieved: boolean;
   displayName: boolean;
   username: boolean;
-  branding: boolean;
 };
 
 /** Identity is OFF by default (approved decision 7; spec RD-6). */
@@ -32,10 +42,7 @@ export const CARD_DEFAULT_SELECTION: CardSelection = {
   achieved: true,
   displayName: false,
   username: false,
-  branding: true,
 };
-
-export const CARD_DEFAULT_STYLE: CardStyle = "dark";
 
 /** Every optional line on: used only to compare two sources' content. */
 const ALL_ON: CardSelection = {
@@ -43,17 +50,20 @@ const ALL_ON: CardSelection = {
   achieved: true,
   displayName: true,
   username: true,
-  branding: true,
 };
 
-/** What a card draws, in drawing order (the renderer reads nothing else). */
+/**
+ * What a card draws, in drawing order (the renderer reads nothing else).
+ * `figure` is `result` split for the Spotlight template ("315" / "lb × 1"):
+ * the same numbers through the same formatter, never a new value.
+ */
 export type CardLines = {
   eyebrow: string;
   name: string;
   result: string;
+  figure: { amount: string; tail: string };
   second: string | null;
   meta: string | null;
-  branding: boolean;
 };
 
 export const CARD_EYEBROW = {
@@ -80,8 +90,19 @@ export function formatCardDate(iso: string): string {
 
 /** "225 lb × 5", or "12 reps" / "1 rep" for a bodyweight set. */
 export function formatCardSet(weightLbs: number | null, reps: number): string {
-  if (weightLbs === null) return `${reps} ${reps === 1 ? "rep" : "reps"}`;
-  return `${formatWeightLbs(weightLbs)} lb × ${reps}`;
+  const f = cardFigure(weightLbs, reps);
+  return `${f.amount} ${f.tail}`;
+}
+
+/** The result as Spotlight sets it: the number, then its unit and reps. */
+export function cardFigure(
+  weightLbs: number | null,
+  reps: number,
+): { amount: string; tail: string } {
+  if (weightLbs === null) {
+    return { amount: String(reps), tail: reps === 1 ? "rep" : "reps" };
+  }
+  return { amount: formatWeightLbs(weightLbs), tail: `lb × ${reps}` };
 }
 
 function trimmed(value: string | null): string | null {
@@ -110,12 +131,12 @@ export function cardLines(
       eyebrow: CARD_EYEBROW.goal,
       name: source.exerciseName,
       result: formatGoalTarget(source.targetWeightLbs, source.targetReps),
+      figure: cardFigure(source.targetWeightLbs, source.targetReps),
       second:
         selection.achieved && source.achieved
           ? `Reached with ${formatCardSet(source.achieved.weightLbs, source.achieved.reps)}`
           : null,
       meta: meta.length > 0 ? meta.join(" · ") : null,
-      branding: selection.branding,
     };
   }
 
@@ -128,9 +149,9 @@ export function cardLines(
     eyebrow: CARD_EYEBROW.set,
     name: source.exerciseName,
     result: formatCardSet(source.weightLbs, source.reps),
+    figure: cardFigure(source.weightLbs, source.reps),
     second: source.weightLbs === null ? CARD_BODYWEIGHT : null,
     meta: meta.length > 0 ? meta.join(" · ") : null,
-    branding: selection.branding,
   };
 }
 
@@ -154,7 +175,8 @@ export function cardSummary(lines: CardLines): string {
     spoken(lines.result),
     lines.second ? spoken(lines.second) : null,
     lines.meta,
-    lines.branding ? "Overload" : null,
+    // Branding is on every card (RD-27).
+    "Overload",
   ]
     .filter((p): p is string => p !== null)
     .join(". ");
@@ -172,25 +194,34 @@ export function sameCardContent(a: CardSourceDto, b: CardSourceDto): boolean {
   );
 }
 
-/** PNG for the built-in styles, JPEG for a photo (spec RD-9). */
+/** PNG for the built-in backgrounds, JPEG for a photo (spec RD-9). */
 export const CARD_JPEG_QUALITY = 0.92;
 
-export function cardExportFormat(style: CardStyle): {
+/**
+ * How a drawn card is encoded. Video is PNG too: that image is the
+ * transparent overlay each client composites onto every frame (RD-28).
+ */
+export function cardImageFormat(background: CardBackground): {
   mime: "image/png" | "image/jpeg";
   extension: "png" | "jpg";
   quality: number | undefined;
 } {
-  return style === "photo"
+  return background === "photo"
     ? { mime: "image/jpeg", extension: "jpg", quality: CARD_JPEG_QUALITY }
     : { mime: "image/png", extension: "png", quality: undefined };
 }
 
+export type CardFileExtension = "png" | "jpg" | "mp4" | "webm";
+
 /** "overload-goal-2026-11-30.png": the card type and date only, never a name or id. */
-export function cardFileName(source: CardSourceDto, style: CardStyle): string {
+export function cardFileName(
+  source: CardSourceDto,
+  extension: CardFileExtension,
+): string {
   const date =
     source.kind === "goal" ? source.reachedOnIso : source.performedOnIso;
   const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "card";
-  return `overload-${source.kind}-${safeDate}.${cardExportFormat(style).extension}`;
+  return `overload-${source.kind}-${safeDate}.${extension}`;
 }
 
 /** The card canvas, in pixels (spec RD-9). Kept equal to render.ts by a test. */

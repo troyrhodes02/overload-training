@@ -22,7 +22,7 @@ const ENVIRONMENT = path.resolve(
 );
 
 describe("native fingerprint inputs", () => {
-  it("the evaluated staging config is unchanged (it is hashed into runtime 2e4a65d9cd; 21l review)", () => {
+  it("the evaluated staging config is unchanged (it is hashed into the runtime; changed for the Pitch 28 R1 build: camera, video, expo-video)", () => {
     const saved = { ...process.env };
     for (const k of Object.keys(process.env))
       if (k.startsWith("EXPO_PUBLIC_") || k.startsWith("EAS_"))
@@ -56,7 +56,7 @@ describe("native fingerprint inputs", () => {
       .update(JSON.stringify(sorted(config)))
       .digest("hex");
     expect(hash).toBe(
-      "73b342bb840520179a665a98dc384d82ecfe8f0d2e9de18e4324b2fcd4449ebb",
+      "184df2a4555500c40bace4d95e8ec3c53fbe8ba36e6c20ff31897ee8a546d84b",
     );
   });
 

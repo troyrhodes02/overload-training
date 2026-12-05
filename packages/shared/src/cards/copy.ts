@@ -18,7 +18,6 @@ export const CARD_COPY = {
     achieved: "The set that reached it",
     displayName: "Display name",
     username: "Username",
-    branding: "Overload branding",
   },
   identityMissing:
     "Add a display name or username in your profile to put it on a card.",
@@ -46,4 +45,64 @@ export const CARD_COPY = {
   notFinished: "Finish this workout to make a card from its sets.",
   noSets: "This workout has no saved sets.",
   downloaded: "Image downloaded",
+
+  // ── Refinement R1 (design §16.8) ──
+  shareIcon: "Share",
+  shareIconHint: "Shares this workout's structure or one set as a card",
+  menuStructure: "Share workout structure",
+  menuSetCard: "Share a set as a card",
+  shareAsCard: "Share as card",
+  shareAsCardHint: "Makes a progress card of this set",
+  setRowCard: (setNumber: number) => `Make a card of set ${setNumber}`,
+  templateLabel: "Template",
+  templates: { classic: "Classic", spotlight: "Spotlight", panel: "Panel" },
+  templatePosition: (name: string, index: number, count: number) =>
+    `Template, ${name}, ${index + 1} of ${count}`,
+  templateHint: "Swipe up or down to change the template",
+  backgroundLabel: "Background",
+  backgrounds: { dark: "Dark", light: "Light" },
+  media: "Photo or video",
+  mediaPhoto: "Photo",
+  mediaVideo: (length: string) => `Video · ${length}`,
+  mediaWeb: "Photo or video…",
+  mediaMenu: {
+    camera: "Take Photo or Video",
+    library: "Choose from Library",
+    remove: "Remove Photo or Video",
+    cancel: "Cancel",
+  },
+  detailsLabel: "Details",
+  details: {
+    date: "Date",
+    achieved: "Reached with",
+    displayName: "Display name",
+    username: "Username",
+  },
+  shareVideo: "Share video",
+  downloadVideo: "Download video",
+  making: (percent: number) => `Making your video… ${percent}%`,
+  keepOpen: "Keep this tab open.",
+  cancelExport: "Cancel",
+  /** Spoken: the header also has a Cancel, which closes the composer. */
+  cancelExportLabel: "Cancel making the video",
+  videoFailed: "Couldn't make the video. Try again, or use a photo.",
+  videoUnusable: "Couldn't use that video. Try another, or use a photo.",
+  videoTooShort: "That video is too short. Choose one at least 1 second long.",
+  videoTooLarge: "That video is too large. Choose one under 1 GB.",
+  firstSeconds: (length: string) => `First 30 s of ${length}`,
+  cameraDenied:
+    "Overload can't use the camera. You can allow it in Settings, or choose from your library.",
+  noCamera:
+    "There's no camera available here. Choose from your library instead.",
+  openSettings: "Open Settings",
+  videoDone: "Video ready",
+  videoDownloaded: "Video downloaded",
+  videoShareReady:
+    "The video is ready. Choose Share… again to open the share sheet.",
+  exportNoteVideo:
+    "Only your clip and what's on the card are in the video. It has no sound. Once shared, it can't be taken back.",
+  needsUpdate: "Update Overload to use the camera and video.",
+  photoChip: "Photo",
+  chooseSet: "Choose a set",
+  workoutBack: "Workout",
 } as const;

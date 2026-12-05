@@ -9,7 +9,7 @@ import { EditPlannedSetsDialog } from "@/components/logging/edit-planned-sets-di
 import { requireAccount } from "@/lib/data/account";
 import { rirSuffix } from "@overload/shared/logging/rir";
 import { historyBackHref } from "@/components/history/calendar-links";
-import { ShareWorkoutButton } from "@/components/sharing/share-workout-button";
+import { WorkoutShareMenu } from "@/components/sharing/workout-share-menu";
 
 export const metadata = { title: "Workout · Overload" };
 
@@ -25,44 +25,31 @@ export default async function LoggedWorkoutPage({
   const sp = await searchParams;
   const detail = await getLoggedWorkoutDetail(account, loggedSessionId);
   if (!detail) notFound();
+  // Sharing (Pitch 27) and cards (Pitch 28): a finished workout with a saved
+  // set; the structure carries no numbers.
+  const shareable =
+    detail.finished === true && detail.exercises.some((e) => e.sets.length > 0);
 
   return (
     <section className="space-y-3">
-      <div>
-        <Link
-          href={historyBackHref(detail.dateIso, sp)}
-          className="flex items-center text-sm text-muted-foreground"
-        >
-          <ChevronLeft className="size-4" /> {detail.sessionName}
-        </Link>
-        <p className="text-sm text-muted-foreground">
-          {detail.dateLabel}
-          {detail.gymName ? ` · ${detail.gymName}` : ""}
-        </p>
-      </div>
-      {/* Friends & Workout Sharing (Pitch 27): only a finished workout with a
-          saved set; the structure carries no numbers. */}
-      {detail.finished === true &&
-      detail.exercises.some((e) => e.sets.length > 0) ? (
-        <div className="flex flex-wrap items-start gap-2">
-          <ShareWorkoutButton
-            source={{
-              kind: "structure",
-              loggedSessionId: detail.loggedSessionId,
-            }}
-          />
-          {/* Shareable Progress Cards (Pitch 28, W2): one set as an image. */}
-          <Button asChild type="button" variant="outline" size="sm">
-            <Link
-              href={`/cards/workout/${detail.loggedSessionId}`}
-              aria-description={CARD_COPY.shareSetHint}
-            >
-              <ImageIcon aria-hidden />
-              {CARD_COPY.shareSet}
-            </Link>
-          </Button>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <Link
+            href={historyBackHref(detail.dateIso, sp)}
+            className="flex items-center text-sm text-muted-foreground"
+          >
+            <ChevronLeft className="size-4" /> {detail.sessionName}
+          </Link>
+          <p className="text-sm text-muted-foreground">
+            {detail.dateLabel}
+            {detail.gymName ? ` · ${detail.gymName}` : ""}
+          </p>
         </div>
-      ) : null}
+        {/* One share icon (Pitch 28 R1, design §16.2). */}
+        {shareable ? (
+          <WorkoutShareMenu loggedSessionId={detail.loggedSessionId} />
+        ) : null}
+      </div>
 
       {detail.exercises.map((ex, i) => {
         const workingSets = ex.sets.filter((s) => !s.extra).length;
@@ -109,15 +96,32 @@ export default async function LoggedWorkoutPage({
                       </span>
                     ) : null}
                   </span>
-                  <EditSetDialog
-                    loggedSetId={s.loggedSetId}
-                    setNumber={s.setNumber}
-                    exerciseName={ex.performedName}
-                    requiresExternalWeight={ex.requiresExternalWeight}
-                    weightLbs={s.weightLbs}
-                    reps={s.reps}
-                    rir={s.rir}
-                  />
+                  <span className="flex items-center gap-1">
+                    {shareable ? (
+                      <Button
+                        asChild
+                        variant="ghost"
+                        size="icon"
+                        className="size-9 text-muted-foreground"
+                      >
+                        <Link
+                          href={`/cards/set/${s.loggedSetId}?from=workout`}
+                          aria-label={CARD_COPY.setRowCard(s.setNumber)}
+                        >
+                          <ImageIcon aria-hidden className="size-4" />
+                        </Link>
+                      </Button>
+                    ) : null}
+                    <EditSetDialog
+                      loggedSetId={s.loggedSetId}
+                      setNumber={s.setNumber}
+                      exerciseName={ex.performedName}
+                      requiresExternalWeight={ex.requiresExternalWeight}
+                      weightLbs={s.weightLbs}
+                      reps={s.reps}
+                      rir={s.rir}
+                    />
+                  </span>
                 </div>
               ))}
               {ex.sets.length === 0 ? (
