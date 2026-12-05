@@ -182,16 +182,16 @@ R1 adds three card templates (Classic, Spotlight, Panel), photo or video backgro
 
 ### 9.1 Install the new Overload Dev build (required)
 
-R1 adds native code: the card video module, `expo-video`, and the camera, microphone, and add-photos permission strings. That changed the runtime fingerprint, so **the build you have installed (`f4c6f802`, or older) cannot run R1's screens.** A staging update never reaches an older build; that build keeps the R0 card screens, which keep working.
+R1 adds native code: the card video module, `expo-video`, and the camera, microphone, and add-photos permission strings. That changed the runtime fingerprint, so **the build you have installed (`f4c6f802`, or older) cannot run R1's screens.** An intermediate build, `a9256c0b` (runtime `993bc50b`), was superseded by the review's native fix (RD-50): don't install it. A staging update never reaches an older build; that build keeps the R0 card screens, which keep working.
 
 | Field | Value |
 | --- | --- |
-| EAS build | `a9256c0b-c6c3-48ca-ae1c-630d95d02b2d` (development profile, channel `staging`) |
-| Runtime | `993bc50b391bf6e3d9fd9b08b13134b864d93456` |
-| Commit | `8d8ce4c` |
+| EAS build | `f3cdf8d0-c1b2-4f3e-afdf-29e690078fd6` (development profile, channel `staging`) |
+| Runtime | `a2f8b0386b99686a4b0c8cdebb713942ac6217da` |
+| Commit | `35127f1` |
 | Device | provisioned UDID `00008140-000C19123AD3001C` |
 
-1. On the iPhone, open `https://expo.dev/accounts/wtrhodes/projects/overload/builds/a9256c0b-c6c3-48ca-ae1c-630d95d02b2d` and tap **Install**. It replaces Overload Dev in place, and your sign-in stays.
+1. On the iPhone, open `https://expo.dev/accounts/wtrhodes/projects/overload/builds/f3cdf8d0-c1b2-4f3e-afdf-29e690078fd6` and tap **Install**. It replaces Overload Dev in place, and your sign-in stays.
 2. Open Overload Dev **twice**: the first launch downloads the latest staging update for this runtime, and the second applies it (§9.4).
 
 ### 9.2 Owner checks on the iPhone (`p28-cards@example.com`)
@@ -257,7 +257,7 @@ R1 adds native code: the card video module, `expo-video`, and the camera, microp
 
 - **Feature PR:** #422 (`feature/28r-card-refinements` → `staging`).
   - Ticket PRs: #423 (OVE-299 shared), #424 (OVE-301 native module), #425 (OVE-300 web), #426 (OVE-302 iPhone), and the OVE-303 guidance PR.
-- **Staging OTA:** published to the `staging` channel only, for runtime `993bc50b` only, after the build finished (details in the PR description). The older runtime received nothing new, so the installed `f4c6f802` build is never sent JavaScript it can't run.
+- **Staging OTA:** published to the `staging` channel only, for runtime `a2f8b038` only, after the build finished (details in the PR description). The older runtime received nothing new, so the installed `f4c6f802` build is never sent JavaScript it can't run.
 
 ### 9.5 Device-only checks (unverified by the run)
 
@@ -275,7 +275,13 @@ The run compiled the iOS app for the simulator (Xcode: BUILD SUCCEEDED with the 
 - VoiceOver on the carousel, and the largest Dynamic Type size;
 - the no-camera message (an iPhone always has a camera, so in practice it is seen only on a simulator).
 
-The **web** video path was verified in Chrome against overload-dev (an MP4 download and the 390 px dark layout) and by a Playwright pixel test. Safari's MediaRecorder was not checked.
+The **web** video path was verified in Chrome against overload-dev (an MP4 download and the 390 px dark layout) and by Playwright: pixels, cancel, and cancel at the clip's end. Safari's MediaRecorder was not checked.
+
+**Suite notes (feature branch, final run):**
+- Unit: mobile 1000, web and shared 3092; workspace boundaries pass.
+- Integration: 131 suites, 2158 tests.
+- Web production build: no secret in client chunks.
+- Playwright: 33 of 34. `auth.spec` "signup is closed…" fails only because this Mac's `apps/web/.env.local` sets `OVERLOAD_SIGNUP_MODE`, which the e2e server loads; the config blanks only the legacy `OVERLOAD_SIGNUP_OPEN`. With `OVERLOAD_SIGNUP_MODE=closed` all 8 auth tests pass. Follow-up: have `playwright.config.ts` set the mode to `closed`.
 
 ### 9.6 Production plan (R1 additions; not authorized)
 
