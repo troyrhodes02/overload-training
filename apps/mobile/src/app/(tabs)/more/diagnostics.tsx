@@ -119,13 +119,7 @@ export function DiagnosticsScreen() {
             value={Updates.runtimeVersion?.slice(0, 10) ?? "—"}
           />
         </GroupedList>
-        <GroupedList
-          header="Native capabilities"
-          footer={
-            native.mismatch ??
-            "Build runtime and JavaScript runtime match when this build has everything the running JavaScript needs."
-          }
-        >
+        <GroupedList header="Native capabilities" footer={native.footer}>
           {native.rows.map((r) => (
             <ListRow key={r.title} title={r.title} value={r.value} />
           ))}

@@ -35,8 +35,15 @@ export type NativeCapabilityInput = {
 
 export type NativeCapabilities = {
   rows: { title: string; value: string }[];
-  /** Set only when both runtimes are known and differ. */
+  /**
+   * Set only when both runtimes are known and differ. It advises installing
+   * a build only when a card capability is actually missing: Metro computes
+   * its runtime from the working tree, so a JavaScript-only change to a
+   * fingerprint input (tokens, app config) can differ harmlessly (review).
+   */
   mismatch: string | null;
+  /** The section footer. */
+  footer: string;
 };
 
 const NONE = "—";
@@ -75,21 +82,29 @@ export function describeNativeCapabilities(
   const m = i.modules;
   const native = i.nativeRuntime?.trim() || null;
   const bundle = i.bundleRuntime?.trim() || null;
-  const mismatch =
-    native && bundle && native !== bundle
+  // The same rules the composer uses (`cardMediaSupport`).
+  const photo = m.photoPicker && m.imageManipulator;
+  const cameraVideo = photo && m.cardVideo;
+  const missing = !photo || !cameraVideo || !m.videoPlayer;
+  const differ = !!native && !!bundle && native !== bundle;
+  const mismatch = !differ
+    ? null
+    : missing
       ? `This build is for runtime ${short(native)}, but the JavaScript it is running needs ${short(bundle)}. Install the latest Overload Dev build.`
-      : null;
+      : `The JavaScript's runtime (${short(bundle)}) differs from this build's (${short(native)}), but every card capability is available, so no new build is needed for cards.`;
   return {
     rows: [
       { title: "Build runtime", value: short(native) },
       { title: "JavaScript runtime", value: short(bundle) },
-      {
-        title: "Photo picker",
-        value: has(m.photoPicker && m.imageManipulator),
-      },
-      { title: "Card camera and video", value: has(m.cardVideo) },
+      { title: "Photo picker", value: has(photo) },
+      { title: "Card camera and video", value: has(cameraVideo) },
       { title: "Video playback", value: has(m.videoPlayer) },
     ],
     mismatch,
+    footer:
+      mismatch ??
+      (missing
+        ? "A capability is missing from this build. Install the latest Overload Dev build."
+        : "This build has everything the progress cards need."),
   };
 }

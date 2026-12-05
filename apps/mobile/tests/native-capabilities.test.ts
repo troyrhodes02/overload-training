@@ -55,6 +55,51 @@ describe("describeNativeCapabilities", () => {
     }
   });
 
+  it("runtimes that differ with every capability present: says no build is needed (review)", () => {
+    // Metro computes its runtime from the working tree, so a JavaScript-only
+    // change to a fingerprint input can differ harmlessly.
+    const d = describeNativeCapabilities({
+      nativeRuntime: R1,
+      bundleRuntime: PRE_R1,
+      modules: all,
+    });
+    expect(d.mismatch).toBe(
+      "The JavaScript's runtime (2e4a65d9cd) differs from this build's (a2f8b0386b), but every card capability is available, so no new build is needed for cards.",
+    );
+    expect(d.mismatch).not.toMatch(/Install/);
+    expect(d.footer).toBe(d.mismatch);
+  });
+
+  it("the footer: everything present, or a capability missing with no runtime to compare", () => {
+    expect(
+      describeNativeCapabilities({
+        nativeRuntime: R1,
+        bundleRuntime: R1,
+        modules: all,
+      }).footer,
+    ).toBe("This build has everything the progress cards need.");
+    expect(
+      describeNativeCapabilities({
+        nativeRuntime: R1,
+        bundleRuntime: null,
+        modules: { ...all, cardVideo: false },
+      }).footer,
+    ).toBe(
+      "A capability is missing from this build. Install the latest Overload Dev build.",
+    );
+  });
+
+  it("card camera and video uses the composer's rule: the pickers and the video module", () => {
+    // cardMediaSupport(): camera/video = pickers && OverloadCardVideo.
+    const d = describeNativeCapabilities({
+      nativeRuntime: R1,
+      bundleRuntime: R1,
+      modules: { ...all, photoPicker: false },
+    });
+    expect(value(d.rows, "Card camera and video")).toBe("Not in this build");
+    expect(value(d.rows, "Photo picker")).toBe("Not in this build");
+  });
+
   it("never claims a mismatch when either runtime is unknown", () => {
     for (const [nativeRuntime, bundleRuntime] of [
       [null, R1],
