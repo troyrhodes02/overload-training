@@ -742,3 +742,67 @@ On Dark the wordmark is `#f2f2f3`, on Light `#0e0e10`, and on media white with t
 - A gallery of past cards.
 - Paid branding removal.
 - Any change to how sets or goals are recorded.
+
+## 17. Refinement R3: framing the photo or video (2026-12-05)
+
+The owner approved basic framing for a card's photo or video. It changes two things on both clients: how the media sits behind the card, and a compact Adjust mode in the composer. The templates, the compact overlays (§16.4.2), the broadcast Spotlight (§16.4.1), mandatory branding, and identity off by default are unchanged. The preview's R3 screens are the visual contract. This supersedes "no pan or zoom" in RD-10 and RD-30 for these controls only: there is still no crop tool, filter, trim, or text editing (§16.10).
+
+### 17.1 What framing is
+
+- **Fill** (the default) covers the whole 9:16 card and crops the rest. **Fit** shows the whole photo or frame, undistorted, on the card's near-black backdrop (`#0b0b0c`, the same near-black as the card's Dark background).
+- **Zoom** goes from 1× (Fill's or Fit's own size) to 4×. Pinching inward stops at 1×.
+- **Position.** Drag moves the media within its overhang, so Fill never shows an empty edge and Fit never leaves the card.
+- **Flip** mirrors the photo or video horizontally. It never mirrors the text, the numbers, or the Overload lockup.
+- **Reset** returns to Fill, centered, 1×, unflipped.
+- Switching between Fill and Fit starts the new mode centered at its own size and keeps the flip.
+- **Scope of the framing.** It is the same for every template, so swiping between Classic, Spotlight, and Panel keeps it. Choosing new media resets it. Removing the media clears it.
+- **Where it lives.** Framing is client state only: never sent and never stored.
+- **Exports match the preview.** A shared placement rule (`placeCardMedia`) frames the photo export, each web video frame, and each frame of the iPhone's video export. Fixtures pin the iPhone's compositor to the same numbers.
+
+### 17.2 iPhone
+
+```text
+┌──────────────────────────────┐        ┌──────────────────────────────┐
+│ Cancel     Progress card     │        │ Cancel     Progress card     │
+│   ┌──────────────────┐       │        │   ┏━━━━━━━━━━━━━━━━━━┓       │  ring = Adjust mode
+│   │  card (swipe ‹ ›)│       │  Adjust│   ┃ media moves under ┃       │  drag moves, pinch zooms
+│   └──────────────────┘       │ ─────▶ │   ┃ fixed graphics    ┃       │  templates paused
+│    ○ ● ○  Spotlight          │        │   ┗━━━━━━━━━━━━━━━━━━┛       │
+│ [Dark][Light][▶ Video 0:24]  │        │ Pinch to zoom. Drag to move. │
+│ [⌗ Adjust]                   │        │ Fill, 160 %                  │
+├──────────────────────────────┤        ├──────────────────────────────┤
+│ [ ⬆ Share video            ] │        │ [   Fill   |    Fit   ]      │
+└──────────────────────────────┘        │ [⇋ Flip] [↺ Reset] [ Done ]  │
+                                        └──────────────────────────────┘
+```
+
+- An **Adjust** chip (`crop` symbol) appears beside the media chip whenever the photo or video is the background.
+- **Adjust mode.**
+  - The card gets a primary ring.
+  - Swiping between templates and scrolling the screen pause, so one finger drags the media and two fingers pinch it about the point between them.
+  - The card's graphics stay where the template puts them.
+  - A line under the card reads "Pinch to zoom. Drag to move." and then the state, for example "Fill, 160 %".
+- **The toolbar replaces Share at the bottom:** a Fill | Fit segmented control, **Flip** (a switch), **Reset**, and **Done**. Done returns to the normal composer and brings back the Share button.
+- **Video** plays with the framing as you adjust it. The preview places the video with the size the export uses (the native module reports the clip's displayed size).
+- **VoiceOver.**
+  - In Adjust mode the card is one adjustable element ("Photo or video, Fill, 160 %"). Swipe up or down to zoom. The actions are Move left, Move right, Move up, and Move down.
+  - Fill/Fit is a radio group, Flip is a switch, and every control is at least 44 pt.
+- **Haptics:** a selection tick on Fill/Fit, Flip, and Reset; a light tick when a pinch reaches 1× or 4×.
+
+### 17.3 Web
+
+- An **Adjust** button appears beside "Photo or video…" when media is the background. It opens an inline panel beside the preview, under it on a phone:
+  - the hint "Drag the preview to move it. Pinch, or scroll with Ctrl or ⌘, to zoom.";
+  - a **Zoom** slider (100–400 %);
+  - Fill | Fit (`ToggleGroup`), **Flip** (`aria-pressed`), **Reset**, and **Done**.
+- **While the panel is open:**
+  - the preview takes pointer drags (mouse and touch) and two-finger pinches;
+  - the arrow keys move the media, and + and − zoom it, when the preview has focus;
+  - template tiles still work.
+- **Exports keep the framing.** Downloaded images, the video recording, and the template tiles all draw with it.
+
+### 17.4 Identifiable development builds (OVE-307)
+
+- **What the owner saw.** Diagnostics read build runtime `2e4a65d9cd` with the photo picker available and camera and video missing. That is a pre-R1 binary running R1 JavaScript from Metro.
+- **Why it went unnoticed.** Every Overload Dev build was "0.1.0 (1)".
+- **The fix.** Each development build now gets its own build number, and Diagnostics → Native capabilities shows **Installed build** (for example "0.1.0 (2)"). The R3 build replaces `f3cdf8d0` (runbook §9.8).

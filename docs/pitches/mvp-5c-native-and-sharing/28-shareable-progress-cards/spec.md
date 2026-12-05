@@ -477,6 +477,14 @@ The three endpoints sit in the endpoint registry, so `mobile-api-guards` and the
 | RD-53 | "Update Overload to use the camera and video" is correct behavior: it appears when the running binary lacks the `OverloadCardVideo` module. Build `f3cdf8d0` contains the module; this was verified in its IPA, in `ExpoModulesProvider`, and in the module name on both sides. A development build loads Metro's JavaScript without checking the runtime, so an older Overload Dev binary can run R1 JavaScript and show the note. More → Diagnostics now has a **Native capabilities** section: the build runtime, the JavaScript runtime (from Metro's or the update's manifest), the photo picker, card camera and video, and video playback. When both runtimes are known and differ, it says to install the latest Overload Dev build. The change is JavaScript only, so no new build is needed. | The cause is a device/build state the code cannot fix, so the code makes it visible instead of guessing. The cause on the owner's phone stays **unverified** until Diagnostics is read on it. | OVE-304; evidence in runbook §9 |
 | RD-54 | Cards show pounds only ("lb"). The owner's request mentioned kg, but Overload stores and enters every weight in pounds (`weightLbs`), and no unit preference exists. A kg card would need a unit setting the product does not have. | No unit conversion is added in a card refinement. A later pitch that adds units would give `CardStat.unit` a second value. | CLAUDE.md (weights are pounds); spec §4 |
 | RD-55 | Compact overlays, from the owner's review on a real iPhone. In all three templates the type and panels shrink about 25–35 % inside the unchanged 1080 × 1920 canvas. On media, the full-card scrim drops to a whisper (8 %, or 6 % for Panel). Classic and Spotlight darken only from just above their text block to the bottom, plus a top fade behind the lockup (55 % held to y 330, clear by y 460; the independent review found the first 340 px fade left the wordmark at 1.6 : 1 on a white frame). No canvas text is under 22 px. Sizes are named constants (`CLASSIC`, `SPOTLIGHT_SIZE`, `PANEL`), and tests pin the reduction against R1. | The owner approved all three designs, but the overlays hid the photo. Shrinking the graphics, not the canvas, keeps exports at story size. Local fades keep text contrast at 4.5 : 1 or better on a white frame, and the wordmark above 3 : 1; tests compute both from the drawn gradients. | Owner feedback 2026-12-05; design §16.4.2 (OVE-306) |
+| RD-56 | Camera and video were unavailable because the installed Overload Dev binary is pre-R1. The owner's Diagnostics read build runtime `2e4a65d9cd` (builds `c22ac9a0` and `f4c6f802`), photo picker Available, card camera and video missing, with R1 JavaScript from Metro. Development builds now `autoIncrement` their build number, and Diagnostics shows **Installed build** (the binary's own version and build number). The owner installs the R3 build (runbook §9.8). | Every dev build was "0.1.0 (1)", so neither the owner nor iOS could tell the binaries apart. A dev client never checks that Metro's JavaScript matches the binary. | Owner's Diagnostics 2026-12-05; OVE-307 |
+| RD-57 | Media framing: `CardFraming = {mode: "fill" \| "fit", zoom, x, y, flip}`. Zoom is 1–4× of Fill's or Fit's own size. `x` and `y` are card pixels from center, clamped to the overhang, so Fill never shows an empty edge and Fit never leaves the card. Fit shows `CARD_FIT_BACKDROP` (`#0b0b0c`). Flip mirrors the media only. Switching mode re-centres at 1× and keeps the flip. Reset restores the default. One placement rule (`placeCardMedia` in render.ts, mirrored in `CardVideoComposer.swift`) frames the photo export, web video frames, and iPhone video frames. `framing-fixtures.json` is checked by both the web unit tests and the Swift harness. | Owner-approved controls (2026-12-05). One rule in two languages, pinned by shared fixtures, keeps preview and export identical. Supersedes "no pan or zoom" in RD-10 and RD-30 for these controls only. | Owner R3 §2; RD-10, RD-30 |
+| RD-58 | Framing is client state per composer: the same across templates, reset when new media is chosen, and cleared when media is removed. It is never sent or stored. The video overlay ignores it, because the compositor frames the clip. | Simple and private; matches the "nothing stored" model (RD-2). | Owner R3 §4; RD-2 |
+| RD-59 | iPhone Adjust mode: an **Adjust** chip beside the media chip. In the mode, the card takes one-finger drag and two-finger pinch about the fingers (React Native `PanResponder`, no new library). The template pager and the screen's scroll pause. A toolbar of Fill/Fit, Flip, Reset, and Done replaces Share. VoiceOver gets an adjustable zoom plus four move actions. Web: an **Adjust** panel with pointer drag, two-finger pinch, Ctrl/⌘-wheel, a 100–400 % slider, keyboard arrows and +/−, Fill/Fit, Flip, Reset, and Done. | Familiar photo-editor patterns. Pausing the carousel is how the gestures never fight template swiping. No new dependency is needed for two-finger gestures. | Owner R3 §2–§3; CLAUDE.md (no new libraries without a decision) |
+| RD-60 | A picked iPhone photo keeps twice the size that covers the card (`CARD_PHOTO_DETAIL = 2`, never upscaled), so a 2× zoom stays at native sharpness. | The R1 resize to exactly cover made any zoom soft. Twice the cover size is about a 12 MP photo's own size. | RD-10; owner R3 §2 |
+| RD-61 | The native module's `videoInfo(uri)` returns the clip's displayed size (track orientation applied) and its length. The iPhone preview places its `VideoView` with `placeCardMedia` on those numbers, so the preview frames exactly what `exportVideo` frames. `exportVideo` takes `framing`; when it is absent (older JavaScript), the clip is Filled and centered. | The picker's reported size can differ from the oriented track. The export reads the oriented track, so the preview must use the same size. | RD-30, RD-33 |
+| RD-62 | While adjusting a photo on the iPhone, the web-view canvas redraws with only the latest framing in flight (the coalesced draws), so the preview stays the exported pixels. The video preview is a native view and moves without redrawing the overlay. | Exact preview/export equivalence for photos without a second drawing path. | RD-3, RD-28 |
+| RD-63 | R3 changes native code (Swift framing, `videoInfo`), so it needs a new staging Overload Dev build with every card capability (camera, picker, `expo-video`, the compositor, and add-to-Photos). The staging update is published only for that build's runtime. Older dev builds receive nothing. | An over-the-air update can't add native code, and an incompatible update must never reach an older binary. | RD-50, RD-53; owner R3 §6 |
 
 ## 18. Open questions
 
@@ -713,3 +721,76 @@ Tickets: OVE-304 (camera and video on the owner's iPhone), OVE-305 (Spotlight br
   3. Diagnostics names the build and JavaScript runtimes and the card modules.
   4. The owner's iPhone checks (runbook §9) are **unverified** until the owner runs them.
 
+
+### 21.7 Refinement R3: native media fix and framing controls (2026-12-05)
+
+Tickets:
+- OVE-307: native media availability and identifiable builds;
+- OVE-308: the framing engine;
+- OVE-309: iPhone Adjust mode;
+- OVE-310: web Adjust, docs, and delivery.
+
+Decisions are RD-56 to RD-63. Design §17 and the preview's R3 screens are the contract.
+
+**Shared (`packages/shared/src/cards/`)**
+- **`content.ts`:**
+  - `CardFraming`;
+  - `CardDesign.framing?` (applies to the photo background only);
+  - `CARD_PHOTO_DETAIL = 2` (`coverResize` keeps twice the cover size).
+- **`render.ts`:**
+  - `CARD_FRAMING_LIMITS` (1–4), `DEFAULT_CARD_FRAMING`, and `CARD_FIT_BACKDROP`;
+  - `clampCardFraming`, `placeCardMedia`, and `drawCardMedia`;
+  - `Card2D` gains `translate` and `scale`, used only for the media flip, inside `save`/`restore`;
+  - the default framing draws exactly what R1 drew.
+- **`framing.ts`:** pinch about a focal point, pan, Fit/Fill, flip, reset, `isDefaultCardFraming`, VoiceOver steps (`CARD_FRAMING_STEP`: 1.25× zoom, 60 px move), `describeCardFraming`, and `cardPixelsPerPoint`.
+
+**iPhone**
+- **Native module:**
+  - `exportVideo({…, framing?})` frames every frame with `placeCardMedia` and the backdrop;
+  - `videoInfo(uri)` returns `{width, height, seconds}` as the clip plays.
+- **Composer:**
+  - framing state;
+  - the Adjust chip and Adjust mode (§17.2);
+  - the canvas draws with `design.framing`, coalescing draws;
+  - `CardVideoLayer` is positioned and flipped by the same placement on the clip's `videoInfo` size;
+  - the export passes `framing`.
+- **Diagnostics:** an Installed build row.
+- **`eas.json`:** the development profile sets `autoIncrement`.
+
+**Web**
+- The composer has framing state and the Adjust panel (§17.3).
+- `drawVideoFrame` draws with `drawCardMedia` and the framing, for the preview, the recording, and the tiles.
+- Still cards pass `framing` in the design.
+
+**Tests**
+- Placement fixtures: web unit tests and the Swift harness.
+- Clamps:
+  - zoom limits;
+  - Fill never blank, at any zoom or offset;
+  - Fit inside the card;
+  - the aspect ratio is kept.
+- Gestures:
+  - pinch keeps the point under the fingers;
+  - pan bounds;
+  - Fit/Fill re-centres and keeps the flip;
+  - flip and reset.
+- Renderer:
+  - the default framing equals R1;
+  - the flip wraps only the photo;
+  - text, lockup, and scrims are identical under any framing;
+  - the video overlay ignores framing.
+- Swift harness, on real exported frames: flip, position, Fit backdrop, and zoom about the center, plus `videoInfo` for rotated and landscape clips.
+- iPhone composer:
+  - the Adjust chip appears only on media;
+  - Adjust pauses the pager and Share;
+  - the controls change the framing;
+  - the export passes it;
+  - new media resets it.
+- Web composer: the Adjust panel and its controls, and the framing in the exported image.
+
+**Acceptance (owner, on the iPhone)**
+1. Diagnostics shows the new Installed build and runtime, with camera, video, and playback Available.
+2. Photo and video: pinch, drag, Fit/Fill, Flip, and Reset; the templates still swipe outside Adjust mode.
+3. Exports (image and video) match the framed preview on every frame. The text and the lockup are never mirrored.
+
+Device behaviour stays unverified until the owner checks it.
