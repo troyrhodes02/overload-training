@@ -22,6 +22,8 @@ import { changeFailureMessage } from "../workout/messages";
 import { editSetHref, workoutHref } from "../workout/routes";
 import { shareWorkoutHref } from "../sharing/share-model";
 import { SHARE_COPY } from "@overload/shared/sharing/copy";
+import { CARD_COPY } from "@overload/shared/cards/copy";
+import { progressCardHref } from "../cards/card-model";
 
 /** The section header: the performed name, and what changed about it. */
 export function exerciseHeader(
@@ -183,6 +185,18 @@ export function LoggedWorkoutScreen({
                 accessibilityHint="Shares the exercises and set counts. Your weights, reps, and RIR aren't shared."
                 onPress={() =>
                   router.push(shareWorkoutHref("structure", loggedSessionId))
+                }
+              />
+            ) : null}
+            {/* Pitch 28 M1: a card of one saved set of a finished workout. */}
+            {detail.finished === true &&
+            detail.exercises.some((e) => e.sets.length > 0) ? (
+              <Button
+                label={CARD_COPY.shareSet}
+                variant="secondary"
+                accessibilityHint={CARD_COPY.shareSetHint}
+                onPress={() =>
+                  router.push(progressCardHref("workout", loggedSessionId))
                 }
               />
             ) : null}
