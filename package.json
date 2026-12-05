@@ -22,6 +22,7 @@
     "test:e2e": "npm run test:e2e -w @overload/web --",
     "test:e2e:accounts": "npm run test:e2e:accounts -w @overload/web --",
     "verify:client-bundle": "npm run verify:client-bundle -w @overload/web --",
+    "cards:renderer": "npm run cards:renderer -w @overload/web --",
     "db:seed": "npm run db:seed -w @overload/web --",
     "db:migrate:dev": "npm run db:migrate:dev -w @overload/web --",
     "import:plan": "npm run import:plan -w @overload/web --",
