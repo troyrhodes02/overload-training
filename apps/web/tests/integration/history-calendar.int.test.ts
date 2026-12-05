@@ -563,8 +563,11 @@ describe("History Calendar edges", () => {
     const e2 = await createTestExercise({ userId: long.userId, name: "A" });
     const today = todayIso("UTC");
     await rawWingIt(short, g1.id, e1.id, addDays(today, -1));
-    for (let i = 1; i <= 40; i++)
-      await rawWingIt(long, g2.id, e2.id, addDays(today, -i * 7));
+    // Both accounts' latest workout is yesterday, so they read the same
+    // months whatever today's date (in the first week of a month, -7 days
+    // left the long account with nothing this month: one query fewer).
+    for (let i = 0; i < 40; i++)
+      await rawWingIt(long, g2.id, e2.id, addDays(today, -1 - i * 7));
     const a = count(short);
     await getHistoryMonth(a.account);
     const b = count(long);

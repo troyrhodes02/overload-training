@@ -10,7 +10,10 @@ import type { Account } from "@/lib/data/account";
  * subscription is Free. Manage billing stays available while a customer exists.
  */
 
-const PERIOD_END = new Date("2026-12-04T00:00:00.000Z");
+// Far in the future: a fixed past date turned these into failures once the
+// real clock passed it (2026-12-05). Midnight UTC is kept, so the "renders in
+// UTC regardless of timezone" check still means what it says.
+const PERIOD_END = new Date("2099-12-04T00:00:00.000Z");
 
 async function withMirror(
   over: Record<string, unknown>,
@@ -40,8 +43,8 @@ it("a scheduled cancellation reads as scheduled, with the real end date", async 
   expect(screen.displayState).toBe("canceling");
   expect(screen.label).toBe("Pro — cancellation scheduled");
   expect(screen.cancelAtPeriodEnd).toBe(true);
-  expect(screen.endsOn).toBe("December 4, 2026");
-  expect(screen.explanation).toContain("ends on December 4, 2026");
+  expect(screen.endsOn).toBe("December 4, 2099");
+  expect(screen.explanation).toContain("ends on December 4, 2099");
   expect(screen.explanation.toLowerCase()).not.toContain("renews");
   // Manage billing stays available to resume/manage the subscription.
   expect(screen.canManage).toBe(true);
@@ -53,7 +56,7 @@ it("an active subscription renews, with the real date", async () => {
   const screen = await getBillingScreen(account);
   expect(screen.displayState).toBe("paid_monthly");
   expect(screen.explanation).toBe(
-    "Renews monthly on December 4, 2026. Manage or cancel anytime.",
+    "Renews monthly on December 4, 2099. Manage or cancel anytime.",
   );
   expect(screen.canManage).toBe(true);
 });
@@ -75,7 +78,7 @@ it("an expired (canceled) subscription is Free, but Manage billing remains", asy
   const screen = await getBillingScreen(account);
   expect(screen.displayState).toBe("free");
   expect(screen.label).toBe("Free");
-  expect(screen.endsOn).toBe("December 4, 2026"); // mirror still holds the date
+  expect(screen.endsOn).toBe("December 4, 2099"); // mirror still holds the date
   expect(screen.canManage).toBe(true); // the Stripe customer still exists
 });
 
@@ -87,8 +90,8 @@ it("renders the billing date in UTC, matching Stripe, regardless of the account 
     "America/Chicago",
   );
   const screen = await getBillingScreen(account);
-  expect(screen.endsOn).toBe("December 4, 2026");
-  expect(screen.explanation).toContain("ends on December 4, 2026");
+  expect(screen.endsOn).toBe("December 4, 2099");
+  expect(screen.explanation).toContain("ends on December 4, 2099");
 });
 
 it("the billing kill switch hides Subscribe without touching Free access", async () => {
