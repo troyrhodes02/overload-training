@@ -278,7 +278,11 @@ describe("app.config.ts for a Production target", () => {
     expect(c.ios.bundleIdentifier).toBe("app.overloadtraining");
     expect(c.ios.supportsTablet).toBe(false);
     expect(c.ios.config).toEqual({ usesNonExemptEncryption: false });
-    expect(c.ios.infoPlist).toBeUndefined();
+    // No local-network exception; only the photo-save string (Pitch 28 R1).
+    expect(c.ios.infoPlist).toEqual({
+      NSPhotoLibraryAddUsageDescription:
+        expect.stringContaining("progress card"),
+    });
     expect(c.runtimeVersion).toEqual({ policy: "fingerprint" });
     expect(c.updates?.url).toMatch(/^https:\/\/u\.expo\.dev\//);
     const names = c.plugins.map((p) => (Array.isArray(p) ? p[0] : p));
@@ -287,6 +291,7 @@ describe("app.config.ts for a Production target", () => {
       "expo-router",
       "expo-secure-store",
       "expo-image-picker",
+      "expo-video",
       "expo-splash-screen",
       "expo-font",
     ]);
