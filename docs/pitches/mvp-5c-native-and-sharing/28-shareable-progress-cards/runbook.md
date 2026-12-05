@@ -425,3 +425,27 @@ Spec §21.7 and RD-56 to RD-63; design §17.
 **Pass:** every export matches its preview, nothing is uploaded, and no new permission prompts appear.
 
 **Device behaviour stays unverified until you complete R3-0 to R3-3.** The run checked the code, the IPA's contents, the Swift compositor (on this Mac), and the web in Chrome. It could not use a physical iPhone.
+
+**Staging delivery (R3).**
+- **Feature PR:** #438, squash-merged into `staging` as `181ec29` on 2026-12-05. The Vercel staging deployment succeeded.
+  - Ticket PRs: #433 (OVE-308), #434 (OVE-307), #435 (OVE-309), #436 (OVE-310), and #437 (the independent review's nine fixes, spec RD-64).
+- **New build:** `086c1d0e` (0.1.0 (2)), runtime `4f0548ab4d9ee727de57f7cd31fbb60741653ad6`. The merged code resolves to the same runtime.
+- **Staging OTA:** published with `npm run mobile:update:staging`, to the **`staging` channel only**. Only build 0.1.0 (2) can receive it; older Overload Dev builds receive nothing.
+
+  | Field | Value |
+  | --- | --- |
+  | Update group | `20150c55-789d-44a0-b462-958ec630eb12` |
+  | iOS update | `01a2489a-b750-79ed-a2c3-d51336445f84` |
+  | Runtime | `4f0548ab4d9ee727de57f7cd31fbb60741653ad6` |
+  | Commit | `181ec29` |
+
+- **Checks run:**
+  - lint, typecheck, format;
+  - unit tests: mobile 1034, web and shared 3159, workspace boundaries;
+  - integration: 131 suites, 2158 tests;
+  - production build, with no server secret in the client bundle;
+  - Playwright `cards` and `cards-video`: 8 of 8;
+  - the Swift harness on this Mac;
+  - a browser check of the web composer on overload-dev at phone and desktop widths.
+- **Unverified until R3-0 to R3-3 are done on the iPhone:** the installed build and its capabilities, the camera and library, the gestures, and the framed image and video exports in Photos.
+- **Nothing reached Production:** no merge into `main`, no `production` channel, and no TestFlight upload.
