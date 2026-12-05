@@ -300,3 +300,37 @@ The **web** video path was verified in Chrome against overload-dev (an MP4 downl
 - The web and API are additive. No migration and no environment change.
 - Re-date `2026-12-04-progress-cards` at the release.
 - If the iPhone R1 build is not distributed with the web release, reword the release note for the website only, so the installed app's What's New never describes screens it lacks.
+
+### 9.7 Revision: camera/video diagnosis, broadcast Spotlight, compact overlays (2026-12-05)
+
+Tickets OVE-304, OVE-305, OVE-306; spec §21.6 and RD-51 to RD-55. Everything in this revision is JavaScript, so it runs on the **same Overload Dev build `f3cdf8d0`** (runtime `a2f8b038`). There is no new build.
+
+**Why the phone said "Update Overload to use the camera and video" (RD-53).** That note appears only when the running app has no `OverloadCardVideo` native module. The run checked build `f3cdf8d0` itself:
+- its IPA contains the module and `ExpoVideo`;
+- the app's module provider registers both;
+- the module is named `OverloadCardVideo` in Swift and in JavaScript;
+- the build has the camera, microphone, and add-photos strings;
+- its profile includes your iPhone.
+
+A development build runs whatever JavaScript Metro serves without checking that the binary matches, so an **older** Overload Dev binary connected to Metro shows R1's composer without the module. The staging update cannot cause this: it only reaches runtime `a2f8b038`, which has the module. The run could not read your phone's runtime (the inspector connection closed). **The cause on your phone is unverified until you read Diagnostics (step 1).**
+
+**R2-0: Confirm the build (do this first).**
+1. Open Overload Dev → **More → Diagnostics → Native capabilities**.
+2. Expected on the right build: **Build runtime `a2f8b0386b`**, and **Card camera and video**, **Video playback**, and **Photo picker** all reading **Available**. **JavaScript runtime** reads `a2f8b0386b` (or "—" if it can't be read; then rely on Build runtime).
+3. If **Build runtime** is anything else, or the footer says "This build is for runtime …, but the JavaScript it is running needs …":
+   - install `f3cdf8d0` from `https://expo.dev/accounts/wtrhodes/projects/overload/builds/f3cdf8d0-c1b2-4f3e-afdf-29e690078fd6` (tap **Install**; it replaces Overload Dev in place);
+   - open it, connect to the staging development server or let it load the staging update, then repeat step 1.
+4. If Build runtime is `a2f8b0386b` but Card camera and video says **Not in this build**, stop and report it: that would be a real defect, and none of the run's evidence points to it.
+
+**R2-1: Camera and video (repeat R1-3 to R1-5 once R2-0 passes).** Take a photo, choose a photo, record a video, and choose a video. Preview a video card. Export it (the text and branding appear on every frame, and it plays in Photos). Share it through the iOS sheet.
+
+**R2-2: Spotlight broadcast.** Swipe to **Spotlight** on Dark, Light, a photo, and a video:
+- the header shows the lockup and a blue **TRAINING HIGHLIGHT** tag over a thin accent rule;
+- the blue slab shows "LOGGED SET" (or "GOAL REACHED") and the name in capitals;
+- the board shows **WEIGHT 310 lb | REPS 11** with a divider, and "lb" sits on the number's line;
+- a bodyweight set shows **LOAD Bodyweight | REPS 12**, and a goal shows its target with "Reached with …" under it;
+- the footer shows the date (when on) and three small accent bars.
+
+**R2-3: Compact overlays.** On a photo, all three templates leave most of the photo visible. Classic is a small block at the bottom left, Spotlight a lower-third, and Panel a shorter panel. The text is still easy to read on a bright photo, and the Overload lockup is visible. Turn the date and the identity chips on and off: they appear and disappear as before.
+
+**Pass:** each export (image and video) matches its preview; nothing is clipped; no new permission prompts.
