@@ -162,44 +162,45 @@ jest.mock("react-native-webview", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   const { View } =
     jest.requireActual<typeof import("react-native")>("react-native");
-  const WebView = React.forwardRef(function WebView(
-    props: Record<string, unknown> & {
-      onMessage: (e: { nativeEvent: { data: string } }) => void;
+  type MockWebViewProps = {
+    onMessage: (e: { nativeEvent: { data: string } }) => void;
+    testID?: string;
+  };
+  const WebView = React.forwardRef<unknown, MockWebViewProps>(
+    function WebView(props, ref) {
+      const latest = React.useRef(props);
+      latest.current = props;
+      mockWeb.props = props as Record<string, unknown>;
+      const say = (m: object) =>
+        setTimeout(
+          () =>
+            latest.current.onMessage({
+              nativeEvent: { data: JSON.stringify(m) },
+            }),
+          0,
+        );
+      React.useImperativeHandle(ref, () => ({
+        injectJavaScript(script: string) {
+          const m = JSON.parse(
+            script.slice(script.indexOf("(") + 1, script.lastIndexOf(")")),
+          ) as Request;
+          mockWeb.requests.push(m);
+          if (mockWeb.fail.has(m.type)) {
+            say({ type: "failed", id: m.id, stage: m.type });
+          } else if (m.type === "export") {
+            say({ type: "exported", id: m.id, base64: `IMG(${m.mime})` });
+          } else {
+            say({ type: "done", id: m.id });
+          }
+        },
+        reload() {},
+      }));
+      React.useEffect(() => {
+        say({ type: "ready" });
+      }, []);
+      return <View testID={props.testID} />;
     },
-    ref: React.Ref<unknown>,
-  ) {
-    const latest = React.useRef(props);
-    latest.current = props;
-    mockWeb.props = props;
-    const say = (m: object) =>
-      setTimeout(
-        () =>
-          latest.current.onMessage({
-            nativeEvent: { data: JSON.stringify(m) },
-          }),
-        0,
-      );
-    React.useImperativeHandle(ref, () => ({
-      injectJavaScript(script: string) {
-        const m = JSON.parse(
-          script.slice(script.indexOf("(") + 1, script.lastIndexOf(")")),
-        ) as Request;
-        mockWeb.requests.push(m);
-        if (mockWeb.fail.has(m.type)) {
-          say({ type: "failed", id: m.id, stage: m.type });
-        } else if (m.type === "export") {
-          say({ type: "exported", id: m.id, base64: `IMG(${m.mime})` });
-        } else {
-          say({ type: "done", id: m.id });
-        }
-      },
-      reload() {},
-    }));
-    React.useEffect(() => {
-      say({ type: "ready" });
-    }, []);
-    return <View testID={props.testID as string} />;
-  });
+  );
   return { WebView };
 });
 
@@ -223,7 +224,7 @@ beforeEach(() => {
   mockWeb.fail.clear();
   shareSpy = jest.spyOn(Share, "share").mockImplementation(async (c) => {
     mockFs.push(`share ${(c as { url: string }).url}`);
-    return { action: Share.sharedAction };
+    return { action: Share.sharedAction, activityType: undefined };
   });
 });
 
