@@ -775,7 +775,9 @@ export function ProgressCardComposer({
             ref={canvasRef}
             width={CARD_WIDTH}
             height={CARD_HEIGHT}
-            role="img"
+            // While adjusting it takes drags and keys: an application region,
+            // so a screen reader passes the arrow keys through (review R3).
+            role={inAdjust ? "application" : "img"}
             aria-label={
               inAdjust
                 ? `${cardSummary(lines)} ${CARD_COPY.adjust.media}, ${describeCardFraming(framing)}`

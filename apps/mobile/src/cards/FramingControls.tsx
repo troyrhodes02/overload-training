@@ -111,7 +111,10 @@ export function FramingSurface({
               name === "down"
             ? stepCardMove(f, name, media)
             : null;
-    if (next) onChange(next);
+    if (!next) return;
+    // Two quick VoiceOver swipes before a render each build on the last.
+    latest.current = next;
+    onChange(next);
   }
 
   return (

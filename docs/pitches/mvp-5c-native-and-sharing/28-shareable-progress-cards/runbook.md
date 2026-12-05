@@ -402,7 +402,7 @@ Spec §21.7 and RD-56 to RD-63; design §17.
 - The card gets a blue ring, the chips give way to "Pinch to zoom. Drag to move. Fill, 100 %", and the toolbar replaces Share.
 - **Drag:** the photo moves under the card's text and lockup, which stay put. It stops at the photo's edge: no empty band ever appears in Fill.
 - **Pinch:** it zooms about your fingers, from 100 % to 400 %, with a light tick at each end. Pinching in stops at 100 %.
-- While adjusting, swiping doesn't change the template and the screen doesn't scroll.
+- While adjusting, swiping doesn't change the template, the screen doesn't scroll, and dragging down doesn't pull the sheet closed.
 - **Fit** shows the whole photo on the dark backdrop. **Fill** covers the card again.
 - **Flip** mirrors the photo only; the text and the Overload lockup read normally.
 - **Reset** returns to Fill at 100 %, centered and unflipped.

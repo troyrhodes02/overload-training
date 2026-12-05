@@ -485,6 +485,7 @@ The three endpoints sit in the endpoint registry, so `mobile-api-guards` and the
 | RD-61 | The native module's `videoInfo(uri)` returns the clip's displayed size (track orientation applied) and its length. The iPhone preview places its `VideoView` with `placeCardMedia` on those numbers, so the preview frames exactly what `exportVideo` frames. `exportVideo` takes `framing`; when it is absent (older JavaScript), the clip is Filled and centered. | The picker's reported size can differ from the oriented track. The export reads the oriented track, so the preview must use the same size. | RD-30, RD-33 |
 | RD-62 | While adjusting a photo on the iPhone, the web-view canvas redraws with only the latest framing in flight (the coalesced draws), so the preview stays the exported pixels. The video preview is a native view and moves without redrawing the overlay. | Exact preview/export equivalence for photos without a second drawing path. | RD-3, RD-28 |
 | RD-63 | R3 changes native code (Swift framing, `videoInfo`), so it needs a new staging Overload Dev build with every card capability (camera, picker, `expo-video`, the compositor, and add-to-Photos). The staging update is published only for that build's runtime. Older dev builds receive nothing. | An over-the-air update can't add native code, and an incompatible update must never reach an older binary. | RD-50, RD-53; owner R3 §6 |
+| RD-64 | Review fixes (R3). On the iPhone, the composer sheet can't be swiped away while adjusting. Video Adjust is offered only when the installed module can frame the export (`videoInfo` present); an older binary keeps photo Adjust only. A picked photo keeps at most 4096 × 4096 pixels, in its own shape and never below its cover size. On the web, closing Adjust drops any finger still down, and the preview is an `application` region while adjusting. | Each closes a way the preview and the export could differ, or a gesture could go astray: a downward drag closing the sheet, an R1 binary ignoring the framing, a panorama overflowing iOS's web-view canvas, or a stale finger turning a drag into a pinch. | Independent review; RD-53, RD-57, RD-60 |
 
 ## 18. Open questions
 
@@ -730,7 +731,7 @@ Tickets:
 - OVE-309: iPhone Adjust mode;
 - OVE-310: web Adjust, docs, and delivery.
 
-Decisions are RD-56 to RD-63. Design §17 and the preview's R3 screens are the contract.
+Decisions are RD-56 to RD-64. Design §17 and the preview's R3 screens are the contract.
 
 **Shared (`packages/shared/src/cards/`)**
 - **`content.ts`:**

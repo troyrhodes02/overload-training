@@ -19,6 +19,7 @@ import {
 } from "@overload/shared/cards/content";
 import {
   CARD_FIT_BACKDROP,
+  CARD_HEIGHT,
   CARD_WIDTH,
   placeCardMedia,
 } from "@overload/shared/cards/render";
@@ -80,21 +81,28 @@ type VideoLayer = ComponentType<{
 export function videoPlacement(
   video: { width?: number; height?: number },
   framing: CardFraming | undefined,
-  previewWidth: number,
+  preview: { width: number; height: number },
 ): CardVideoPlacement | null {
   const w = video.width ?? 0;
   const h = video.height ?? 0;
-  if (!(w > 0 && h > 0) || !(previewWidth > 0)) return null;
+  if (!(w > 0 && h > 0) || !(preview.width > 0 && preview.height > 0)) {
+    return null;
+  }
   const p = placeCardMedia(w, h, framing);
-  const k = previewWidth / CARD_WIDTH;
+  // The overlay canvas fills the same box, so scale each axis to it.
+  const kx = preview.width / CARD_WIDTH;
+  const ky = preview.height / CARD_HEIGHT;
   return {
-    left: p.left * k,
-    top: p.top * k,
-    width: p.width * k,
-    height: p.height * k,
+    left: p.left * kx,
+    top: p.top * ky,
+    width: p.width * kx,
+    height: p.height * ky,
     flip: p.flip,
   };
 }
+
+/** The preview's border: the web view and the clip both sit inside it. */
+const PREVIEW_BORDER = 1;
 
 /** The video layer, or null on a build without expo-video (RD-34). */
 export function loadCardVideoLayer(available: boolean): VideoLayer | null {
@@ -341,7 +349,13 @@ export const CardCanvas = forwardRef<
   );
 
   const playing = background === "video" && video && VideoLayer;
-  const placement = playing ? videoPlacement(video, framing, width) : null;
+  // Absolute children sit inside the border, like the web view's canvas.
+  const placement = playing
+    ? videoPlacement(video, framing, {
+        width: width - 2 * PREVIEW_BORDER,
+        height: height - 2 * PREVIEW_BORDER,
+      })
+    : null;
 
   return (
     <View
@@ -354,7 +368,7 @@ export const CardCanvas = forwardRef<
         height,
         borderRadius: radius.xl,
         overflow: "hidden",
-        borderWidth: 1,
+        borderWidth: PREVIEW_BORDER,
         borderColor: colors.border,
         alignSelf: "center",
         // Under the clip: Fit's backdrop, the card's own near-black (RD-57).

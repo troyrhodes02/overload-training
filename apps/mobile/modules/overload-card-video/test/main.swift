@@ -207,10 +207,11 @@ check("videoInfo: rotated clip is portrait 1080x1920, 3 s",
 let landscapeInfo = try await cardVideoInfo(dir.appendingPathComponent("landscape.mov"))
 check("videoInfo: landscape clip 1920x1080", landscapeInfo.width == 1920 && landscapeInfo.height == 1080, "\(landscapeInfo)")
 
-/// Export the landscape clip (red left half, blue right) with a framing.
-func framed(_ name: String, _ f: CardFraming) async throws -> URL {
+/// Export a clip (by default the landscape one: red left half, blue right)
+/// with a framing.
+func framed(_ name: String, _ f: CardFraming, source: String = "landscape") async throws -> URL {
   let out = dir.appendingPathComponent("framed-\(name).mp4")
-  var o = CardVideoOptions(source: dir.appendingPathComponent("landscape.mov"), overlay: overlay, output: out)
+  var o = CardVideoOptions(source: dir.appendingPathComponent("\(source).mov"), overlay: overlay, output: out)
   o.framing = f
   _ = try await CardVideoComposer().export(o) { _ in }
   return out
@@ -237,6 +238,22 @@ check("fit: backdrop above, whole frame inside", isColor(above, 11, 11, 12) && i
 let zoomed = try await framed("zoom", CardFraming(zoom: 2))
 let zl = try await pixel(zoomed, at: 1, 500, 960), zr = try await pixel(zoomed, at: 1, 580, 960)
 check("zoom keeps the center (red | blue at 540)", isColor(zl, 255, 0, 0) && isColor(zr, 0, 0, 255), "\(zl) \(zr)")
+// Review R3: checks that aren't symmetric top to bottom or about the center,
+// so a sign error in the vertical placement or the flip's pivot fails.
+// Fit moved up 500: the 607.5-px band spans y 156-764, not 656-1264.
+let fitUp = try await framed("fit-up", CardFraming(mode: "fit", y: -500))
+let upIn = try await pixel(fitUp, at: 1, 300, 460), upOut = try await pixel(fitUp, at: 1, 300, 1000)
+check("fit moved up: the band is above the center", isColor(upIn, 255, 0, 0) && isColor(upOut, 11, 11, 12), "y460 \(upIn) y1000 \(upOut)")
+// Moved right 500 and flipped: mirrored about the clip's own center (x 1040),
+// so blue is left of it and red right of it.
+let flipMoved = try await framed("flip-moved", CardFraming(x: 500, flip: true))
+let fmL = try await pixel(flipMoved, at: 1, 800, 960), fmR = try await pixel(flipMoved, at: 1, 1065, 960)
+check("flip pivots on the moved clip (blue at 800, red at 1065)", isColor(fmL, 0, 0, 255) && isColor(fmR, 255, 0, 0), "\(fmL) \(fmR)")
+// A rotated (portrait) clip, zoomed 2 and moved down 300: its red/blue
+// boundary moves from y 960 to 1260, upright.
+let rotMoved = try await framed("rotated-moved", CardFraming(zoom: 2, y: 300), source: "portrait-rotated")
+let rmA = try await pixel(rotMoved, at: 1, 540, 1150), rmB = try await pixel(rotMoved, at: 1, 540, 1370)
+check("rotated clip framed: boundary moved down to 1260", isColor(rmA, 255, 0, 0) && isColor(rmB, 0, 0, 255), "y1150 \(rmA) y1370 \(rmB)")
 
 // Too short, and cancel.
 let short = dir.appendingPathComponent("short.mov")

@@ -77,6 +77,10 @@ jest.mock("../src/config/env", () => ({
   webOrigin: () => "https://staging.test",
 }));
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+/** The latest Stack.Screen options (R3: the sheet's swipe-to-dismiss). */
+const mockScreen: { options: Record<string, unknown> | null } = {
+  options: null,
+};
 jest.mock("expo-router", () => ({
   Stack: {
     Screen: ({
@@ -92,6 +96,7 @@ jest.mock("expo-router", () => ({
       };
     }) => (
       <>
+        {void (mockScreen.options = options as Record<string, unknown>)}
         {options?.unstable_headerLeftItems?.({})[0]?.element}
         {options?.unstable_headerRightItems?.({})[0]?.element}
       </>
@@ -354,11 +359,16 @@ const NO_MEDIA: Partial<CardMediaKit> = {
   support: { photo: false, camera: false, video: false },
   pick: null,
 };
-const ALL_MEDIA = { photo: true, camera: true, video: true };
+const ALL_MEDIA = {
+  photo: true,
+  camera: true,
+  video: true,
+  videoFraming: true,
+};
 /** A kit with this picker, on a build with (or without) the R1 module. */
 function withPicker(
   pick: CardMediaKit["pick"],
-  support = ALL_MEDIA,
+  support: CardMediaKit["support"] = ALL_MEDIA,
   extra: Partial<CardMediaKit> = {},
 ): Partial<CardMediaKit> {
   return { support, pick, ...extra };
@@ -961,13 +971,30 @@ describe("the card's photo or video (card-media, RD-30, RD-40)", () => {
   it("what this build can do (RD-34)", () => {
     expect(
       cardMediaSupport({ pickers: () => false, module: () => ({}) }),
-    ).toEqual({ photo: false, camera: false, video: false });
+    ).toEqual({
+      photo: false,
+      camera: false,
+      video: false,
+      videoFraming: false,
+    });
     expect(
       cardMediaSupport({ pickers: () => true, module: () => null }),
-    ).toEqual({ photo: true, camera: false, video: false });
+    ).toEqual({
+      photo: true,
+      camera: false,
+      video: false,
+      videoFraming: false,
+    });
+    // The R1 module: camera and video, but no framed export (R3, RD-61).
     expect(
       cardMediaSupport({ pickers: () => true, module: () => ({}) }),
-    ).toEqual({ photo: true, camera: true, video: true });
+    ).toEqual({ photo: true, camera: true, video: true, videoFraming: false });
+    expect(
+      cardMediaSupport({
+        pickers: () => true,
+        module: () => ({ videoInfo: () => undefined }),
+      }),
+    ).toEqual({ photo: true, camera: true, video: true, videoFraming: true });
     expect(
       loadCardMediaPicker({ photo: false, camera: false, video: false }),
     ).toBeNull();
@@ -2154,8 +2181,10 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
     expect(pager().props.scrollEnabled).toBe(true);
     const surface = await startAdjust();
     expect(surface.props.accessibilityRole).toBe("adjustable");
-    // The carousel can't move, so a drag never changes the template.
+    // The carousel can't move, so a drag never changes the template, and
+    // the sheet can't be swiped away, so a downward drag moves the photo.
     expect(pager().props.scrollEnabled).toBe(false);
+    expect(mockScreen.options?.gestureEnabled).toBe(false);
     expect(screen.queryByRole("button", { name: CARD_COPY.share })).toBeNull();
     expect(screen.getByTestId("card-adjust-bar")).toBeTruthy();
     expect(screen.getByTestId("card-adjust-hint")).toHaveTextContent(
@@ -2172,6 +2201,7 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
     );
     expect(screen.queryByTestId("card-framing-surface")).toBeNull();
     expect(pager().props.scrollEnabled).toBe(true);
+    expect(mockScreen.options?.gestureEnabled).toBe(true);
     expect(screen.getByRole("button", { name: CARD_COPY.share })).toBeTruthy();
     expect(screen.getByTestId("card-template-pager").props.accessible).toBe(
       true,
@@ -2362,6 +2392,17 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
     await waitFor(() => expect(lastFraming()?.y).toBe(-60));
     await act_("decrement");
     await waitFor(() => expect(lastFraming()?.zoom).toBe(1));
+    // Two swipes before a render: both count (review #7).
+    await act(async () => {
+      const s = screen.getByTestId("card-framing-surface");
+      s.props.onAccessibilityAction({
+        nativeEvent: { actionName: "increment" },
+      });
+      s.props.onAccessibilityAction({
+        nativeEvent: { actionName: "increment" },
+      });
+    });
+    await waitFor(() => expect(lastFraming()?.zoom).toBeCloseTo(1.5625, 6));
     const names = (
       surface.props.accessibilityActions as { name: string; label?: string }[]
     ).map((a) => a.label ?? a.name);
@@ -2392,9 +2433,12 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
       width: number;
       height: number;
     };
+    // Each axis is scaled to the box inside the 1-point border, which is a
+    // hair off 9:16, so the clip's shape is 16:9 to within that hair.
     expect(p0.top).toBeCloseTo(0, 6);
-    expect(p0.width / p0.height).toBeCloseTo(16 / 9, 6);
-    expect(p0.left + p0.width / 2).toBeCloseTo((p0.height * 9) / 16 / 2, 4);
+    expect(p0.width / p0.height).toBeCloseTo(16 / 9, 1);
+    // Centered in the 298-point box inside the 300-point card's border.
+    expect(p0.left + p0.width / 2).toBeCloseTo(149, 6);
     await startAdjust();
     await fireEvent.press(
       screen.getByRole("button", { name: CARD_COPY.adjust.fit }),
@@ -2437,6 +2481,51 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
     expect(JSON.stringify(mockApi.request.mock.calls)).not.toMatch(
       /clip\.mov|framing|flip/,
     );
+  });
+
+  it("an R1 binary (no framed export) offers Adjust for a photo but not a video", async () => {
+    const exportVideo = jest.fn(
+      async (_o: Parameters<CardMediaKit["exportVideo"]>[0]) =>
+        output as unknown as CardFile,
+    );
+    let next: typeof PHOTO | typeof CLIP = CLIP;
+    await openGoalComposer(
+      {},
+      withPicker(
+        async () => next,
+        { ...ALL_MEDIA, videoFraming: false },
+        { exportVideo, shareFile: jest.fn(async () => "shared" as const) },
+      ),
+    );
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: CARD_COPY.shareVideo }),
+      ).not.toBeDisabled(),
+    );
+    expect(screen.queryByTestId("card-adjust")).toBeNull();
+    // The preview covers the card, centered and unflipped, as the export will.
+    const p = mockVideoLayer.placement as {
+      left: number;
+      top: number;
+      width: number;
+      height: number;
+      flip: boolean;
+    };
+    expect(p.flip).toBe(false);
+    expect(p.top).toBeCloseTo(0, 6);
+    expect(p.left + p.width / 2).toBeCloseTo(149, 6);
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.shareVideo }),
+    );
+    await waitFor(() => expect(exportVideo).toHaveBeenCalled());
+    expect(exportVideo.mock.calls[0]![0]).not.toHaveProperty("framing");
+    next = PHOTO;
+    await chooseMedia(
+      CARD_COPY.mediaVideo("0:12"),
+      CARD_COPY.mediaMenu.library,
+    );
+    expect(await screen.findByTestId("card-adjust")).toBeTruthy();
   });
 
   it("an unchanged framing exports exactly as R1 did (no framing sent)", async () => {

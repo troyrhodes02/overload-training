@@ -198,14 +198,19 @@ export function ProgressCardScreen({
 function Header({
   title,
   left,
+  locked = false,
 }: {
   title: string;
   left: { label: string; hint: string; onPress: () => void };
+  /** Adjust mode (R3): the sheet can't be swiped away, so a downward drag
+   *  moves the photo instead of closing the composer. */
+  locked?: boolean;
 }) {
   return (
     <Stack.Screen
       options={{
         title,
+        gestureEnabled: !locked,
         ...headerActions({
           left: (
             <Button
@@ -784,7 +789,10 @@ function Composer({
 
   const isVideo = background === "video" && media?.kind === "video";
   // The media is the background: it can be framed (design §17.2).
-  const framed = media !== null && background === media.kind;
+  const framed =
+    media !== null &&
+    background === media.kind &&
+    (media.kind === "photo" || kit.support.videoFraming === true);
   const mediaSize = media ? { width: media.width, height: media.height } : null;
   const inAdjust = adjusting && framed && mediaSize !== null;
   const mediaLabel = !media
@@ -797,7 +805,7 @@ function Composer({
 
   return (
     <>
-      <Header title={CARD_COPY.composerTitle} left={left} />
+      <Header title={CARD_COPY.composerTitle} left={left} locked={inAdjust} />
       <View style={{ flex: 1, backgroundColor: colors.background }}>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"

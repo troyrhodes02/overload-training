@@ -31,6 +31,7 @@ const portrait = { width: 2880, height: 3840 };
 const landscape = { width: 1920, height: 1080 };
 /** A 270-point-wide preview: 4 card pixels per point. */
 const PREVIEW = 270;
+const BOX = { width: 270, height: 480 };
 const start = (
   touches: { pageX: number; pageY: number }[],
   framing: CardFraming = { ...DEFAULT_CARD_FRAMING },
@@ -125,7 +126,7 @@ describe("videoPlacement (the preview's clip, RD-61)", () => {
       flip: true,
     };
     const p = placeCardMedia(landscape.width, landscape.height, framing);
-    expect(videoPlacement(landscape, framing, PREVIEW)).toEqual({
+    expect(videoPlacement(landscape, framing, BOX)).toEqual({
       left: p.left / 4,
       top: p.top / 4,
       width: p.width / 4,
@@ -135,11 +136,25 @@ describe("videoPlacement (the preview's clip, RD-61)", () => {
   });
 
   it("without a known size, the clip covers the card as R1 did", () => {
-    expect(videoPlacement({}, undefined, PREVIEW)).toBeNull();
-    expect(videoPlacement({ width: 0, height: 0 }, undefined, PREVIEW)).toBe(
-      null,
-    );
-    expect(videoPlacement(landscape, undefined, 0)).toBeNull();
+    expect(videoPlacement({}, undefined, BOX)).toBeNull();
+    expect(videoPlacement({ width: 0, height: 0 }, undefined, BOX)).toBe(null);
+    expect(
+      videoPlacement(landscape, undefined, { width: 0, height: 0 }),
+    ).toBeNull();
+  });
+
+  it("scales each axis to the box the overlay fills (inside the 1-point border)", () => {
+    // 248 × 440 inside a 250 × 442 card: the overlay canvas is stretched to
+    // that box, so the clip must be too.
+    const p = videoPlacement(landscape, undefined, {
+      width: 248,
+      height: 440,
+    })!;
+    const q = placeCardMedia(landscape.width, landscape.height, undefined);
+    expect(p.top).toBeCloseTo(0, 6);
+    expect(p.height).toBeCloseTo(440, 6);
+    expect(p.width).toBeCloseTo((q.width * 248) / 1080, 6);
+    expect(p.left).toBeCloseTo((q.left * 248) / 1080, 6);
   });
 });
 

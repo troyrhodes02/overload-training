@@ -276,9 +276,17 @@ export const CARD_PIXELS = { width: 1080, height: 1920 } as const;
 export const CARD_PHOTO_DETAIL = 2;
 
 /**
- * The downscale that keeps CARD_PHOTO_DETAIL × the cover size (no upscaling):
- * the iPhone resizes a picked photo to this before drawing it (spec RD-10,
- * RD-60). Null = use as is.
+ * The most pixels a picked photo keeps (review R3): 4096 × 4096, the canvas
+ * area iOS's web view draws reliably. A panorama at twice its cover size
+ * would be tens of megapixels sent into that web view.
+ */
+export const CARD_PHOTO_MAX_PIXELS = 4096 * 4096;
+
+/**
+ * The downscale that keeps CARD_PHOTO_DETAIL × the cover size, within
+ * CARD_PHOTO_MAX_PIXELS but never below the cover size, with the photo's
+ * shape kept and no upscaling: the iPhone resizes a picked photo to this
+ * before drawing it (spec RD-10, RD-60). Null = use as is.
  */
 export function coverResize(
   width: number,
@@ -289,16 +297,14 @@ export function coverResize(
     CARD_PIXELS.width / width,
     CARD_PIXELS.height / height,
   );
-  const scale = cover * CARD_PHOTO_DETAIL;
+  const budget = Math.sqrt(CARD_PHOTO_MAX_PIXELS / (width * height));
+  const scale = Math.max(cover, Math.min(cover * CARD_PHOTO_DETAIL, budget));
   if (scale >= 1) return null;
+  // Rounded down when the budget decides, so it is never exceeded; never
+  // below the card's own size, so rounding can't open an empty band.
+  const size = scale === budget ? Math.floor : Math.round;
   return {
-    width: Math.max(
-      CARD_PIXELS.width * CARD_PHOTO_DETAIL,
-      Math.round(width * scale),
-    ),
-    height: Math.max(
-      CARD_PIXELS.height * CARD_PHOTO_DETAIL,
-      Math.round(height * scale),
-    ),
+    width: Math.max(CARD_PIXELS.width, size(width * scale)),
+    height: Math.max(CARD_PIXELS.height, size(height * scale)),
   };
 }
