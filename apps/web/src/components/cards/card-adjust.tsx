@@ -95,6 +95,7 @@ type GestureProps = {
   onPointerMove?: (e: PointerEvent<HTMLCanvasElement>) => void;
   onPointerUp?: (e: PointerEvent<HTMLCanvasElement>) => void;
   onPointerCancel?: (e: PointerEvent<HTMLCanvasElement>) => void;
+  onLostPointerCapture?: (e: PointerEvent<HTMLCanvasElement>) => void;
   onKeyDown?: (e: KeyboardEvent<HTMLCanvasElement>) => void;
 };
 
@@ -124,6 +125,13 @@ export function useFramingGestures({
       .slice(0, 2)
       .map(({ pageX, pageY }): FramingPointer => ({ pageX, pageY }));
   const start = useRef<FramingGestureStart | null>(null);
+  // Closing Adjust drops any finger still down: its pointerup never reaches
+  // these handlers, and a stale finger would turn the next drag into a pinch.
+  useEffect(() => {
+    if (enabled) return;
+    pointers.current = [];
+    start.current = null;
+  }, [enabled]);
 
   // Ctrl/⌘ + wheel zooms about the pointer. React's wheel listener is
   // passive, so this one is added by hand to keep the page from zooming.
@@ -202,6 +210,7 @@ export function useFramingGestures({
     },
     onPointerUp: release,
     onPointerCancel: release,
+    onLostPointerCapture: release,
     onKeyDown(e) {
       const next = framingForKey(e.key, latest.current, size);
       if (!next) return;

@@ -10,6 +10,7 @@ import {
   cardImageFormat,
   cardLines,
   cardSummary,
+  CARD_PHOTO_MAX_PIXELS,
   coverResize,
   formatCardDate,
   sameCardContent,
@@ -266,13 +267,29 @@ describe("export", () => {
   it("downscales a photo only to twice the size that covers the card", () => {
     expect(CARD_PIXELS).toEqual({ width: 1080, height: 1920 });
     // Twice the cover size, so a zoomed photo stays sharp (R3, RD-60).
-    expect(coverResize(8064, 6048)).toEqual({ width: 5120, height: 3840 });
+    // A 48 MP landscape: twice its cover size would be 19.7 MP, so it keeps
+    // the 16.7 MP budget instead, in its own shape.
+    const big = coverResize(8064, 6048)!;
+    expect(big.width * big.height).toBeLessThanOrEqual(CARD_PHOTO_MAX_PIXELS);
+    expect(big.width / big.height).toBeCloseTo(8064 / 6048, 3);
+    expect(big.height).toBeGreaterThanOrEqual(1920);
     expect(coverResize(6048, 8064)).toEqual({ width: 2880, height: 3840 });
     // A 12 MP landscape is within twice the cover size (kept as is); the
     // portrait one comes down to twice the card.
     expect(coverResize(4032, 3024)).toBeNull();
     expect(coverResize(3024, 4032)).toEqual({ width: 2880, height: 3840 });
     expect(coverResize(800, 600)).toBeNull();
+    // A panorama: twice its cover size would be 57.6 MP; capped, in shape,
+    // and still covering the card at 1× (review R3).
+    const pano = coverResize(16000, 3600)!;
+    expect(pano.width * pano.height).toBeLessThanOrEqual(CARD_PHOTO_MAX_PIXELS);
+    expect(pano.width / pano.height).toBeCloseTo(16000 / 3600, 2);
+    expect(pano.height).toBeGreaterThanOrEqual(1920);
+    // So wide its cover size alone passes the budget: the cover size wins,
+    // or Fill at 1× would show an empty band.
+    const strip = coverResize(40000, 3000)!;
+    expect(strip.height).toBe(1920);
+    expect(strip.width).toBe(25600);
     expect(coverResize(0, 100)).toBeNull();
   });
 });

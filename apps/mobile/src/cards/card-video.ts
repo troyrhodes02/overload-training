@@ -23,6 +23,13 @@ export type CardMediaSupport = {
   /** The camera and video: only a build with the card video module. */
   camera: boolean;
   video: boolean;
+  /**
+   * The video export can frame the clip (R3, RD-61): the module has
+   * `videoInfo` and reads `framing`. An R1 binary running newer JavaScript
+   * from the development server has the module without them, so video
+   * Adjust is hidden there rather than previewing what the export ignores.
+   */
+  videoFraming?: boolean;
 };
 
 /** What this build can do. An older build keeps Photo from the library. */
@@ -33,8 +40,12 @@ export function cardMediaSupport(
   } = {},
 ): CardMediaSupport {
   const pickers = (deps.pickers ?? hasScreenshotModules)();
-  const native = pickers && (deps.module ?? cardVideoModule)() !== null;
-  return { photo: pickers, camera: native, video: native };
+  const module = pickers ? (deps.module ?? cardVideoModule)() : null;
+  const native = pickers && module !== null && module !== undefined;
+  const videoFraming =
+    native &&
+    typeof (module as { videoInfo?: unknown }).videoInfo === "function";
+  return { photo: pickers, camera: native, video: native, videoFraming };
 }
 
 export class CardVideoCancelled extends Error {
