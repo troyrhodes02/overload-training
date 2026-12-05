@@ -129,14 +129,15 @@ function fits(ctx: Card2D, text: string, max: number): boolean {
 /** The longest prefix of `text` that fits with an ellipsis (or `text` if it fits). */
 function ellipsize(ctx: Card2D, text: string, max: number): string {
   if (fits(ctx, text, max)) return text;
-  let end = text.length;
-  while (
-    end > 0 &&
-    !fits(ctx, `${text.slice(0, end).trimEnd()}${ELLIPSIS}`, max)
-  ) {
+  // By code point, so an emoji or other astral character is never cut in half.
+  const chars = Array.from(text);
+  let end = chars.length;
+  const cut = (n: number) =>
+    `${chars.slice(0, n).join("").trimEnd()}${ELLIPSIS}`;
+  while (end > 0 && !fits(ctx, cut(end), max)) {
     end--;
   }
-  return `${text.slice(0, end).trimEnd()}${ELLIPSIS}`;
+  return cut(end);
 }
 
 /** Greedy word wrap by measured width. A single overlong word gets its own line. */

@@ -41,7 +41,8 @@ import type { CardSourceDto } from "@overload/shared/contracts/cards";
  * the read-only re-read before an export (RD-14).
  */
 
-type Status = "ready" | "preparing" | "render-failed" | "changed";
+type Status =
+  "ready" | "preparing" | "render-failed" | "changed" | "share-ready";
 
 const MARK_SRC = "/brand/overload-mark.png";
 
@@ -133,6 +134,13 @@ export function ProgressCardComposer({
     family: string | undefined;
   } | null>(null);
   const [status, setStatus] = useState<Status>("ready");
+  // A failed drawing blocks export until "Try again" redraws (review #2).
+  const [drawFailed, setDrawFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  // Safari lets navigator.share run only inside a fresh click. When the
+  // re-read outlasts it, the encoded file waits here for the next click,
+  // and any change to the card discards it (review #1).
+  const [prepared, setPrepared] = useState<File | null>(null);
   const [gone, setGone] = useState<string | null>(null);
   const [webShare, setWebShare] = useState(false);
 
@@ -141,7 +149,7 @@ export function ProgressCardComposer({
     [source, selection],
   );
   const id = source.kind === "goal" ? source.goalId : source.loggedSetId;
-  const busy = status === "preparing" || assets === null;
+  const busy = status === "preparing" || assets === null || drawFailed;
 
   // Fonts and the mark, once; the browser-share probe.
   useEffect(() => {
@@ -164,18 +172,22 @@ export function ProgressCardComposer({
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx || !assets) return;
     const frame = requestAnimationFrame(() => {
+      setPrepared(null);
+      setStatus((s) => (s === "share-ready" ? "ready" : s));
       try {
         drawProgressCard(ctx as unknown as Card2D, lines, style, {
           mark: assets.mark as CardImage | null,
           photo: photo as CardImage | null,
           fontFamily: assets.family,
         });
+        setDrawFailed(false);
       } catch {
+        setDrawFailed(true);
         setStatus("render-failed");
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [assets, lines, style, photo]);
+  }, [assets, lines, style, photo, attempt]);
 
   function set(key: keyof CardSelection) {
     return (value: boolean) => setSelection((s) => ({ ...s, [key]: value }));
@@ -261,19 +273,36 @@ export function ProgressCardComposer({
     toast.success(CARD_COPY.downloaded);
   }
 
+  /** Opens the sheet; false when the browser wants a fresh click first. */
+  async function openSheet(file: File): Promise<boolean> {
+    try {
+      await navigator.share({ files: [file] });
+    } catch (error) {
+      const name = (error as { name?: string })?.name;
+      if (name === "NotAllowedError") return false;
+      // Cancelling the share sheet is not an error.
+      if (name !== "AbortError") setStatus("render-failed");
+    }
+    return true;
+  }
+
   async function share() {
+    if (prepared) {
+      // Called straight from the click, before any await (review #1).
+      const file = prepared;
+      setPrepared(null);
+      setStatus("ready");
+      if (!(await openSheet(file))) setStatus("render-failed");
+      return;
+    }
     const file = await exportImage().catch(() => {
       setStatus("render-failed");
       return null;
     });
     if (!file) return;
-    try {
-      await navigator.share({ files: [file] });
-    } catch (error) {
-      // Cancelling the share sheet is not an error.
-      if ((error as { name?: string })?.name !== "AbortError") {
-        setStatus("render-failed");
-      }
+    if (!(await openSheet(file))) {
+      setPrepared(file);
+      setStatus("share-ready");
     }
   }
 
@@ -332,6 +361,11 @@ export function ProgressCardComposer({
               </AlertDescription>
             </Alert>
           ) : null}
+          {status === "share-ready" ? (
+            <Alert>
+              <AlertDescription>{CARD_COPY.shareReady}</AlertDescription>
+            </Alert>
+          ) : null}
           {status === "render-failed" ? (
             <Alert variant="destructive">
               <AlertDescription className="flex items-center justify-between gap-3">
@@ -339,7 +373,10 @@ export function ProgressCardComposer({
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => setStatus("ready")}
+                  onClick={() => {
+                    setStatus("ready");
+                    setAttempt((a) => a + 1);
+                  }}
                 >
                   {CARD_COPY.tryAgain}
                 </Button>

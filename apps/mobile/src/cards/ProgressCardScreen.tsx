@@ -252,8 +252,12 @@ function SetPicker({
   const { colors, spacing } = useTheme();
   const q = useWorkoutCardSets(loggedSessionId);
   const title = CARD_COPY.pickerTitle;
-  if (q.isPending) return <Loading title={title} onClose={onClose} />;
-  if (q.isError) {
+  // Once loaded, a failed background refetch never replaces the screen
+  // (review #3): React Query keeps `data` beside the error.
+  if (q.data === undefined && q.isPending) {
+    return <Loading title={title} onClose={onClose} />;
+  }
+  if (q.data === undefined) {
     const text = unavailableText(q.error, "workout");
     if (text)
       return <Unavailable title={title} text={text} onClose={onClose} />;
@@ -317,28 +321,27 @@ function GoalComposer({
 }) {
   const q = useGoalCardSource(goalId);
   const title = CARD_COPY.composerTitle;
-  if (q.isPending) return <Loading title={title} onClose={onClose} />;
-  if (q.isError) {
-    const text = unavailableText(q.error, "goal");
-    if (text)
-      return <Unavailable title={title} text={text} onClose={onClose} />;
+  if (q.data !== undefined) {
     return (
-      <LoadFailed
-        title={title}
-        subject="This goal"
-        error={q.error}
-        onRetry={() => void q.refetch()}
-        retrying={q.isFetching}
+      <Composer
+        initial={q.data}
+        left={CANCEL(onClose)}
         onClose={onClose}
+        pickPhoto={pickPhoto}
       />
     );
   }
+  if (q.isPending) return <Loading title={title} onClose={onClose} />;
+  const text = unavailableText(q.error, "goal");
+  if (text) return <Unavailable title={title} text={text} onClose={onClose} />;
   return (
-    <Composer
-      initial={q.data}
-      left={CANCEL(onClose)}
+    <LoadFailed
+      title={title}
+      subject="This goal"
+      error={q.error}
+      onRetry={() => void q.refetch()}
+      retrying={q.isFetching}
       onClose={onClose}
-      pickPhoto={pickPhoto}
     />
   );
 }
@@ -361,30 +364,29 @@ function SetComposer({
     hint: "Returns to the list of sets",
     onPress: onBack,
   };
-  if (q.isPending) {
-    return <Loading title={title} onClose={onClose} left={back} />;
-  }
-  if (q.isError) {
-    const text = unavailableText(q.error, "set");
-    if (text)
-      return <Unavailable title={title} text={text} onClose={onClose} />;
+  if (q.data !== undefined) {
     return (
-      <LoadFailed
-        title={title}
-        subject="This set"
-        error={q.error}
-        onRetry={() => void q.refetch()}
-        retrying={q.isFetching}
+      <Composer
+        initial={q.data}
+        left={back}
         onClose={onClose}
+        pickPhoto={pickPhoto}
       />
     );
   }
+  if (q.isPending) {
+    return <Loading title={title} onClose={onClose} left={back} />;
+  }
+  const text = unavailableText(q.error, "set");
+  if (text) return <Unavailable title={title} text={text} onClose={onClose} />;
   return (
-    <Composer
-      initial={q.data}
-      left={back}
+    <LoadFailed
+      title={title}
+      subject="This set"
+      error={q.error}
+      onRetry={() => void q.refetch()}
+      retrying={q.isFetching}
       onClose={onClose}
-      pickPhoto={pickPhoto}
     />
   );
 }
@@ -418,7 +420,8 @@ function Composer({
   const [changed, setChanged] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const [gone, setGone] = useState(false);
+  /** The "can't make a card" words once the source went away (or ineligible). */
+  const [gone, setGone] = useState<string | null>(null);
 
   const lines = useMemo(
     () => cardLines(source, selection),
@@ -446,7 +449,8 @@ function Composer({
   }
 
   async function chooseStyle(next: CardStyle) {
-    if (next === style) return;
+    // The export uses the style Share was pressed with (review #5).
+    if (next === style || preparing) return;
     // The shared control already gives the selection haptic.
     if (next === "photo" && !photo && !(await choosePhoto())) return;
     setStyle(next);
@@ -465,8 +469,9 @@ function Composer({
       try {
         fresh = await refresh(source);
       } catch (error) {
-        if (error instanceof ApiError && error.code === "not_found") {
-          setGone(true);
+        const text = unavailableText(error, source.kind);
+        if (text) {
+          setGone(text);
         } else {
           setFailure(changeFailureMessage(error, "make the image"));
         }
@@ -506,22 +511,25 @@ function Composer({
     return (
       <Unavailable
         title={CARD_COPY.composerTitle}
-        text={CARD_COPY.gone}
+        text={gone}
         onClose={onClose}
       />
     );
   }
 
   const identity = source.identity;
+  // Trimmed exactly as cardLines does, so no switch draws nothing (review #7).
+  const hasDisplayName = Boolean(identity.displayName?.trim());
+  const hasUsername = Boolean(identity.username?.trim());
   const switches: { key: keyof CardSelection; label: string }[] = [
     { key: "date", label: CARD_COPY.switches.date },
     ...(source.kind === "goal" && source.achieved
       ? [{ key: "achieved" as const, label: CARD_COPY.switches.achieved }]
       : []),
-    ...(identity.displayName
+    ...(hasDisplayName
       ? [{ key: "displayName" as const, label: CARD_COPY.switches.displayName }]
       : []),
-    ...(identity.username
+    ...(hasUsername
       ? [{ key: "username" as const, label: CARD_COPY.switches.username }]
       : []),
     { key: "branding", label: CARD_COPY.switches.branding },
@@ -599,7 +607,7 @@ function Composer({
               />
             ))}
           </GroupedList>
-          {!identity.displayName && !identity.username ? (
+          {!hasDisplayName && !hasUsername ? (
             <Text size="sm" tone="muted">
               {CARD_COPY.identityMissing}
             </Text>

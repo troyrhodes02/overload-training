@@ -326,6 +326,23 @@ describe("layout", () => {
     expect(meta.text.endsWith("…")).toBe(true);
     expect(meta.width).toBeLessThanOrEqual(888);
   });
+
+  it("ellipsizing never cuts an emoji in half (review #8)", () => {
+    // With the fake's metrics the old UTF-16 cut fell inside a surrogate pair.
+    const lines = cardLines(
+      {
+        ...goal,
+        exerciseName: `Cable Row ${"💪".repeat(60)}`,
+        identity: { displayName: `A${"💪".repeat(30)}`, username: null },
+      },
+      { ...CARD_DEFAULT_SELECTION, displayName: true },
+    );
+    const lone =
+      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+    const drawn = texts(draw(lines, "dark"));
+    expect(drawn.some((t) => t.text.endsWith("…"))).toBe(true);
+    for (const t of drawn) expect(t.text).not.toMatch(lone);
+  });
 });
 
 describe("the iPhone's generated copy (RD-3)", () => {
