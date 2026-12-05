@@ -3,6 +3,7 @@ import { CARD_PALETTE } from "@overload/shared/cards/render";
 import type {
   CardBackground,
   CardDesign,
+  CardFraming,
   CardLines,
   CardTemplate,
 } from "@overload/shared/cards/content";
@@ -19,9 +20,10 @@ import type {
  * one, in order):
  *   app → page  init   {fonts: {400,500,600: base64 ttf | null}, mark: base64 png | null}
  *               photo  {base64: jpeg | null}
- *               draw   {lines, design: {template, background}}
+ *               draw   {lines, design: {template, background, framing?}}
+ *                      (R3, RD-57: the framing places the photo)
  *               export {mime, quality}
- *               snapshots {lines, background, templates, width, height}
+ *               snapshots {lines, background, framing?, templates, width, height}
  *                          (R1: each template drawn small, for the
  *                          carousel's neighbour pages; a video background
  *                          is drawn over the card's dark)
@@ -49,6 +51,7 @@ export type CardBridgeRequest =
       type: "snapshots";
       lines: CardLines;
       background: CardBackground;
+      framing?: CardFraming;
       templates: readonly CardTemplate[];
       width: number;
       height: number;
@@ -123,7 +126,7 @@ function snapshots(m) {
   var fctx = full.getContext("2d");
   return m.templates.map(function (t) {
     fctx.clearRect(0, 0, 1080, 1920);
-    globalThis.__overloadCards.drawProgressCard(fctx, m.lines, { template: t, background: m.background }, {
+    globalThis.__overloadCards.drawProgressCard(fctx, m.lines, { template: t, background: m.background, framing: m.framing }, {
       mark: mark,
       photo: m.background === "photo" ? photo : null,
       fontFamily: family

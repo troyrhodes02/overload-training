@@ -103,6 +103,30 @@ export const CARD_COPY = {
     "Only your clip and what's on the card are in the video. It has no sound. Once shared, it can't be taken back.",
   needsUpdate: "Update Overload to use the camera and video.",
   photoChip: "Photo",
+  /** R3 (design §17, RD-59): framing the photo or video. */
+  adjust: {
+    action: "Adjust",
+    actionHint: "Zoom, move, flip, or fit the photo or video",
+    gestureHint: "Pinch to zoom. Drag to move.",
+    webHint:
+      "Drag the preview to move it. Pinch, or scroll with Ctrl or ⌘, to zoom.",
+    webTitle: "Adjust photo or video",
+    media: "Photo or video",
+    mediaHint: "Swipe up or down to zoom. Use the actions to move it.",
+    modeLabel: "Fill or Fit",
+    fill: "Fill",
+    fit: "Fit",
+    flip: "Flip",
+    reset: "Reset",
+    done: "Done",
+    zoom: "Zoom",
+    move: {
+      left: "Move left",
+      right: "Move right",
+      up: "Move up",
+      down: "Move down",
+    },
+  },
   chooseSet: "Choose a set",
   workoutBack: "Workout",
 } as const;

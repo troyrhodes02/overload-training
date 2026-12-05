@@ -111,6 +111,29 @@ export function videoFrom(
 }
 
 /**
+ * The clip's displayed size, from the native module (RD-61): the track's
+ * orientation applied, the same numbers the export frames with. The
+ * picker's own width and height stay when the module can't say.
+ */
+export async function withDisplaySize(video: CardVideo): Promise<CardVideo> {
+  try {
+    const info = await cardVideoModule()?.videoInfo(video.uri);
+    if (
+      info &&
+      Number.isFinite(info.width) &&
+      Number.isFinite(info.height) &&
+      info.width > 0 &&
+      info.height > 0
+    ) {
+      return { ...video, width: info.width, height: info.height };
+    }
+  } catch {
+    // An older build, or an unreadable track: keep the picker's size.
+  }
+  return video;
+}
+
+/**
  * The camera (photo or video, stopping at 30 s) or the library. The library
  * is the system picker, which needs no photos permission; the camera asks
  * the first time. Cancel resolves null and changes nothing.
@@ -163,7 +186,8 @@ export async function pickCardMedia(
       deleteLocalImage(asset.uri);
       return "failed";
     }
-    return videoFrom(asset);
+    const video = videoFrom(asset);
+    return typeof video === "string" ? video : withDisplaySize(video);
   }
   return photoFrom(asset);
 }
