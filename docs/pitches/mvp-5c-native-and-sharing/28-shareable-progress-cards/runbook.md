@@ -8,9 +8,10 @@
 | OVE-295 Shared renderer and generated web-view source | Done (#416) |
 | OVE-296 Web composer, entry points, download and browser share | Done (#417) |
 | OVE-297 iPhone composer and share sheet | Done (#418) |
-| OVE-298 User guidance and runbook | This ticket |
-| Staging (web) | See §8 once the feature PR is merged into `staging` |
-| iPhone (staging channel) | See §8. The runtime is unchanged (`2e4a65d9cd`), so the installed Overload Dev build can receive it |
+| OVE-298 User guidance and runbook | Done (#419) |
+| Review fixes | All 8 `/review` findings fixed (#420, RD-24) |
+| Staging (web) | **Merged 2026-12-05** (#414 → `bcf8998`); Vercel staging deployment succeeded (§8) |
+| iPhone (staging channel) | **Published 2026-12-05**: update group `b068120c`, runtime `2e4a65d9cd` (unchanged), so the installed Overload Dev build receives it (§8) |
 | Owner checks | Pending (§2) |
 | Production | **Not released.** Nothing in this run touched Production (§4) |
 
@@ -144,4 +145,30 @@ The run cannot use a simulator or a device, so these are **unverified** until Ch
 
 ## 8. Staging delivery record
 
-Filled in when the feature PR merges into `staging` (and if a staging OTA is published).
+- **Feature PR:** #414, squash-merged into `staging` as `bcf8998` on 2026-12-05.
+  - Ticket PRs: #415 (OVE-294), #416 (OVE-295), #417 (OVE-296), #418 (OVE-297), #419 (OVE-298).
+  - Review fixes: #420.
+- **Web:** the Vercel staging deployment for `bcf8998` succeeded.
+- **iPhone:** an OTA was published to the **`staging` channel only** with `npm run mobile:update:staging`.
+
+  | Field | Value |
+  | --- | --- |
+  | Update group | `b068120c-6759-4e74-8f37-9eeb7abc0ee7` |
+  | iOS update | `01a246ad-b338-7bfe-a249-955127b5c01d` |
+  | Runtime | `2e4a65d9cda7675d9e8a7f1725dcc6b64468ac6c` |
+  | Commit | `bcf8998` |
+
+  To receive it, open Overload Dev twice (it downloads on the first launch and applies on the next).
+- **Checks before the merge** (feature branch, final run):
+  - format, typecheck: clean;
+  - lint: 0 errors;
+  - unit tests: web 3043 and mobile 962 passed; workspace boundaries `fail 0`;
+  - integration: 131 suites, 2158 tests passed (this includes the isolation suite and the mobile API contract tests);
+  - web production build, with no secret values in client chunks;
+  - iOS export, with no server secrets in the bundle;
+  - browser checks against overload-dev: the main card check 19/19 and the review fixes 9/9;
+  - unauthenticated Playwright: 3 passed.
+- **Found by the full suite:**
+  - Two date-dependent fixtures from `staging` (`billing-screen`, `history-calendar`) started failing on 2026-12-05. They were fixed in the tests only, with every assertion kept (`11cc72e`).
+  - One random flake: the isolation "135" marker matched a timestamp. It passed on rerun.
+- **Nothing reached Production:** no merge into `main`, no `production` channel, no build, and no App Store Connect upload.
