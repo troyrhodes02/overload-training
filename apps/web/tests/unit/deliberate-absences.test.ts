@@ -131,7 +131,10 @@ describe("no workout logging, plan building, or progression", () => {
     // Feedback adds `feedback` (the lifter's form — the admin area lives
     // outside the lifter shell, at src/app/admin). Friends & Workout Sharing
     // (Pitch 27) adds `share` (a code someone sent, and the code entry).
+    // Shareable Progress Cards (Pitch 28) adds `cards` (the set picker and
+    // the composer; nothing there is stored or public).
     expect(routes).toEqual([
+      "cards",
       "exercises",
       "feedback",
       "goals",

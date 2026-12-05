@@ -1,0 +1,217 @@
+/**
+ * Shareable Progress Cards — the content model (Pitch 28 spec §8, §13).
+ *
+ * `cardLines` is the ONLY input to drawing and to the accessible summary, so
+ * what a card shows, what the preview shows, and what VoiceOver reads can't
+ * drift. It reads only the fields a card may show: never an id, a gym, RIR,
+ * a plan or session name, or anything about another set. Identity (display
+ * name, username) appears only when its switch is on AND the value exists.
+ * Nothing here labels a result a PR, a record, a best, a percentage, or an
+ * e1RM (spec RD-8).
+ */
+import type { CardSourceDto } from "../contracts/cards";
+import { formatGoalTarget } from "../goals/progress";
+import { formatWeightLbs } from "../logging/weight";
+
+export const CARD_STYLES = ["dark", "light", "photo"] as const;
+export type CardStyle = (typeof CARD_STYLES)[number];
+
+/** What the lifter chose to show. Client state only: never sent, never stored. */
+export type CardSelection = {
+  date: boolean;
+  /** Goal cards only: "Reached with …". */
+  achieved: boolean;
+  displayName: boolean;
+  username: boolean;
+  branding: boolean;
+};
+
+/** Identity is OFF by default (approved decision 7; spec RD-6). */
+export const CARD_DEFAULT_SELECTION: CardSelection = {
+  date: true,
+  achieved: true,
+  displayName: false,
+  username: false,
+  branding: true,
+};
+
+export const CARD_DEFAULT_STYLE: CardStyle = "dark";
+
+/** Every optional line on: used only to compare two sources' content. */
+const ALL_ON: CardSelection = {
+  date: true,
+  achieved: true,
+  displayName: true,
+  username: true,
+  branding: true,
+};
+
+/** What a card draws, in drawing order (the renderer reads nothing else). */
+export type CardLines = {
+  eyebrow: string;
+  name: string;
+  result: string;
+  second: string | null;
+  meta: string | null;
+  branding: boolean;
+};
+
+export const CARD_EYEBROW = {
+  goal: "GOAL REACHED",
+  set: "LOGGED SET",
+} as const;
+export const CARD_BODYWEIGHT = "Bodyweight";
+
+const MONTH_DAY_YEAR = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** "2026-11-30" → "Nov 30, 2026" (a calendar date; no time zone shift). */
+export function formatCardDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return iso;
+  return MONTH_DAY_YEAR.format(
+    new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))),
+  );
+}
+
+/** "225 lb × 5", or "12 reps" / "1 rep" for a bodyweight set. */
+export function formatCardSet(weightLbs: number | null, reps: number): string {
+  if (weightLbs === null) return `${reps} ${reps === 1 ? "rep" : "reps"}`;
+  return `${formatWeightLbs(weightLbs)} lb × ${reps}`;
+}
+
+function trimmed(value: string | null): string | null {
+  const t = value?.trim();
+  return t ? t : null;
+}
+
+export function cardLines(
+  source: CardSourceDto,
+  selection: CardSelection,
+): CardLines {
+  const displayName = selection.displayName
+    ? trimmed(source.identity.displayName)
+    : null;
+  const username = selection.username
+    ? trimmed(source.identity.username)
+    : null;
+
+  if (source.kind === "goal") {
+    const meta = [
+      selection.date ? `Reached ${formatCardDate(source.reachedOnIso)}` : null,
+      displayName,
+      username ? `@${username}` : null,
+    ].filter((p): p is string => p !== null);
+    return {
+      eyebrow: CARD_EYEBROW.goal,
+      name: source.exerciseName,
+      result: formatGoalTarget(source.targetWeightLbs, source.targetReps),
+      second:
+        selection.achieved && source.achieved
+          ? `Reached with ${formatCardSet(source.achieved.weightLbs, source.achieved.reps)}`
+          : null,
+      meta: meta.length > 0 ? meta.join(" · ") : null,
+      branding: selection.branding,
+    };
+  }
+
+  const meta = [
+    selection.date ? formatCardDate(source.performedOnIso) : null,
+    displayName,
+    username ? `@${username}` : null,
+  ].filter((p): p is string => p !== null);
+  return {
+    eyebrow: CARD_EYEBROW.set,
+    name: source.exerciseName,
+    result: formatCardSet(source.weightLbs, source.reps),
+    second: source.weightLbs === null ? CARD_BODYWEIGHT : null,
+    meta: meta.length > 0 ? meta.join(" · ") : null,
+    branding: selection.branding,
+  };
+}
+
+/** A line as VoiceOver should read it: "315 lb × 1" → "315 pounds, 1 rep". */
+function spoken(text: string): string {
+  return text.replace(
+    /(\d+(?:\.\d+)?) lb × (\d+)/g,
+    (_m, w: string, r: string) =>
+      `${w} pounds, ${r} ${r === "1" ? "rep" : "reps"}`,
+  );
+}
+
+/** The accessible label of a card: exactly what it shows, in drawing order. */
+export function cardSummary(lines: CardLines): string {
+  const eyebrow =
+    lines.eyebrow === CARD_EYEBROW.goal ? "Goal reached" : "Logged set";
+  return [
+    "Progress card",
+    eyebrow,
+    lines.name,
+    spoken(lines.result),
+    lines.second ? spoken(lines.second) : null,
+    lines.meta,
+    lines.branding ? "Overload" : null,
+  ]
+    .filter((p): p is string => p !== null)
+    .join(". ");
+}
+
+/**
+ * Whether two reads of a source would draw the same card (spec RD-14): the
+ * freshness check before every export. Compares every drawable line with
+ * every switch on, so an identity or date change counts too.
+ */
+export function sameCardContent(a: CardSourceDto, b: CardSourceDto): boolean {
+  return (
+    JSON.stringify(cardLines(a, ALL_ON)) ===
+    JSON.stringify(cardLines(b, ALL_ON))
+  );
+}
+
+/** PNG for the built-in styles, JPEG for a photo (spec RD-9). */
+export const CARD_JPEG_QUALITY = 0.92;
+
+export function cardExportFormat(style: CardStyle): {
+  mime: "image/png" | "image/jpeg";
+  extension: "png" | "jpg";
+  quality: number | undefined;
+} {
+  return style === "photo"
+    ? { mime: "image/jpeg", extension: "jpg", quality: CARD_JPEG_QUALITY }
+    : { mime: "image/png", extension: "png", quality: undefined };
+}
+
+/** "overload-goal-2026-11-30.png": the card type and date only, never a name or id. */
+export function cardFileName(source: CardSourceDto, style: CardStyle): string {
+  const date =
+    source.kind === "goal" ? source.reachedOnIso : source.performedOnIso;
+  const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "card";
+  return `overload-${source.kind}-${safeDate}.${cardExportFormat(style).extension}`;
+}
+
+/** The card canvas, in pixels (spec RD-9). Kept equal to render.ts by a test. */
+export const CARD_PIXELS = { width: 1080, height: 1920 } as const;
+
+/**
+ * The downscale that still covers the card (no upscaling): the iPhone resizes
+ * a picked photo to this before drawing it (spec RD-10). Null = use as is.
+ */
+export function coverResize(
+  width: number,
+  height: number,
+): { width: number; height: number } | null {
+  if (!(width > 0) || !(height > 0)) return null;
+  const scale = Math.max(
+    CARD_PIXELS.width / width,
+    CARD_PIXELS.height / height,
+  );
+  if (scale >= 1) return null;
+  return {
+    width: Math.max(CARD_PIXELS.width, Math.round(width * scale)),
+    height: Math.max(CARD_PIXELS.height, Math.round(height * scale)),
+  };
+}

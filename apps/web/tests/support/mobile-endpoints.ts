@@ -295,6 +295,22 @@ export const MOBILE_ENDPOINTS: readonly MobileEndpoint[] = [
     route: "api/mobile/v1/workouts/[loggedSessionId]/exercises/[exerciseId]",
     auth: "account",
   },
+  // Pitch 28: progress card sources (read-only)
+  {
+    method: "GET",
+    route: "api/mobile/v1/cards/goals/[goalId]",
+    auth: "account",
+  },
+  {
+    method: "GET",
+    route: "api/mobile/v1/cards/sets/[loggedSetId]",
+    auth: "account",
+  },
+  {
+    method: "GET",
+    route: "api/mobile/v1/cards/workouts/[loggedSessionId]",
+    auth: "account",
+  },
   ...(["GET", "POST", "PUT", "PATCH", "DELETE"] as const).map((method) => ({
     method,
     route: CATCH_ALL,
