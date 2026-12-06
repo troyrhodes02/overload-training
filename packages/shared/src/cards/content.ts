@@ -40,12 +40,33 @@ export type CardFraming = {
   flip: boolean;
 };
 
+/**
+ * Where a template's information block sits (Pitch 28 R4, RD-68): a row
+ * (top, middle, bottom) and a column (left, center, right), in reading
+ * order. Every template has its own default (`CARD_TEMPLATE_POSITION` in
+ * render.ts). Client state only: never sent, never stored.
+ */
+export const CARD_POSITIONS = [
+  "top-left",
+  "top-center",
+  "top-right",
+  "middle-left",
+  "middle-center",
+  "middle-right",
+  "bottom-left",
+  "bottom-center",
+  "bottom-right",
+] as const;
+export type CardPosition = (typeof CARD_POSITIONS)[number];
+
 /** A template on a background: everything the renderer needs besides lines. */
 export type CardDesign = {
   template: CardTemplate;
   background: CardBackground;
   /** The photo's framing (R3); absent means the default (Fill, centered). */
   framing?: CardFraming;
+  /** Where the information block sits (R4); absent means the template's default. */
+  position?: CardPosition;
 };
 
 /** What the lifter chose to show. Client state only: never sent, never stored. */
