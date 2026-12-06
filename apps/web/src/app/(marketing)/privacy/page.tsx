@@ -18,7 +18,7 @@ import { publicPageMetadata } from "@/lib/marketing/site";
  */
 
 /** The publication date shown on the page. Move it with every change. */
-export const PRIVACY_POLICY_UPDATED_ON = "2026-11-26";
+export const PRIVACY_POLICY_UPDATED_ON = "2026-12-06";
 
 export const metadata = publicPageMetadata({
   path: PRIVACY_POLICY_PATH,
@@ -173,6 +173,10 @@ export default function PrivacyPolicyPage() {
             analytics trackers.
           </li>
           <li>
+            Progress cards are made on your device. The photos and videos you
+            choose or record for them aren&apos;t uploaded to us.
+          </li>
+          <li>
             A small number of service providers help run Overload, and each gets
             only what its job needs.
           </li>
@@ -258,6 +262,71 @@ export default function PrivacyPolicyPage() {
           your email address and whatever your message contains.
         </P>
 
+        <H3>Progress cards: photos, videos, the camera, and the microphone</H3>
+        <P>
+          A progress card is an image or a short video of a goal you reached or
+          a set you logged, which you can save or share. Overload builds the
+          card from that goal or set in your account and from a background you
+          choose. The card shows only what you see in the preview, and your
+          display name and username stay off it unless you turn them on. The
+          card&apos;s file name has only the card type and the date.
+        </P>
+        <List>
+          <li>
+            <strong className="font-semibold">
+              Choosing a photo or video.
+            </strong>{" "}
+            On the iPhone, the app opens your library only through the system
+            picker, when you choose a background, and receives only the photo or
+            video you pick. It can&apos;t see the rest of your library. On the
+            website, your browser&apos;s file chooser gives the page only the
+            file you pick.
+          </li>
+          <li>
+            <strong className="font-semibold">
+              Taking a photo or recording a video.
+            </strong>{" "}
+            The iPhone app uses the camera only when you tap Take Photo or Video
+            on a progress card, and iOS asks your permission the first time.
+            When you record video, iOS may also ask for the microphone, because
+            the camera can record video with sound. Overload doesn&apos;t need
+            it: the recording stays on your iPhone, and the card video is made
+            without sound. Overload doesn&apos;t add what you capture to your
+            photo library. The website never turns on your camera or microphone
+            itself. On a phone, your browser&apos;s file chooser may offer to
+            take a photo or video, and the page receives only the file that
+            results.
+          </li>
+          <li>
+            <strong className="font-semibold">Making the card.</strong> The card
+            is drawn and any card video is made on your device, in the app or in
+            your browser. Overload doesn&apos;t upload your photo, your video,
+            or the finished card to its servers, and doesn&apos;t keep a copy of
+            them. An image card doesn&apos;t carry your photo&apos;s hidden
+            details, such as where it was taken. While you make a card, the
+            iPhone app keeps temporary copies of your photo or video in its own
+            private storage on your iPhone, and deletes the copies it uses when
+            you&apos;re done, for example when you close the card. A copy can
+            stay in that private storage until iOS clears it or you delete the
+            app: the original recording the camera hands the app, or a copy left
+            behind if the app closes unexpectedly. Overload doesn&apos;t send
+            these copies anywhere.
+          </li>
+          <li>
+            <strong className="font-semibold">
+              Saving to Photos and sharing.
+            </strong>{" "}
+            A card leaves Overload only when you choose to. On the iPhone, Save
+            Image and Save Video in the share sheet add the finished card to
+            your photo library, and iOS asks your permission the first time.
+            That permission only adds the card and doesn&apos;t let Overload
+            read your library. On the website, Download saves the file to your
+            device, and Share hands it to your device&apos;s share sheet. When
+            you share a card to another app or person, that app or person
+            handles it under their own terms.
+          </li>
+        </List>
+
         <H3>Subscription and billing information</H3>
         <P>
           If you subscribe to Pro on the website, you pay on Stripe&apos;s own
@@ -295,8 +364,10 @@ export default function PrivacyPolicyPage() {
           the website or the app, and we don&apos;t track you across other apps
           or websites. (If you test the app through TestFlight and allow it,
           Apple shares crash reports with us; see below.) The iPhone app
-          doesn&apos;t use your location, contacts, camera, microphone, or Apple
-          Health. It doesn&apos;t send you push notifications.
+          doesn&apos;t use your location, contacts, or Apple Health, and it
+          doesn&apos;t send you push notifications. It uses your photo library,
+          camera, and microphone only as described above, for feedback
+          screenshots and progress cards.
         </P>
         <P>
           Plan import, a feature that reads a training plan you paste or upload
@@ -477,9 +548,14 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             <strong className="font-semibold">Withdraw a choice.</strong>{" "}
-            Attaching a screenshot is always optional, and the app sees only the
-            image you pick, never the rest of your photos. To stop all use of
-            your information, delete your account.
+            Attaching a screenshot and adding a photo or video to a progress
+            card are always optional, and the app sees only what you pick, never
+            the rest of your photos. You can turn off the app&apos;s access to
+            the camera or the microphone, or its permission to add to Photos, in
+            the iPhone&apos;s Settings at any time; the rest of Overload keeps
+            working. (The system picker never needs a permission, so turning off
+            Photos only stops saving cards.) To stop all use of your
+            information, delete your account.
           </li>
         </List>
         <P>

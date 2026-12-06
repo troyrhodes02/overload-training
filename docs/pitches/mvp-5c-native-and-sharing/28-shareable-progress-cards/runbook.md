@@ -18,7 +18,7 @@
 | **R3** (OVE-307 to OVE-310): framing | Merged 2026-12-05 (#438 → `181ec29`); Overload Dev build `086c1d0e` 0.1.0 (2), runtime `4f0548ab`; staging OTA `20150c55` (§9.8) |
 | **R4** (OVE-311 to OVE-313): gestures, swiping, Position | Merged 2026-12-06 (#445 → `222d684`); same runtime; staging OTA `5a420c97` (§9.9) |
 | **Owner acceptance (iPhone)** | **Owner-verified GREEN on 2026-12-06** for the five R4 checks in §9.10. Camera capture, VoiceOver, the web checks, and Safari video were **not performed** (§9.10) |
-| Follow-ups | OVE-314 (design polish, not blocking); **OVE-315 (privacy policy, blocks the iPhone release)** |
+| Follow-ups | OVE-314 (design polish, not blocking). OVE-315 (privacy policy): **fixed on staging 2026-12-06** (§10.3); it ships with release A |
 | Production | **Not released.** Readiness assessed 2026-12-06 (§10). Nothing in any run touched Production |
 
 There is **no migration**. Cards are drawn on the device from data the account already has. Nothing is stored: no card, no image, no photo, and no "record" label.
@@ -634,9 +634,31 @@ The owner tested Overload Dev, with the R4 staging update, on a physical iPhone.
 
 ### 10.3 Blocking and remaining risks
 
-1. **Blocker for the iPhone release: OVE-315.**
-   - The live `/privacy` says the iPhone app doesn't use the camera or microphone. The new build asks for both, plus adding to Photos.
-   - Update the policy, and have the owner confirm the App Store Connect App Privacy answers, before the new build is submitted for TestFlight review.
+1. **OVE-315 is resolved on staging** (2026-12-06). It must reach Production in release A, before build (4) is submitted.
+   - **The old text:** the live `/privacy` page still says "The iPhone app doesn't use your location, contacts, camera, microphone, or Apple Health." It stays wrong until release A ships.
+   - **The new text:** a "Progress cards: photos, videos, the camera, and the microphone" part, separated into four steps:
+     - **choosing:** iPhone media comes through the system picker, and the website gets only the file you pick;
+     - **recording:** the camera on tap; the microphone prompt and why; the recording stays on the iPhone, and the card video is silent;
+     - **making the card:** on the device; not uploaded or kept by Overload; an image card carries no hidden photo details; temporary copies are deleted when done, except that the camera's original recording or a copy left by a crash can stay in the app's private storage until iOS clears it, and Overload doesn't send them anywhere;
+     - **saving and sharing:** add-only to Photos via the share sheet, Download and Share on the web, and other apps' terms.
+   - **Kept unused:** location, contacts, and Apple Health stay listed as unused, and push notifications as not sent.
+   - **Independent review:** no false claim about uploads, servers, or third parties. Five wording points were applied:
+     - copies that can outlive the card;
+     - the phone browser's camera option in the file chooser;
+     - the microphone prompt as "may ask", because its timing on the device is unverified;
+     - the file name;
+     - Photos off stops only saving.
+
+     Not claimed until a device check: that card videos carry no source metadata. Possible later hardening: sweep the picker's cache and leftover recordings when a card opens.
+   - **Withdrawal:** "Withdraw a choice" now covers turning off the camera, the microphone, or Photos in iOS Settings.
+   - **Date:** the date is 2026-12-06. If release A ships on another day, move `PRIVACY_POLICY_UPDATED_ON` to the Production day in the release branch.
+   - **Owner: App Store Connect App Privacy.** The recommended answers stay as in the OVE-265 runbook §3:
+     - card media isn't collected, because nothing leaves the device for Overload or a partner;
+     - **Audio** stays "No";
+     - **Photos or Videos** stays "Yes", for feedback screenshots only.
+
+     You make the declaration.
+   - **Owner decision: an in-app notice.** The policy promises an in-app notice for a significant change, and this change describes new uses that arrive with build (4). The recommendation is to add one sentence to the held release note in release B: "The privacy policy now explains how cards use the camera, microphone, and Photos."
 2. **Owner acceptance still open:**
    - **Required before release:**
      - camera photo and video capture with the permission prompts (R1-3, R1-4);
@@ -657,7 +679,7 @@ The owner tested Overload Dev, with the R4 staging update, on a physical iPhone.
 ### 10.4 Release plan (for the owner to authorize; nothing done)
 
 **Release A: web and API** (`docs/pipeline/production-promotion-prompt.md`).
-1. Fix OVE-315 on staging first, and have the owner check it.
+1. OVE-315 is fixed on staging (#448). Have the owner read `/privacy` on the staging URL.
 2. Create a release branch from `main` (`dccf057`) and bring in the Pitch 28 code from staging. Staging's code is `main` plus Pitch 28, so a tree diff works.
 3. Include OVE-315.
 4. **Hold the release note** until release B: remove `2026-12-04-progress-cards` from the release branch, or reword it for the web only. The recommendation is to hold it.

@@ -9,9 +9,11 @@ import { cardVideoModule } from "../../modules/overload-card-video";
  * The card's photo or video (Pitch 28 R1, spec §21.3, design §16.5,
  * RD-30, RD-40). Loaded only when the build has the native picker and
  * manipulator. Nothing is uploaded:
- * - A photo is picked without EXIF, resized just enough to cover the card,
- *   re-encoded as JPEG (dropping any remaining metadata), and kept as base64
- *   in memory; both local files are deleted at once.
+ * - A photo is resized just enough to cover the card, re-encoded as JPEG
+ *   (which drops its metadata, location included), and kept as base64 in
+ *   memory. The picker's own copy (`exif: false` only keeps EXIF out of the
+ *   result; the file still has it) and the re-encoded file are deleted at
+ *   once.
  * - A video stays the picker's own copy in the app's cache, played and
  *   encoded on the iPhone. The composer deletes it when it is replaced,
  *   removed, or the composer closes (`deleteLocalImage`).
