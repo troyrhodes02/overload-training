@@ -35,6 +35,25 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    // Pitch 28 (OVE-298, overload-onboarding): Shareable Progress Cards, on
+    // the web and the iPhone. Significant: a new capability lifters will want
+    // to know about. Internal, like every pre-launch entry. Worded so no
+    // reader thinks anything is made public: the lifter chooses what is on the
+    // image, and their name is off unless they add it. No tour step (design
+    // §13, RD-18): the share icon sits on the goal and the finished workout
+    // the lifter is already looking at. Held out of the web release (#449)
+    // and released with TestFlight build 1.0.0 (4), the first build with the
+    // card screens, so builds (1)-(3) never announced them (21l RD-25). Dated
+    // the day build (4) reached testers. It names the privacy-policy update
+    // (OVE-315): the camera, microphone, and Photos are new to the app.
+    id: "2026-12-06-progress-cards",
+    date: "2026-12-06",
+    title: "Progress cards",
+    body: "Turn a reached goal or a set you're proud of into an image or a short silent video: tap the share icon on a reached goal or a finished workout. Pick a template, where its text sits, and a background, including your own photo or video. Cards are made on your device, your name stays off unless you add it, and the privacy policy now explains how cards use the camera, microphone, and Photos.",
+    significant: true,
+    audience: "internal",
+  },
+  {
     // Pitch 21l (OVE-260, overload-onboarding), the reserved "Overload on
     // iPhone" note, released with TestFlight build 1.0.0 (3): the first
     // Production iPhone build with Pitches 25, 26, 27A-27C and the dark-mode

@@ -18,8 +18,8 @@
 | **R3** (OVE-307 to OVE-310): framing | Merged 2026-12-05 (#438 → `181ec29`); Overload Dev build `086c1d0e` 0.1.0 (2), runtime `4f0548ab`; staging OTA `20150c55` (§9.8) |
 | **R4** (OVE-311 to OVE-313): gestures, swiping, Position | Merged 2026-12-06 (#445 → `222d684`); same runtime; staging OTA `5a420c97` (§9.9) |
 | **Owner acceptance (iPhone)** | **Owner-verified GREEN on 2026-12-06** for the five R4 checks in §9.10. Camera capture, VoiceOver, the web checks, and Safari video were **not performed** (§9.10) |
-| Follow-ups | OVE-314 (design polish, not blocking). OVE-315 (privacy policy): **fixed on staging 2026-12-06** (§10.3); it ships with release A |
-| Production | **Not released.** Readiness assessed 2026-12-06 (§10). Nothing in any run touched Production |
+| Follow-ups | OVE-314 (design polish, not blocking). OVE-315 (privacy policy): **live on Production 2026-12-06** with release A |
+| Production | **Release A live 2026-12-06:** web, API, and `/privacy` (#449, `main` `2f48887`). **Release B:** build 1.0.0 (4) (EAS `90435bbd`) uploaded to App Store Connect 2026-12-06. External-group availability and the What's New note are pending the owner (record `docs/releases/2026-12-pitch-28-progress-cards-production.md` §7–§9) |
 
 There is **no migration**. Cards are drawn on the device from data the account already has. Nothing is stored: no card, no image, no photo, and no "record" label.
 
