@@ -198,3 +198,41 @@ describe("the Wing-It footer (OVE-318, OVE-275 parity)", () => {
     expect(byText("Add exercise")).toBeUndefined();
   });
 });
+
+describe("Change exercise on the card (OVE-319)", () => {
+  const href = (t: string) =>
+    (
+      [...document.querySelectorAll("a")].find(
+        (a) => a.textContent?.trim() === t,
+      ) as HTMLAnchorElement | undefined
+    )?.getAttribute("href");
+
+  it("a card with logged sets offers Change exercise (Wing-It and planned), never a locked Swap", () => {
+    render(workout());
+    expect(href("Change exercise")).toBe("/log/ls-1/le-1/change");
+    act(() => root.unmount());
+    root = createRoot(host);
+    render(
+      workout({ kind: "planned", exercises: [card({ openEnded: false })] }),
+    );
+    expect(href("Change exercise")).toBe("/log/ls-1/le-1/change");
+    expect(document.body.textContent).not.toContain("locked");
+  });
+
+  it("with nothing logged: a planned card keeps the fast Swap; a Wing-It card has neither", () => {
+    const empty = { ...card().sets[0]!, loggedSetId: null, saved: false };
+    render(
+      workout({
+        kind: "planned",
+        exercises: [card({ openEnded: false, sets: [empty] })],
+      }),
+    );
+    expect(href("Swap exercise")).toBe("/log/ls-1/le-1/swap");
+    expect(href("Change exercise")).toBeUndefined();
+    act(() => root.unmount());
+    root = createRoot(host);
+    render(workout({ exercises: [card({ sets: [empty] })] }));
+    expect(href("Swap exercise")).toBeUndefined();
+    expect(href("Change exercise")).toBeUndefined();
+  });
+});

@@ -106,6 +106,8 @@ import { PUT as putSetRoute } from "@/app/api/mobile/v1/logged-exercises/[logged
 import { PUT as changeGymRoute } from "@/app/api/mobile/v1/workouts/[loggedSessionId]/gym/route";
 import { GET as swapCandidatesRoute } from "@/app/api/mobile/v1/logged-exercises/[loggedExerciseId]/swap-candidates/route";
 import { PUT as swapExerciseRoute } from "@/app/api/mobile/v1/logged-exercises/[loggedExerciseId]/exercise/route";
+import { GET as correctionCandidatesRoute } from "@/app/api/mobile/v1/logged-exercises/[loggedExerciseId]/correction-candidates/route";
+import { PUT as correctExerciseRoute } from "@/app/api/mobile/v1/logged-exercises/[loggedExerciseId]/correction/route";
 import { PUT as setSkippedRoute } from "@/app/api/mobile/v1/logged-exercises/[loggedExerciseId]/skipped/route";
 import { PATCH as plannedSetsRoute } from "@/app/api/mobile/v1/logged-exercises/[loggedExerciseId]/planned-sets/route";
 import { PATCH as editSetRoute } from "@/app/api/mobile/v1/sets/[loggedSetId]/route";
@@ -128,7 +130,10 @@ import {
   setExerciseFavorite,
 } from "@/lib/exercises/exercises";
 import { logCardio } from "@/lib/cardio/cardio-logs";
-import type { SwapContextDto } from "@overload/shared/contracts/logging";
+import type {
+  CorrectionContextDto,
+  SwapContextDto,
+} from "@overload/shared/contracts/logging";
 import { createGoal } from "@/lib/goals/goals";
 import { startOrResumeWorkout } from "@/lib/logging/sessions";
 import {
@@ -1213,6 +1218,139 @@ const LOGGING_CASES: Record<string, () => void> = {
         expect(foreign.status).toBe(400);
         expect(foreign.text).not.toContain("Bravo");
         expect(await snapshotAccount(a.userId)).toEqual(aSnap);
+      });
+    });
+  },
+
+  // Workout Corrections & Recovery (OVE-319)
+  "GET api/mobile/v1/logged-exercises/[loggedExerciseId]/correction-candidates":
+    () => {
+      accountEndpointMatrix(
+        "GET /logged-exercises/{id}/correction-candidates",
+        correctionCandidatesRoute as Handler,
+        { params: { loggedExerciseId: randomUUID() } },
+        404,
+      );
+      describe("GET /logged-exercises/{id}/correction-candidates: isolation", () => {
+        it("another account's exercise occurrence is a 404 with nothing of A's", async () => {
+          const { a, b, plan } = await twoAccounts(lib);
+          const { loggedExerciseId } = await aStartsToday(a, plan);
+          const get = (id: string) =>
+            call(correctionCandidatesRoute as Handler, {
+              token: tokenFor(b.userId),
+              params: { loggedExerciseId: id },
+            });
+          await expectLikeMissing(
+            a,
+            plan,
+            () => get(loggedExerciseId),
+            () => get(randomUUID()),
+          );
+        });
+
+        it("lists the library and the account's own exercises, never another account's", async () => {
+          const { a, b, plan } = await twoAccounts(lib);
+          const bCustom = await createCustomExercise(b, {
+            name: "Bravo Secret Press",
+            primaryMuscle: "chest",
+            equipmentType: "other",
+          });
+          const { loggedExerciseId } = await aStartsToday(a, plan);
+          const r = await call(correctionCandidatesRoute as Handler, {
+            token: tokenFor(a.userId),
+            params: { loggedExerciseId },
+            query: "muscle=chest",
+          });
+          expect(r.status).toBe(200);
+          const ids = (r.body as CorrectionContextDto).candidates.map(
+            (c) => c.id,
+          );
+          expect(ids).toContain(lib.incline.id);
+          expect(ids).not.toContain(bCustom.id);
+          expect(r.text).not.toContain("Bravo Secret Press");
+        });
+      });
+    },
+
+  "PUT api/mobile/v1/logged-exercises/[loggedExerciseId]/correction": () => {
+    accountEndpointMatrix(
+      "PUT /logged-exercises/{id}/correction",
+      correctExerciseRoute as Handler,
+      {
+        method: "PUT",
+        json: { exerciseId: randomUUID() },
+        params: { loggedExerciseId: randomUUID() },
+      },
+      404,
+    );
+    describe("PUT /logged-exercises/{id}/correction: isolation", () => {
+      it("B can't change A's exercise", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const { loggedExerciseId } = await aStartsToday(a, plan);
+        const put = (id: string) =>
+          call(correctExerciseRoute as Handler, {
+            token: tokenFor(b.userId),
+            method: "PUT",
+            json: { exerciseId: lib.incline.id, userId: a.userId },
+            params: { loggedExerciseId: id },
+          });
+        await expectLikeMissing(
+          a,
+          plan,
+          () => put(loggedExerciseId),
+          () => put(randomUUID()),
+        );
+      });
+
+      it("A can't change to B's custom exercise: it reads as unavailable", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const bCustom = await createCustomExercise(b, {
+          name: "Bravo Secret Press",
+          primaryMuscle: "chest",
+          equipmentType: "other",
+        });
+        const { loggedExerciseId } = await aStartsToday(a, plan);
+        const aSnap = await snapshotAccount(a.userId);
+        const put = (exerciseId: string) =>
+          call(correctExerciseRoute as Handler, {
+            token: tokenFor(a.userId),
+            method: "PUT",
+            json: { exerciseId },
+            params: { loggedExerciseId },
+          });
+        const missing = await put(randomUUID());
+        const foreign = await put(bCustom.id);
+        expect([foreign.status, foreign.body]).toEqual([
+          missing.status,
+          missing.body,
+        ]);
+        expect(foreign.status).toBe(400);
+        expect(foreign.text).not.toContain("Bravo");
+        expect(await snapshotAccount(a.userId)).toEqual(aSnap);
+      });
+
+      it("A's own correction succeeds and a retry answers the same", async () => {
+        const { a, plan } = await twoAccounts(lib);
+        const { loggedExerciseId } = await aStartsToday(a, plan);
+        const put = () =>
+          call(correctExerciseRoute as Handler, {
+            token: tokenFor(a.userId),
+            method: "PUT",
+            json: { exerciseId: lib.incline.id },
+            params: { loggedExerciseId },
+          });
+        const first = await put();
+        expect([first.status, first.body]).toEqual([
+          200,
+          {
+            loggedExerciseId,
+            exerciseId: lib.incline.id,
+            changed: true,
+            movedSets: 0,
+          },
+        ]);
+        const again = await put();
+        expect([again.status, again.body.changed]).toEqual([200, false]);
       });
     });
   },

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ChevronLeft, Plus } from "lucide-react";
 import { WING_IT_COPY } from "@overload/shared/logging/wing-it";
 import {
+  CORRECTION_COPY,
   FINISH_COPY,
   finishConfirmation,
 } from "@overload/shared/logging/corrections";
@@ -186,12 +187,17 @@ export function WorkoutRunner({
           focusOnMount={navigated}
           onPlannedSetsDone={focusPrimary}
           swapSlot={
-            // A Wing-It exercise is removed and re-added, never swapped.
-            current.openEnded ? null : current.sets.some((s) => s.saved) ? (
-              <Button variant="secondary" className="w-full" disabled>
-                Swap exercise · locked (sets logged)
+            current.sets.some((s) => s.saved) ? (
+              // OVE-319: sets are logged, so the exercise is corrected (its
+              // sets move with it, after a confirmation), never swapped.
+              <Button asChild variant="secondary" className="h-11 w-full">
+                <Link
+                  href={`/log/${workout.loggedSessionId}/${current.loggedExerciseId}/change`}
+                >
+                  {CORRECTION_COPY.change}
+                </Link>
               </Button>
-            ) : (
+            ) : current.openEnded ? null : ( // A Wing-It exercise with nothing logged is removed and re-added.
               <Button asChild variant="secondary" className="w-full">
                 <Link
                   href={`/log/${workout.loggedSessionId}/${current.loggedExerciseId}/swap`}

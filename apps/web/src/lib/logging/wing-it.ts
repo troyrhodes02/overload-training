@@ -362,7 +362,11 @@ export async function addWingItExercise(
       sets: { select: { id: true }, take: 1 },
     },
   });
-  const same = existing.find((e) => e.exerciseId === exercise.id);
+  // A shown card first: a correction (OVE-319) can leave a removed card of
+  // the same exercise beside the shown one, and the shown one is the answer.
+  const same =
+    existing.find((e) => e.exerciseId === exercise.id && isShownOpenEnded(e)) ??
+    existing.find((e) => e.exerciseId === exercise.id);
   if (same) {
     const hidden = same.skippedAt !== null && same.sets.length === 0;
     if (hidden) {

@@ -8,6 +8,8 @@ import {
 } from "@/lib/logging/logged-sets";
 import { completeWorkout, editPlannedSets } from "@/lib/logging/sessions";
 import { reconcileGoalCompletionsSafely } from "@/lib/goals/goals";
+import { correctLoggedExercise } from "@/lib/logging/corrections";
+import type { CorrectExerciseResponseDto } from "@overload/shared/contracts/logging";
 
 /**
  * Logging writes that can complete a goal (Pitch 21c spec §10; audit S-4 /
@@ -56,4 +58,20 @@ export async function editPlannedSetsAndReconcile(
 ): Promise<void> {
   await editPlannedSets(account, input);
   await reconcileGoalCompletionsSafely(account);
+}
+
+/**
+ * Change exercise in a workout in progress (OVE-319): the correction in its
+ * own transaction, then goals from the committed sets. A finished workout is
+ * refused here; it is changed through Edit workout (RD-23).
+ */
+export async function correctExerciseAndReconcile(
+  account: Account,
+  input: { loggedExerciseId: string; exerciseId: string },
+): Promise<CorrectExerciseResponseDto> {
+  const result = await correctLoggedExercise(account, input, {
+    requireStatus: "in_progress",
+  });
+  if (result.changed) await reconcileGoalCompletionsSafely(account);
+  return result;
 }
