@@ -872,6 +872,12 @@ Decisions are RD-65 to RD-73. Design §18 and the preview's R4 screens are the c
 - **The generated renderer also exposes `placeCardMedia`,** so the page places the photo with the shared rule.
 - **The web `PositionGrid` sits in its own row after Background** (above Details), which works at every width. Left and Right step through the cells in reading order across rows; Up and Down change row; Home and End jump to the first and last cell.
 - **Both clients show the current position's name beside the "Position" label** (design §18.4).
+- **Review fixes:**
+  - **The photo is decoded once:** the page decodes it from one blob URL that every page's image and the export share, and revokes the URL when the photo changes.
+  - **Stale queued requests are dropped:** a request queued for a web-view page that has since reloaded is rejected as reloaded, never sent to the new page before its `init`.
+  - **A golden test** pins every default drawing (3 card types × 3 templates × 4 backgrounds) to hashes recorded from R3's renderer.
+  - **Letter-spaced rows** are centered or right-aligned by their ink, without the spacing after the last letter.
+  - **Tapping the shown default cell chooses it.**
 
 **Acceptance (owner, on the iPhone):** see runbook §9.9 (R4-1 to R4-4). Device behaviour stays unverified until the owner checks it.
 

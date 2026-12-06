@@ -475,7 +475,8 @@ Spec §21.8 and RD-65 to RD-73; design §18.
 
 **R4-2: Swiping templates without a flash.** With a photo (and again with a video), swipe slowly and quickly between Classic, Spotlight, and Panel.
 - Each card is complete while it slides and when it lands, with no grey stand-in, blank frame, or loading tick.
-- A video keeps playing through the swipe and doesn't restart.
+- A video keeps playing through the swipe and doesn't restart. Swipe slowly so two pages show at once: the clip plays on both, and no page freezes or goes black. One player feeds every page, which only an iPhone can confirm.
+- With a large photo (for example a full-resolution camera photo), swipe and adjust for a minute. The card never goes blank or reloads.
 - Your photo or video, its framing, and Date, Display name, and Username stay as you set them.
 
 **R4-3: Position.** Under **Background**, a 3 × 3 **Position** grid shows the current position's name.

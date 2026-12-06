@@ -781,10 +781,19 @@ function drawRows(
       pen.ctx.fillRect(at(row.width), y, row.width, row.height);
     } else if (row.kind === "text") {
       // A left-aligned row needs no measuring (R3's own drawing calls).
+      // Letter-spacing also follows the last letter: it isn't ink, so a
+      // centered or right-aligned row leaves it out (review R4 #7).
+      const trail =
+        row.tracking && "letterSpacing" in pen.ctx
+          ? Number((row.size * 0.12).toFixed(2))
+          : 0;
       const x =
         align !== "center" && "left" in align
           ? align.left
-          : at(widthOf(pen, row.text, row.weight, row.size, row.tracking));
+          : at(
+              widthOf(pen, row.text, row.weight, row.size, row.tracking) -
+                trail,
+            );
       text(pen, row.text, x, y, row.weight, row.size, row.color, row.tracking);
     }
     y += row.height;

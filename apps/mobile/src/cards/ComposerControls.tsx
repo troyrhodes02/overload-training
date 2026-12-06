@@ -59,19 +59,21 @@ export function TemplatePager({
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const index = CARD_TEMPLATES.indexOf(template);
   // Where the pages are: a settle that matches this needs no scroll back.
-  const shown = useRef(index);
+  const shown = useRef({ index, pageWidth });
 
-  // Keep the pager on the chosen template (VoiceOver, or a reset).
+  // Keep the pager on the chosen template (VoiceOver, or a reset), and on
+  // it when the page width changes (review R4 #6).
   useEffect(() => {
-    if (shown.current === index) return;
-    shown.current = index;
+    const s = shown.current;
+    if (s.index === index && s.pageWidth === pageWidth) return;
+    shown.current = { index, pageWidth };
     scroller.current?.scrollTo({ x: index * pageWidth, animated: false });
   }, [index, pageWidth]);
 
   function settle(e: NativeSyntheticEvent<NativeScrollEvent>) {
     const next = Math.round(e.nativeEvent.contentOffset.x / pageWidth);
     const i = Math.max(0, Math.min(next, CARD_TEMPLATES.length - 1));
-    shown.current = i;
+    shown.current = { index: i, pageWidth };
     const t = CARD_TEMPLATES[i];
     if (t && t !== template) {
       void haptic.selection();
@@ -227,8 +229,9 @@ export function PositionGrid({
               disabled={disabled}
               testID={`card-position-${p}`}
               onPress={() => {
-                if (selected) return;
-                void haptic.selection();
+                // Tapping the shown default chooses it, so it holds across
+                // templates too (review R4 #8).
+                if (!selected) void haptic.selection();
                 onChange(p);
               }}
               style={({ pressed }) => ({

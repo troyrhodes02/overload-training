@@ -315,13 +315,19 @@ export const CardCanvas = forwardRef<
     [],
   );
 
-  /** Queue a request behind everything already sent. */
+  /** Which page load requests are for; a reload starts a new one. */
+  const page = useRef(0);
+  /** Queue a request behind everything already sent. A request queued for
+   *  a page that has since reloaded is never sent to the new one, which
+   *  has none of its assets yet (review R4 #2): it fails as reloaded. */
   const enqueue = useCallback(
     (request: CardBridgeRequest): Promise<CardBridgeReply> => {
-      const next = chain.current.then(
-        () => send(request),
-        () => send(request),
-      );
+      const queuedFor = page.current;
+      const run = () =>
+        page.current === queuedFor
+          ? send(request)
+          : Promise.reject(new Error(RELOADED));
+      const next = chain.current.then(run, run);
       chain.current = next.catch(() => undefined);
       return next;
     },
@@ -341,6 +347,7 @@ export const CardCanvas = forwardRef<
           p.reject(new Error(RELOADED));
         }
         pending.current.clear();
+        page.current += 1;
         // A (re)loaded page: send the assets first, then everything else.
         chain.current = loadAssets()
           .then((assets) => send({ type: "init", ...assets }))

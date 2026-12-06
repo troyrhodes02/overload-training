@@ -92,8 +92,10 @@ async function open(page: Page) {
   // Every network request fails the test: the page loads nothing.
   const requests: string[] = [];
   page.on("request", (r) => {
-    if (!r.url().startsWith("data:") && r.url() !== "about:blank") {
-      requests.push(r.url());
+    // data: and blob: URLs are the page's own memory, not the network.
+    const u = r.url();
+    if (!/^(data|blob):/.test(u) && u !== "about:blank") {
+      requests.push(u);
     }
   });
   await page.goto("about:blank");

@@ -23,7 +23,7 @@ import type {
  * Protocol (JSON; every request but `media` carries an id, and the page
  * answers each one, in order):
  *   app → page  init   {fonts: {400,500,600: base64 ttf | null}, mark: base64 png | null}
- *               photo  {base64: jpeg | null}
+ *               photo  {base64: jpeg | null}  (decoded once, from a blob URL)
  *               layout {pages: [{left, top, width, height, radius}]}  (CSS px)
  *               draw   {lines, designs: CardDesign[]}   (one per page; a
  *                      photo design draws its graphics as the transparent
@@ -122,10 +122,32 @@ function placePhoto() {
     page.img.style.transform = p.flip ? "scaleX(-1)" : "none";
   });
 }
+/**
+ * The photo, decoded from one blob URL that every page's image and the
+ * export share, so the same pixels aren't held once per element (review
+ * R4 #1). The URL is the page's own memory, revoked when the photo changes.
+ */
+function blobUrl(b64) {
+  var bin = atob(b64);
+  var bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
+}
 function setPhoto(m) {
-  if (!m.base64) { photo = null; photoSrc = null; placePhoto(); return Promise.resolve(); }
-  var src = "data:image/jpeg;base64," + m.base64;
-  return image(src).then(function (i) { photo = i; photoSrc = src; placePhoto(); });
+  var old = photoSrc;
+  if (!m.base64) {
+    photo = null; photoSrc = null; placePhoto();
+    if (old) URL.revokeObjectURL(old);
+    return Promise.resolve();
+  }
+  var src = blobUrl(m.base64);
+  return image(src).then(function (i) {
+    photo = i; photoSrc = src; placePhoto();
+    if (old) URL.revokeObjectURL(old);
+  }, function (e) {
+    URL.revokeObjectURL(src);
+    throw e;
+  });
 }
 function layout(m) {
   while (pages.length > m.pages.length) { root.removeChild(pages.pop().box); }

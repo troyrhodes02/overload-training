@@ -91,9 +91,9 @@ export function PositionGrid({
               tabIndex={on ? 0 : -1}
               disabled={disabled}
               data-testid={`card-position-${p}`}
-              onClick={() => {
-                if (!on) onChange(p);
-              }}
+              // Clicking the shown default chooses it, so it holds across
+              // templates too (review R4 #8).
+              onClick={() => onChange(p)}
               onKeyDown={onKeyDown}
               className={cn(
                 "flex size-11 rounded-md border p-2 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50",
