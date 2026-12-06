@@ -12,6 +12,8 @@ import {
   SPOTLIGHT_SIZE,
   CARD_WIDTH,
   CARD_FIT_BACKDROP,
+  CARD_TEMPLATE_POSITION,
+  resolveCardPosition,
   drawCardMedia,
   drawProgressCard,
   placeCardMedia,
@@ -23,6 +25,8 @@ import { CARD_RENDERER_SOURCE } from "@overload/shared/cards/render-source.gener
 import {
   CARD_BACKGROUNDS,
   CARD_DEFAULT_SELECTION,
+  CARD_POSITIONS,
+  type CardPosition,
   CARD_PIXELS,
   CARD_TEMPLATES,
   cardLines,
@@ -1254,5 +1258,322 @@ describe("media framing in the renderer (R3, RD-57)", () => {
       "image",
       "restore",
     ]);
+  });
+});
+
+describe("position: the information block in nine places (R4, RD-68 to RD-70)", () => {
+  const ALL_ON = {
+    date: true,
+    achieved: true,
+    displayName: true,
+    username: true,
+  };
+  const longName: SetCardSourceDto = {
+    ...set,
+    exerciseName:
+      "Single-Arm Half-Kneeling Landmine Press With Pause and Isometric Hold",
+    weightLbs: 1234.75,
+    reps: 100,
+  };
+  /** Goal (identity on, a long meta line), a bodyweight set, and a long name. */
+  const CASES: [string, CardLines][] = [
+    ["goal", cardLines(goal, ALL_ON)],
+    ["bodyweight set", cardLines(set, CARD_DEFAULT_SELECTION)],
+    ["long name, large numbers", cardLines(longName, ALL_ON)],
+  ];
+  const record = (
+    lines: CardLines,
+    template: CardTemplate,
+    background: CardBackground,
+    position?: CardPosition,
+  ) => {
+    const { ctx, calls } = recorder();
+    drawProgressCard(
+      ctx,
+      lines,
+      position ? { template, background, position } : { template, background },
+      assets,
+    );
+    return { calls, gradients: [...GRADIENTS.values()] };
+  };
+  /** The block's own text: everything but the lockup and Spotlight's frame. */
+  const blockTexts = (
+    calls: Call[],
+    lines: CardLines,
+    template: CardTemplate,
+  ) =>
+    texts(calls).filter(
+      (t) =>
+        t.text !== "Overload" &&
+        t.text !== CARD_HIGHLIGHT_TAG &&
+        // Spotlight's meta line is its footer: part of the frame.
+        !(template === "spotlight" && t.y >= 1600),
+    );
+  const box = (ts: Extract<Call, { op: "text" }>[]) => {
+    const tops = ts.map((t) => extent(t).top);
+    const bottoms = ts.map((t) => extent(t).bottom);
+    return {
+      left: Math.min(...ts.map((t) => t.x)),
+      right: Math.max(...ts.map((t) => t.x + t.width)),
+      top: Math.min(...tops),
+      bottom: Math.max(...bottoms),
+    };
+  };
+
+  it("has nine positions, and each template's default is where R3 drew it", () => {
+    expect(CARD_POSITIONS).toHaveLength(9);
+    expect(CARD_TEMPLATE_POSITION).toEqual({
+      classic: "bottom-left",
+      spotlight: "bottom-left",
+      panel: "bottom-center",
+    });
+    expect(resolveCardPosition("panel", undefined)).toBe("bottom-center");
+    expect(resolveCardPosition("classic", "nowhere")).toBe("bottom-left");
+    expect(resolveCardPosition("classic", "top-right")).toBe("top-right");
+  });
+
+  it("the default position, named or absent, draws exactly what R3 drew", () => {
+    for (const template of CARD_TEMPLATES) {
+      for (const background of CARD_BACKGROUNDS) {
+        for (const [, lines] of CASES) {
+          expect(
+            record(
+              lines,
+              template,
+              background,
+              CARD_TEMPLATE_POSITION[template],
+            ),
+          ).toEqual(record(lines, template, background));
+        }
+      }
+    }
+  });
+
+  it("every position × template × card: inside the safe area, in its part of the card, branded", () => {
+    for (const template of CARD_TEMPLATES) {
+      for (const position of CARD_POSITIONS) {
+        for (const [label, lines] of CASES) {
+          const { calls } = record(lines, template, "photo", position);
+          const where = `${template} ${position} ${label}`;
+          // Branding: the mark and the wordmark, every time (RD-27).
+          expect([
+            where,
+            calls.filter((c) => c.op === "image" && c.name === "mark").length,
+          ]).toEqual([where, 1]);
+          expect([
+            where,
+            texts(calls).filter((t) => t.text === "Overload").length,
+          ]).toEqual([where, 1]);
+          // Nothing leaves the safe area: Panel's own 72–1008 margins, the
+          // others' 96–984; always 240–1640.
+          const [minX, maxX] =
+            template === "panel"
+              ? [PANEL.left, PANEL.right]
+              : [CARD_SAFE.left, CARD_SAFE.right];
+          for (const t of texts(calls)) {
+            const e = extent(t);
+            expect([
+              where,
+              t.text,
+              t.x >= minX - 0.5 && t.x + t.width <= maxX + 0.5,
+            ]).toEqual([where, t.text, true]);
+            expect([
+              where,
+              t.text,
+              e.top >= CARD_SAFE.top - 0.5 &&
+                e.bottom <= CARD_SAFE.bottom + 0.5,
+            ]).toEqual([where, t.text, true]);
+          }
+          // The block is in the chosen row and column.
+          const [row, col] = position.split("-");
+          const b = box(blockTexts(calls, lines, template));
+          if (template === "spotlight") {
+            // Its text is left-aligned in the slab and board: the panels
+            // are what sit at the column.
+            const panels = calls.filter(
+              (c) =>
+                (c.op === "rect" && c.fill === SPOTLIGHT.board.media) ||
+                (c.op === "path" && c.fill === SPOTLIGHT.slab),
+            ) as { x: number; w: number }[];
+            b.left = Math.min(...panels.map((c) => c.x));
+            b.right = Math.max(...panels.map((c) => c.x + c.w));
+          }
+          if (template === "panel") {
+            // Its text is left-aligned in the panel: the panel sits at the column.
+            const panel = calls.find(
+              (c) => c.op === "path" && c.fill === "rgba(0, 0, 0, 0.62)",
+            ) as { x: number; w: number };
+            b.left = panel.x;
+            b.right = panel.x + panel.w;
+          }
+          const mid = (b.top + b.bottom) / 2;
+          if (row === "top")
+            expect([where, b.top < CARD_HEIGHT / 3]).toEqual([where, true]);
+          if (row === "middle")
+            expect([where, mid > 640 && mid < 1280]).toEqual([where, true]);
+          if (row === "bottom")
+            expect([where, b.bottom > (2 * CARD_HEIGHT) / 3]).toEqual([
+              where,
+              true,
+            ]);
+          if (col === "left")
+            expect([where, b.left <= 130]).toEqual([where, true]);
+          if (col === "right")
+            expect([where, b.right >= CARD_WIDTH - 130]).toEqual([where, true]);
+          if (col === "center")
+            expect([
+              where,
+              Math.abs((b.left + b.right) / 2 - CARD_WIDTH / 2) <= 150,
+            ]).toEqual([where, true]);
+          // Never under the lockup (Classic) or Spotlight's header rule.
+          if (template === "classic")
+            expect([where, b.top >= CARD_SAFE.top + 51]).toEqual([where, true]);
+          if (template === "spotlight")
+            expect([where, b.top >= 300]).toEqual([where, true]);
+          // Identity stays exactly as selected: nothing appears unasked.
+          const shown = texts(calls)
+            .map((t) => t.text)
+            .join(" ");
+          if (label === "bodyweight set") expect(shown).not.toMatch(/@|Troy/);
+        }
+      }
+    }
+  });
+
+  it("the same lines whatever the position: it moves the block, never its content", () => {
+    for (const template of CARD_TEMPLATES) {
+      for (const [, lines] of CASES) {
+        const words = (p: CardPosition) =>
+          texts(record(lines, template, "dark", p).calls)
+            .map((t) => t.text)
+            .sort();
+        const want = words(CARD_TEMPLATE_POSITION[template]);
+        for (const p of CARD_POSITIONS) expect(words(p)).toEqual(want);
+      }
+    }
+  });
+
+  it("Classic aligns its rows with the column; the lockup stays top left", () => {
+    const lines = cardLines(goal, CARD_DEFAULT_SELECTION);
+    for (const p of CARD_POSITIONS) {
+      const calls = record(lines, "classic", "dark", p).calls;
+      const name = texts(calls).find((t) => t.text === lines.name)!;
+      const col = p.split("-")[1];
+      if (col === "left") expect(name.x).toBe(CARD_SAFE.left);
+      if (col === "right")
+        expect(name.x + name.width).toBeCloseTo(CARD_SAFE.right, 6);
+      if (col === "center")
+        expect(name.x + name.width / 2).toBeCloseTo(CARD_WIDTH / 2, 6);
+      const lockup = calls.find(
+        (c) => c.op === "image" && c.name === "mark",
+      ) as Extract<Call, { op: "image" }>;
+      expect([lockup.x, lockup.y]).toEqual([CARD_SAFE.left, CARD_SAFE.top]);
+    }
+  });
+
+  it("Spotlight moves the slab and board together; its header and footer stay", () => {
+    const lines = cardLines(goal, CARD_DEFAULT_SELECTION);
+    const frame = (p: CardPosition) => {
+      const calls = record(lines, "spotlight", "dark", p).calls;
+      return texts(calls)
+        .filter(
+          (t) =>
+            t.text === "Overload" ||
+            t.text === CARD_HIGHLIGHT_TAG ||
+            t.y >= 1600,
+        )
+        .map((t) => [t.text, t.x, t.y]);
+    };
+    const base = frame("bottom-left");
+    for (const p of CARD_POSITIONS) expect(frame(p)).toEqual(base);
+    // The slab's eyebrow and the board's first label keep their offset.
+    const offset = (p: CardPosition) => {
+      const ts = texts(record(lines, "spotlight", "dark", p).calls);
+      const eyebrow = ts.find((t) => t.text === lines.eyebrow)!;
+      const label = ts.find((t) => t.text === lines.stats[0].label)!;
+      return [label.x - eyebrow.x, label.y - eyebrow.y];
+    };
+    for (const p of CARD_POSITIONS)
+      expect(offset(p)).toEqual(offset("bottom-left"));
+  });
+
+  it("Panel: full width in the center column; on a side it hugs its content, flush to that side", () => {
+    const lines = cardLines(set, CARD_DEFAULT_SELECTION);
+    const panel = (p: CardPosition) =>
+      (
+        record(lines, "panel", "dark", p).calls.filter(
+          (c) => c.op === "path",
+        ) as Extract<Call, { op: "path" }>[]
+      )[0];
+    for (const p of CARD_POSITIONS) {
+      const c = panel(p);
+      const col = p.split("-")[1];
+      if (col === "center")
+        expect([c.x, c.w]).toEqual([PANEL.left, PANEL.right - PANEL.left]);
+      else {
+        expect(c.w).toBeGreaterThanOrEqual(PANEL.minInner + PANEL.padding * 2);
+        expect(c.w).toBeLessThan(PANEL.right - PANEL.left);
+        if (col === "left") expect(c.x).toBe(PANEL.left);
+        else expect(c.x + c.w).toBeCloseTo(PANEL.right, 6);
+      }
+    }
+    // The lockup travels in the panel's footer.
+    const top = record(lines, "panel", "dark", "top-right").calls;
+    const mark = top.find(
+      (c) => c.op === "image" && c.name === "mark",
+    ) as Extract<Call, { op: "image" }>;
+    const p = panel("top-right");
+    expect(mark.x + mark.w).toBeLessThanOrEqual(p.x + p.w);
+    expect(mark.y).toBeGreaterThan(p.y);
+    expect(mark.y + mark.h).toBeLessThan(p.y + p.h);
+  });
+
+  it("on media, the shading follows the block: every Classic row keeps R3's contrast", () => {
+    const lines = cardLines(goal, ALL_ON);
+    // R3's weakest point, the block's top at the bottom: 0.58 over the
+    // 0.08 whisper scrim.
+    const floor =
+      1 - (1 - 0.58) * (1 - blackAlpha(CARD_MEDIA_SCRIM.classic)!) - 0.001;
+    for (const p of CARD_POSITIONS) {
+      const calls = record(lines, "classic", "photo", p).calls;
+      for (const t of blockTexts(calls, lines, "classic")) {
+        const e = extent(t);
+        for (const y of [e.top, (e.top + e.bottom) / 2, e.bottom]) {
+          expect([p, t.text, darkness(calls, y) >= floor]).toEqual([
+            p,
+            t.text,
+            true,
+          ]);
+        }
+      }
+      // ...and the frame stays clear away from the block (top/middle).
+      const row = p.split("-")[0];
+      if (row === "top") expect(darkness(calls, 1700)).toBeLessThan(0.2);
+      if (row === "middle") expect(darkness(calls, 1800)).toBeLessThan(0.2);
+    }
+  });
+
+  it("on media, Spotlight's footer keeps R3's fade wherever the panels sit", () => {
+    const lines = cardLines(goal, ALL_ON);
+    const footer = (p?: CardPosition) =>
+      darkness(record(lines, "spotlight", "photo", p).calls, 1620);
+    const r3 = footer();
+    for (const p of CARD_POSITIONS)
+      expect(footer(p)).toBeGreaterThanOrEqual(r3 - 0.01);
+  });
+
+  it("the video overlay places the block exactly where the photo card does", () => {
+    for (const template of CARD_TEMPLATES) {
+      for (const p of CARD_POSITIONS) {
+        const lines = cardLines(goal, CARD_DEFAULT_SELECTION);
+        const at = (bg: CardBackground) =>
+          texts(record(lines, template, bg, p).calls).map((t) => [
+            t.text,
+            t.x,
+            t.y,
+          ]);
+        expect(at("video")).toEqual(at("photo"));
+      }
+    }
   });
 });
