@@ -13,6 +13,24 @@ import { WorkoutShareMenu } from "@/components/sharing/workout-share-menu";
 
 export const metadata = { title: "Workout · Overload" };
 
+/**
+ * What follows an exercise's name on the record. A Wing-It exercise has no
+ * plan, so it is never "(as planned)" or "(swapped from …)" (OVE-317).
+ */
+function exerciseQualifier(ex: {
+  openEnded?: boolean;
+  swapped: boolean;
+  plannedName: string;
+  archived: boolean;
+}): string {
+  const plan = ex.openEnded
+    ? null
+    : ex.swapped
+      ? `(swapped from ${ex.plannedName})`
+      : "(as planned)";
+  return [plan, ex.archived ? "· archived" : null].filter(Boolean).join(" ");
+}
+
 export default async function LoggedWorkoutPage({
   params,
   searchParams,
@@ -29,6 +47,9 @@ export default async function LoggedWorkoutPage({
   // set; the structure carries no numbers.
   const shareable =
     detail.finished === true && detail.exercises.some((e) => e.sets.length > 0);
+  // OVE-317: a workout still in progress is continued in the workout, not
+  // here, so the record offers Resume (the iPhone's H2 does the same).
+  const inProgress = detail.finished === false;
 
   return (
     <section className="space-y-3">
@@ -44,12 +65,21 @@ export default async function LoggedWorkoutPage({
             {detail.dateLabel}
             {detail.gymName ? ` · ${detail.gymName}` : ""}
           </p>
+          {inProgress ? (
+            <p className="text-sm font-medium">In progress</p>
+          ) : null}
         </div>
         {/* One share icon (Pitch 28 R1, design §16.2). */}
         {shareable ? (
           <WorkoutShareMenu loggedSessionId={detail.loggedSessionId} />
         ) : null}
       </div>
+
+      {inProgress ? (
+        <Button asChild size="lg" className="h-11 w-full">
+          <Link href={`/log/${detail.loggedSessionId}`}>Resume workout</Link>
+        </Button>
+      ) : null}
 
       {detail.exercises.map((ex, i) => {
         const workingSets = ex.sets.filter((s) => !s.extra).length;
@@ -67,10 +97,7 @@ export default async function LoggedWorkoutPage({
                 {ex.performedName}
               </Link>{" "}
               <span className="font-normal text-muted-foreground">
-                {ex.swapped
-                  ? `(swapped from ${ex.plannedName})`
-                  : "(as planned)"}
-                {ex.archived ? " · archived" : ""}
+                {exerciseQualifier(ex)}
               </span>
             </p>
             <div className="mt-2 space-y-1 text-sm tabular-nums">
