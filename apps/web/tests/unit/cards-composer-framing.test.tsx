@@ -354,6 +354,13 @@ describe("the web composer places the card's text (R4, RD-68, RD-71)", () => {
     });
   });
 
+  it("clicking the shown default chooses it: it then holds on every template", async () => {
+    await click(radios()[6]!); // Bottom left, Classic's default
+    expect(lastDesign()).toMatchObject({ position: "bottom-left" });
+    await click(tile(CARD_COPY.templates.panel));
+    expect(checked()).toEqual(["Bottom left"]);
+  });
+
   it("Adjust hides the grid; Done brings back the same choice", async () => {
     await choose(new File(["p"], "lift.png", { type: "image/png" }));
     await click(radios()[4]!);

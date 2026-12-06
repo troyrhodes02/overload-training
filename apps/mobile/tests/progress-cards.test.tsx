@@ -654,6 +654,8 @@ describe("the web view page and its bridge", () => {
       scale() {},
     };
     let canvases = 0;
+    const blobs: Blob[] = [];
+    const revoked: string[] = [];
     function element(tag: string): FakeEl {
       const name = tag === "canvas" ? `canvas${canvases++}` : tag;
       const el: FakeEl = {
@@ -709,6 +711,16 @@ describe("the web view page and its bridge", () => {
       JSON,
       String,
       Boolean,
+      Uint8Array,
+      Blob,
+      atob,
+      URL: {
+        createObjectURL: (b: Blob) => {
+          blobs.push(b);
+          return `blob:photo-${blobs.length}`;
+        },
+        revokeObjectURL: (u: string) => revoked.push(u),
+      },
       setTimeout,
       ReactNativeWebView: {
         postMessage: (s: string) => posts.push(JSON.parse(s)),
@@ -723,7 +735,7 @@ describe("the web view page and its bridge", () => {
       (context.__overloadReceive as (m: object) => void)(m);
     const media = (f: unknown) =>
       (context.__overloadMedia as (f: unknown) => void)(f);
-    return { posts, texts, draws, send, media, root };
+    return { posts, texts, draws, send, media, root, blobs, revoked };
   }
 
   const settle = () => new Promise((r) => setTimeout(r, 10));
@@ -799,7 +811,15 @@ describe("the web view page and its bridge", () => {
     await settle();
     const img = p.root.children[0]!.children[0]!;
     expect(img.tag).toBe("img");
-    expect(img.attrs.src).toBe("data:image/jpeg;base64,UEhPVE8=");
+    // Decoded once, from one blob URL every page shares (review R4 #1).
+    expect(p.blobs).toHaveLength(1);
+    expect(p.blobs[0]!.type).toBe("image/jpeg");
+    expect(Buffer.from(await p.blobs[0]!.arrayBuffer()).toString()).toBe(
+      "PHOTO",
+    );
+    for (const page of p.root.children) {
+      expect(page.children[0]!.attrs.src).toBe("blob:photo-1");
+    }
     expect(img.style.display).toBe("block");
     // 1600×900 covering 1080×1920: 3413⅓ wide, centered.
     expect(parseFloat(img.style.width)).toBeCloseTo((3413.333 / 1080) * 100, 1);
@@ -818,6 +838,13 @@ describe("the web view page and its bridge", () => {
     await settle();
     expect(img.style.display).toBe("none");
     expect(p.root.children[0]!.style.background).toBe("transparent");
+    // A new photo replaces the URL and frees the old one.
+    p.send({ type: "photo", id: 5, base64: "T1RIRVI=" });
+    await settle();
+    expect(p.revoked).toEqual(["blob:photo-1"]);
+    p.send({ type: "photo", id: 6, base64: null });
+    await settle();
+    expect(p.revoked).toEqual(["blob:photo-1", "blob:photo-2"]);
   });
 
   it("export draws the whole card fresh, with its position and framing", async () => {
@@ -1576,6 +1603,37 @@ describe("review fixes (PR #414)", () => {
     expect(
       screen.getByRole("button", { name: CARD_COPY.share }),
     ).not.toBeDisabled();
+  });
+
+  it("R4 #2: nothing queued for a page that reloads reaches the new page before its assets", async () => {
+    await openGoalComposer(
+      {},
+      withPicker(async () => ({
+        kind: "photo" as const,
+        base64: "UEhPVE8=",
+        width: 2880,
+        height: 3840,
+      })),
+    );
+    // The photo never gets an answer (the page is about to be killed);
+    // the drawing waits behind it.
+    mockWeb.hold.add("photo");
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    await waitFor(() => expect(requestsOf("photo").length).toBeGreaterThan(1));
+    mockWeb.hold.clear();
+    const before = mockWeb.requests.length;
+    mockWeb.emit({ type: "ready" });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: CARD_COPY.share }),
+      ).not.toBeDisabled(),
+    );
+    // The new page hears init first, then its own layout, photo, drawing.
+    const after = mockWeb.requests.slice(before).map((r) => r.type);
+    expect(after[0]).toBe("init");
+    expect(after.slice(1, 3).sort()).toEqual(["layout", "photo"]);
+    expect(drawnDesign()).toMatchObject({ background: "photo" });
+    expect(screen.queryByText(CARD_COPY.renderFailed)).toBeNull();
   });
 
   it("#5 the background can't change while the image is being prepared", async () => {
@@ -2963,6 +3021,16 @@ describe("R4 Position and live pages (design §18, RD-66 to RD-71)", () => {
     expect(JSON.stringify(mockApi.request.mock.calls)).not.toMatch(
       /position|top-right/,
     );
+  });
+
+  it("tapping the shown default chooses it: it then holds on every template", async () => {
+    await openGoalComposer();
+    await fireEvent.press(cell("Bottom left"));
+    await waitFor(() =>
+      expect(drawnDesign()).toMatchObject({ position: "bottom-left" }),
+    );
+    await swipeTo(2);
+    await waitFor(() => expect(selected()).toEqual(["Bottom left"]));
   });
 
   it("Adjust hides the grid; Done brings it back with the same choice", async () => {
