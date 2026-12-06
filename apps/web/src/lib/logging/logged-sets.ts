@@ -12,6 +12,7 @@ import { checkLoggedReps } from "@overload/shared/logging/reps";
 import { isRir } from "@overload/shared/logging/rir";
 import { checkWeightLbs } from "@overload/shared/logging/weight";
 import { isAllowedOpenEndedSetNumber } from "@overload/shared/logging/wing-it";
+import { MAX_EXTRA_SETS } from "@overload/shared/logging/corrections";
 import type {
   LogSetInput,
   EditLoggedSetInput,
@@ -86,7 +87,7 @@ function sameWeight(
 }
 
 /** At most this many sets beyond the plan in one exercise (input sanity). */
-export const MAX_EXTRA_SETS = 10;
+export { MAX_EXTRA_SETS };
 
 /**
  * Planned working sets are 1..plannedSets, in any order. An EXTRA set (one the

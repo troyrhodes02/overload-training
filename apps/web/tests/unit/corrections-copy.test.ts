@@ -1,6 +1,8 @@
 import {
   changeExerciseConfirmation,
   EDIT_COPY,
+  MAX_EXTRA_SETS,
+  canAddDraftSet,
   finishConfirmation,
   parseWorkoutEdits,
   WORKOUT_EDIT_MAX_EDITS,
@@ -111,5 +113,21 @@ describe("parseWorkoutEdits (OVE-320)", () => {
     expect(
       parseWorkoutEdits([{ kind: "add_exercise", exerciseId: "ex" }]),
     ).toEqual({ ok: false, message: EDIT_COPY.addNeedsSet });
+  });
+});
+
+describe("canAddDraftSet (review finding 3)", () => {
+  it("a planned exercise stops at its plan plus the extra-set cap", () => {
+    const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+    expect(canAddDraftSet(3, upTo(3 + MAX_EXTRA_SETS - 1))).toBe(true);
+    expect(canAddDraftSet(3, upTo(3 + MAX_EXTRA_SETS))).toBe(false);
+  });
+  it("an open-ended exercise has no cap", () => {
+    expect(
+      canAddDraftSet(
+        null,
+        Array.from({ length: 40 }, (_, i) => i + 1),
+      ),
+    ).toBe(true);
   });
 });

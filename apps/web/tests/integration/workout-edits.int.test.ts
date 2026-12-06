@@ -427,6 +427,74 @@ describe("Edit workout: one atomic change that keeps the workout finished", () =
   });
 });
 
+describe("Edit workout: changing exercises within one save (review finding 1)", () => {
+  it("two exercises trade places in one save, in either order", async () => {
+    const a = await createTestAccount();
+    const p = await finishedPlanned(a);
+    // Row has no sets yet: give it one so both moves carry sets.
+    await saveWorkoutEdits(a, {
+      loggedSessionId: p.loggedSessionId,
+      edits: [
+        {
+          kind: "add_set",
+          loggedExerciseId: p.rowLe.id,
+          setNumber: 1,
+          weightLbs: 140,
+          reps: 10,
+        },
+      ],
+    });
+    await saveWorkoutEdits(a, {
+      loggedSessionId: p.loggedSessionId,
+      edits: [
+        {
+          kind: "change_exercise",
+          loggedExerciseId: p.benchLe.id,
+          exerciseId: p.row.id,
+        },
+        {
+          kind: "change_exercise",
+          loggedExerciseId: p.rowLe.id,
+          exerciseId: p.bench.id,
+        },
+      ],
+    });
+    const rows = await db().loggedExercise.findMany({
+      where: { loggedSessionId: p.loggedSessionId },
+    });
+    expect(rows.find((r) => r.id === p.benchLe.id)!.exerciseId).toBe(p.row.id);
+    expect(rows.find((r) => r.id === p.rowLe.id)!.exerciseId).toBe(p.bench.id);
+  });
+
+  it("a change that leaves one exercise shown twice is refused, and nothing changes", async () => {
+    const a = await createTestAccount();
+    const p = await finishedPlanned(a);
+    const incline = await exercise(a, "Incline Dumbbell Press");
+    const before = await workoutState(p.loggedSessionId);
+    await expect(
+      saveWorkoutEdits(a, {
+        loggedSessionId: p.loggedSessionId,
+        edits: [
+          {
+            kind: "change_exercise",
+            loggedExerciseId: p.rowLe.id,
+            exerciseId: incline.id,
+          },
+          {
+            kind: "change_exercise",
+            loggedExerciseId: p.benchLe.id,
+            exerciseId: incline.id,
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: "conflict",
+      message: "Incline Dumbbell Press is already in this workout.",
+    });
+    expect(await workoutState(p.loggedSessionId)).toBe(before);
+  });
+});
+
 describe("Edit workout: Wing-It", () => {
   it("adds an exercise with its sets to a finished Wing-It workout; it stays finished", async () => {
     const a = await createTestAccount();

@@ -277,12 +277,24 @@ describe("Edit workout (OVE-320)", () => {
   });
 
   it("a conflict says nothing was saved, keeps the draft, and Reload starts over from the server", async () => {
+    // The record another device changed: a third set is there on Reload.
+    let reads = 0;
+    const latest = detail();
+    latest.detail.exercises[0]!.sets.push({
+      loggedSetId: "s-3",
+      setNumber: 3,
+      weightLbs: 175,
+      reps: 9,
+      rir: null,
+      extra: true,
+    });
     serve({
-      "/history/ls-1": detail(),
+      "/history/ls-1": () => (++reads === 1 ? detail() : latest),
       "/workouts/ls-1/edits": new ApiError(
         "conflict",
         "That set is already logged.",
         409,
+        { setNumber: "Already logged." },
       ),
     });
     await openEditor();
@@ -299,6 +311,59 @@ describe("Edit workout (OVE-320)", () => {
     await waitFor(() =>
       expect(screen.getByLabelText("Set 2 reps").props.value).toBe("8"),
     );
+    // Rebuilt from the record as it is now (review finding 2).
+    expect(screen.getByLabelText("Set 3 reps").props.value).toBe("9");
+  });
+
+  it("a refusal that isn't a taken set number says its own reason, with no Reload", async () => {
+    serve({
+      "/history/ls-1": detail(),
+      "/workouts/ls-1/edits": new ApiError(
+        "conflict",
+        "Incline Dumbbell Press is already in this workout.",
+        409,
+      ),
+    });
+    await openEditor();
+    await fireEvent.changeText(screen.getByLabelText("Set 2 reps"), "7");
+    await fireEvent.press(saveButton());
+    expect(
+      await screen.findByText(
+        "Incline Dumbbell Press is already in this workout. Nothing was saved.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+  });
+
+  it("after a change in the draft, the sheet offers the original back (review finding 4)", async () => {
+    serve({
+      "/history/ls-1": detail(),
+      "/logged-exercises/le-bench/correction-candidates": candidates(),
+    });
+    await openEditor();
+    const change = () =>
+      fireEvent.press(
+        screen.getByRole("button", {
+          name: /^Change exercise: /,
+        }),
+      );
+    await change();
+    await fireEvent.press(
+      await screen.findByRole("button", {
+        name: "Incline Dumbbell Press, favorite",
+      }),
+    );
+    await screen.findByText("Changed from Barbell Bench Press");
+    await change();
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Barbell Bench Press" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("Changed from Barbell Bench Press")).toBeNull(),
+    );
+    expect(saveButton().props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
   });
 
   it("Change only changes the draft; the sheet says how many sets move", async () => {

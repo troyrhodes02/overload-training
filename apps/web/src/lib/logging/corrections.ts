@@ -26,7 +26,7 @@ const UNAVAILABLE = "That exercise isn't available.";
  * Whether a workout shows this exercise row: a planned one always does; an
  * open-ended (Wing-It) one unless it was removed (Pitch 25 RD-23).
  */
-function isShown(e: {
+export function isShown(e: {
   plannedSets: number | null;
   skippedAt: Date | null;
   sets: readonly unknown[];
@@ -49,6 +49,9 @@ function isShown(e: {
  *  - the target must be active and visible (library or own custom);
  *  - with sets logged it must load the same way (RD-12);
  *  - it must not already be shown in this workout (no merging; RD-13).
+ *    `deferDuplicateCheck` (Edit workout only) leaves that to the caller,
+ *    which checks the workout once ALL of a save's changes are applied, so
+ *    exercises can trade places within one save (review finding 1).
  *
  * A planned exercise keeps `plannedExerciseId` (the plan, RD-14); a Wing-It
  * exercise's follows the correction (RD-7). Goals are reconciled by the
@@ -57,7 +60,7 @@ function isShown(e: {
 export async function correctLoggedExercise(
   account: Account,
   input: { loggedExerciseId: string; exerciseId: string },
-  opts: { requireStatus?: "in_progress" } = {},
+  opts: { requireStatus?: "in_progress"; deferDuplicateCheck?: boolean } = {},
   tx?: Db,
 ): Promise<CorrectExerciseResponseDto> {
   if (!tx)
@@ -134,7 +137,7 @@ export async function correctLoggedExercise(
   const duplicate = le.loggedSession.loggedExercises.some(
     (e) => e.id !== le.id && e.exerciseId === target.id && isShown(e),
   );
-  if (duplicate) {
+  if (duplicate && !opts.deferDuplicateCheck) {
     throw new DomainError("conflict", CORRECTION_COPY.alreadyIn(target.name));
   }
 

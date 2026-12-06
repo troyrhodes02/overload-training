@@ -226,6 +226,24 @@ export function parseWorkoutEdits(
 }
 
 /**
+ * At most this many sets beyond the plan in one planned exercise (input
+ * sanity; the server's set-number rule in logged-sets.ts uses this same
+ * value). An open-ended (Wing-It) exercise has no plan and no such cap.
+ */
+export const MAX_EXTRA_SETS = 10;
+
+/** Whether Add set can offer another row (review finding 3). */
+export function canAddDraftSet(
+  plannedSets: number | null,
+  taken: readonly number[],
+): boolean {
+  return (
+    plannedSets === null ||
+    nextDraftSetNumber(plannedSets, taken) <= plannedSets + MAX_EXTRA_SETS
+  );
+}
+
+/**
  * The next set number Edit workout's Add set gives a section (OVE-320): a
  * planned exercise fills its missing planned sets first, then extras in
  * sequence; an open-ended (Wing-It) one counts on from its last set. The same

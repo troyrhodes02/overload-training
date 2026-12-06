@@ -9,6 +9,7 @@ import {
 import {
   CORRECTION_COPY,
   EDIT_COPY,
+  canAddDraftSet,
   nextDraftSetNumber,
 } from "@overload/shared/logging/corrections";
 import {
@@ -124,7 +125,7 @@ export function EditWorkoutScreen({
     <Editor
       key={detail.loggedSessionId}
       detail={detail}
-      onReload={() => query.refetch()}
+      onReload={async () => (await query.refetch()).data?.detail ?? null}
       close={close}
     />
   );
@@ -136,7 +137,8 @@ function Editor({
   close,
 }: {
   detail: LoggedWorkoutDetailDto;
-  onReload: () => Promise<unknown>;
+  /** Reads the record again; resolves to the latest detail, if any. */
+  onReload: () => Promise<LoggedWorkoutDetailDto | null>;
   close: () => void;
 }) {
   const { colors, spacing } = useTheme();
@@ -269,7 +271,11 @@ function Editor({
     } catch (error) {
       void haptic.warning();
       setFailure(
-        error instanceof ApiError && error.code === "conflict"
+        // Only a set number taken since the editor opened means the workout
+        // changed elsewhere; any other refusal says its own reason.
+        error instanceof ApiError &&
+          error.code === "conflict" &&
+          error.details.setNumber
           ? { conflict: true }
           : {
               conflict: false,
@@ -281,10 +287,12 @@ function Editor({
     }
   }
 
+  // The draft starts over from the record as it is NOW (review finding 2),
+  // so a set another device added is in it and Add set numbers past it.
   async function reload() {
-    await onReload();
+    const latest = await onReload();
     setFailure(null);
-    setDraft(initialDraft(detail));
+    setDraft(initialDraft(latest ?? detail));
   }
 
   const shown = new Set(draft.map((ex) => ex.exerciseId));
@@ -584,6 +592,12 @@ function ExerciseSection({
           label={EDIT_COPY.addSet}
           variant="text"
           accessibilityLabel={`${EDIT_COPY.addSet} to ${ex.name}`}
+          disabled={
+            !canAddDraftSet(
+              ex.plannedSets,
+              ex.sets.map((s) => s.setNumber),
+            )
+          }
           onPress={onAddSet}
         />
       </Surface>
@@ -638,7 +652,28 @@ function PickerSheet({
     picker?.mode === "change"
       ? (change.data?.currentMuscle ?? changing?.primaryMuscle ?? null)
       : null;
-  const all = (query.data?.candidates ?? []) as Choice[];
+  // The server lists from the SAVED workout, so it never offers the row's
+  // own saved exercise: after a change in the draft, offer it back (review
+  // finding 4), so a change can be undone without discarding the draft.
+  const revert: Choice[] =
+    changing?.original &&
+    changing.original.exerciseId !== changing.exerciseId &&
+    !exclude.has(changing.original.exerciseId)
+      ? [
+          {
+            id: changing.original.exerciseId,
+            name: changing.original.name,
+            isFavorite: false,
+            requiresExternalWeight: changing.original.requiresExternalWeight,
+          },
+        ]
+      : [];
+  const all = [
+    ...revert,
+    ...((query.data?.candidates ?? []) as Choice[]).filter(
+      (c) => !revert.some((r) => r.id === c.id),
+    ),
+  ];
   const candidates = all.filter((c) => {
     if (exclude.has(c.id)) return false;
     if (

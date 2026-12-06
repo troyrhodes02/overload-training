@@ -23,7 +23,11 @@ export type DraftExercise = {
   loggedExerciseId: string | null;
   exerciseId: string;
   /** What it was when the page loaded; null for an added one. */
-  original: { exerciseId: string; name: string } | null;
+  original: {
+    exerciseId: string;
+    name: string;
+    requiresExternalWeight: boolean;
+  } | null;
   name: string;
   primaryMuscle: MuscleGroupValue | null;
   requiresExternalWeight: boolean;
@@ -52,7 +56,11 @@ export function initialDraft(detail: LoggedWorkoutDetailDto): DraftExercise[] {
     key: ex.loggedExerciseId,
     loggedExerciseId: ex.loggedExerciseId,
     exerciseId: ex.exerciseId,
-    original: { exerciseId: ex.exerciseId, name: ex.performedName },
+    original: {
+      exerciseId: ex.exerciseId,
+      name: ex.performedName,
+      requiresExternalWeight: ex.requiresExternalWeight,
+    },
     name: ex.performedName,
     primaryMuscle: ex.primaryMuscle ?? null,
     requiresExternalWeight: ex.requiresExternalWeight,

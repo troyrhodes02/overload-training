@@ -14,7 +14,63 @@ Use fresh disposable `overload-dev` accounts (`npm run dev:test-account`), never
 
 ## 3. Owner acceptance checks
 
-Filled in at delivery (§3 below is the checklist the run hands over).
+Make the accounts first, from the repository root:
+
+```
+npm run dev:test-account -- --email wcr-a@example.com --profile standard
+npm run dev:test-account -- --email wcr-b@example.com --profile standard
+npm run dev:test-account -- --email wcr-gym@example.com --profile gym
+```
+
+Each check names the client. "Both" means the staging web Preview and the iPhone on the Expo `staging` channel (More → Diagnostics → API should show the staging origin). Check both appearances at least once.
+
+**Check 1: Resume from History (OVE-317).** Account A, web. Start today's workout, log one set, then leave the workout. Open History, then that day.
+- Pass if the record says "In progress" and offers Resume workout, which opens the workout with the set in place.
+- Pass if a Wing-It exercise never shows "(as planned)".
+
+**Check 2: Finish always asks (OVE-318).** Account A, both.
+- Pass if Finish with every set logged still shows the confirmation, and "Keep logging" changes nothing.
+- Pass if, with sets missing, the confirmation lists each short exercise.
+- Web Wing-It: Previous and Add exercise share the first row, and Next or Finish sits alone below.
+- iPhone: after finishing a Wing-It workout, Today no longer offers to resume it.
+
+**Check 3: Change exercise with logged sets (OVE-319).** Account A, both, in a workout in progress. Log 2 sets of an exercise, then open More on its card (iPhone) or "Change exercise" (web) and choose another exercise.
+- Pass if the confirmation names both exercises and "2 logged sets", and says weights, reps, RIR, and times stay as logged.
+- Pass if Cancel leaves the card unchanged.
+- Pass if Change exercise shows the sets under the new name with the same values.
+- Pass if a bodyweight exercise is not offered for a weighted card that has sets.
+- Pass if an exercise with no sets still swaps at once, with no confirmation.
+
+**Check 4: Edit workout, web (OVE-320).** Account A, on a finished planned workout with one exercise marked not done. History → the workout → Edit workout.
+- Pass if Save changes stays disabled until something changes.
+- Change one set's reps, add a set to the not-done exercise ("Logging sets here marks it as done." appears), change one exercise, then Save. Pass if the record shows every change, the workout's date and status are unchanged, and the History week still shows the day as complete.
+- Pass if Cancel with changes asks "Discard your changes?", Keep editing keeps the draft, and Discard changes leaves the record untouched.
+- Pass if leaving with the browser's back button or a reload while there are changes asks first.
+
+**Check 5: Edit workout, iPhone (OVE-320).** Account A, a finished Wing-It workout. History → the workout → Edit.
+- Pass if the editor opens full screen and a swipe down does not close it.
+- Add an exercise with two sets, change a weight, then Save. Pass if the record shows both, and the workout stays in History on its day.
+- Pass if Cancel with changes asks first.
+
+**Check 6: A failed save changes nothing.** Account A, web and iPhone together. Open Edit workout for the same finished workout on both. On the phone, add set 3 to an exercise and Save. On the web, add a different set 3 to the same exercise and Save.
+- Pass if the web says "This workout changed somewhere else. Nothing was saved." and offers Reload.
+- Pass if, after Reload, the record shows only the phone's set and none of the web draft's other changes.
+
+**Check 7: Baselines stay put.** Gym account. Note the working weight shown for a machine exercise at its gym, edit a finished workout to add a heavier set of that exercise, then Save.
+- Pass if the next workout at that gym starts from the same weight as before the edit.
+
+**Check 8: Goals.** Account A. Set a goal a little above a lift's best.
+- Pass if an edit to a finished workout that reaches it completes the goal once.
+- Pass if saving the same edit again does not complete it a second time.
+- Pass if lowering the set afterwards leaves the goal completed.
+
+**Check 9: Isolation.** Account B, web. Paste account A's `/history/{id}/edit` URL.
+- Pass if it shows not found and nothing of A's appears.
+
+**Check 10: What's New (OVE-322).** A fresh account, both.
+- Pass if "Fix a workout after you log it" appears once and not again after it is dismissed.
+
+Device-only behavior (the keyboard over set rows, the page-sheet pickers, haptics) was not verified by the run. It needs the iPhone checks above.
 
 ## 4. Production (later, not in this run)
 

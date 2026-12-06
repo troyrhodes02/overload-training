@@ -331,7 +331,11 @@ describe("Edit workout (OVE-320)", () => {
   it("a conflict says nothing was saved, keeps the draft, and offers Reload", async () => {
     mockSave.mockResolvedValue({
       ok: false,
-      error: { code: "conflict", message: "That set is already logged." },
+      error: {
+        code: "conflict",
+        message: "That set is already logged.",
+        details: { setNumber: "Already logged." },
+      },
     });
     render();
     type("Set 2 reps", "7");
@@ -342,6 +346,23 @@ describe("Edit workout (OVE-320)", () => {
     expect(button("Reload")).toBeDefined();
     expect(mockPush).not.toHaveBeenCalled();
     expect(host.textContent).toContain("edited");
+  });
+
+  it("a refusal that isn't a taken set number says its own reason, with no Reload", async () => {
+    mockSave.mockResolvedValue({
+      ok: false,
+      error: {
+        code: "conflict",
+        message: "Incline Dumbbell Press is already in this workout.",
+      },
+    });
+    render();
+    type("Set 2 reps", "7");
+    await act(async () => button("Save changes")!.click());
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      "Incline Dumbbell Press is already in this workout. Nothing was saved.",
+    );
+    expect(button("Reload")).toBeUndefined();
   });
 
   it("only a Wing-It workout offers Add exercise", () => {

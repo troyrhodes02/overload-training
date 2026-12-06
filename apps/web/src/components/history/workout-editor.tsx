@@ -44,6 +44,7 @@ import type { LoggedWorkoutDetailDto } from "@overload/shared/contracts/logging"
 import {
   CORRECTION_COPY,
   EDIT_COPY,
+  canAddDraftSet,
   nextDraftSetNumber,
 } from "@overload/shared/logging/corrections";
 import {
@@ -224,8 +225,11 @@ export function WorkoutEditor({
         router.push(`${backHref}?saved=1`);
         return;
       }
+      // Only a set number taken since the page loaded means the workout
+      // changed elsewhere; any other refusal says its own reason (review
+      // finding 1).
       setFailure(
-        res.error.code === "conflict"
+        res.error.code === "conflict" && res.error.details?.setNumber
           ? { conflict: true }
           : { conflict: false, message: res.error.message },
       );
@@ -474,6 +478,12 @@ export function WorkoutEditor({
                   variant="ghost"
                   size="sm"
                   className="h-11 px-0 text-primary"
+                  disabled={
+                    !canAddDraftSet(
+                      ex.plannedSets,
+                      ex.sets.map((s) => s.setNumber),
+                    )
+                  }
                   onClick={() => addSet(ex.key)}
                 >
                   <Plus aria-hidden className="size-4" /> {EDIT_COPY.addSet}

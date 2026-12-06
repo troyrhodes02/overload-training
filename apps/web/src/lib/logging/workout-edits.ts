@@ -4,10 +4,13 @@ import { DomainError, isUniqueViolation, isUuid } from "@/lib/actions/result";
 import type { Account } from "@/lib/data/account";
 import type { AccountTx } from "@/lib/data/account-db";
 import { lockWorkoutForUpdate } from "@/lib/data/locks";
-import { parseWorkoutEdits } from "@overload/shared/logging/corrections";
+import {
+  CORRECTION_COPY,
+  parseWorkoutEdits,
+} from "@overload/shared/logging/corrections";
 import type { WorkoutEdit } from "@overload/shared/contracts/requests";
 import type { SaveWorkoutEditsResponseDto } from "@overload/shared/contracts/logging";
-import { correctLoggedExercise } from "./corrections";
+import { correctLoggedExercise, isShown } from "./corrections";
 import { addSetToFinishedWorkout, editLoggedSet } from "./logged-sets";
 import { addOpenEndedExerciseInTx, isShownOpenEnded } from "./wing-it";
 
@@ -136,15 +139,45 @@ async function applyEdits(
 
   let changed = false;
 
-  // 1. Change exercise: the sets move untouched (corrections.ts).
+  // 1. Change exercise: the sets move untouched (corrections.ts). No merging
+  //    (RD-13) is checked once, on the result of every change in the save,
+  //    not after each one: so two exercises can trade places, in any order.
   for (const e of changes) {
     const r = await correctLoggedExercise(
       account,
       { loggedExerciseId: e.loggedExerciseId, exerciseId: e.exerciseId },
-      {},
+      { deferDuplicateCheck: true },
       tx,
     );
     changed ||= r.changed;
+  }
+  if (changes.length > 0) {
+    const after = await tx.loggedExercise.findMany({
+      where: { loggedSessionId: ls.id },
+      select: {
+        id: true,
+        exerciseId: true,
+        plannedSets: true,
+        skippedAt: true,
+        sets: { select: { id: true }, take: 1 },
+        exercise: { select: { name: true } },
+      },
+    });
+    const shownRows = after.filter(isShown);
+    const changedIds = new Set(changes.map((c) => c.loggedExerciseId));
+    for (const row of shownRows) {
+      if (!changedIds.has(row.id)) continue;
+      if (
+        shownRows.some(
+          (o) => o.id !== row.id && o.exerciseId === row.exerciseId,
+        )
+      ) {
+        throw new DomainError(
+          "conflict",
+          CORRECTION_COPY.alreadyIn(row.exercise.name),
+        );
+      }
+    }
   }
 
   // 2. Add exercise (Wing-It): an exercise already shown returns its card.
