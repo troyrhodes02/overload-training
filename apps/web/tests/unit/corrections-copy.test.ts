@@ -1,6 +1,9 @@
 import {
   changeExerciseConfirmation,
+  EDIT_COPY,
   finishConfirmation,
+  parseWorkoutEdits,
+  WORKOUT_EDIT_MAX_EDITS,
 } from "@overload/shared/logging/corrections";
 
 /**
@@ -55,5 +58,58 @@ describe("changeExerciseConfirmation (RD-8)", () => {
     expect(
       changeExerciseConfirmation({ from: "A", to: "B", sets: 1 }).message,
     ).toContain("Your 1 logged set moves to B.");
+  });
+});
+
+describe("parseWorkoutEdits (OVE-320)", () => {
+  const set = {
+    kind: "add_set",
+    loggedExerciseId: "le-1",
+    setNumber: 3,
+    weightLbs: 185,
+    reps: 8,
+  };
+  it("reads every known edit", () => {
+    const r = parseWorkoutEdits([
+      { kind: "change_exercise", loggedExerciseId: "le-1", exerciseId: "ex" },
+      { kind: "edit_set", loggedSetId: "s-1", weightLbs: null, reps: 5 },
+      { kind: "add_exercise", exerciseId: "ex-2" },
+      { kind: "add_set", exerciseId: "ex-2", setNumber: 1, reps: 10 },
+      set,
+    ]);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.edits).toHaveLength(5);
+  });
+  it.each([
+    ["not a list", "x"],
+    ["empty", []],
+    ["unknown kind", [{ kind: "delete_set", loggedSetId: "s" }]],
+    ["a set naming both targets", [{ ...set, exerciseId: "ex" }]],
+    ["a string number", [{ ...set, reps: "8" }]],
+    ["the same set twice", [set, set]],
+    [
+      "the same exercise changed twice",
+      [
+        { kind: "change_exercise", loggedExerciseId: "le", exerciseId: "a" },
+        { kind: "change_exercise", loggedExerciseId: "le", exerciseId: "b" },
+      ],
+    ],
+    [
+      "too many",
+      Array.from({ length: WORKOUT_EDIT_MAX_EDITS + 1 }, (_, i) => ({
+        ...set,
+        setNumber: i + 1,
+      })),
+    ],
+  ])("refuses %s", (_, raw) => {
+    expect(parseWorkoutEdits(raw)).toEqual({
+      ok: false,
+      message: EDIT_COPY.unreadable,
+    });
+  });
+  it("refuses an added exercise with no set", () => {
+    expect(
+      parseWorkoutEdits([{ kind: "add_exercise", exerciseId: "ex" }]),
+    ).toEqual({ ok: false, message: EDIT_COPY.addNeedsSet });
   });
 });

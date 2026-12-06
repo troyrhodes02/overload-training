@@ -4,6 +4,8 @@
  * a finished workout. One module, so the web and the iPhone say the same thing.
  */
 
+import type { WorkoutEdit } from "../contracts/requests";
+
 /** An exercise short of its plan, as the finish confirmation lists it. */
 export type UnfinishedExercise = {
   name: string;
@@ -94,4 +96,131 @@ export function changeExerciseConfirmation(args: {
     cancel: CORRECTION_COPY.cancel,
     confirm: CORRECTION_COPY.change,
   };
+}
+
+/** At most this many edits in one Save changes (spec RD-19, input sanity). */
+export const WORKOUT_EDIT_MAX_EDITS = 100;
+
+export const EDIT_COPY = {
+  editWorkout: "Edit workout",
+  editing: (session: string, date: string) => `Editing ${session} · ${date}`,
+  nothingUntilSave: "Nothing changes until you save.",
+  save: "Save changes",
+  saving: "Saving…",
+  cancel: "Cancel",
+  addSet: "Add set",
+  addExercise: "Add exercise",
+  changedFrom: (name: string) => `Changed from ${name}`,
+  notDone: "not done",
+  notDoneHint: "Logging sets here marks it as done.",
+  edited: "edited",
+  newSet: "new",
+  removeDraftSet: "Remove",
+  discardTitle: "Discard your changes?",
+  discardMessage: "Nothing you changed here will be saved.",
+  keepEditing: "Keep editing",
+  discard: "Discard changes",
+  nothingSaved: "Nothing was saved.",
+  conflict:
+    "This workout changed somewhere else. Nothing was saved. Reload to see the latest, then make your changes again.",
+  reload: "Reload",
+  saved: "Changes saved.",
+  unreadable: "Those changes couldn't be read. Nothing was saved.",
+  addNeedsSet: "Log at least one set for each exercise you add.",
+  footerNote:
+    "Edit workout corrects exercises and adds sets. Nothing is deleted.",
+} as const;
+
+const isStr = (v: unknown): v is string => typeof v === "string" && v !== "";
+const isNum = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v);
+const optNum = (v: unknown) => v === undefined || v === null || isNum(v);
+
+/**
+ * The shape of a Save changes request (OVE-320, spec §8): a non-empty list
+ * of at most WORKOUT_EDIT_MAX_EDITS known edits with typed fields, naming no
+ * exercise or set twice, where every added exercise also gets a set. Values
+ * (weight, reps, RIR, set numbers) and ownership are the server's to check;
+ * this only refuses what can't be read.
+ */
+export function parseWorkoutEdits(
+  raw: unknown,
+): { ok: true; edits: WorkoutEdit[] } | { ok: false; message: string } {
+  const bad = { ok: false as const, message: EDIT_COPY.unreadable };
+  if (!Array.isArray(raw) || raw.length === 0) return bad;
+  if (raw.length > WORKOUT_EDIT_MAX_EDITS) return bad;
+  const edits: WorkoutEdit[] = [];
+  const seen = new Set<string>();
+  const once = (key: string) => {
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  };
+  for (const e of raw as unknown[]) {
+    if (typeof e !== "object" || e === null) return bad;
+    const r = e as Record<string, unknown>;
+    switch (r.kind) {
+      case "change_exercise":
+        if (!isStr(r.loggedExerciseId) || !isStr(r.exerciseId)) return bad;
+        if (!once(`change:${r.loggedExerciseId}`)) return bad;
+        edits.push({
+          kind: "change_exercise",
+          loggedExerciseId: r.loggedExerciseId,
+          exerciseId: r.exerciseId,
+        });
+        break;
+      case "add_exercise":
+        if (!isStr(r.exerciseId)) return bad;
+        if (!once(`add:${r.exerciseId}`)) return bad;
+        edits.push({ kind: "add_exercise", exerciseId: r.exerciseId });
+        break;
+      case "edit_set":
+        if (!isStr(r.loggedSetId) || !isNum(r.reps)) return bad;
+        if (!optNum(r.weightLbs) || !optNum(r.rir)) return bad;
+        if (!once(`edit:${r.loggedSetId}`)) return bad;
+        edits.push({
+          kind: "edit_set",
+          loggedSetId: r.loggedSetId,
+          weightLbs: (r.weightLbs as number | null | undefined) ?? null,
+          reps: r.reps,
+          rir: r.rir as number | null | undefined,
+        });
+        break;
+      case "add_set": {
+        const byRow = isStr(r.loggedExerciseId);
+        const byExercise = isStr(r.exerciseId);
+        if (byRow === byExercise) return bad; // exactly one target
+        if (!isNum(r.setNumber) || !isNum(r.reps)) return bad;
+        if (!optNum(r.weightLbs) || !optNum(r.rir)) return bad;
+        const target = byRow
+          ? `row:${r.loggedExerciseId}`
+          : `ex:${r.exerciseId}`;
+        if (!once(`set:${target}:${r.setNumber}`)) return bad;
+        edits.push({
+          kind: "add_set",
+          ...(byRow
+            ? { loggedExerciseId: r.loggedExerciseId as string }
+            : { exerciseId: r.exerciseId as string }),
+          setNumber: r.setNumber,
+          weightLbs: (r.weightLbs as number | null | undefined) ?? null,
+          reps: r.reps,
+          rir: (r.rir as number | null | undefined) ?? null,
+        });
+        break;
+      }
+      default:
+        return bad;
+    }
+  }
+  // An added exercise always arrives with a set: a finished workout never
+  // gains an empty card (spec RD-16).
+  for (const e of edits) {
+    if (
+      e.kind === "add_exercise" &&
+      !edits.some((s) => s.kind === "add_set" && s.exerciseId === e.exerciseId)
+    ) {
+      return { ok: false, message: EDIT_COPY.addNeedsSet };
+    }
+  }
+  return { ok: true, edits };
 }

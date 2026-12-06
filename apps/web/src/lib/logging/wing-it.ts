@@ -1,4 +1,5 @@
 import "server-only";
+import { requiresExternalWeight } from "@overload/shared/exercises/loading-mode";
 import { DomainError, isUniqueViolation, isUuid } from "@/lib/actions/result";
 import { accountToday, type Account } from "@/lib/data/account";
 import type { AccountDb, AccountTx } from "@/lib/data/account-db";
@@ -335,10 +336,27 @@ export async function addWingItExercise(
     throw new DomainError("invalid_state_transition", NOT_WING_IT);
   if (ls.status !== "in_progress")
     throw new DomainError("invalid_state_transition", FINISHED);
+  return addOpenEndedExerciseInTx(account, tx, ls, input.exerciseId);
+}
 
-  const exercise = isUuid(input.exerciseId)
+/**
+ * The add itself, for a Wing-It workout the caller has locked and checked:
+ * the live add above (in progress), and Edit workout (finished; OVE-320).
+ * An exercise already shown returns its card; a removed one is restored; a
+ * new card takes the next position, at most WING_IT_MAX_EXERCISES shown.
+ */
+export async function addOpenEndedExerciseInTx(
+  account: Account,
+  tx: Db,
+  ls: { id: string; gymId: string | null },
+  exerciseId: string,
+): Promise<AddWingItExerciseResponseDto> {
+  // Held already by every caller; taken again here (free) so this write can
+  // never run outside the workout lock (OVE-220).
+  await lockWorkoutForUpdate(account, tx, { loggedSessionId: ls.id });
+  const exercise = isUuid(exerciseId)
     ? await tx.exercise.findFirst({
-        where: { id: input.exerciseId, deletedAt: null },
+        where: { id: exerciseId, deletedAt: null },
         select: { id: true },
       })
     : null;
@@ -420,6 +438,11 @@ export async function getAddExerciseContext(
   account: Account,
   loggedSessionId: string,
   muscle?: string | null,
+  /**
+   * "edit" (OVE-320): Edit workout's Add exercise, for a FINISHED Wing-It
+   * workout. Without it only an open Wing-It workout has a list.
+   */
+  purpose?: "edit" | null,
 ): Promise<AddExerciseContextDto | null> {
   if (!isUuid(loggedSessionId)) return null;
   const ls = await account.db.loggedSession.findUnique({
@@ -437,9 +460,10 @@ export async function getAddExerciseContext(
       },
     },
   });
-  // Only an open Wing-It workout takes exercises (review #2): a finished one
-  // is a record, corrected from History.
-  if (!ls || ls.kind !== "wing_it" || ls.status !== "in_progress") return null;
+  // Only an open Wing-It workout takes exercises in the workout (review #2);
+  // a finished one takes them only through Edit workout (OVE-320).
+  const wanted = purpose === "edit" ? "complete" : "in_progress";
+  if (!ls || ls.kind !== "wing_it" || ls.status !== wanted) return null;
   const selected = isMuscleGroup(muscle) ? muscle : "all";
   const [rows, favorites] = await Promise.all([
     account.db.exercise.findMany({
@@ -447,7 +471,12 @@ export async function getAddExerciseContext(
         deletedAt: null,
         ...(selected === "all" ? {} : { primaryMuscle: selected }),
       },
-      select: { id: true, name: true, primaryMuscle: true },
+      select: {
+        id: true,
+        name: true,
+        primaryMuscle: true,
+        equipmentType: true,
+      },
       orderBy: { name: "asc" },
     }),
     favoriteExerciseIds(account),
@@ -469,6 +498,8 @@ export async function getAddExerciseContext(
         primaryMuscle: r.primaryMuscle,
         isFavorite: favorites.has(r.id),
         inWorkout: inWorkout.has(r.id),
+        // Additive (Workout Corrections & Recovery): weighted or bodyweight.
+        requiresExternalWeight: requiresExternalWeight(r),
       }))
       // Favorites first, name order within each group (the swap picker's).
       .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite)),

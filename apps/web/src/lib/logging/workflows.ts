@@ -9,7 +9,11 @@ import {
 import { completeWorkout, editPlannedSets } from "@/lib/logging/sessions";
 import { reconcileGoalCompletionsSafely } from "@/lib/goals/goals";
 import { correctLoggedExercise } from "@/lib/logging/corrections";
-import type { CorrectExerciseResponseDto } from "@overload/shared/contracts/logging";
+import { saveWorkoutEdits } from "@/lib/logging/workout-edits";
+import type {
+  CorrectExerciseResponseDto,
+  SaveWorkoutEditsResponseDto,
+} from "@overload/shared/contracts/logging";
 
 /**
  * Logging writes that can complete a goal (Pitch 21c spec §10; audit S-4 /
@@ -74,4 +78,30 @@ export async function correctExerciseAndReconcile(
   });
   if (result.changed) await reconcileGoalCompletionsSafely(account);
   return result;
+}
+
+/**
+ * Edit workout's Save changes (OVE-320): the whole draft in one transaction,
+ * then goals once, from the committed state (RD-5: a completed goal stays
+ * completed; a goal reached by the saved edit completes exactly once; a draft
+ * that fails reaches no goal, because nothing of it was committed).
+ */
+export async function saveWorkoutEditsAndReconcile(
+  account: Account,
+  input: { loggedSessionId: string; edits: unknown },
+): Promise<SaveWorkoutEditsResponseDto> {
+  const result = await saveWorkoutEdits(account, input);
+  if (result.changed) await reconcileGoalCompletionsSafely(account);
+  return result;
+}
+
+/**
+ * Goals after a write that committed in a keyed (Idempotency-Key)
+ * transaction of the mobile API — the same post-commit step as above, for
+ * a handler whose write ran inside `withIdempotency`.
+ */
+export async function reconcileAfterKeyedWrite(
+  account: Account,
+): Promise<void> {
+  await reconcileGoalCompletionsSafely(account);
 }

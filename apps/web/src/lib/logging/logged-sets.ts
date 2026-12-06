@@ -144,10 +144,39 @@ export async function logSet(
   }
 }
 
-async function logSetInTx(
+function logSetInTx(
   account: Account,
   input: LogSetInput,
   tx: Db,
+): Promise<LoggedSet> {
+  return writeSetInTx(account, input, tx, "live");
+}
+
+/**
+ * Edit workout (Workout Corrections & Recovery, OVE-320): add a set to a
+ * FINISHED workout, as one edit of a Save changes. The same value, set-number,
+ * and replay rules as logging it live, with three differences:
+ *  - the workout must be finished (a workout in progress logs with logSet);
+ *  - an exercise marked not done is no longer not done once a set is added
+ *    to it (the mark is cleared in the same transaction);
+ *  - no gym baseline is written (RD-4, extending Decisions 53/54): a
+ *    correction never re-tunes the stored baseline.
+ * Always composed into the caller's transaction (saveWorkoutEdits), which
+ * holds the workout lock; the lock is taken again here, which is free.
+ */
+export function addSetToFinishedWorkout(
+  account: Account,
+  input: LogSetInput,
+  tx: Db,
+): Promise<LoggedSet> {
+  return writeSetInTx(account, input, tx, "finished_edit");
+}
+
+async function writeSetInTx(
+  account: Account,
+  input: LogSetInput,
+  tx: Db,
+  mode: "live" | "finished_edit",
 ): Promise<LoggedSet> {
   // The workout's lock first (OVE-220): a swap, skip, gym change, or finish
   // of this workout either completes before this set's checks run or waits
@@ -177,11 +206,24 @@ async function logSetInTx(
   }
   // A finished workout is a historical record: new sets are refused and
   // nothing is written (OVE-129 / audit F-T1). Correcting a past set goes
-  // through editLoggedSet, which stays allowed on finished workouts.
-  if (loggedExercise.loggedSession.status !== "in_progress") {
+  // through editLoggedSet, which stays allowed on finished workouts, and
+  // adding one through Edit workout (OVE-320).
+  if (
+    mode === "live" &&
+    loggedExercise.loggedSession.status !== "in_progress"
+  ) {
     throw new DomainError(
       "invalid_state_transition",
-      "This workout is already finished. Edit its sets from history.",
+      "This workout is already finished. Edit it from History.",
+    );
+  }
+  if (
+    mode === "finished_edit" &&
+    loggedExercise.loggedSession.status !== "complete"
+  ) {
+    throw new DomainError(
+      "invalid_state_transition",
+      "This workout is still in progress. Log the set in the workout.",
     );
   }
   // Mode comes from the PERFORMED exercise (swap is locked once a set exists).
@@ -192,7 +234,7 @@ async function logSetInTx(
     input.rir,
   );
   const rir = input.rir ?? null;
-  if (loggedExercise.skippedAt) {
+  if (loggedExercise.skippedAt && mode === "live") {
     throw new DomainError(
       "invalid_state_transition",
       "This exercise is marked as not done. Undo that to log a set.",
@@ -243,6 +285,15 @@ async function logSetInTx(
     );
   }
 
+  // Edit workout: a set added to an exercise marked not done means it was
+  // done after all (OVE-320 RD-16), so the mark goes in the same step.
+  if (mode === "finished_edit" && loggedExercise.skippedAt) {
+    await tx.loggedExercise.update({
+      where: { id: loggedExercise.id },
+      data: { skippedAt: null },
+    });
+  }
+
   const created = await tx.loggedSet.create({
     data: {
       userId: account.userId,
@@ -261,7 +312,12 @@ async function logSetInTx(
   // baseline step would re-read the exercise and its sets only to return on
   // that same rule (three round trips per set, the bulk of a long seed).
   // When this calls it, it still applies every one of its own checks.
-  if (weight !== null && isGymVariable(loggedExercise.exercise)) {
+  // An Edit workout set never writes a baseline (OVE-320 RD-4).
+  if (
+    mode === "live" &&
+    weight !== null &&
+    isGymVariable(loggedExercise.exercise)
+  ) {
     await applyBaselineOnCompletion(account, input.loggedExerciseId, tx);
   }
 
