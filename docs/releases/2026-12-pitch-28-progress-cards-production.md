@@ -152,7 +152,7 @@ Results: §7 onward, recorded after the release.
 | Native modules | `ExpoVideo.framework`, and the `OverloadCardVideo` module is linked into the app binary |
 | Bundle secret scan | Exactly one JWT, the Production anon key (`role: anon`, ref `ycxvdiklpefyhdclxyau`), the same as a local Production export. No service-role key, Stripe or webhook secret, database URL, model key, or private key |
 | Upload | **Done:** EAS submission `b41a06dc-2a56-45ff-9801-d84955cf65c0` to App Store Connect app `6839827459` with the EAS-stored API key `T84ALB3H7M`. "Your binary has been successfully uploaded to App Store Connect" |
-| Apple processing, external group, Beta App Review | **Not confirmable by the run.** This Mac has no App Store Connect access (§9) |
+| Apple processing, external group, Beta App Review | **Available.** On 2026-12-06 the owner confirmed in App Store Connect that 1.0.0 (4) shows **Testing**, assigned to the internal group **Team (Expo)** and the external group **iOS Overload Beta**. This Mac has no App Store Connect access, so this rests on the owner's confirmation |
 | Production OTA | **None published, and none needed:** build (4) embeds the reviewed JavaScript |
 | Testers and groups | No tester or group was added, removed, or changed by the run |
 
@@ -174,3 +174,10 @@ Results: §7 onward, recorded after the release.
 - In App Store Connect, expire build (4) or remove it from the group. Builds (2) and (3) stay available.
 - No Expo update exists to roll back.
 - The note, once merged, is removed by reverting its commit before anyone dismisses it. Dismissed entries only record a seen point.
+
+## 10. What's New note result (2026-12-06)
+
+- **Trigger:** the owner confirmed 1.0.0 (4) as Testing in iOS Overload Beta (§8). Only then was #450 marked ready and merged into `main`.
+- **Date:** availability came on 2026-12-06, so the entry keeps its id `2026-12-06-progress-cards` and its date. It is significant and internal.
+- **Before the merge:** Production ran `2f48887`. Its catalog's newest entry was `2026-11-30-overload-on-iphone`, with no progress-cards entry. Builds (1)–(3) were never shown the note.
+- **After the merge:** see the release PR #450 and §11.

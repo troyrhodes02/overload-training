@@ -19,7 +19,7 @@
 | **R4** (OVE-311 to OVE-313): gestures, swiping, Position | Merged 2026-12-06 (#445 → `222d684`); same runtime; staging OTA `5a420c97` (§9.9) |
 | **Owner acceptance (iPhone)** | **Owner-verified GREEN on 2026-12-06** for the five R4 checks in §9.10. Camera capture, VoiceOver, the web checks, and Safari video were **not performed** (§9.10) |
 | Follow-ups | OVE-314 (design polish, not blocking). OVE-315 (privacy policy): **live on Production 2026-12-06** with release A |
-| Production | **Release A live 2026-12-06:** web, API, and `/privacy` (#449, `main` `2f48887`). **Release B:** build 1.0.0 (4) (EAS `90435bbd`) uploaded to App Store Connect 2026-12-06. External-group availability and the What's New note are pending the owner (record `docs/releases/2026-12-pitch-28-progress-cards-production.md` §7–§9) |
+| Production | **Released 2026-12-06.** Release A: web, API, and `/privacy` (#449, `main` `2f48887`). Release B: TestFlight build 1.0.0 (4) (EAS `90435bbd`, runtime `ce409536…`), **Testing in iOS Overload Beta** (owner-confirmed). What's New note `2026-12-06-progress-cards` (#450). Record: `docs/releases/2026-12-pitch-28-progress-cards-production.md`. Owner device acceptance of build (4) is pending (§9 step 5 of the record) |
 
 There is **no migration**. Cards are drawn on the device from data the account already has. Nothing is stored: no card, no image, no photo, and no "record" label.
 
