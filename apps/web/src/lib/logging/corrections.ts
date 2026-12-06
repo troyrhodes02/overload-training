@@ -8,6 +8,7 @@ import { requiresExternalWeight } from "@overload/shared/exercises/loading-mode"
 import {
   isMuscleGroup,
   muscleGroupLabel,
+  type MuscleGroupValue,
 } from "@overload/shared/exercises/taxonomy";
 import { CORRECTION_COPY } from "@overload/shared/logging/corrections";
 import type {
@@ -230,4 +231,45 @@ export async function getCorrectionContext(
       .map((r) => ({ id: r.id, name: r.name, isFavorite: favorites.has(r.id) }))
       .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite)),
   };
+}
+
+/** One exercise Edit workout's pickers can offer (spec §9, RD-21). */
+export type EditCandidate = {
+  id: string;
+  name: string;
+  primaryMuscle: MuscleGroupValue;
+  requiresExternalWeight: boolean;
+  isFavorite: boolean;
+};
+
+/**
+ * Edit workout's picker list (OVE-320): every active exercise the account can
+ * use — the shared library and its own custom exercises, never another
+ * account's — with its muscle group, loading mode, and favorite mark. Server
+ * rendered into the edit page; the editor filters it, so there is no client
+ * fetch (RD-21). Archived exercises are never offered.
+ */
+export async function listEditCandidates(
+  account: Account,
+): Promise<EditCandidate[]> {
+  const [rows, favorites] = await Promise.all([
+    account.db.exercise.findMany({
+      where: { deletedAt: null },
+      select: {
+        id: true,
+        name: true,
+        primaryMuscle: true,
+        equipmentType: true,
+      },
+      orderBy: { name: "asc" },
+    }),
+    favoriteExerciseIds(account),
+  ]);
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    primaryMuscle: r.primaryMuscle as MuscleGroupValue,
+    requiresExternalWeight: requiresExternalWeight(r),
+    isFavorite: favorites.has(r.id),
+  }));
 }

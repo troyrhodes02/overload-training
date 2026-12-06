@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ImageIcon } from "lucide-react";
+import { ChevronLeft, ImageIcon, PencilLine } from "lucide-react";
+import { EDIT_COPY } from "@overload/shared/logging/corrections";
 import { Button } from "@/components/ui/button";
 import { CARD_COPY } from "@overload/shared/cards/copy";
 import { getLoggedWorkoutDetail } from "@/lib/logging/queries";
@@ -36,7 +37,12 @@ export default async function LoggedWorkoutPage({
   searchParams,
 }: {
   params: Promise<{ loggedSessionId: string }>;
-  searchParams: Promise<{ from?: string; month?: string; date?: string }>;
+  searchParams: Promise<{
+    from?: string;
+    month?: string;
+    date?: string;
+    saved?: string;
+  }>;
 }) {
   const account = await requireAccount();
   const { loggedSessionId } = await params;
@@ -79,6 +85,21 @@ export default async function LoggedWorkoutPage({
         <Button asChild size="lg" className="h-11 w-full">
           <Link href={`/log/${detail.loggedSessionId}`}>Resume workout</Link>
         </Button>
+      ) : null}
+
+      {/* OVE-320: a finished workout is corrected in Edit workout. */}
+      {detail.finished === true ? (
+        <Button asChild variant="outline" className="h-11 w-full md:w-auto">
+          <Link href={`/history/${detail.loggedSessionId}/edit`}>
+            <PencilLine aria-hidden className="size-4" />
+            {EDIT_COPY.editWorkout}
+          </Link>
+        </Button>
+      ) : null}
+      {detail.finished === true && sp.saved === "1" ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {EDIT_COPY.saved}
+        </p>
       ) : null}
 
       {detail.exercises.map((ex, i) => {
@@ -171,6 +192,10 @@ export default async function LoggedWorkoutPage({
           </div>
         );
       })}
+
+      {detail.finished === true ? (
+        <p className="text-xs text-muted-foreground">{EDIT_COPY.footerNote}</p>
+      ) : null}
     </section>
   );
 }

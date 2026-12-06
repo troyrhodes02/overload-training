@@ -224,3 +224,20 @@ export function parseWorkoutEdits(
   }
   return { ok: true, edits };
 }
+
+/**
+ * The next set number Edit workout's Add set gives a section (OVE-320): a
+ * planned exercise fills its missing planned sets first, then extras in
+ * sequence; an open-ended (Wing-It) one counts on from its last set. The same
+ * rule the server's set-number check applies, so a draft never sends a gap.
+ */
+export function nextDraftSetNumber(
+  plannedSets: number | null,
+  taken: readonly number[],
+): number {
+  const used = new Set(taken);
+  if (plannedSets !== null) {
+    for (let n = 1; n <= plannedSets; n++) if (!used.has(n)) return n;
+  }
+  return Math.max(plannedSets ?? 0, 0, ...taken) + 1;
+}

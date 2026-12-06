@@ -121,6 +121,17 @@ describe("History record (OVE-317)", () => {
     expect(html).toContain("share-menu");
   });
 
+  it("finished: Edit workout and the footer note (OVE-320); in progress offers neither", async () => {
+    const html = await render(detail({ finished: true }));
+    expect(html).toMatch(/href="\/history\/ls-1\/edit"/);
+    expect(html).toContain(
+      "Edit workout corrects exercises and adds sets. Nothing is deleted.",
+    );
+    const open = await render(detail({ finished: false }));
+    expect(open).not.toContain("/edit");
+    expect(open).not.toContain("Nothing is deleted");
+  });
+
   it("a Wing-It exercise is never '(as planned)' or 'swapped'", async () => {
     const html = await render(
       detail({ exercises: [exercise({ archived: true })] }),
