@@ -307,6 +307,11 @@ export const MOBILE_ENDPOINTS: readonly MobileEndpoint[] = [
     route: "api/mobile/v1/logged-exercises/[loggedExerciseId]/correction",
     auth: "account",
   },
+  {
+    method: "POST",
+    route: "api/mobile/v1/workouts/[loggedSessionId]/edits",
+    auth: "account",
+  },
   // Pitch 28: progress card sources (read-only)
   {
     method: "GET",

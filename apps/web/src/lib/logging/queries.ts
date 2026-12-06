@@ -976,7 +976,12 @@ export async function getLoggedWorkoutDetail(
         orderBy: { position: "asc" },
         include: {
           exercise: {
-            select: { name: true, deletedAt: true, equipmentType: true },
+            select: {
+              name: true,
+              deletedAt: true,
+              equipmentType: true,
+              primaryMuscle: true,
+            },
           },
           plannedExercise: { select: { name: true } },
           gym: { select: { name: true } },
@@ -1026,13 +1031,17 @@ export async function getLoggedWorkoutDetail(
       ),
       performedName: le.exercise.name,
       plannedName: le.plannedExercise.name,
-      swapped: le.exerciseId !== le.plannedExerciseId,
+      // A Wing-It exercise was chosen, not planned: never "swapped" (OVE-317).
+      swapped:
+        le.plannedSets !== null && le.exerciseId !== le.plannedExerciseId,
       archived: le.exercise.deletedAt !== null,
       skipped: le.skippedAt !== null || le.sets.length === 0,
       requiresExternalWeight: requiresExternalWeight(le.exercise),
       // Open-ended: the sets logged, so no "x of y planned sets" (spec §8).
       plannedSets: le.plannedSets ?? le.sets.length,
       openEnded: le.plannedSets === null,
+      // Additive (OVE-320): where Edit workout's picker starts.
+      primaryMuscle: le.exercise.primaryMuscle,
       sets: le.sets.map((s) => ({
         loggedSetId: s.id,
         setNumber: s.setNumber,

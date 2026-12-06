@@ -45,8 +45,14 @@ export async function readAddExerciseCandidates(
   account: Account,
   loggedSessionId: string,
   muscle: string | null,
+  purpose: "edit" | null = null,
 ): Promise<AddExerciseContextDto> {
-  const context = await getAddExerciseContext(account, loggedSessionId, muscle);
+  const context = await getAddExerciseContext(
+    account,
+    loggedSessionId,
+    muscle,
+    purpose,
+  );
   if (!context) {
     throw new ApiFailure("not_found", "That workout doesn't exist.");
   }
