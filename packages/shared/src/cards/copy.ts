@@ -127,6 +127,22 @@ export const CARD_COPY = {
       down: "Move down",
     },
   },
+  /** R4 (design §18.4, RD-71): the 3 × 3 Position control. */
+  position: {
+    label: "Position",
+    hint: "Places the card's text and numbers.",
+    names: {
+      "top-left": "Top left",
+      "top-center": "Top center",
+      "top-right": "Top right",
+      "middle-left": "Middle left",
+      "middle-center": "Middle center",
+      "middle-right": "Middle right",
+      "bottom-left": "Bottom left",
+      "bottom-center": "Bottom center",
+      "bottom-right": "Bottom right",
+    },
+  },
   chooseSet: "Choose a set",
   workoutBack: "Workout",
 } as const;

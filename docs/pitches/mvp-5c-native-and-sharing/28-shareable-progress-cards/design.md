@@ -806,3 +806,64 @@ The owner approved basic framing for a card's photo or video. It changes two thi
 - **What the owner saw.** Diagnostics read build runtime `2e4a65d9cd` with the photo picker available and camera and video missing. That is a pre-R1 binary running R1 JavaScript from Metro.
 - **Why it went unnoticed.** Every Overload Dev build was "0.1.0 (1)".
 - **The fix.** Each development build now gets its own build number, and Diagnostics → Native capabilities shows **Installed build** (for example "0.1.0 (2)"). The R3 build replaces `f3cdf8d0` (runbook §9.8).
+
+## 18. Refinement R4: fluid gestures, seamless templates, and position (2026-12-05)
+
+The owner tested R3 on a physical iPhone and approved three refinements: one continuous pinch-and-pan gesture, template swiping without a flash, and a placement control shared by all three templates. The templates keep their looks (Classic, the broadcast Spotlight, Panel), the compact overlays (§16.4.2), mandatory branding, identity off by default, and the framing rules (§17.1). The preview's R4 screens are the visual contract.
+
+### 18.1 One continuous gesture (iPhone)
+
+- **In Adjust mode the card owns every touch.**
+  - One finger drags the media.
+  - Two fingers pinch and pan together, without lifting: the zoom follows the spread of the fingers, and the point between them carries the media, so the spot under the fingers stays under them.
+  - Lifting or adding a finger never jumps the media. The gesture carries on from where it is.
+- **Bounds are the R3 bounds.** The zoom is 100–400 % of Fill's or Fit's own size. Fill never shows an empty edge, and Fit never leaves the card. Flip and Reset are unchanged.
+- **Nothing else moves.**
+  - The composer is a full-screen modal, so there is no sheet to drag, bounce, or pull closed. Cancel or Back closes it, as before.
+  - While adjusting, the screen doesn't scroll and the template carousel doesn't page.
+- **Only the media moves.** The text, the numbers, and the Overload lockup stay where the template and position put them. The card's graphics aren't redrawn during a gesture: the photo or video is a layer under them.
+- **The state line** under the card ("Fill, 160 %") and the toolbar update when the fingers lift.
+
+### 18.2 Swiping templates (iPhone)
+
+- Each template page is the real card: the media (photo or playing video), with that template's graphics drawn over it.
+- A swipe slides real cards past one another. No placeholder, blank frame, or loading state is shown, and nothing is redrawn when the swipe settles.
+- The media and its framing, the position, and the details switches are the same on every page. The video keeps playing as it slides; it doesn't restart.
+- The dots, the template name, and VoiceOver's "Template, Spotlight, 2 of 3" are unchanged.
+
+### 18.3 Position
+
+- **One control, nine places.** A compact **Position** grid of three rows and three columns. Choosing a cell places the card's information block in that part of the card:
+  - Top left, Top center, Top right;
+  - Middle left, Middle center, Middle right;
+  - Bottom left, Bottom center, Bottom right.
+- **The block moves as one group,** with its own layout kept:
+  - **Classic.** The eyebrow, name, result, second line, and date move together. Text aligns with the column (left, centered, or right). The Overload lockup stays top left.
+  - **Spotlight.** The blue title slab and the scoreboard move together, left edges aligned as now. The header (lockup, TRAINING HIGHLIGHT, rule) and the footer (date, accent bars) are the template's frame and stay put.
+  - **Panel.** The panel, with the lockup in its footer, moves as one. In the center column it keeps its full width. On the left or right it narrows to its content (never below a comfortable minimum), so it can sit on that side.
+- **Defaults are today's cards:** Classic bottom left, Spotlight bottom left, Panel bottom center. Until the lifter picks a cell, each template shows its own default. Once they pick one, that position holds as they swipe between templates.
+- **Safe areas.** The block stays inside the card's safe area (the band clear of story-app chrome), never under the lockup or Spotlight's header and footer, and never clipped. Long names wrap and shrink exactly as they do now.
+- **Readability on photos and video.** The shading that sits behind the text follows the block: at the top it darkens from the top, in the middle it is a band behind the block, and at the bottom it is R3's own. The text keeps the R3 contrast.
+- **Exports match.** The image, and every frame of the video, places the block where the preview does.
+
+### 18.4 The Position control
+
+```text
+iPhone (composer, under Background)          Web (beside Background)
+POSITION              Bottom left            Position   Bottom left
+┌────┬────┬────┐                              ┌───┬───┬───┐
+│ ·  │ ·  │ ·  │   each cell 44 × 44 pt       │ · │ · │ · │  44 px cells, radiogroup,
+├────┼────┼────┤   selected = primary fill    ├───┼───┼───┤  arrow keys move the
+│ ·  │ ·  │ ·  │   with a white bar where     │ · │ · │ · │  selection in two
+├────┼────┼────┤   the block sits             ├───┼───┼───┤  dimensions
+│ ▬  │ ·  │ ·  │                              │ ▬ │ · │ · │
+└────┴────┴────┘                              └───┴───┴───┘
+```
+
+- **iPhone.** A labelled 3 × 3 grid of 44 pt cells. Each cell is a radio button ("Bottom left", selected). A selection tick (haptic) plays on change. The name of the current position sits beside the label. It is hidden in Adjust mode, like the other chips.
+- **Web.** A `radiogroup` named "Position" with nine `radio` buttons, a roving tab stop, and the arrow keys moving within and across rows. The selected cell shows the primary fill. The name of the current position sits beside the label.
+- **Words.** "Position", the nine names above, and the VoiceOver hint "Places the card's text and numbers."
+
+### 18.5 Still out of scope
+
+There is no free dragging of individual lines, no typography sliders, no further templates, and no design editor. Position is client state: it is never sent and never stored.

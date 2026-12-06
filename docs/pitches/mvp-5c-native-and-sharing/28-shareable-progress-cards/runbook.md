@@ -449,3 +449,61 @@ Spec §21.7 and RD-56 to RD-63; design §17.
   - a browser check of the web composer on overload-dev at phone and desktop widths.
 - **Unverified until R3-0 to R3-3 are done on the iPhone:** the installed build and its capabilities, the camera and library, the gestures, and the framed image and video exports in Photos.
 - **Nothing reached Production:** no merge into `main`, no `production` channel, and no TestFlight upload.
+
+### 9.9 Refinement R4: fluid gestures, seamless templates, and position (2026-12-06)
+
+Tickets:
+- OVE-311: placement in the shared renderer;
+- OVE-312: iPhone gestures, carousel, and Position;
+- OVE-313: web Position, docs, and delivery.
+
+Spec §21.8 and RD-65 to RD-73; design §18.
+
+**No new build.** R4 is JavaScript only: it uses native code already in build 0.1.0 (2) (runtime `4f0548ab4d9ee727de57f7cd31fbb60741653ad6`). If **More → Diagnostics** shows **Installed build 0.1.0 (2)**, the staging update arrives on its own. Close Overload Dev fully and open it twice.
+
+**R4-1: One continuous gesture (`p28-cards@example.com`).** Open a set or goal card, choose a portrait photo, then tap **Adjust**.
+- **Pinch while moving:** place two fingers and spread them while sliding them across the card. The photo zooms and moves at the same time, and the spot under your fingers stays under them.
+- **Change direction:** reverse direction mid-pinch. It follows smoothly.
+- **Change fingers:** lift one finger and keep dragging with the other, then put the second finger back and pinch again. The photo never jumps.
+- **The screen stays still:** the composer now covers the whole screen. Nothing drags, bounces, or closes, the screen doesn't scroll, and the template carousel doesn't move.
+- **Bounds:**
+  - Fill never shows an empty edge.
+  - Fit keeps the whole photo on the card.
+  - Pinching stops at 100 % and 400 %, with a light tick at each limit.
+- **Fit, Flip, Reset, and Done** work as in R3. The status line under the card updates when your fingers lift.
+- Repeat with a landscape video and a portrait video. The clip keeps playing while you adjust.
+
+**R4-2: Swiping templates without a flash.** With a photo (and again with a video), swipe slowly and quickly between Classic, Spotlight, and Panel.
+- Each card is complete while it slides and when it lands, with no grey stand-in, blank frame, or loading tick.
+- A video keeps playing through the swipe and doesn't restart. Swipe slowly so two pages show at once: the clip plays on both, and no page freezes or goes black. One player feeds every page, which only an iPhone can confirm.
+- With a large photo (for example a full-resolution camera photo), swipe and adjust for a minute. The card never goes blank or reloads.
+- Your photo or video, its framing, and Date, Display name, and Username stay as you set them.
+
+**R4-3: Position.** Under **Background**, a 3 × 3 **Position** grid shows the current position's name.
+- Defaults: **Bottom left** on Classic and Spotlight, **Bottom center** on Panel. The cards look exactly as they did in R3.
+- Tap each of the nine cells on each template.
+  - The card's text and numbers move together and keep their layout.
+  - The Overload lockup is always visible.
+  - Nothing is clipped or off the card.
+  - Classic's lines align left, center, or right with the column.
+  - Spotlight's header and footer stay put while its two panels move.
+  - Panel narrows on the left and right columns.
+- Once you pick a position, it stays when you swipe templates or choose new media.
+- Share or save an image and a video at a non-default position (for example **Top right**). In Photos, the image and every frame of the video have the text exactly where the preview had it.
+- Your name stays off unless you turn it on.
+- **VoiceOver (optional):** each cell reads like "Top left, radio button". The grid is hidden in Adjust mode.
+
+**R4-4: Web (staging URL, same account).**
+- A **Position** grid with the current name sits under Background.
+- Clicking a cell, or using the arrow keys (Left and Right step through the cells, Up and Down change row, Home and End), moves the preview and the template tiles.
+- **Download** and **Download video** use the same position.
+
+**Pass:** every export matches its preview, nothing is uploaded, and no account data changes.
+
+**Device behaviour stays unverified until you complete R4-1 to R4-3 on the iPhone.**
+
+What the run checked:
+- **Real Chrome (Playwright):**
+  - the iPhone's own card page: each live page is pixel-equal to its exported PNG (mean difference ≤ 0.25 / 255) across 3 templates × 3 positions × 3 framings;
+  - web video: every recorded frame matches the preview (mean difference 0.9–1.6 / 255, against about 31 for the wrong position).
+- **The Swift compositor on this Mac:** with a renderer-made Panel "top right" overlay, the text pixels are white on every exported frame.
