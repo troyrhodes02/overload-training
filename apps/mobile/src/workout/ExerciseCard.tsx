@@ -42,7 +42,12 @@ import { fewerSetsConfirmation, showExerciseActions } from "./exercise-actions";
 import { RirPicker } from "./RirPicker";
 import { setValueLabel, setValueSpoken } from "./labels";
 import { changeFailureMessage, needsRefresh } from "./messages";
-import { editSetHref, exerciseAboutHref, swapHref } from "./routes";
+import {
+  changeExerciseHref,
+  editSetHref,
+  exerciseAboutHref,
+  swapHref,
+} from "./routes";
 import {
   cardActiveSet,
   cardContext,
@@ -248,6 +253,19 @@ export function ExerciseCard({
     router.push(swapHref(workout.loggedSessionId, card.loggedExerciseId));
   }
 
+  /**
+   * Change exercise (OVE-319): the picker asks before the logged sets move.
+   * Never while a set is on its way, so the set lands before the change.
+   */
+  function openChange() {
+    if (saving || changing) return;
+    Keyboard.dismiss();
+    setChangeError(null);
+    router.push(
+      changeExerciseHref(workout.loggedSessionId, card.loggedExerciseId),
+    );
+  }
+
   /** Mark not done, or undo that. The card changes only on the server's 200. */
   async function markSkipped(skipped: boolean) {
     if (changing || saving) return;
@@ -278,6 +296,7 @@ export function ExerciseCard({
     if (action === "details")
       router.push(exerciseAboutHref(card.performedExerciseId));
     else if (action === "swap") openSwap();
+    else if (action === "change") openChange();
     else if (action === "skip") await markSkipped(true);
     else if (action === "fewer_sets") askFewerSets();
     // Pitch 25: a Wing-It exercise with no sets leaves the workout (marked

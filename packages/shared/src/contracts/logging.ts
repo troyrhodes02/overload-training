@@ -264,6 +264,12 @@ export type LoggedWorkoutDetailDto = {
     plannedSets: number;
     /** Pitch 25: a Wing-It exercise — no plan, no "x of y planned sets". */
     openEnded?: boolean;
+    /**
+     * Workout Corrections & Recovery (additive): the performed exercise's
+     * muscle group, where Edit workout's picker starts. Absent from an older
+     * server.
+     */
+    primaryMuscle?: MuscleGroupValue;
     sets: {
       loggedSetId: string;
       setNumber: number;
@@ -312,6 +318,54 @@ export type SwapExerciseResponseDto = {
   exerciseId: string;
 };
 
+/**
+ * `PUT /logged-exercises/{loggedExerciseId}/correction` (Workout Corrections
+ * & Recovery, OVE-319): the exercise this occurrence performed, corrected.
+ * Its logged sets moved with it unchanged. `changed` is false when it already
+ * was that exercise (a retry).
+ */
+export type CorrectExerciseResponseDto = {
+  loggedExerciseId: string;
+  exerciseId: string;
+  changed: boolean;
+  /** How many logged sets now belong to the corrected exercise. */
+  movedSets: number;
+};
+
+/**
+ * `GET /logged-exercises/{loggedExerciseId}/correction-candidates?muscle=`
+ * (OVE-319): what this occurrence can be corrected to. Leaves out the current
+ * exercise, any other one the workout shows, and — with sets logged — any
+ * that loads differently (weighted vs bodyweight).
+ */
+export type CorrectionContextDto = {
+  loggedExerciseId: string;
+  loggedSessionId: string;
+  /** The workout is finished: it is changed through Edit workout only. */
+  finished: boolean;
+  currentExerciseName: string;
+  currentMuscle: MuscleGroupValue;
+  currentMuscleLabel: string;
+  loggedSetCount: number;
+  selectedMuscle: MuscleGroupValue;
+  selectedMuscleLabel: string;
+  /**
+   * `requiresExternalWeight` (always sent): weighted or bodyweight, so Edit
+   * workout keeps a draft's rows valid after a change.
+   */
+  candidates: (SwapCandidate & { requiresExternalWeight?: boolean })[];
+};
+
+/**
+ * `POST /workouts/{loggedSessionId}/edits` (OVE-320): a finished workout's
+ * Edit workout draft was saved as one change. `changed` is false when every
+ * edit was already in place (a retry). The workout is still finished.
+ */
+export type SaveWorkoutEditsResponseDto = {
+  loggedSessionId: string;
+  changed: boolean;
+};
+
 /** `PUT /logged-exercises/{loggedExerciseId}/skipped` (Pitch 21f). */
 export type SetSkippedResponseDto = {
   loggedExerciseId: string;
@@ -356,6 +410,12 @@ export type AddExerciseCandidateDto = {
   isFavorite: boolean;
   /** Already in this workout: choosing it opens its card, adds nothing. */
   inWorkout: boolean;
+  /**
+   * Workout Corrections & Recovery (additive): weighted (true) or bodyweight
+   * (false), so an edit draft knows whether a new set takes a weight.
+   * Absent from an older server.
+   */
+  requiresExternalWeight?: boolean;
 };
 
 /**

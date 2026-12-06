@@ -72,12 +72,15 @@ describe("no workout logging, plan building, or progression", () => {
     // but only inside the controlled logging modules. Wing-It Workouts (Pitch
     // 25) adds wing-it.ts, which writes workouts and their exercises — never a
     // LoggedSet (that stays logged-sets.ts only; invariant-guards.test.ts).
+    // Workout Corrections & Recovery adds corrections.ts (repoints a logged
+    // exercise) and workout-edits.ts (Edit workout's one save) — neither
+    // writes a LoggedSet or a baseline.
     const loggedWriters = writersOutsideDeletion(
       /\.\s*(loggedSession|loggedExercise|loggedSet|gymExerciseBaseline)\s*\.\s*(create|createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/,
     );
     for (const file of loggedWriters) {
       expect(file).toMatch(
-        /^src\/lib\/(logging\/(logged-sets|sessions|wing-it)|gyms\/baselines)\.ts$/,
+        /^src\/lib\/(logging\/(logged-sets|sessions|wing-it|corrections|workout-edits)|gyms\/baselines)\.ts$/,
       );
     }
   });

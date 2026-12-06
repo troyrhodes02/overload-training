@@ -120,13 +120,21 @@ test("AC-1: the representative workout takes fewer taps, and history is exactly 
     await expect.poll(() => isFocused(primary)).toBe(true);
     await c.tap(primary, i < REPRESENTATIVE.length - 1 ? "Next" : "Finish");
   }
+  // OVE-318 (RD-10): every Finish asks first — one deliberate tap more.
+  await c.tap(
+    page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Finish workout" }),
+    "Confirm finish",
+  );
   await expect(page).toHaveURL(/\/$/);
 
   console.log(
     `[tap-count] AFTER taps=${c.taps} keystrokes=${c.keystrokes} (before: taps=${PITCH4_BASELINE.taps} keystrokes=${PITCH4_BASELINE.keystrokes})\n${c.log.join("\n")}`,
   );
   expect(c.taps).toBeLessThan(PITCH4_BASELINE.taps);
-  expect(c.taps).toBeLessThanOrEqual(18);
+  // 18 + the Finish confirmation (OVE-318, owner-approved 2026-12-06).
+  expect(c.taps).toBeLessThanOrEqual(19);
   // RIR Logging & Autoregulation AC-1 (R25): with RIR left unset the workout
   // costs exactly what Faster Logging UX measured — not one tap or key more.
   expect(c.taps).toBe(18);

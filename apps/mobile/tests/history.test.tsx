@@ -467,7 +467,9 @@ describe("a logged workout (H2)", () => {
     ).toBeNull();
     expect(
       screen.getByText(
-        "Corrections change this record only. Exercise, gym, and date can't be changed.",
+        // OVE-319/320: exercises can be corrected now; a record without
+        // `finished` (an older server) says only what stays fixed.
+        "Corrections change this record only. Gym and date can’t be changed.",
       ),
     ).toBeTruthy();
   });

@@ -153,3 +153,38 @@ export type PasswordResetRequest = {
   email: string;
   challengeToken?: string | null;
 };
+
+/** `PUT /logged-exercises/{loggedExerciseId}/correction` (OVE-319). */
+export type CorrectExerciseRequest = { exerciseId: string };
+
+/**
+ * One change in an Edit workout draft (OVE-320, spec §8). The server applies
+ * a save's edits in a fixed order — change exercise, add exercise, edit set,
+ * add set — whatever order they arrive in.
+ */
+export type WorkoutEdit =
+  | { kind: "change_exercise"; loggedExerciseId: string; exerciseId: string }
+  /** Wing-It workouts only. */
+  | { kind: "add_exercise"; exerciseId: string }
+  | {
+      kind: "edit_set";
+      loggedSetId: string;
+      /** Null or omitted for a bodyweight set. */
+      weightLbs?: number | null;
+      reps: number;
+      /** Null or omitted = not recorded. */
+      rir?: number | null;
+    }
+  | {
+      kind: "add_set";
+      /** The exercise's row — or, for one added in the same save, `exerciseId`. */
+      loggedExerciseId?: string;
+      exerciseId?: string;
+      setNumber: number;
+      weightLbs?: number | null;
+      reps: number;
+      rir?: number | null;
+    };
+
+/** `POST /workouts/{loggedSessionId}/edits` (OVE-320), with an Idempotency-Key. */
+export type SaveWorkoutEditsRequest = { edits: WorkoutEdit[] };
