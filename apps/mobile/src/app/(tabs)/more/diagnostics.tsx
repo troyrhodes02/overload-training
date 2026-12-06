@@ -2,9 +2,22 @@ import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { Redirect, Stack } from "expo-router";
 import * as Updates from "expo-updates";
-import { APP_VERSION, ENV, SOURCE_COMMIT } from "../../../config/env";
+import Constants from "expo-constants";
+import {
+  APP_VERSION,
+  BUILD_NUMBER,
+  ENV,
+  NATIVE_APP_VERSION,
+  SOURCE_COMMIT,
+} from "../../../config/env";
 import { diagnosticsAvailable } from "../../../diagnostics/availability";
 import { runHermesChecks } from "../../../diagnostics/hermes-checks";
+import {
+  describeNativeCapabilities,
+  formatAppBuild,
+  readCardNativeModules,
+  runtimeOf,
+} from "../../../diagnostics/native-capabilities";
 import { describeRunningBundle } from "../../../diagnostics/running-bundle";
 import {
   readStagingKey,
@@ -44,6 +57,12 @@ export function DiagnosticsScreen() {
     channel: Updates.channel,
     createdAt: Updates.createdAt,
     commit: SOURCE_COMMIT,
+  });
+  const native = describeNativeCapabilities({
+    nativeRuntime: Updates.runtimeVersion ?? null,
+    bundleRuntime:
+      runtimeOf(Constants.manifest2) ?? runtimeOf(Updates.manifest),
+    modules: readCardNativeModules(),
   });
   const engine = (globalThis as { HermesInternal?: unknown }).HermesInternal
     ? "Hermes"
@@ -106,6 +125,15 @@ export function DiagnosticsScreen() {
             title="Runtime"
             value={Updates.runtimeVersion?.slice(0, 10) ?? "—"}
           />
+        </GroupedList>
+        <GroupedList header="Native capabilities" footer={native.footer}>
+          <ListRow
+            title="Installed build"
+            value={formatAppBuild(NATIVE_APP_VERSION, BUILD_NUMBER)}
+          />
+          {native.rows.map((r) => (
+            <ListRow key={r.title} title={r.title} value={r.value} />
+          ))}
         </GroupedList>
         <GroupedList
           header="Hermes date and time-zone checks"

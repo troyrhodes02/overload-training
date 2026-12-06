@@ -3,7 +3,8 @@ import Link from "next/link";
 import { exerciseHistoryHref } from "@/lib/progression/history-href";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
-import { Archive, CircleCheck } from "lucide-react";
+import { Archive, CircleCheck, Share } from "lucide-react";
+import { CARD_COPY } from "@overload/shared/cards/copy";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -208,15 +209,30 @@ function ArchivedGoal({
         />
       ) : null}
       <div className="space-y-1">
-        <h1 className="text-lg font-semibold">
-          {goal.exerciseName}
-          {goal.exerciseArchived ? (
-            <span className="font-normal text-muted-foreground">
-              {" "}
-              (archived)
-            </span>
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="text-lg font-semibold">
+            {goal.exerciseName}
+            {goal.exerciseArchived ? (
+              <span className="font-normal text-muted-foreground">
+                {" "}
+                (archived)
+              </span>
+            ) : null}
+          </h1>
+          {/* Shareable Progress Cards (Pitch 28 R1, design §16.2): reached
+              goals only, a compact button beside the title. */}
+          {goal.outcome === "completed" ? (
+            <Button asChild variant="outline" size="sm" className="shrink-0">
+              <Link
+                href={`/cards/goal/${goal.goalId}`}
+                aria-description={CARD_COPY.shareAchievementHint}
+              >
+                <Share aria-hidden className="size-4" />
+                {CARD_COPY.shareAchievement}
+              </Link>
+            </Button>
           ) : null}
-        </h1>
+        </div>
         {goal.gymName ? (
           <p className="text-sm text-muted-foreground">
             {goal.gymName}

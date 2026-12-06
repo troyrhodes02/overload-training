@@ -135,6 +135,9 @@ describe("EAS profiles and channels", () => {
     });
     expect(eas.build.development.developmentClient).toBe(true);
     expect(eas.build.development.distribution).toBe("internal");
+    // OVE-307: every development build has its own build number, so the
+    // installed binary is identifiable (Diagnostics → Installed build).
+    expect(eas.build.development.autoIncrement).toBe(true);
     expect(JSON.stringify(eas.build.development)).not.toMatch(/production/i);
     expect(eas.build["development-simulator"].extends).toBe("development");
 

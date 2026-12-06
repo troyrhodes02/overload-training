@@ -38,6 +38,8 @@ jest.mock("../src/config/env", () => ({
     },
   },
   APP_VERSION: "0.1.0",
+  NATIVE_APP_VERSION: "0.1.0",
+  BUILD_NUMBER: "7",
   SOURCE_COMMIT: "30b8bb57b8cdba31c41aaba1e75df31625276856",
   webOrigin: () => null,
 }));
@@ -50,6 +52,12 @@ jest.mock("expo-updates", () => ({
   },
   runtimeVersion: "f98506f7aaaaaaaa",
   createdAt: new Date("2026-11-14T18:00:00Z"),
+}));
+// The JavaScript (Metro's manifest) was built for a newer runtime than the
+// binary: the OVE-304 situation.
+jest.mock("expo-constants", () => ({
+  __esModule: true,
+  default: { manifest2: { runtimeVersion: "a2f8b0386b99686a4b" } },
 }));
 
 // The real gate, unmocked (the mock above only fixes the build's own value).
@@ -112,6 +120,17 @@ describe("the Diagnostics route", () => {
     // Jest runs as a development bundle, so it reports Metro, not an update.
     expect(screen.getByText("Metro (development)")).toBeTruthy();
     expect(screen.getByText("30b8bb5")).toBeTruthy();
+    // Native capabilities: both runtimes, and the mismatch named (OVE-304).
+    expect(screen.getByText("Native capabilities")).toBeTruthy();
+    expect(screen.getByText("Card camera and video")).toBeTruthy();
+    // The installed binary's own version and build (OVE-307).
+    expect(screen.getByText("Installed build")).toBeTruthy();
+    expect(screen.getByText("0.1.0 (7)")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "This build is for runtime f98506f7aa, but the JavaScript it is running needs a2f8b0386b. Install the latest Overload Dev build.",
+      ),
+    ).toBeTruthy();
     const json = JSON.stringify(r.toJSON());
     expect(json).not.toContain(SECRET_KEY);
     expect(json).not.toContain(ANON_KEY);

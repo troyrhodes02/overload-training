@@ -19,6 +19,10 @@ import { useTheme } from "../ui/ThemeProvider";
 import { changeFailureMessage } from "../workout/messages";
 import { GoalProgressBar } from "./GoalProgressBar";
 import { GoalReachedCard } from "./GoalReachedCard";
+import { CARD_COPY } from "@overload/shared/cards/copy";
+import { progressCardHref } from "../cards/card-model";
+import { IconButton } from "../ui/IconButton";
+import { headerActions } from "../ui/stackOptions";
 import {
   archiveGoalConfirmation,
   archivedNote,
@@ -101,7 +105,26 @@ export function GoalScreen({ goalId }: { goalId: string }) {
 
   return (
     <>
-      <Stack.Screen options={{ title: "Goal" }} />
+      <Stack.Screen
+        options={{
+          title: "Goal",
+          // Pitch 28 R1 (design §16.2): a reached goal only, never a manual
+          // archive.
+          ...headerActions({
+            right:
+              g?.kind === "archived" && g.outcome === "completed" ? (
+                <IconButton
+                  icon="square.and.arrow.up"
+                  label={CARD_COPY.shareAchievement}
+                  hint={CARD_COPY.shareAchievementHint}
+                  onPress={() =>
+                    router.push(progressCardHref("goal", g.goalId))
+                  }
+                />
+              ) : null,
+          }),
+        }}
+      />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: colors.background }}

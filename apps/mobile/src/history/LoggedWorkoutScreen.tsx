@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, ScrollView, View } from "react-native";
+import { ActionSheetIOS, Alert, ScrollView, View } from "react-native";
 import { Stack, router } from "expo-router";
 import type { LoggedWorkoutDetailDto } from "@overload/shared/contracts/logging";
 import {
@@ -21,7 +21,10 @@ import { setValueLabel } from "../workout/labels";
 import { changeFailureMessage } from "../workout/messages";
 import { editSetHref, workoutHref } from "../workout/routes";
 import { shareWorkoutHref } from "../sharing/share-model";
-import { SHARE_COPY } from "@overload/shared/sharing/copy";
+import { CARD_COPY } from "@overload/shared/cards/copy";
+import { progressCardHref } from "../cards/card-model";
+import { IconButton } from "../ui/IconButton";
+import { headerActions } from "../ui/stackOptions";
 
 /** The section header: the performed name, and what changed about it. */
 export function exerciseHeader(
@@ -57,6 +60,33 @@ export function shortOfPlanText(short: {
 }
 
 /**
+ * The share icon's menu (Pitch 28 R1, design §16.2): the Pitch 27 structure
+ * share (exercises and set counts, never numbers) or a card of one set.
+ */
+export function showWorkoutShareMenu(loggedSessionId: string) {
+  const actions = [
+    {
+      label: CARD_COPY.menuStructure,
+      href: shareWorkoutHref("structure", loggedSessionId),
+    },
+    {
+      label: CARD_COPY.menuSetCard,
+      href: progressCardHref("workout", loggedSessionId),
+    },
+  ];
+  ActionSheetIOS.showActionSheetWithOptions(
+    {
+      options: [...actions.map((a) => a.label), "Cancel"],
+      cancelButtonIndex: actions.length,
+    },
+    (index) => {
+      const chosen = actions[index];
+      if (chosen) router.push(chosen.href);
+    },
+  );
+}
+
+/**
  * H2 Logged workout (Pitch 21e design §6, §15; Pitch 21f RD-10, RD-12, RD-21):
  * exactly what was logged, and where it is corrected. A set row opens Edit
  * set, in a finished workout too. A short exercise can be counted as planned.
@@ -88,6 +118,9 @@ export function LoggedWorkoutScreen({
     status.data.workout.status === "in_progress";
   const detail = query.data?.detail;
   const editPlanned = useEditPlannedSets();
+  const shareable =
+    detail?.finished === true &&
+    detail.exercises.some((e) => e.sets.length > 0);
   const [plannedError, setPlannedError] = useState<{
     loggedExerciseId: string;
     message: string;
@@ -131,7 +164,23 @@ export function LoggedWorkoutScreen({
 
   return (
     <>
-      <Stack.Screen options={{ title: detail?.sessionName ?? "Workout" }} />
+      <Stack.Screen
+        options={{
+          title: detail?.sessionName ?? "Workout",
+          // Pitch 28 R1 (design §16.2, RD-36): one share icon for a finished
+          // workout with saved sets: its structure (Pitch 27) or a set card.
+          ...headerActions({
+            right: shareable ? (
+              <IconButton
+                icon="square.and.arrow.up"
+                label={CARD_COPY.shareIcon}
+                hint={CARD_COPY.shareIconHint}
+                onPress={() => showWorkoutShareMenu(loggedSessionId)}
+              />
+            ) : null,
+          }),
+        }}
+      />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: colors.background }}
@@ -172,18 +221,6 @@ export function LoggedWorkoutScreen({
               <Button
                 label="Resume workout"
                 onPress={() => router.push(workoutHref(loggedSessionId))}
-              />
-            ) : null}
-            {/* Pitch 27: a finished workout's structure, never its numbers. */}
-            {detail.finished === true &&
-            detail.exercises.some((e) => e.sets.length > 0) ? (
-              <Button
-                label={SHARE_COPY.shareStructure}
-                variant="secondary"
-                accessibilityHint="Shares the exercises and set counts. Your weights, reps, and RIR aren't shared."
-                onPress={() =>
-                  router.push(shareWorkoutHref("structure", loggedSessionId))
-                }
               />
             ) : null}
             {detail.exercises.map((e) => {

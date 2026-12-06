@@ -102,6 +102,11 @@ Still owner commitments rather than verified facts:
 | Purchases → Purchase History                                                                                                                                                                | Your decision (recommended: No)  | —                  | —                                    | The app shows plan state but sends no purchase data. Payment happens only on the website. Declaring it as linked for App Functionality is the more cautious choice. |
 | Everything else (Financial Info, Location, Sensitive Info, Contacts, Browsing History, Search History, Audio, Gameplay, Crash Data, Performance Data, Advertising Data, Surroundings, Body) | No                               | —                  | —                                    | Not collected. The exercise search is sent to the server but not stored.                                                                                            |
 
+**Update 2026-12-06 (Pitch 28, OVE-315):**
+- **What changed:** progress cards use the camera, the microphone prompt, the photo picker, and add-to-Photos, and the policy now describes them.
+- **What stays outdated:** the "Not used: … camera, microphone" audit fact above records the policy as of 2026-11-26.
+- **The answers in the table don't change:** card media is processed on the device and never reaches Overload or a partner. See the Pitch 28 runbook §10.3.
+
 **Optional-disclosure note.** Apple lets an optional feedback form go undeclared only if every one of its conditions holds. The recommendation above declares feedback and screenshots anyway, because it's the safer reading.
 
 ## 4. The iPhone app: does build 1.0.0 (1) have the link?

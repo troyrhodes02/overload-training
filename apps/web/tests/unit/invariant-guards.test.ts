@@ -579,10 +579,15 @@ describe("goals measure, never program (Goals, Pitch 6)", () => {
     const forbidden =
       /deadline|due\s?date|target\s?date|targetOn|on track|behind pace|pacing|feasib|projected|confetti|streak|\bXP\b|achievement|level.?up|cardio/i;
     // Code and copy only — doc comments legitimately name what is excluded.
+    // Shareable Progress Cards (Pitch 28, pitch §133; spec RD-22): a reached
+    // goal's one "Share achievement" action is the approved, user-initiated
+    // way to make an image of it. It is the only exemption: no achievement
+    // system, badge, or count exists.
     const code = (f: string) =>
       read(f)
         .replace(/\/\*[\s\S]*?\*\//g, "")
-        .replace(/^\s*\/\/.*$/gm, "");
+        .replace(/^\s*\/\/.*$/gm, "")
+        .replace(/CARD_COPY\.shareAchievement(Hint)?\b/g, "");
     expect(goalCode.filter((f) => forbidden.test(code(f))).map(rel)).toEqual(
       [],
     );

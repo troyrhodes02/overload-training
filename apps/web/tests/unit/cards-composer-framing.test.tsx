@@ -1,0 +1,392 @@
+/**
+ * @jest-environment jsdom
+ */
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import type { SetCardSourceDto } from "@overload/shared/contracts/cards";
+import type { CardFraming } from "@overload/shared/cards/content";
+import { CARD_COPY } from "@overload/shared/cards/copy";
+
+/**
+ * Pitch 28 R3 (design §17.3, RD-57, review R3 #6): the web composer itself
+ * frames what it exports. Rendered for real, with the drawing and the
+ * recorder stubbed: Adjust → Fit → Flip, then the downloaded image is the
+ * preview drawn with that framing, and the recorded video is asked for the
+ * same framing; the overlay is never framed. A finger left down when Adjust
+ * closes never turns a later one-finger drag into a pinch.
+ */
+
+const SOURCE: SetCardSourceDto = {
+  kind: "set",
+  loggedSetId: "s",
+  loggedSessionId: "w",
+  exerciseName: "Hack Squat",
+  weightLbs: 225,
+  reps: 8,
+  performedOnIso: "2026-12-01",
+  identity: { displayName: null, username: null },
+};
+
+jest.mock("next/link", () => ({
+  __esModule: true,
+  default: ({ href, children }: { href: string; children: unknown }) => (
+    <a href={href}>{children as never}</a>
+  ),
+}));
+jest.mock("sonner", () => ({
+  toast: { success: jest.fn(), error: jest.fn() },
+}));
+jest.mock("@/app/(app)/cards/actions", () => ({
+  refreshCardSourceAction: jest.fn(async () => ({ ok: true, data: SOURCE })),
+}));
+
+const mockDraw = jest.fn();
+jest.mock("@overload/shared/cards/render", () => ({
+  ...jest.requireActual("@overload/shared/cards/render"),
+  drawProgressCard: (...args: unknown[]) => mockDraw(...args),
+}));
+
+const mockRecord = jest.fn<Promise<Blob>, [unknown]>(
+  async () => new Blob(["v"], { type: "video/mp4" }),
+);
+const mockPreview = jest.fn<() => void, [unknown]>(() => () => {});
+jest.mock("@/components/cards/card-video", () => ({
+  CardVideoCancelled: class extends Error {},
+  cardRecorderType: () => ({ mime: "video/mp4", extension: "mp4" }),
+  disposeCardVideo: jest.fn(),
+  drawVideoFrame: jest.fn(),
+  loadCardVideo: jest.fn(async () => ({
+    ok: true,
+    video: {
+      url: "blob:clip",
+      element: { videoWidth: 1920, videoHeight: 1080 },
+      seconds: 8,
+      bytes: 1000,
+    },
+  })),
+  recordCardVideo: (o: unknown) => mockRecord(o),
+  startVideoPreview: (o: unknown) => mockPreview(o),
+}));
+
+import { toast } from "sonner";
+import { ProgressCardComposer } from "@/components/cards/progress-card-composer";
+
+const FIT_FLIPPED: CardFraming = {
+  mode: "fit",
+  zoom: 1,
+  x: 0,
+  y: 0,
+  flip: true,
+};
+
+let root: Root;
+let host: HTMLDivElement;
+
+beforeAll(() => {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  // A 2D context that accepts every call.
+  const ctx = new Proxy(
+    {},
+    { get: (_t, key) => (key === "canvas" ? undefined : () => undefined) },
+  );
+  HTMLCanvasElement.prototype.getContext = (() =>
+    ctx) as unknown as HTMLCanvasElement["getContext"];
+  HTMLCanvasElement.prototype.toBlob = function (cb: BlobCallback) {
+    cb(new Blob(["i"], { type: "image/jpeg" }));
+  };
+  // The mark never loads in jsdom: say so, so the assets settle.
+  Object.defineProperty(HTMLImageElement.prototype, "src", {
+    configurable: true,
+    set() {
+      setTimeout(() => this.onerror?.(new Event("error")));
+    },
+  });
+  window.matchMedia = (() => ({ matches: false })) as never;
+  window.requestAnimationFrame = (cb) =>
+    setTimeout(() => cb(0), 0) as unknown as number;
+  window.cancelAnimationFrame = (id) => clearTimeout(id);
+  (globalThis as { createImageBitmap?: unknown }).createImageBitmap =
+    async () => ({
+      width: 1600,
+      height: 900,
+      close() {},
+    });
+  URL.createObjectURL = () => "blob:out";
+  URL.revokeObjectURL = () => {};
+  HTMLAnchorElement.prototype.click = () => {};
+});
+
+beforeEach(async () => {
+  mockDraw.mockClear();
+  mockRecord.mockClear();
+  mockPreview.mockClear();
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+  await act(async () => {
+    root.render(
+      <ProgressCardComposer
+        initialSource={SOURCE}
+        backHref="/history"
+        backLabel="Workout"
+      />,
+    );
+  });
+  await settle();
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+});
+
+async function settle() {
+  for (let i = 0; i < 4; i++) {
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 5));
+    });
+  }
+}
+
+function button(name: string | RegExp): HTMLElement {
+  const all = [...host.querySelectorAll<HTMLElement>('button, [role="radio"]')];
+  const b = all.find((el) =>
+    typeof name === "string"
+      ? el.textContent?.trim() === name
+      : name.test(el.textContent ?? ""),
+  );
+  if (!b) throw new Error(`no button ${String(name)}`);
+  return b;
+}
+
+async function click(el: HTMLElement) {
+  await act(async () => el.click());
+  await settle();
+}
+
+async function choose(file: File) {
+  const input = host.querySelector<HTMLInputElement>(
+    '[data-testid="card-photo-input"]',
+  )!;
+  Object.defineProperty(input, "files", { configurable: true, value: [file] });
+  await act(async () => {
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await settle();
+}
+
+async function adjustFitFlip() {
+  await click(button(CARD_COPY.adjust.action));
+  await click(button(CARD_COPY.adjust.fit));
+  await click(button(new RegExp(CARD_COPY.adjust.flip)));
+}
+
+const canvas = () =>
+  host.querySelector<HTMLCanvasElement>('[data-testid="card-preview"]')!;
+
+function pointer(type: string, id: number, x: number, y: number) {
+  const e = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+  Object.assign(e, { pointerId: id });
+  return e;
+}
+
+describe("the web composer frames its exports (R3)", () => {
+  it("a photo: the downloaded image is the preview drawn Fit and flipped", async () => {
+    await choose(new File(["p"], "lift.png", { type: "image/png" }));
+    await adjustFitFlip();
+    expect(canvas().getAttribute("role")).toBe("application");
+    expect(canvas().getAttribute("aria-label")).toMatch(/Fit, 100 %, flipped/);
+    await click(button(CARD_COPY.adjust.done));
+    expect(canvas().getAttribute("role")).toBe("img");
+    // The download is the preview canvas's pixels, as last drawn (tiles
+    // draw every template; the preview draws the chosen one).
+    const designs = mockDraw.mock.calls
+      .map((c) => c[2] as { template: string })
+      .filter((d) => d.template === "classic");
+    expect(designs.at(-1)).toEqual({
+      template: "classic",
+      background: "photo",
+      framing: FIT_FLIPPED,
+    });
+    await click(button(CARD_COPY.download));
+    expect(toast.success).toHaveBeenCalledWith(CARD_COPY.downloaded);
+  });
+
+  it("a video: every recorded frame is asked for the framing; the overlay isn't framed", async () => {
+    await choose(new File(["v"], "lift.mp4", { type: "video/mp4" }));
+    await adjustFitFlip();
+    expect(mockPreview.mock.calls.at(-1)?.[0]).toMatchObject({
+      framing: FIT_FLIPPED,
+    });
+    await click(button(CARD_COPY.adjust.done));
+    mockDraw.mockClear();
+    await click(button(CARD_COPY.downloadVideo));
+    expect(mockRecord).toHaveBeenCalledTimes(1);
+    expect(mockRecord.mock.calls[0]![0]).toMatchObject({
+      framing: FIT_FLIPPED,
+    });
+    // The overlay drawn for the recording carries no framing.
+    for (const call of mockDraw.mock.calls) {
+      expect(call[2]).toEqual({ template: "classic", background: "video" });
+    }
+  });
+
+  it("an unchanged framing records exactly as R1 did", async () => {
+    await choose(new File(["v"], "lift.mp4", { type: "video/mp4" }));
+    await click(button(CARD_COPY.downloadVideo));
+    expect(mockRecord.mock.calls[0]![0]).toMatchObject({
+      framing: { mode: "fill", zoom: 1, x: 0, y: 0, flip: false },
+    });
+  });
+
+  it("a finger left down when Adjust closes doesn't turn the next drag into a pinch", async () => {
+    await choose(new File(["p"], "lift.png", { type: "image/png" }));
+    await click(button(CARD_COPY.adjust.action));
+    // Finger 1 rests on the card while Done is tapped.
+    await act(async () => {
+      canvas().dispatchEvent(pointer("pointerdown", 1, 100, 100));
+    });
+    await click(button(CARD_COPY.adjust.done));
+    await click(button(CARD_COPY.adjust.action));
+    // A one-finger drag: it moves, and never zooms.
+    await act(async () => {
+      canvas().dispatchEvent(pointer("pointerdown", 2, 100, 100));
+      canvas().dispatchEvent(pointer("pointermove", 2, 160, 100));
+      canvas().dispatchEvent(pointer("pointerup", 2, 160, 100));
+    });
+    await settle();
+    expect(canvas().getAttribute("aria-label")).toMatch(/Fill, 100 %/);
+  });
+});
+
+describe("the web composer places the card's text (R4, RD-68, RD-71)", () => {
+  const radios = () => [
+    ...host.querySelectorAll<HTMLButtonElement>(
+      '[role="radiogroup"][aria-labelledby="card-position-label"] [role="radio"]',
+    ),
+  ];
+  const checked = () =>
+    radios()
+      .filter((r) => r.getAttribute("aria-checked") === "true")
+      .map((r) => r.getAttribute("aria-label"));
+  const lastDesign = (template = "classic") =>
+    mockDraw.mock.calls
+      .map((c) => c[2] as Record<string, unknown>)
+      .filter((d) => d.template === template)
+      .at(-1);
+  const key = async (el: HTMLElement, k: string) => {
+    await act(async () => {
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+    });
+    await settle();
+  };
+  const tile = (name: string) =>
+    [...host.querySelectorAll<HTMLElement>('[role="radio"]')].find(
+      (el) => el.textContent?.trim() === name,
+    )!;
+
+  it("nine radios in reading order, one tab stop, each template's default", async () => {
+    expect(radios().map((r) => r.getAttribute("aria-label"))).toEqual([
+      "Top left",
+      "Top center",
+      "Top right",
+      "Middle left",
+      "Middle center",
+      "Middle right",
+      "Bottom left",
+      "Bottom center",
+      "Bottom right",
+    ]);
+    expect(checked()).toEqual(["Bottom left"]);
+    expect(radios().filter((r) => r.tabIndex === 0)).toHaveLength(1);
+    expect(
+      host.querySelector('[data-testid="card-position-name"]')!.textContent,
+    ).toBe("Bottom left");
+    // Nothing picked: the drawing names no position (R3's cards exactly).
+    expect(lastDesign()).toEqual({ template: "classic", background: "dark" });
+    await click(tile(CARD_COPY.templates.panel));
+    expect(checked()).toEqual(["Bottom center"]);
+  });
+
+  it("arrow keys move the selection in two dimensions; the preview follows", async () => {
+    const start = radios()[6]!;
+    start.focus();
+    await key(start, "ArrowUp");
+    expect(checked()).toEqual(["Middle left"]);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(
+      "Middle left",
+    );
+    await key(document.activeElement as HTMLElement, "ArrowRight");
+    expect(checked()).toEqual(["Middle center"]);
+    await key(document.activeElement as HTMLElement, "ArrowUp");
+    await key(document.activeElement as HTMLElement, "ArrowUp");
+    expect(checked()).toEqual(["Top center"]);
+    await key(document.activeElement as HTMLElement, "End");
+    expect(checked()).toEqual(["Bottom right"]);
+    await key(document.activeElement as HTMLElement, "ArrowRight");
+    expect(checked()).toEqual(["Top left"]);
+    expect(lastDesign()).toEqual({
+      template: "classic",
+      background: "dark",
+      position: "top-left",
+    });
+  });
+
+  it("a picked position holds across templates and media, and reaches the download and every recorded frame's overlay", async () => {
+    await click(radios()[2]!); // Top right
+    expect(lastDesign()).toMatchObject({ position: "top-right" });
+    // The tiles draw every template there too.
+    expect(lastDesign("spotlight")).toMatchObject({ position: "top-right" });
+    await click(tile(CARD_COPY.templates.panel));
+    expect(checked()).toEqual(["Top right"]);
+    await choose(new File(["v"], "lift.mp4", { type: "video/mp4" }));
+    expect(checked()).toEqual(["Top right"]);
+    mockDraw.mockClear();
+    await click(button(CARD_COPY.downloadVideo));
+    expect(mockRecord).toHaveBeenCalledTimes(1);
+    // The recording's overlay: the chosen template and position, no framing.
+    expect(mockDraw.mock.calls.at(-1)![2]).toEqual({
+      template: "panel",
+      background: "video",
+      position: "top-right",
+    });
+  });
+
+  it("clicking the shown default chooses it: it then holds on every template", async () => {
+    await click(radios()[6]!); // Bottom left, Classic's default
+    expect(lastDesign()).toMatchObject({ position: "bottom-left" });
+    await click(tile(CARD_COPY.templates.panel));
+    expect(checked()).toEqual(["Bottom left"]);
+  });
+
+  it("Adjust hides the grid; Done brings back the same choice", async () => {
+    await choose(new File(["p"], "lift.png", { type: "image/png" }));
+    await click(radios()[4]!);
+    await click(button(CARD_COPY.adjust.action));
+    expect(radios()).toHaveLength(0);
+    await click(button(CARD_COPY.adjust.done));
+    expect(checked()).toEqual(["Middle center"]);
+    await click(button(CARD_COPY.download));
+    expect(lastDesign()).toMatchObject({
+      background: "photo",
+      position: "middle-center",
+    });
+  });
+});
+
+describe("positionForKey", () => {
+  it("steps in reading order across rows, moves rows, and stops at the edges", async () => {
+    const { positionForKey } = await import("@/components/cards/card-position");
+    expect(positionForKey("ArrowRight", 2)).toBe(3);
+    expect(positionForKey("ArrowRight", 8)).toBe(0);
+    expect(positionForKey("ArrowLeft", 0)).toBe(8);
+    expect(positionForKey("ArrowDown", 1)).toBe(4);
+    expect(positionForKey("ArrowDown", 7)).toBe(7);
+    expect(positionForKey("ArrowUp", 2)).toBe(2);
+    expect(positionForKey("Home", 5)).toBe(0);
+    expect(positionForKey("End", 5)).toBe(8);
+    expect(positionForKey("Enter", 5)).toBeNull();
+  });
+});

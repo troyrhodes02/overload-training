@@ -225,6 +225,9 @@ import { POST as duplicateBlockRoute } from "@/app/api/mobile/v1/mesocycles/[mes
 import { POST as archiveBlockRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/archive/route";
 import { duplicateMesocycle } from "@/lib/plan/mesocycles";
 import { sendInvitation } from "@/lib/social/invitations";
+import { GET as cardGoalRoute } from "@/app/api/mobile/v1/cards/goals/[goalId]/route";
+import { GET as cardSetRoute } from "@/app/api/mobile/v1/cards/sets/[loggedSetId]/route";
+import { GET as cardWorkoutRoute } from "@/app/api/mobile/v1/cards/workouts/[loggedSessionId]/route";
 
 /** Any route method: a static route's params are `{}`, a dynamic one's its segments. */
 type Handler = (
@@ -2521,6 +2524,153 @@ async function noIds(res: { text: string }, ...ids: string[]) {
   for (const id of ids) expect(res.text).not.toContain(id);
 }
 
+/** A's first finished workout and one of its sets (Pitch 28). */
+async function aFinishedSet(a: Account) {
+  const set = await getTestPrisma().loggedSet.findFirstOrThrow({
+    where: {
+      userId: a.userId,
+      loggedExercise: { loggedSession: { status: "complete" } },
+    },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    include: { loggedExercise: { select: { loggedSessionId: true } } },
+  });
+  return { setId: set.id, loggedSessionId: set.loggedExercise.loggedSessionId };
+}
+
+/**
+ * Pitch 28: progress card sources. Each is read-only: B gets the exact body a
+ * random id gets, A's own call answers, and neither changes a single owned
+ * row of either account (spec §14.1–§14.2).
+ */
+function cardIsolationCase(
+  name: string,
+  handler: Handler,
+  param: string,
+  pick: (a: Account) => Promise<string>,
+  ownCheck: (body: Record<string, unknown>) => void,
+) {
+  accountEndpointMatrix(
+    name,
+    handler,
+    { params: { [param]: randomUUID() } },
+    404,
+  );
+  describe(`${name}: isolation and integrity`, () => {
+    it("A's record is a 404 for B exactly like a missing one, and nothing changes", async () => {
+      const { a, b, plan } = await twoAccounts(lib);
+      const id = await pick(a);
+      const aBefore = await snapshotWithoutActivity(a.userId);
+      const bBefore = await snapshotWithoutActivity(b.userId);
+      const missing = await call(handler, {
+        token: tokenFor(b.userId),
+        params: { [param]: randomUUID() },
+      });
+      const malformed = await call(handler, {
+        token: tokenFor(b.userId),
+        params: { [param]: "not-a-uuid" },
+      });
+      const r = await call(handler, {
+        token: tokenFor(b.userId),
+        params: { [param]: id },
+      });
+      expect(r.status).toBe(404);
+      expect([r.status, r.body]).toEqual([missing.status, missing.body]);
+      expect([malformed.status, malformed.body]).toEqual([
+        missing.status,
+        missing.body,
+      ]);
+      for (const marker of aMarkers(a, plan))
+        expect(r.text).not.toContain(marker);
+      const own = await call(handler, {
+        token: tokenFor(a.userId),
+        params: { [param]: id },
+      });
+      expect(own.status).toBe(200);
+      ownCheck(own.body as Record<string, unknown>);
+      expect(await snapshotWithoutActivity(a.userId)).toEqual(aBefore);
+      expect(await snapshotWithoutActivity(b.userId)).toEqual(bBefore);
+    });
+  });
+}
+
+/**
+ * An account snapshot without the profile's activity stamp: every
+ * authenticated mobile request records `last_active_on` (Pitch 21c pipeline),
+ * which is not a card write. Everything else must be byte-identical.
+ */
+async function snapshotWithoutActivity(userId: string) {
+  const snap = await snapshotAccount(userId);
+  for (const [table, rows] of Object.entries(snap)) {
+    if (table !== "profiles") continue;
+    snap[table] = rows.map((r) => {
+      const row = { ...(r as { row: Record<string, unknown> }).row };
+      delete row.last_active_on;
+      delete row.updated_at;
+      return { row };
+    });
+  }
+  return snap;
+}
+
+const CARD_CASES: Record<string, () => void> = {
+  "GET api/mobile/v1/cards/goals/[goalId]": () => {
+    cardIsolationCase(
+      "GET /cards/goals/{id}",
+      cardGoalRoute as Handler,
+      "goalId",
+      async (a) => (await reachedGoal(a)).id,
+      (body) => {
+        expect(body.kind).toBe("goal");
+        expect(body.achieved).toEqual({ weightLbs: 135, reps: 5 });
+      },
+    );
+    describe("GET /cards/goals/{id}: an active goal is not a card", () => {
+      it("is 400 invalid_state_transition for its owner, and 404 for anyone else", async () => {
+        const { a, b } = await twoAccounts(lib);
+        const active = await goalOf(a);
+        expect(active.status).toBe("active");
+        const own = await call(cardGoalRoute as Handler, {
+          token: tokenFor(a.userId),
+          params: { goalId: active.id },
+        });
+        expect([own.status, own.body.error.code]).toEqual([
+          400,
+          "invalid_state_transition",
+        ]);
+        const other = await call(cardGoalRoute as Handler, {
+          token: tokenFor(b.userId),
+          params: { goalId: active.id },
+        });
+        expect(other.status).toBe(404);
+      });
+    });
+  },
+  "GET api/mobile/v1/cards/sets/[loggedSetId]": () => {
+    cardIsolationCase(
+      "GET /cards/sets/{id}",
+      cardSetRoute as Handler,
+      "loggedSetId",
+      async (a) => (await aFinishedSet(a)).setId,
+      (body) => {
+        expect([body.kind, body.weightLbs, body.reps]).toEqual(["set", 135, 5]);
+      },
+    );
+  },
+  "GET api/mobile/v1/cards/workouts/[loggedSessionId]": () => {
+    cardIsolationCase(
+      "GET /cards/workouts/{id}",
+      cardWorkoutRoute as Handler,
+      "loggedSessionId",
+      async (a) => (await aFinishedSet(a)).loggedSessionId,
+      (body) => {
+        const exercises = body.exercises as { sets: unknown[] }[];
+        expect(exercises.length).toBeGreaterThan(0);
+        expect(exercises.every((e) => e.sets.length > 0)).toBe(true);
+      },
+    );
+  },
+};
+
 const CASES: Record<string, () => void> = {
   // ---------------------------------------------------------------- Pitch 27
   "POST api/mobile/v1/shares": () => {
@@ -3680,6 +3830,7 @@ const CASES: Record<string, () => void> = {
   ...ACCOUNT_SETTINGS_CASES,
   ...ACCOUNT_DELETION_CASES,
   ...WING_IT_CASES,
+  ...CARD_CASES,
 
   /* ---------------------------- Pitch 27B: profiles, friends, invitations */
 
