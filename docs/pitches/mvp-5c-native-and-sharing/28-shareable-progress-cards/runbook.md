@@ -14,7 +14,12 @@
 | iPhone (staging channel) | **Published 2026-12-05**: update group `b068120c`, runtime `2e4a65d9cd` (unchanged), so the installed Overload Dev build receives it (§8) |
 | Owner checks | Pending (§2) |
 | **R1** (OVE-299 to OVE-303): templates, video, camera, share icons | **Merged 2026-12-05** (#422 → `a0c5b7e`); Vercel staging succeeded; staging OTA `85c306e1` for runtime `a2f8b038` only. **Needs the new Overload Dev build** (§9.1) |
-| Production | **Not released.** Nothing in this run touched Production (§4) |
+| **R1 revision** (OVE-304 to OVE-306) | Merged 2026-12-05 (#431 → `32430cb`); staging OTA `49731ab0` (§9.7) |
+| **R3** (OVE-307 to OVE-310): framing | Merged 2026-12-05 (#438 → `181ec29`); Overload Dev build `086c1d0e` 0.1.0 (2), runtime `4f0548ab`; staging OTA `20150c55` (§9.8) |
+| **R4** (OVE-311 to OVE-313): gestures, swiping, Position | Merged 2026-12-06 (#445 → `222d684`); same runtime; staging OTA `5a420c97` (§9.9) |
+| **Owner acceptance (iPhone)** | **Owner-verified GREEN on 2026-12-06** for the five R4 checks in §9.10. Camera capture, VoiceOver, the web checks, and Safari video were **not performed** (§9.10) |
+| Follow-ups | OVE-314 (design polish, not blocking); **OVE-315 (privacy policy, blocks the iPhone release)** |
+| Production | **Not released.** Readiness assessed 2026-12-06 (§10). Nothing in any run touched Production |
 
 There is **no migration**. Cards are drawn on the device from data the account already has. Nothing is stored: no card, no image, no photo, and no "record" label.
 
@@ -539,3 +544,148 @@ What the run checked:
   One is a device check, added to R4-2 (one video player on several pages). One was kept: the grid's radio state follows the Background chips on the same screen.
 - **Unverified until R4-1 to R4-3 are done on the iPhone:** the gestures, the swipe with no flash, the shared video player, memory with a large photo, and the positioned exports in Photos.
 - **Nothing reached Production:** no merge into `main`, no `production` channel, and no TestFlight upload.
+
+### 9.10 Owner acceptance (iPhone, 2026-12-06)
+
+The owner tested Overload Dev, with the R4 staging update, on a physical iPhone. Only the five checks below were reported, and they are recorded as **owner-verified**. Everything else in this runbook keeps its earlier status.
+
+| # | Owner-verified check | Result | Covers |
+| --- | --- | --- | --- |
+| A1 | Pinch to zoom and pan at the same time, without lifting fingers | **GREEN** | R4-1 (the continuous gesture) |
+| A2 | Swiping between templates is smooth with no flicker, and the framing is kept | **GREEN** | R4-2 (no flash; framing kept) |
+| A3 | All nine positions work across the templates | **GREEN** | R4-3 (positions on the device) |
+| A4 | The saved photo matches the preview: crop, position, statistics, and branding | **GREEN** | R3-2 last step; R4-3 image export |
+| A5 | The exported video plays in Photos, with matching framing, and the statistics and branding are visible throughout | **GREEN** | R3-3 export; R4-3 video export |
+
+**Not performed, so not passed.** These stay unverified until someone does them:
+- **Camera capture:**
+  - taking a photo and recording a video with the camera;
+  - the camera and microphone prompts;
+  - camera denial and recovery.
+
+  This covers R1-3, R1-4, R1-6, and R3-1.
+- **Library video edge cases:**
+  - a clip over 30 s is trimmed to its first 30 s;
+  - cancelling an export;
+  - a 1–5 s clip.
+
+  This covers R1-5 and R3-3.
+- **Gesture and swipe details not separately reported:**
+  - the 100 % and 400 % limits and their ticks;
+  - Fit bounds, Flip, and Reset during Adjust;
+  - adjusting a playing video;
+  - one video playing on two pages at once;
+  - the large-photo soak.
+
+  This covers R4-1 and R4-2.
+- **Share sheet:** the destinations (Messages, AirDrop, Files, Instagram Story) and Save Image and Save Video in the share sheet (Check 2, R1-3, R1-4).
+- **Accessibility:** VoiceOver, Reduce Motion, and the largest Dynamic Type size (R1-2, R1-7, R1-8, R3-4, R4-3).
+- **Identity:** stays off until switched on (Check 3).
+- **Web:** Checks 1 and 4, §9.3, R3-5, and R4-4. **Safari video export** (MediaRecorder) has never been checked; Chrome has, by Playwright.
+- **Diagnostics:** the build reading (R2-0, R3-0). The gestures could only work on the R4 code, but the build number was not reported.
+
+**Design feedback (not blocking):** some templates look less attractive at certain positions, and the 3 × 3 selector could be more intuitive and polished. Tracked in **OVE-314** (Backlog, design first). Not implemented.
+
+## 10. Production readiness (assessed 2026-12-06; read-only, nothing released)
+
+### 10.1 What would reach Production
+
+`main` is `dccf057`, and staging is `39abacb`. Apart from docs, the code difference is Pitch 28 only: R0 #414, R1 #422, R1 revision #431, R3 #438, R4 #445, and their runbook records. Some other pitches' runbooks and release records also carry close-out notes written on staging after their releases; those are docs only.
+
+- **Web:**
+  - the `/cards/goal|set|workout/[id]` pages and server actions;
+  - share entry points on goals and history;
+  - `workout-share-menu`;
+  - the shadcn `toggle-group` component;
+  - the card composer (templates, video via MediaRecorder, framing, Position).
+- **Mobile API** (additive): `GET /api/mobile/v1/cards/{goals,sets,workouts}/{id}`.
+  - Free, read-only, and account-scoped, with isolation coverage in `isolation/mobile-api.int.test.ts`.
+  - No existing response changes, and the minimum app version is unchanged.
+- **Shared package:**
+  - `cards/` (content, copy, framing, render, the generated renderer, video) and `contracts/cards.ts`;
+  - the release note `2026-12-04-progress-cards` (significant, internal).
+- **iPhone (needs a new binary):**
+  - the native module `modules/overload-card-video` (an AVFoundation compositor);
+  - new dependencies `expo-video` and `expo-asset`;
+  - `expo-image-picker` now has the camera and microphone enabled, and a new `NSPhotoLibraryAddUsageDescription` string;
+  - the card screens, and Diagnostics "Native capabilities".
+- **Tooling:**
+  - `cards:renderer` scripts;
+  - `eas.json` development `autoIncrement` (development profile only);
+  - `.prettierignore` for the generated renderer.
+- **Migrations: none.** `apps/web/prisma` is identical on both sides.
+- **Environment variables, providers, billing: none.** Cards are Free and use no capability. They make no external call and use no new Storage bucket.
+
+### 10.2 Checks and reviews on record
+
+- **Every round:** lint, typecheck, format, unit, integration (131 suites, 2158 tests), the production build with its client-bundle secret check, and Playwright `cards` and `cards-video`.
+- **From R4:** Playwright `cards-iphone-page`, a real-Chrome comparison of the iPhone card page with its exports.
+- **Swift compositor harness:** run on this Mac.
+- **Independent reviews and their fixes:**
+  - R0: #420;
+  - R1: #427, including the native fix RD-50;
+  - R1 revision: #429 and #430;
+  - R3: #437, nine fixes;
+  - R4: #444.
+- **Known limitations:**
+  - see §9.10's "Not performed" list;
+  - Safari's MediaRecorder is unverified;
+  - local Playwright `auth.spec` "signup is closed" fails only with this Mac's `.env.local` (§9.5).
+
+### 10.3 Blocking and remaining risks
+
+1. **Blocker for the iPhone release: OVE-315.**
+   - The live `/privacy` says the iPhone app doesn't use the camera or microphone. The new build asks for both, plus adding to Photos.
+   - Update the policy, and have the owner confirm the App Store Connect App Privacy answers, before the new build is submitted for TestFlight review.
+2. **Owner acceptance still open:**
+   - **Required before release:**
+     - camera photo and video capture with the permission prompts (R1-3, R1-4);
+     - one web pass on staging (Check 1, R4-4, and a video download);
+     - Check 3 (identity stays off).
+   - **Recommended:** Safari video export, VoiceOver basics, and the share-sheet destinations.
+3. **What's New on old builds.**
+   - The iPhone reads release notes from the API, so once the web ships, TestFlight 1.0.0 (1)–(3) show "Progress cards" for screens they don't have.
+   - Ship the note only with the new build (§10.4, release B), as 21l did.
+4. **OTA split by runtime.**
+   - After release, `main`'s JavaScript has a new fingerprint. `npm run mobile:update:production` from `main` targets only the new build's runtime, so builds (1)–(3) (runtime `920ec3f2…`) get nothing.
+   - A hotfix for them would have to be published from a commit with the old fingerprint.
+5. **Beta App Review.**
+   - New permissions can trigger review of the external build.
+   - The reviewer account (`apple_reviewer`) has no logged history. It can reach a card only by finishing a workout. Seeding it would be a Production data write, which only the owner can authorize.
+6. **A device-only failure mode** (the shared video player, memory) was checked only on the owner's phone and only as far as §9.10 reports.
+
+### 10.4 Release plan (for the owner to authorize; nothing done)
+
+**Release A: web and API** (`docs/pipeline/production-promotion-prompt.md`).
+1. Fix OVE-315 on staging first, and have the owner check it.
+2. Create a release branch from `main` (`dccf057`) and bring in the Pitch 28 code from staging. Staging's code is `main` plus Pitch 28, so a tree diff works.
+3. Include OVE-315.
+4. **Hold the release note** until release B: remove `2026-12-04-progress-cards` from the release branch, or reword it for the web only. The recommendation is to hold it.
+5. Compare the release with `staging`, excluding the held note.
+6. Run the full checks again.
+7. Open the release PR into `main`.
+8. Once the owner merges it, check Vercel Production:
+   - `/cards/*` needs sign-in;
+   - the three mobile GETs return 401 without a token;
+   - app-config is unchanged.
+9. Rollback: promote the previous Production deployment (now `dccf057`'s) in Vercel. There is no migration, so nothing else needs undoing.
+
+**Release B: the iPhone build and note** (owner steps).
+1. Build from `main` after release A, from `apps/mobile`: `npx eas-cli build --platform ios --profile production --non-interactive`. The build number becomes 1.0.0 (4), with a new runtime.
+2. Before submitting, confirm the IPA contains:
+   - `OverloadCardVideo`;
+   - `ExpoVideo`;
+   - the camera, microphone, photos, and add-to-Photos strings.
+3. Submit with `eas env:exec production "EAS_BUILD_PROFILE=production npx eas-cli submit --platform ios --id <build> --non-interactive --wait"`.
+4. The owner adds the build to "iOS Overload Beta" and answers any review questions.
+5. After the owner's device smoke test on build (4), re-date the release note to that day and ship it in a small release PR.
+6. **No Production OTA is needed:** build (4) embeds the JavaScript. Publish a Production OTA only for a later fix, and only for build (4)'s runtime.
+7. Rollback: testers keep or reinstall build (3) in TestFlight. Expire build (4) in App Store Connect if needed. An OTA can return build (4) to its embedded bundle with `update:roll-back-to-embedded`.
+
+**Owner acceptance for release B, on build (4):**
+- sign in;
+- a goal card and a set card;
+- camera photo and video;
+- Save Image and Save Video;
+- one video export in Photos;
+- Diagnostics shows the new runtime.
