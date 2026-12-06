@@ -181,3 +181,18 @@ Results: §7 onward, recorded after the release.
 - **Date:** availability came on 2026-12-06, so the entry keeps its id `2026-12-06-progress-cards` and its date. It is significant and internal.
 - **Before the merge:** Production ran `2f48887`. Its catalog's newest entry was `2026-11-30-overload-on-iphone`, with no progress-cards entry. Builds (1)–(3) were never shown the note.
 - **After the merge:** see the release PR #450 and §11.
+
+## 11. Final result (2026-12-06, staging-only section)
+
+| Step | Result |
+| --- | --- |
+| Release A still live before the note | Production `2f48887`. `/privacy` showed the progress-cards section, dated December 6, 2026. App-config byte-identical |
+| TestFlight | **1.0.0 (4) Testing** in Team (Expo) and **iOS Overload Beta**. Confirmed by the owner in App Store Connect; this Mac has no App Store Connect access |
+| Note release | #450 marked ready only after that confirmation. Gates: unit (web 3,181, mobile 1,045), Prettier, TypeScript, ESLint, the production build, `verify:client-bundle`, and the release-note integration tests (39/39). It was squash-merged as `main` `66e8624`, whose tree is identical to the reviewed head `8c4ccb0` |
+| Deployment | Vercel Production `overload-training-b72mhbsw3` **Ready** on www and the apex domain. The GitHub deployment for `66e8624` reports `success`. Rollback target `overload-training-c50ukt2hv` (`2f48887`) |
+| Note served only after the merge | Before: Production's catalog (`2f48887`) had `2026-11-30-overload-on-iphone` as its newest entry. After: the deployed `66e8624` catalog has `2026-12-06-progress-cards` (significant, internal) at the top. `/api/mobile/v1/release-notes` serves that catalog unchanged. The public `/changelog` correctly shows no internal entry |
+| How the note was verified | Through the deployed commit, not a signed-in request. An authenticated call would write Production data (an auth session, and `touchLastActive` on the profile), so no Production account was signed in. The owner's device check confirms it in the app |
+| Production data | A read-only audit at 16:55 UTC shows all 15 fingerprinted tables identical to the 16:14 baseline, with 0 rows changed or added. 33 migrations, latest `9w`. RLS 37/0/0. Free-Pro on, billing off, tour auto-start off, no minimum app version |
+| Sync | #452 (`b1031b4`). The `entries.ts` conflict was resolved to `main`'s file, so staging's unreleased `2026-12-04-progress-cards` entry is gone. Staging and `main` hold identical code |
+
+**Owner device acceptance of 1.0.0 (4): pending.** No device check has been run or claimed. Use §9 step 5.
