@@ -19,7 +19,13 @@
  * only the scrims, text, and lockup: the transparent overlay each client
  * composites onto every frame of the lifter's video (RD-28).
  */
-import type { CardDesign, CardFraming, CardLines } from "./content";
+import type {
+  CardDesign,
+  CardFraming,
+  CardLines,
+  CardPosition,
+  CardTemplate,
+} from "./content";
 
 export const CARD_WIDTH = 1080;
 export const CARD_HEIGHT = 1920;
@@ -559,6 +565,46 @@ function bottomFade(
   ]);
 }
 
+/**
+ * On media, the fade behind a text block that may sit anywhere (R4, RD-70):
+ * at the bottom, R3's `bottomFade`; at the top, deepest (`end`) at the
+ * card's top, `at` through the block, clear `lead` px below it; in the
+ * middle, a band: clear `lead` px above, `at` across the block, clear
+ * `lead` px below. Every text row keeps at least `at`.
+ */
+function blockFade(
+  pen: Pen,
+  row: Row,
+  top: number,
+  bottom: number,
+  at: number,
+  end: number,
+  lead = 200,
+) {
+  if (!pen.media) return;
+  if (row === "bottom") {
+    bottomFade(pen, top, at, end, lead);
+    return;
+  }
+  const to = Math.min(CARD_HEIGHT, bottom + lead);
+  if (row === "top") {
+    verticalGradient(pen.ctx, 0, to, [
+      [0, `rgba(0, 0, 0, ${end})`],
+      [bottom / to, `rgba(0, 0, 0, ${at})`],
+      [1, "rgba(0, 0, 0, 0)"],
+    ]);
+    return;
+  }
+  const from = Math.max(0, top - lead);
+  const span = to - from;
+  verticalGradient(pen.ctx, from, to, [
+    [0, "rgba(0, 0, 0, 0)"],
+    [(top - from) / span, `rgba(0, 0, 0, ${at})`],
+    [(bottom - from) / span, `rgba(0, 0, 0, ${at})`],
+    [1, "rgba(0, 0, 0, 0)"],
+  ]);
+}
+
 /** A parallelogram (or trapezoid) from four corners. */
 function quad(ctx: Card2D, points: [number, number][], color: string) {
   ctx.fillStyle = color;
@@ -631,9 +677,74 @@ function drawLockup(
   );
 }
 
+/* ──────────────────────────────── position (R4) ──────────────────────────────── */
+
+/**
+ * Each template's default position (R4, RD-68): where R3 drew its block, so
+ * an absent position draws exactly what R3 drew.
+ */
+export const CARD_TEMPLATE_POSITION: Readonly<
+  Record<CardTemplate, CardPosition>
+> = {
+  classic: "bottom-left",
+  spotlight: "bottom-left",
+  panel: "bottom-center",
+};
+
+type Row = "top" | "middle" | "bottom";
+type Col = "left" | "center" | "right";
+
+const POSITION_PATTERN = /^(top|middle|bottom)-(left|center|right)$/;
+
+/** The position a template draws at: the one given if valid, else its default. */
+export function resolveCardPosition(
+  template: CardTemplate,
+  position?: string | null,
+): CardPosition {
+  if (typeof position === "string" && POSITION_PATTERN.test(position)) {
+    return position as CardPosition;
+  }
+  return CARD_TEMPLATE_POSITION[template] || "bottom-left";
+}
+
+function placeOf(
+  template: CardTemplate,
+  position: string | null | undefined,
+): { row: Row; col: Col } {
+  const [row, col] = resolveCardPosition(template, position).split("-");
+  return { row: row as Row, col: col as Col };
+}
+
+/**
+ * The start of a block `size` long placed at the start, the middle, or the
+ * end of [from, to]. The middle is rounded to whole pixels; the ends are
+ * exact, so the defaults draw R3's numbers.
+ */
+function placeAlong(
+  where: "start" | "middle" | "end",
+  from: number,
+  to: number,
+  size: number,
+): number {
+  if (where === "start") return from;
+  if (where === "end") return to - size;
+  return Math.round(from + (to - from - size) / 2);
+}
+
+const ROW_ALONG: Record<Row, "start" | "middle" | "end"> = {
+  top: "start",
+  middle: "middle",
+  bottom: "end",
+};
+const COL_ALONG: Record<Col, "start" | "middle" | "end"> = {
+  left: "start",
+  center: "middle",
+  right: "end",
+};
+
 /* ──────────────────────────────── templates ──────────────────────────────── */
 
-type Row =
+type Line =
   | {
       kind: "text";
       text: string;
@@ -646,26 +757,43 @@ type Row =
   | { kind: "gap"; height: number }
   | { kind: "rule"; height: number; width: number };
 
-const total = (rows: Row[]) => rows.reduce((sum, r) => sum + r.height, 0);
+const total = (rows: Line[]) => rows.reduce((sum, r) => sum + r.height, 0);
 
-/** Draw rows from `y`, each left-aligned at `left` or centered on CENTER_X. */
+/**
+ * Draw rows from `y`: each left-aligned at `left`, centered on CENTER_X, or
+ * (R4) right-aligned to `right`.
+ */
 function drawRows(
   pen: Pen,
-  rows: Row[],
+  rows: Line[],
   y: number,
-  align: { left: number } | "center",
+  align: { left: number } | { right: number } | "center",
 ) {
+  const at = (width: number) =>
+    align === "center"
+      ? CENTER_X - width / 2
+      : "left" in align
+        ? align.left
+        : align.right - width;
   for (const row of rows) {
     if (row.kind === "rule") {
-      const x = align === "center" ? CENTER_X - row.width / 2 : align.left;
       pen.ctx.fillStyle = pen.palette.rule;
-      pen.ctx.fillRect(x, y, row.width, row.height);
+      pen.ctx.fillRect(at(row.width), y, row.width, row.height);
     } else if (row.kind === "text") {
+      // A left-aligned row needs no measuring (R3's own drawing calls).
+      // Letter-spacing also follows the last letter: it isn't ink, so a
+      // centered or right-aligned row leaves it out (review R4 #7).
+      const trail =
+        row.tracking && "letterSpacing" in pen.ctx
+          ? Number((row.size * 0.12).toFixed(2))
+          : 0;
       const x =
-        align === "center"
-          ? CENTER_X -
-            widthOf(pen, row.text, row.weight, row.size, row.tracking) / 2
-          : align.left;
+        align !== "center" && "left" in align
+          ? align.left
+          : at(
+              widthOf(pen, row.text, row.weight, row.size, row.tracking) -
+                trail,
+            );
       text(pen, row.text, x, y, row.weight, row.size, row.color, row.tracking);
     }
     y += row.height;
@@ -684,9 +812,21 @@ export const CLASSIC = {
   result: { from: 120, to: 64, step: 4 },
   second: 32,
   meta: 28,
+  /** R4: the space between the lockup and a block at the top. */
+  gap: 56,
 } as const;
 
-function drawClassic(pen: Pen, lines: CardLines, mark: CardImage | null) {
+/**
+ * Classic (R4, RD-69): the text block in any of nine places. Rows align with
+ * the column; the rule keeps the safe width; the lockup stays top left, and
+ * a block at the top or middle sits below it.
+ */
+function drawClassic(
+  pen: Pen,
+  lines: CardLines,
+  mark: CardImage | null,
+  position?: string | null,
+) {
   const { ctx, family, palette } = pen;
   const name = layoutName(pen, lines.name, [...CLASSIC.name], SAFE_WIDTH);
   const r = CLASSIC.result;
@@ -698,7 +838,7 @@ function drawClassic(pen: Pen, lines: CardLines, mark: CardImage | null) {
     r.step,
     SAFE_WIDTH,
   );
-  const rows: Row[] = [
+  const rows: Line[] = [
     {
       kind: "text",
       text: lines.eyebrow,
@@ -709,7 +849,7 @@ function drawClassic(pen: Pen, lines: CardLines, mark: CardImage | null) {
       tracking: true,
     },
     { kind: "gap", height: 14 },
-    ...name.lines.map((t): Row => ({
+    ...name.lines.map((t): Line => ({
       kind: "text",
       text: t,
       size: name.size,
@@ -756,10 +896,23 @@ function drawClassic(pen: Pen, lines: CardLines, mark: CardImage | null) {
       },
     );
   }
-  const top = CARD_SAFE.bottom - total(rows);
-  bottomFade(pen, top, 0.58, 0.7);
+  const { row, col } = placeOf("classic", position);
+  const height = total(rows);
+  const regionTop =
+    CARD_SAFE.top + Math.round(MARK_SIZE * CLASSIC.lockup) + CLASSIC.gap;
+  const top = placeAlong(ROW_ALONG[row], regionTop, CARD_SAFE.bottom, height);
+  blockFade(pen, row, top, top + height, 0.58, 0.7);
   drawLockup(pen, mark, CARD_SAFE.left, CARD_SAFE.top, CLASSIC.lockup);
-  drawRows(pen, rows, top, { left: CARD_SAFE.left });
+  drawRows(
+    pen,
+    rows,
+    top,
+    col === "left"
+      ? { left: CARD_SAFE.left }
+      : col === "right"
+        ? { right: CARD_SAFE.right }
+        : "center",
+  );
 }
 
 /** Inter's figure height as a share of the font size (digits: no descenders). */
@@ -790,7 +943,12 @@ export const SPOTLIGHT_SIZE = {
  * WEIGHT and REPS side by side; a footer with the meta line and three
  * accent bars.
  */
-function drawSpotlight(pen: Pen, lines: CardLines, mark: CardImage | null) {
+function drawSpotlight(
+  pen: Pen,
+  lines: CardLines,
+  mark: CardImage | null,
+  position?: string | null,
+) {
   const { ctx, family, palette, tone } = pen;
   const S = SPOTLIGHT_SIZE;
   const accent = SPOTLIGHT.accent[tone];
@@ -837,9 +995,6 @@ function drawSpotlight(pen: Pen, lines: CardLines, mark: CardImage | null) {
     second = ellipsize(ctx, lines.second, inner);
     boardH += 2 + 18 + 34 - 8;
   }
-  const boardBottom = footerTop - 28;
-  const boardTop = boardBottom - boardH;
-
   const slabPad = 22;
   const slant = 32;
   const name = layoutName(
@@ -860,11 +1015,26 @@ function drawSpotlight(pen: Pen, lines: CardLines, mark: CardImage | null) {
   const eyebrowH = 26;
   const slabH =
     slabPad + eyebrowH + 6 + name.lines.length * nameLineH + slabPad - 6;
-  const slabTop = boardTop - slabH;
+
+  // R4 (RD-69): the slab and the board move together, left edges aligned,
+  // between the header rule and the footer. The header and footer stay.
+  const lockupH = Math.round(MARK_SIZE * S.lockup);
+  const ruleY = CARD_SAFE.top + lockupH + 26;
+  const { row, col } = placeOf("spotlight", position);
+  const groupW = Math.max(slabW, boardW);
+  const gx = placeAlong(COL_ALONG[col], left, right, groupW);
+  const slabTop = placeAlong(
+    ROW_ALONG[row],
+    ruleY + 5 + 40,
+    footerTop - 28,
+    slabH + boardH,
+  );
+  const boardTop = slabTop + slabH;
+  const boardBottom = boardTop + boardH;
 
   // On media: clear above the slab, light behind the panels (they carry
   // their own text), deep by the footer line, which sits on the frame.
-  if (pen.media) {
+  if (pen.media && row === "bottom") {
     const from = Math.max(0, slabTop - 160);
     const span = CARD_HEIGHT - from;
     verticalGradient(ctx, from, CARD_HEIGHT, [
@@ -873,11 +1043,29 @@ function drawSpotlight(pen: Pen, lines: CardLines, mark: CardImage | null) {
       [(footerTop - 24 - from) / span, "rgba(0, 0, 0, 0.66)"],
       [1, "rgba(0, 0, 0, 0.7)"],
     ]);
+  } else if (pen.media) {
+    // R4 (RD-70): the footer keeps R3's fade; a light band sits behind the
+    // panels wherever they are.
+    const from = footerTop - 24 - 160;
+    const span = CARD_HEIGHT - from;
+    verticalGradient(ctx, from, CARD_HEIGHT, [
+      [0, "rgba(0, 0, 0, 0)"],
+      [160 / span, "rgba(0, 0, 0, 0.66)"],
+      [1, "rgba(0, 0, 0, 0.7)"],
+    ]);
+    const bandFrom = Math.max(0, slabTop - 160);
+    const bandTo = Math.min(CARD_HEIGHT, boardBottom + 160);
+    const band = bandTo - bandFrom;
+    verticalGradient(ctx, bandFrom, bandTo, [
+      [0, "rgba(0, 0, 0, 0)"],
+      [(slabTop - bandFrom) / band, "rgba(0, 0, 0, 0.3)"],
+      [(boardBottom - bandFrom) / band, "rgba(0, 0, 0, 0.3)"],
+      [1, "rgba(0, 0, 0, 0)"],
+    ]);
   }
 
   /* Header: the lockup left, the tag right, then the accent rule. */
   drawLockup(pen, mark, left, CARD_SAFE.top, S.lockup);
-  const lockupH = Math.round(MARK_SIZE * S.lockup);
   const tag = CARD_HIGHLIGHT_TAG;
   const tagW = widthOf(pen, tag, 600, S.tag, true) + 28;
   const tagH = 36;
@@ -896,7 +1084,6 @@ function drawSpotlight(pen: Pen, lines: CardLines, mark: CardImage | null) {
     true,
   );
   pen.media = keepMedia;
-  const ruleY = CARD_SAFE.top + lockupH + 26;
   ctx.fillStyle = accent;
   ctx.fillRect(left, ruleY, 96, 5);
   ctx.fillStyle = palette.rule;
@@ -938,19 +1125,19 @@ function drawSpotlight(pen: Pen, lines: CardLines, mark: CardImage | null) {
   const edge = SPOTLIGHT.boardEdge[tone];
   if (edge) {
     ctx.fillStyle = edge;
-    ctx.fillRect(left - 2, boardTop, boardW + 4, boardH + 2);
+    ctx.fillRect(gx - 2, boardTop, boardW + 4, boardH + 2);
   }
   ctx.fillStyle = SPOTLIGHT.board[tone];
-  ctx.fillRect(left, boardTop, boardW, boardH);
+  ctx.fillRect(gx, boardTop, boardW, boardH);
   ctx.fillStyle = accent;
-  ctx.fillRect(left, boardTop, 5, boardH); // the accent spine
+  ctx.fillRect(gx, boardTop, 5, boardH); // the accent spine
   quad(
     ctx,
     [
-      [left, slabTop],
-      [left + slabW, slabTop],
-      [left + slabW - slant, boardTop],
-      [left, boardTop],
+      [gx, slabTop],
+      [gx + slabW, slabTop],
+      [gx + slabW - slant, boardTop],
+      [gx, boardTop],
     ],
     SPOTLIGHT.slab,
   );
@@ -960,7 +1147,7 @@ function drawSpotlight(pen: Pen, lines: CardLines, mark: CardImage | null) {
   text(
     pen,
     lines.eyebrow,
-    left + slabPad,
+    gx + slabPad,
     y,
     600,
     S.slabEyebrow,
@@ -969,14 +1156,14 @@ function drawSpotlight(pen: Pen, lines: CardLines, mark: CardImage | null) {
   );
   y += eyebrowH + 6;
   for (const line of name.lines) {
-    text(pen, line, left + slabPad, y, 600, name.size, SPOTLIGHT.slabText);
+    text(pen, line, gx + slabPad, y, 600, name.size, SPOTLIGHT.slabText);
     y += nameLineH;
   }
 
   // Stat labels, then the figures on one baseline, with units beside them.
   const labelTop = boardTop + boardPad;
   const baseline = labelTop + labelH + labelGap + figureH;
-  let x = left + boardPad;
+  let x = gx + boardPad;
   lines.stats.forEach((st, i) => {
     text(pen, st.label, x, labelTop, 600, S.label, palette.muted, true);
     ctx.textBaseline = "alphabetic";
@@ -1013,11 +1200,11 @@ function drawSpotlight(pen: Pen, lines: CardLines, mark: CardImage | null) {
   if (second) {
     const ruleTop = baseline + boardPad - 8;
     ctx.fillStyle = palette.rule;
-    ctx.fillRect(left + boardPad, ruleTop, inner, 2);
+    ctx.fillRect(gx + boardPad, ruleTop, inner, 2);
     text(
       pen,
       second,
-      left + boardPad,
+      gx + boardPad,
       ruleTop + 18,
       500,
       S.second,
@@ -1039,19 +1226,51 @@ export const PANEL = {
   result: { from: 96, to: 56, step: 4 },
   second: 28,
   meta: 24,
+  /** R4: the narrowest a side-column panel gets (600 px wide). */
+  minInner: 520,
 } as const;
 const PANEL_LOCKUP = PANEL.lockup;
 
-/** Panel: every line in a rounded panel at the bottom; lockup in its footer. */
-function drawPanel(pen: Pen, lines: CardLines, mark: CardImage | null) {
+/**
+ * Panel: every line in a rounded panel, the lockup in its footer. R4
+ * (RD-69): in the center column it keeps R3's full width; on the left or
+ * right it narrows to its content (never below `minInner`) and sits flush
+ * to that side. It moves anywhere between the safe top and bottom.
+ */
+function drawPanel(
+  pen: Pen,
+  lines: CardLines,
+  mark: CardImage | null,
+  position?: string | null,
+) {
   const { ctx, family, palette } = pen;
-  const inner = PANEL.right - PANEL.left - PANEL.padding * 2; // 856
-  const textLeft = PANEL.left + PANEL.padding;
+  const full = PANEL.right - PANEL.left - PANEL.padding * 2; // 856
 
-  const name = layoutName(pen, lines.name, [...PANEL.name], inner);
+  const name = layoutName(pen, lines.name, [...PANEL.name], full);
   const r = PANEL.result;
-  const result = layoutLine(pen, lines.result, r.from, r.to, r.step, inner);
-  const rows: Row[] = [
+  const result = layoutLine(pen, lines.result, r.from, r.to, r.step, full);
+  const lockupH = Math.round(MARK_SIZE * PANEL_LOCKUP);
+  const lockupW = lockupWidth(pen, PANEL_LOCKUP, mark);
+
+  const { row, col } = placeOf("panel", position);
+  let inner: number = full;
+  if (col !== "center") {
+    setFont(ctx, family, 400, PANEL.meta);
+    const content = Math.max(
+      widthOf(pen, lines.eyebrow, 600, PANEL.eyebrow, true),
+      ...name.lines.map((l) => widthOf(pen, l, 600, name.size)),
+      widthOf(pen, result.text, 600, result.size),
+      lines.second ? widthOf(pen, lines.second, 500, PANEL.second) : 0,
+      (lines.meta ? widthOf(pen, lines.meta, 400, PANEL.meta) + 24 : 0) +
+        lockupW,
+    );
+    inner = Math.min(full, Math.max(PANEL.minInner, Math.ceil(content)));
+  }
+  const panelW = inner + PANEL.padding * 2;
+  const panelLeft = placeAlong(COL_ALONG[col], PANEL.left, PANEL.right, panelW);
+  const textLeft = panelLeft + PANEL.padding;
+
+  const rows: Line[] = [
     {
       kind: "text",
       text: lines.eyebrow,
@@ -1062,7 +1281,7 @@ function drawPanel(pen: Pen, lines: CardLines, mark: CardImage | null) {
       tracking: true,
     },
     { kind: "gap", height: 10 },
-    ...name.lines.map((t): Row => ({
+    ...name.lines.map((t): Line => ({
       kind: "text",
       text: t,
       size: name.size,
@@ -1100,33 +1319,29 @@ function drawPanel(pen: Pen, lines: CardLines, mark: CardImage | null) {
   );
 
   // Footer: the meta line on the left, the lockup on the right.
-  const lockupH = Math.round(MARK_SIZE * PANEL_LOCKUP);
-  const lockupW = lockupWidth(pen, PANEL_LOCKUP, mark);
   const footer = Math.max(lockupH, 30);
   const height = PANEL.padding * 2 + total(rows) + footer;
-  const top = CARD_SAFE.bottom - height;
+  const top = placeAlong(
+    ROW_ALONG[row],
+    CARD_SAFE.top,
+    CARD_SAFE.bottom,
+    height,
+  );
 
   if (palette.panelEdge) {
     ctx.fillStyle = palette.panelEdge;
     roundRect(
       ctx,
-      PANEL.left - 2,
+      panelLeft - 2,
       top - 2,
-      PANEL.right - PANEL.left + 4,
+      panelW + 4,
       height + 4,
       PANEL.radius + 2,
     );
     ctx.fill();
   }
   ctx.fillStyle = palette.panel;
-  roundRect(
-    ctx,
-    PANEL.left,
-    top,
-    PANEL.right - PANEL.left,
-    height,
-    PANEL.radius,
-  );
+  roundRect(ctx, panelLeft, top, panelW, height, PANEL.radius);
   ctx.fill();
 
   let y = top + PANEL.padding;
@@ -1200,8 +1415,10 @@ export function drawProgressCard(
     { template, background, framing: design.framing },
     background === "photo" ? assets.photo || null : null,
   );
-  if (template === "spotlight") drawSpotlight(pen, lines, mark);
-  else if (template === "panel") drawPanel(pen, lines, mark);
-  else drawClassic(pen, lines, mark);
+  // R4 (RD-68): where the information block sits; absent = the default.
+  const position = design.position;
+  if (template === "spotlight") drawSpotlight(pen, lines, mark, position);
+  else if (template === "panel") drawPanel(pen, lines, mark, position);
+  else drawClassic(pen, lines, mark, position);
   ctx.restore();
 }

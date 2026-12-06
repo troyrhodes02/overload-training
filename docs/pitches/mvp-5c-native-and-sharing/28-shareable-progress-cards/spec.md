@@ -486,6 +486,15 @@ The three endpoints sit in the endpoint registry, so `mobile-api-guards` and the
 | RD-62 | While adjusting a photo on the iPhone, the web-view canvas redraws with only the latest framing in flight (the coalesced draws), so the preview stays the exported pixels. The video preview is a native view and moves without redrawing the overlay. | Exact preview/export equivalence for photos without a second drawing path. | RD-3, RD-28 |
 | RD-63 | R3 changes native code (Swift framing, `videoInfo`), so it needs a new staging Overload Dev build with every card capability (camera, picker, `expo-video`, the compositor, and add-to-Photos). The staging update is published only for that build's runtime. Older dev builds receive nothing. | An over-the-air update can't add native code, and an incompatible update must never reach an older binary. | RD-50, RD-53; owner R3 §6 |
 | RD-64 | Review fixes (R3). On the iPhone, the composer sheet can't be swiped away while adjusting. Video Adjust is offered only when the installed module can frame the export (`videoInfo` present); an older binary keeps photo Adjust only. A picked photo keeps at most 4096 × 4096 pixels, in its own shape and never below its cover size. On the web, closing Adjust drops any finger still down, and the preview is an `application` region while adjusting. | Each closes a way the preview and the export could differ, or a gesture could go astray: a downward drag closing the sheet, an R1 binary ignoring the framing, a panorama overflowing iOS's web-view canvas, or a stale finger turning a drag into a pinch. | Independent review; RD-53, RD-57, RD-60 |
+| RD-65 | **Gesture ownership (iPhone).** The composer is a **full-screen modal** (`presentation: "fullScreenModal"`), so no sheet can drag, bounce, or dismiss. While adjusting, the screen's `ScrollView` and the template pager have `scrollEnabled={false}`, and the framing surface keeps the touch responder (`onResponderTerminationRequest → false`). The gesture stays on React Native's responder system: `react-native-gesture-handler` and Reanimated are in build 0.1.0 (2) but aren't needed. | The owner's two-finger gesture was cut off and the sheet moved, because UIKit's sheet pan competes with any in-sheet gesture and can cancel its touches. A full-screen modal removes that pan entirely, without native code. A gesture library adds a root view and native setup but no capability this gesture needs. | Owner R4 §1; RD-59, RD-64 |
+| RD-66 | **One continuous pinch and pan.** `framingFromPointers` zooms by the ratio of the finger spread about the starting midpoint, then pans by the midpoint's travel. Every touch move computes from the gesture's start, so pinch and pan are simultaneous and never accumulate error. A finger added or lifted re-anchors the gesture at the current framing and fingers, so nothing jumps. Bounds are `clampCardFraming`'s (RD-57). Each move updates a **live framing** that only the media layers read. The composer's state (the state line, the toolbar, and the exports) takes the framing when the fingers lift. | Smoothness: a move touches only the media layer, never the card's graphics or the whole screen. Determinism: one pure function, tested, shared with the web. | Owner R4 §1; RD-57, RD-59 |
+| RD-67 | **Template-switch flicker: cause and fix.** Cause (R1–R3): one live canvas sat over the pager. It was hidden while a page slid, and JPEG snapshots stood in for every page. When a swipe settled, the canvas reappeared still showing the previous template until the web view redrew the new one. Snapshots were missing (blank cards) after any change, and in Video mode the playing clip vanished while sliding. Fix: one web view spans the pager's pages with **a canvas per template**, each drawing its template's graphics. The media is a layer under every page: a photo as an `<img>` in the web view, placed by `placeCardMedia` with CSS, and a video as an expo-video `VideoView` per page, all sharing one player. A swipe moves finished cards; settling sends nothing to the web view. The graphics are drawn only when their content changes (lines, background, or position), never for the template or the framing. Exports draw the whole card fresh in an off-screen canvas. | It removes the stand-ins, the late redraw, and the hide-and-show, rather than masking them. Sharing one player keeps the clip playing, without a restart, across templates. | Owner R4 §2; RD-37, RD-62 (superseded for the iPhone preview) |
+| RD-68 | **Position model.** `CardPosition` is one of nine values: `top`, `middle`, or `bottom`, crossed with `left`, `center`, or `right`. `CardDesign.position?` holds it, and an absent position means the template's default: Classic `bottom-left`, Spotlight `bottom-left`, Panel `bottom-center`. Every default draws exactly what R3 drew. Position is composer state, `null` until the lifter picks a cell. Once picked, it holds across templates and media changes. It is never sent or stored. | The defaults keep the approved looks pixel for pixel, and one choice that carries across templates is what "compare templates" needs. | Owner R4 §3; RD-2, RD-58 |
+| RD-69 | **Per-template placement.** Classic: the text block's rows align with the column (left at the safe left, centered, or right at the safe right), and the rule keeps the safe width. Vertically, the block's bottom sits at the safe bottom; its top at the top of the region below the lockup (`CARD_SAFE.top` + lockup + 56 px), or it is centered in that region. The lockup stays top left. Spotlight: the slab and board move together, left edges aligned, within the safe width, between the header rule (+40 px) and the footer (−28 px). The header and footer don't move. Panel: center columns keep the full R3 width (72–1008). The left and right columns fit the content, between 600 px and the full width, flush to 72 or 1008. Vertically it sits within `CARD_SAFE`. | Each template keeps its internal layout and identity, branding stays visible and separate from the block, and nothing can leave the safe area. | Owner R4 §3–§4; RD-25, RD-27, RD-55 |
+| RD-70 | **Scrims follow the block** (photo and video). Classic at the bottom: R3's `bottomFade`. At the top: deepest at the card's top (0.70), 0.58 through the block, clear 200 px below. In the middle: a band, clear 200 px above, 0.58 across the block, clear 200 px below. Spotlight at the bottom: R3's gradient. Elsewhere: a footer fade (R3's values at the footer) and a 0.30 band behind the slab and board. Panel: unchanged (its panel carries its own background). | Text keeps at least the R3 contrast wherever it sits, and the frame stays clear elsewhere. | RD-55; owner R4 §3 |
+| RD-71 | **The Position control.** A 3 × 3 grid of 44-point (iPhone) or 44-pixel (web) cells. Each cell is a radio button named by its place ("Bottom left"). On the web it is a `radiogroup` with a roving tab stop and two-dimensional arrow keys. The current name shows beside the label. It is hidden in Adjust mode. | One compact, familiar control. Each cell is announced by its place, and the arrow keys mirror the grid. | Owner R4 §3; WAI-ARIA radio group |
+| RD-72 | **R4 is JavaScript only.** No Swift, native module, or dependency changes, so the runtime stays `4f0548ab4d9ee727de57f7cd31fbb60741653ad6` and no new build is needed. The staging update is published for that runtime only, after the fingerprint is checked. The iPhone video overlay already carries the position (it is drawn by the shared renderer), and the compositor frames the clip with `placeCardMedia` as before. | An over-the-air update can't add native code, and none is needed. | RD-63; owner R4 §1, §7 |
+| RD-73 | **Verification of exports.** Real browser tests (system Chrome, Playwright) cover two pages. The iPhone's own web-view page: the preview, made of the media layer and the per-template canvases, is compared pixel by pixel with its exported image, across positions and templates. The web recorder: a decoded frame of a recorded video is compared with the preview drawing. The Swift harness composites an overlay drawn by the shared renderer at a non-default position, and checks it on the first and last frames of a real export. The WebKit-on-iPhone behaviour, the gestures, and the swipe stay unverified until the owner checks them. | Exports are checked as real pixels, not just state. What can only run on the phone is reported as unverified. | CLAUDE.md verification honesty; owner R4 §6 |
 
 ## 18. Open questions
 
@@ -795,3 +804,80 @@ Decisions are RD-56 to RD-64. Design §17 and the preview's R3 screens are the c
 3. Exports (image and video) match the framed preview on every frame. The text and the lockup are never mirrored.
 
 Device behaviour stays unverified until the owner checks it.
+
+### 21.8 Refinement R4: fluid gestures, seamless templates, and position (2026-12-05)
+
+Tickets:
+- OVE-311: placement in the shared renderer;
+- OVE-312: iPhone gestures, carousel, and the Position control;
+- OVE-313: web Position, docs, and delivery.
+
+Decisions are RD-65 to RD-73. Design §18 and the preview's R4 screens are the contract.
+
+**Shared (`packages/shared/src/cards/`)**
+- **`content.ts`:** `CARD_POSITIONS` (the nine values, in reading order), `CardPosition`, and `CardDesign.position?`.
+- **`render.ts`:**
+  - `CARD_TEMPLATE_POSITION` (the defaults) and `resolveCardPosition(template, position)`;
+  - each template computes its block's size, then places it by RD-69, with scrims by RD-70;
+  - the lockup is always drawn;
+  - an absent position, or the default one, draws exactly what R3 drew.
+- **`copy.ts`:** `CARD_COPY.position` (label, hint, and the nine names).
+
+**iPhone**
+- **Navigation:** `progress-card` is presented as `fullScreenModal` (RD-65).
+- **The web-view page (`bridge.ts`).** Requests:
+  - `init`;
+  - `photo`: the base64 JPEG, decoded once. It is the `<img>` source on every page and the export's image;
+  - `layout {pages: [{left, top, width, height, radius}]}`: page boxes in CSS pixels;
+  - `draw {lines, designs[]}`: one design per page. A photo design draws its graphics as the transparent overlay, and its page shows the backdrop and the `<img>`;
+  - `media {framing}`: the page places the `<img>` on every page with `placeCardMedia` in CSS percentages and `scaleX(-1)` for the flip. Nothing is redrawn;
+  - `export {lines, design, mime, quality}`: draws the whole card off screen, photo included, and encodes it.
+
+  `snapshots` is removed.
+- **`CardCanvas`:** the web view spans the pager's content (`CARD_TEMPLATES.length × pageWidth`). It sends `draw` only when the lines, background, or position change, and `media` for every live framing. Its handle offers `exportImage(background)` only.
+- **The pager (`TemplatePager`):** native page frames (border, backdrop), the video layer (one player, a `VideoView` clipped to each page), then the web view. No snapshots and no hidden-while-sliding canvas.
+- **`FramingSurface`:** reports each live framing (`onLive`) and commits on release (`onCommit`). VoiceOver steps commit at once.
+- **`PositionGrid`:** in the composer, under Background; hidden in Adjust mode.
+
+**Web**
+- The composer has position state (`null` = the template's default). `drawCard` and the tiles pass `position`, and so do the video preview and the recorder's overlay.
+- **`PositionGrid`:** a radiogroup beside Background, with a roving tab stop and 2D arrow keys.
+
+**Tests**
+- **Renderer:**
+  - 9 positions × 3 templates × goal and set cards, including long names and bodyweight sets: the block stays in its safe region, the text is in its third of the card, the lockup is drawn, identity stays off by default, and the defaults equal R3;
+  - scrims for top, middle, and bottom.
+- **Gestures (pure):**
+  - simultaneous pinch and pan;
+  - a change of direction mid-gesture;
+  - the focal point stays put;
+  - bounds in Fill and Fit, with Flip;
+  - a re-anchor when a finger is added or lifted.
+- **iPhone composer:**
+  - full-screen presentation;
+  - Adjust disables the scroll and the pager, and the surface keeps the responder;
+  - live moves don't redraw the card or re-render the composer, and the framing commits on release;
+  - a template swipe sends no draw and doesn't remount the web view;
+  - the media and framing are kept across templates;
+  - the Position grid's radios, the position carried across templates, and the position in the export.
+- **Bridge page:** layout, per-page draw, CSS media placement, and an export that redraws the whole card.
+- **Web composer:** the Position radiogroup and its keys, and position in the preview, tiles, download, and recording.
+- **Real exports (RD-73):**
+  - Playwright: iPhone page preview against its export, and web video frames against the preview;
+  - the Swift harness with a renderer-made overlay.
+
+**As built (2026-12-06).** These refine the plan above; none changes a decision.
+- **`media` is a direct call, not a queued request:** `window.__overloadMedia(framing)` has no id and gets no reply, and the app sends it at most once per animation frame.
+- **`FramingSurface` writes moves to a live-framing store (`live-framing.ts`):** the photo and video layers subscribe to it. It calls `onCommit` when the last finger lifts and on each VoiceOver step, instead of taking an `onLive` callback.
+- **The generated renderer also exposes `placeCardMedia`,** so the page places the photo with the shared rule.
+- **The web `PositionGrid` sits in its own row after Background** (above Details), which works at every width. Left and Right step through the cells in reading order across rows; Up and Down change row; Home and End jump to the first and last cell.
+- **Both clients show the current position's name beside the "Position" label** (design §18.4).
+- **Review fixes:**
+  - **The photo is decoded once:** the page decodes it from one blob URL that every page's image and the export share, and revokes the URL when the photo changes.
+  - **Stale queued requests are dropped:** a request queued for a web-view page that has since reloaded is rejected as reloaded, never sent to the new page before its `init`.
+  - **A golden test** pins every default drawing (3 card types × 3 templates × 4 backgrounds) to hashes recorded from R3's renderer.
+  - **Letter-spaced rows** are centered or right-aligned by their ink, without the spacing after the last letter.
+  - **Tapping the shown default cell chooses it.**
+
+**Acceptance (owner, on the iPhone):** see runbook §9.9 (R4-1 to R4-4). Device behaviour stays unverified until the owner checks it.
+

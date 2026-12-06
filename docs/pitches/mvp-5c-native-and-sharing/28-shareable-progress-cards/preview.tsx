@@ -36,6 +36,14 @@
  *   R3 M — the Adjust chip beside the media chip; Adjust mode (pinch, drag,
  *          Fill/Fit, Flip, Reset, Done) over the card, templates paused
  *   R3 W4 — the web's Adjust panel: drag, zoom slider, Fill/Fit, Flip, Reset
+ *
+ * Refinement R4 (design §18, 2026-12-05): fluid gestures, seamless
+ * templates, and position.
+ *   R4 M — the full-screen composer: live template pages side by side, the
+ *          Position grid under Background; Adjust with one continuous
+ *          pinch-and-pan gesture
+ *   R4 W4 — the web Position radiogroup beside Background
+ *   R4 Positions — every template at each of the nine positions
  */
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import {
@@ -1470,6 +1478,204 @@ function R3WebAdjust() {
   );
 }
 
+/* ─────────────── R4: fluid gestures, seamless templates, position ─────────────── */
+
+type Row = "top" | "middle" | "bottom";
+type Col = "left" | "center" | "right";
+type Position = `${Row}-${Col}`;
+const ROWS: Row[] = ["top", "middle", "bottom"];
+const COLS: Col[] = ["left", "center", "right"];
+const POSITIONS = ROWS.flatMap((r) => COLS.map((c) => `${r}-${c}` as Position));
+const DEFAULT_POSITION: Record<Template, Position> = {
+  classic: "bottom-left",
+  spotlight: "bottom-left",
+  panel: "bottom-center",
+};
+const positionName = (p: Position) => {
+  const [r, c] = p.split("-");
+  return `${r[0].toUpperCase()}${r.slice(1)} ${c}`;
+};
+
+/** The 3 × 3 Position control (design §18.4, RD-71). */
+function PositionGrid({ value, onChange, size = 44 }: { value: Position; onChange: (p: Position) => void; size?: number }) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between text-sm">
+        <span id="r4-position-label" className="font-medium">Position</span>
+        <span className="text-muted-foreground">{positionName(value)}</span>
+      </div>
+      <div role="radiogroup" aria-labelledby="r4-position-label" className="grid w-fit grid-cols-3 gap-1.5">
+        {POSITIONS.map((p) => {
+          const [r, c] = p.split("-") as [Row, Col];
+          const on = p === value;
+          return (
+            <button
+              key={p}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={positionName(p)}
+              tabIndex={on ? 0 : -1}
+              onClick={() => onChange(p)}
+              style={{ width: size, height: size }}
+              className={`flex rounded-md border p-1.5 ${on ? "border-primary bg-primary" : "border-border bg-secondary"} ${r === "top" ? "items-start" : r === "middle" ? "items-center" : "items-end"} ${c === "left" ? "justify-start" : c === "center" ? "justify-center" : "justify-end"}`}
+            >
+              <span className={`h-1.5 w-4 rounded-full ${on ? "bg-primary-foreground" : "bg-muted-foreground/50"}`} />
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A schematic card: the media, the template's fixed frame (lockup; Spotlight's
+ * header and footer), and the information block where the position puts it
+ * (RD-69). The real pixels come from the shared renderer.
+ */
+function PlacedCard({ template, position, width }: { template: Template; position: Position; width: number }) {
+  const [r, c] = position.split("-") as [Row, Col];
+  const k = width / 1080;
+  const safe = { left: 96, right: 984, top: 240, bottom: 1640 };
+  const region =
+    template === "classic" ? { top: 347, bottom: 1640, left: 96, right: 984 }
+    : template === "spotlight" ? { top: 353, bottom: 1578, left: 96, right: 984 }
+    : { top: 240, bottom: 1640, left: 72, right: 1008 };
+  const block =
+    template === "classic" ? { w: 888, h: 330 }
+    : template === "spotlight" ? { w: 640, h: 420 }
+    : { w: c === "center" ? 936 : 620, h: 430 };
+  const left = c === "left" ? region.left : c === "right" ? region.right - block.w : (region.left + region.right - block.w) / 2;
+  const top = r === "top" ? region.top : r === "bottom" ? region.bottom - block.h : (region.top + region.bottom - block.h) / 2;
+  const align = c === "left" ? "items-start text-left" : c === "right" ? "items-end text-right" : "items-center text-center";
+  return (
+    <div className="relative overflow-hidden rounded-xl border border-border" style={{ width, height: width * (16 / 9), background: "linear-gradient(160deg,#5b6b7d,#2a2f36 55%,#14171b)" }}>
+      <div aria-hidden className="absolute flex items-center gap-1 text-white" style={{ left: safe.left * k, top: safe.top * k, fontSize: 44 * 0.8 * k * (template === "panel" ? 0 : 1) }}>
+        {template !== "panel" ? <><span className="inline-block rounded-sm bg-white" style={{ width: 51 * k, height: 51 * k }} /> Overload</> : null}
+      </div>
+      {template === "spotlight" ? (
+        <>
+          <span className="absolute bg-[#0159fd] text-white" style={{ right: (1080 - safe.right) * k, top: (safe.top + 3) * k, fontSize: 22 * k, padding: `${8 * k}px ${14 * k}px` }}>TRAINING HIGHLIGHT</span>
+          <span className="absolute bg-white/25" style={{ left: safe.left * k, right: (1080 - safe.right) * k, top: 308 * k, height: 3 * k }} />
+          <span className="absolute text-white/80" style={{ left: safe.left * k, top: 1608 * k, fontSize: 28 * k }}>Dec 1, 2026</span>
+        </>
+      ) : null}
+      <div className={`absolute flex flex-col ${align} ${template === "panel" ? "rounded-2xl bg-black/60" : template === "spotlight" ? "" : ""}`} style={{ left: left * k, top: top * k, width: block.w * k, height: block.h * k, padding: template === "panel" ? 40 * k : 0 }}>
+        {template === "spotlight" ? (
+          <>
+            <span className="bg-[#0159fd] px-1 text-white" style={{ fontSize: 40 * k }}>HACK SQUAT</span>
+            <span className="mt-0 flex-1 self-stretch bg-[rgba(10,12,16,0.74)] text-left text-white" style={{ fontSize: 90 * k, padding: 32 * k }}>315 lb · 5</span>
+          </>
+        ) : (
+          <>
+            <span className="text-white/90" style={{ fontSize: 26 * k, letterSpacing: 3 * k }}>LOGGED SET</span>
+            <span className="font-semibold text-white" style={{ fontSize: 52 * k }}>Hack Squat</span>
+            <span className="font-semibold text-white" style={{ fontSize: 110 * k }}>315 lb × 5</span>
+            <span className="text-white/75" style={{ fontSize: 28 * k }}>Dec 1, 2026</span>
+            {template === "panel" ? <span className="mt-auto flex items-center gap-1 self-end text-white" style={{ fontSize: 24 * k }}><span className="inline-block rounded-sm bg-white" style={{ width: 35 * k, height: 35 * k }} /> Overload</span> : null}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** iPhone (design §18.1–§18.4): full-screen composer, live pages, Position. */
+function R4NativeComposer({ adjusting }: { adjusting: boolean }) {
+  const [position, setPosition] = useState<Position | null>(null);
+  const shown = position ?? DEFAULT_POSITION.spotlight;
+  return (
+    <Phone
+      title="Progress card"
+      left="Cancel"
+      footer={
+        adjusting ? (
+          <div className="grid grid-cols-3 gap-2 text-sm" role="toolbar" aria-label="Adjust the photo or video">
+            <div className="col-span-3 flex h-11 rounded-full bg-secondary p-1" role="radiogroup" aria-label="Fill or Fit">
+              <span role="radio" aria-checked className="flex flex-1 items-center justify-center rounded-full bg-background font-medium shadow-sm">Fill</span>
+              <span role="radio" aria-checked={false} className="flex flex-1 items-center justify-center rounded-full text-muted-foreground">Fit</span>
+            </div>
+            <span className="flex h-11 items-center justify-center gap-2 rounded-full bg-secondary"><FlipHorizontal2 className="size-4" /> Flip</span>
+            <span className="flex h-11 items-center justify-center gap-2 rounded-full bg-secondary"><RotateCcw className="size-4" /> Reset</span>
+            <span className="flex h-11 items-center justify-center rounded-full bg-primary font-medium text-primary-foreground">Done</span>
+          </div>
+        ) : (
+          <Button className="h-12 w-full"><Share className="size-4" /> Share video</Button>
+        )
+      }
+    >
+      <p className="text-center text-[11px] text-muted-foreground">Full-screen modal: no sheet to drag. Pages are live cards; the video plays on each.</p>
+      <div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-10" aria-label="Template, Spotlight, 2 of 3">
+        {(["classic", "spotlight", "panel"] as const).map((t) => (
+          <div key={t} className={`shrink-0 snap-center rounded-xl ${adjusting && t === "spotlight" ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : ""} ${adjusting && t !== "spotlight" ? "opacity-0" : ""}`}>
+            <PlacedCard template={t} position={position ?? DEFAULT_POSITION[t]} width={210} />
+          </div>
+        ))}
+      </div>
+      {adjusting ? (
+        <p className="text-center text-xs text-muted-foreground">Pinch to zoom. Drag to move. Fill, 160 %</p>
+      ) : (
+        <>
+          <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            {TEMPLATES.map((t, i) => (<span key={t.id} className={`size-2 rounded-full ${i === 1 ? "bg-foreground" : "bg-border"}`} />))}
+            <span className="ml-2 font-medium text-foreground">Spotlight</span>
+          </div>
+          <div className="flex flex-wrap gap-2 text-sm">
+            {["Dark", "Light"].map((b) => (<span key={b} className="flex h-11 items-center rounded-full border border-border px-4">{b}</span>))}
+            <span className="flex h-11 items-center gap-2 rounded-full border border-primary bg-primary/10 px-4 font-medium"><Film className="size-4" /> Video · 0:24</span>
+            <span className="flex h-11 items-center gap-2 rounded-full border border-border px-4"><Crop className="size-4" /> Adjust</span>
+          </div>
+          <PositionGrid value={shown} onChange={setPosition} />
+        </>
+      )}
+    </Phone>
+  );
+}
+
+/** Web (design §18.4): Position beside Background. */
+function R4WebPosition() {
+  const [position, setPosition] = useState<Position>("top-right");
+  const [template, setTemplate] = useState<Template>("panel");
+  return (
+    <div className="grid gap-6 md:grid-cols-[300px_1fr]">
+      <PlacedCard template={template} position={position} width={300} />
+      <div className="space-y-4">
+        <div className="flex gap-2" role="radiogroup" aria-label="Template">
+          {(["classic", "spotlight", "panel"] as const).map((t) => (
+            <Button key={t} variant={t === template ? "default" : "outline"} role="radio" aria-checked={t === template} onClick={() => setTemplate(t)}>
+              {t[0].toUpperCase() + t.slice(1)}
+            </Button>
+          ))}
+        </div>
+        <PositionGrid value={position} onChange={setPosition} />
+        <p className="text-sm text-muted-foreground">The download and the video use this position.</p>
+      </div>
+    </div>
+  );
+}
+
+/** Every template at each of the nine positions (RD-69). */
+function R4Positions() {
+  return (
+    <div className="space-y-6">
+      {(["classic", "spotlight", "panel"] as const).map((t) => (
+        <div key={t} className="space-y-2">
+          <h2 className="text-sm font-medium">{t[0].toUpperCase() + t.slice(1)} (default {positionName(DEFAULT_POSITION[t]).toLowerCase()})</h2>
+          <div className="flex flex-wrap gap-2">
+            {POSITIONS.map((p) => (
+              <figure key={p} className="space-y-1">
+                <PlacedCard template={t} position={p} width={96} />
+                <figcaption className="text-center text-[10px] text-muted-foreground">{positionName(p)}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /* ───────────────────────────── preview chrome ───────────────────────────── */
 
 const SCREENS = [
@@ -1512,6 +1718,10 @@ const SCREENS = [
   "R3 M Adjust: Fit",
   "R3 M Adjust: Flipped",
   "R3 W4 Adjust panel",
+  "R4 M Composer: live pages and Position",
+  "R4 M Adjust: one continuous gesture",
+  "R4 W4 Position",
+  "R4 Positions: every template",
 ] as const;
 
 export default function ProgressCardsPreview() {
@@ -1609,6 +1819,14 @@ export default function ProgressCardsPreview() {
         return <R3NativeAdjust state="flipped" />;
       case "R3 W4 Adjust panel":
         return <R3WebAdjust />;
+      case "R4 M Composer: live pages and Position":
+        return <R4NativeComposer adjusting={false} />;
+      case "R4 M Adjust: one continuous gesture":
+        return <R4NativeComposer adjusting />;
+      case "R4 W4 Position":
+        return <R4WebPosition />;
+      case "R4 Positions: every template":
+        return <R4Positions />;
     }
   }, [screen, webShare]);
 

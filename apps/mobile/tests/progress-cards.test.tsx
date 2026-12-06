@@ -26,13 +26,16 @@ import {
   CARD_DEFAULT_SELECTION,
   cardLines,
   cardSummary,
+  type CardFraming,
 } from "@overload/shared/cards/content";
 import { CARD_RENDERER_SOURCE } from "@overload/shared/cards/render-source.generated";
+import { CARD_HIGHLIGHT_TAG } from "@overload/shared/cards/render";
 import type { LoggedWorkoutDetailViewDto } from "@overload/shared/contracts/views";
 import { ApiError } from "../src/api/errors";
 import {
   CARD_BRIDGE_SOURCE,
   allowCardNavigation,
+  mediaScript,
   cardHtml,
   deliverScript,
   parseReply,
@@ -146,19 +149,37 @@ const mockVideoLayer: {
   uri: string | null;
   still: boolean | null;
   placement: unknown;
+  /** How many pages the one player shows on (R4). */
+  pages: number;
+  /** How many times a layer mounted (a remount restarts the clip). */
+  mounts: number;
 } = {
   uri: null,
   still: null,
   placement: null,
+  pages: 0,
+  mounts: 0,
 };
-jest.mock("../src/cards/CardVideoLayer", () => ({
-  CardVideoLayer: (p: { uri: string; still: boolean; placement?: unknown }) => {
-    mockVideoLayer.uri = p.uri;
-    mockVideoLayer.still = p.still;
-    mockVideoLayer.placement = p.placement ?? null;
-    return null;
-  },
-}));
+jest.mock("../src/cards/CardVideoLayer", () => {
+  const React = jest.requireActual<typeof import("react")>("react");
+  return {
+    CardVideoLayer: function MockLayer(p: {
+      uri: string;
+      still: boolean;
+      placement?: unknown;
+      pages?: unknown[];
+    }) {
+      mockVideoLayer.uri = p.uri;
+      mockVideoLayer.still = p.still;
+      mockVideoLayer.placement = p.placement ?? null;
+      mockVideoLayer.pages = p.pages?.length ?? 0;
+      React.useEffect(() => {
+        mockVideoLayer.mounts += 1;
+      }, []);
+      return null;
+    },
+  };
+});
 jest.mock("expo-image-manipulator", () => ({
   ImageManipulator: { manipulate: jest.fn() },
   SaveFormat: { JPEG: "jpeg" },
@@ -214,6 +235,8 @@ jest.mock("expo-file-system", () => {
 type Request = { type: string; id: number; [k: string]: unknown };
 const mockWeb = {
   requests: [] as Request[],
+  /** Every framing the media was placed with, in order (R4). */
+  media: [] as (CardFraming | null)[],
   fail: new Set<string>(),
   /** Request types the page leaves unanswered (a page about to be killed). */
   hold: new Set<string>(),
@@ -245,6 +268,15 @@ jest.mock("react-native-webview", () => {
       mockWeb.emit = say;
       React.useImperativeHandle(ref, () => ({
         injectJavaScript(script: string) {
+          // R4: the live framing, placed with no id and no reply.
+          if (script.startsWith("window.__overloadMedia(")) {
+            mockWeb.media.push(
+              JSON.parse(
+                script.slice(script.indexOf("(") + 1, script.lastIndexOf(")")),
+              ) as never,
+            );
+            return;
+          }
           const m = JSON.parse(
             script.slice(script.indexOf("(") + 1, script.lastIndexOf(")")),
           ) as Request;
@@ -254,12 +286,6 @@ jest.mock("react-native-webview", () => {
             say({ type: "failed", id: m.id, stage: m.type });
           } else if (m.type === "export") {
             say({ type: "exported", id: m.id, base64: `IMG(${m.mime})` });
-          } else if (m.type === "snapshots") {
-            say({
-              type: "snapshots",
-              id: m.id,
-              images: (m.templates as string[]).map((t) => `SNAP(${t})`),
-            });
           } else {
             say({ type: "done", id: m.id });
           }
@@ -292,12 +318,15 @@ beforeEach(() => {
   mockFs.length = 0;
   mockWriteFails = false;
   mockWeb.requests = [];
+  mockWeb.media = [];
   mockWeb.fail.clear();
   mockWeb.hold.clear();
   mockVideoModule = null;
   mockVideoLayer.uri = null;
   mockVideoLayer.still = null;
   mockVideoLayer.placement = null;
+  mockVideoLayer.pages = 0;
+  mockVideoLayer.mounts = 0;
   CARD_CANVAS_TIMING.replyTimeoutMs = 15_000;
   shareSpy = jest.spyOn(Share, "share").mockImplementation(async (c) => {
     mockFs.push(`share ${(c as { url: string }).url}`);
@@ -353,6 +382,10 @@ const WORKOUT: WorkoutCardSetsDto = {
 
 const requestsOf = (type: string) =>
   mockWeb.requests.filter((r) => r.type === type);
+/** The latest drawing's first page (R4: every template's page is drawn
+ *  with the same background and position). */
+const drawnDesign = () =>
+  (requestsOf("draw").at(-1)!.designs as Record<string, unknown>[])[0]!;
 
 /** A build without the pickers (RD-34). */
 const NO_MEDIA: Partial<CardMediaKit> = {
@@ -572,10 +605,29 @@ describe("M1 entry points (R1: icons, design §16.2)", () => {
 // ---------------------------------------------------------------- bridge
 
 describe("the web view page and its bridge", () => {
-  /** Run the real page scripts against a recording canvas. */
+  type FakeEl = {
+    tag: string;
+    style: Record<string, string>;
+    attrs: Record<string, string>;
+    children: FakeEl[];
+    width: number;
+    height: number;
+    alt?: string;
+    className?: string;
+    appendChild(c: FakeEl): void;
+    removeChild(c: FakeEl): void;
+    setAttribute(k: string, v: string): void;
+    getAttribute(k: string): string | null;
+    getContext(): unknown;
+    toDataURL(mime: string): string;
+  };
+  /** Run the real page scripts against a recording DOM and canvas. */
   function page() {
     const posts: Record<string, unknown>[] = [];
     const texts: string[] = [];
+    /** Every canvas draw, by canvas: "page0" … or "export". */
+    const draws: { canvas: string; text: string }[] = [];
+    let current = "?";
     const ctx = {
       fillStyle: "",
       font: "",
@@ -591,40 +643,84 @@ describe("the web view page and its bridge", () => {
       fill() {},
       fillText(t: string) {
         texts.push(t);
+        draws.push({ canvas: current, text: t });
       },
       measureText: (t: string) => ({ width: t.length * 20 }),
       drawImage() {},
       createLinearGradient: () => ({ addColorStop() {} }),
       save() {},
       restore() {},
+      translate() {},
+      scale() {},
     };
-    const canvas = {
-      getContext: () => ctx,
-      toDataURL: (mime: string) => `data:${mime};base64,QUJD`,
-    };
+    let canvases = 0;
+    const blobs: Blob[] = [];
+    const revoked: string[] = [];
+    function element(tag: string): FakeEl {
+      const name = tag === "canvas" ? `canvas${canvases++}` : tag;
+      const el: FakeEl = {
+        tag,
+        style: {},
+        attrs: {},
+        children: [],
+        width: 0,
+        height: 0,
+        appendChild(c) {
+          el.children.push(c);
+        },
+        removeChild(c) {
+          el.children = el.children.filter((x) => x !== c);
+        },
+        setAttribute(k, v) {
+          el.attrs[k] = v;
+        },
+        getAttribute(k) {
+          return el.attrs[k] ?? null;
+        },
+        getContext() {
+          current = name;
+          return new Proxy(ctx, {
+            get(t, k) {
+              current = name;
+              return t[k as keyof typeof t];
+            },
+          });
+        },
+        toDataURL: (mime: string) => `data:${mime};base64,QUJD`,
+      };
+      return el;
+    }
+    const root = element("div");
     class Image {
       onload: (() => void) | null = null;
       onerror: (() => void) | null = null;
+      naturalWidth = 1600;
+      naturalHeight = 900;
       set src(_v: string) {
         setTimeout(() => this.onload?.(), 0);
       }
     }
     const context: Record<string, unknown> = {
       document: {
-        getElementById: () => canvas,
-        // Offscreen canvases for the carousel's snapshots.
-        createElement: () => ({
-          width: 0,
-          height: 0,
-          getContext: () => ctx,
-          toDataURL: (mime: string) => `data:${mime};base64,U05BUA==`,
-        }),
+        getElementById: () => root,
+        createElement: element,
         fonts: { add() {} },
       },
       Image,
       Promise,
       JSON,
       String,
+      Boolean,
+      Uint8Array,
+      Blob,
+      atob,
+      URL: {
+        createObjectURL: (b: Blob) => {
+          blobs.push(b);
+          return `blob:photo-${blobs.length}`;
+        },
+        revokeObjectURL: (u: string) => revoked.push(u),
+      },
       setTimeout,
       ReactNativeWebView: {
         postMessage: (s: string) => posts.push(JSON.parse(s)),
@@ -637,12 +733,20 @@ describe("the web view page and its bridge", () => {
     vm.runInContext(CARD_BRIDGE_SOURCE, context);
     const send = (m: object) =>
       (context.__overloadReceive as (m: object) => void)(m);
-    return { posts, texts, send };
+    const media = (f: unknown) =>
+      (context.__overloadMedia as (f: unknown) => void)(f);
+    return { posts, texts, draws, send, media, root, blobs, revoked };
   }
 
   const settle = () => new Promise((r) => setTimeout(r, 10));
+  const BOX = { left: 0, top: 1, width: 270, height: 480, radius: 15 };
+  const boxes = [0, 1, 2].map((i) => ({ ...BOX, left: i * 361 + 45 }));
+  const designs = (background: string, position?: string) =>
+    ["classic", "spotlight", "panel"].map((template) =>
+      position ? { template, background, position } : { template, background },
+    );
 
-  it("says ready, then answers init, draw, and export in order", async () => {
+  it("says ready, then answers init, layout, draw, and export in order", async () => {
     const p = page();
     expect(p.posts).toEqual([{ type: "ready" }]);
     const lines = cardLines(GOAL, CARD_DEFAULT_SELECTION);
@@ -653,69 +757,140 @@ describe("the web view page and its bridge", () => {
       mark: "bWFyaw==",
     });
     p.send({ type: "photo", id: 2, base64: null });
+    p.send({ type: "layout", id: 3, pages: boxes });
+    p.send({ type: "draw", id: 4, lines, designs: designs("dark") });
     p.send({
-      type: "draw",
-      id: 3,
+      type: "export",
+      id: 5,
       lines,
       design: { template: "classic", background: "dark" },
+      mime: "image/png",
     });
-    p.send({ type: "export", id: 4, mime: "image/png" });
     await settle();
     expect(p.posts.slice(1)).toEqual([
       { type: "done", id: 1 },
       { type: "done", id: 2 },
       { type: "done", id: 3 },
-      { type: "exported", id: 4, base64: "QUJD" },
+      { type: "done", id: 4 },
+      { type: "exported", id: 5, base64: "QUJD" },
     ]);
-    // The shared renderer drew the card's own lines, and only them.
-    expect(p.texts).toContain(lines.result);
-    expect(p.texts).toContain(lines.eyebrow);
+    // R4: three pages, each a box with an image and its own canvas.
+    expect(p.root.children).toHaveLength(3);
+    expect(p.root.children[1]!.style).toMatchObject({
+      left: "406px",
+      width: "270px",
+      borderRadius: "15px",
+    });
+    // Every page drew the card's own lines, then the export drew it once more.
+    const pages = ["canvas0", "canvas1", "canvas2"];
+    for (const c of pages) {
+      expect(
+        p.draws.filter((d) => d.canvas === c).map((d) => d.text),
+      ).toContain(lines.eyebrow);
+    }
+    expect(p.draws.filter((d) => d.text === "Overload")).toHaveLength(4);
+  });
+
+  it("a draw sends each page its own template; a swipe needs nothing", async () => {
+    const p = page();
+    const lines = cardLines(SET, CARD_DEFAULT_SELECTION);
+    p.send({ type: "layout", id: 1, pages: boxes });
+    p.send({ type: "draw", id: 2, lines, designs: designs("dark") });
+    await settle();
+    // Spotlight's tag is drawn on its own page only.
+    const tagged = p.draws.filter((d) => d.text === CARD_HIGHLIGHT_TAG);
+    expect([...new Set(tagged.map((d) => d.canvas))]).toEqual(["canvas1"]);
+  });
+
+  it("a photo sits in an image element under each page's overlay, placed by the shared rule", async () => {
+    const p = page();
+    const lines = cardLines(SET, CARD_DEFAULT_SELECTION);
+    p.send({ type: "layout", id: 1, pages: boxes });
+    p.send({ type: "photo", id: 2, base64: "UEhPVE8=" });
+    p.send({ type: "draw", id: 3, lines, designs: designs("photo") });
+    await settle();
+    const img = p.root.children[0]!.children[0]!;
+    expect(img.tag).toBe("img");
+    // Decoded once, from one blob URL every page shares (review R4 #1).
+    expect(p.blobs).toHaveLength(1);
+    expect(p.blobs[0]!.type).toBe("image/jpeg");
+    expect(Buffer.from(await p.blobs[0]!.arrayBuffer()).toString()).toBe(
+      "PHOTO",
+    );
+    for (const page of p.root.children) {
+      expect(page.children[0]!.attrs.src).toBe("blob:photo-1");
+    }
+    expect(img.style.display).toBe("block");
+    // 1600×900 covering 1080×1920: 3413⅓ wide, centered.
+    expect(parseFloat(img.style.width)).toBeCloseTo((3413.333 / 1080) * 100, 1);
+    expect(parseFloat(img.style.left)).toBeCloseTo((-1166.667 / 1080) * 100, 1);
+    expect(img.style.transform).toBe("none");
+    // A framing moves it (no reply, nothing redrawn).
+    const before = p.draws.length;
+    const posts = p.posts.length;
+    p.media({ mode: "fit", zoom: 1, x: 0, y: 0, flip: true });
+    expect(parseFloat(img.style.width)).toBeCloseTo(100, 3);
+    expect(img.style.transform).toBe("scaleX(-1)");
+    expect(p.draws).toHaveLength(before);
+    expect(p.posts).toHaveLength(posts);
+    // Dark again: the image hides; the page shows no backdrop.
+    p.send({ type: "draw", id: 4, lines, designs: designs("dark") });
+    await settle();
+    expect(img.style.display).toBe("none");
+    expect(p.root.children[0]!.style.background).toBe("transparent");
+    // A new photo replaces the URL and frees the old one.
+    p.send({ type: "photo", id: 5, base64: "T1RIRVI=" });
+    await settle();
+    expect(p.revoked).toEqual(["blob:photo-1"]);
+    p.send({ type: "photo", id: 6, base64: null });
+    await settle();
+    expect(p.revoked).toEqual(["blob:photo-1", "blob:photo-2"]);
+  });
+
+  it("export draws the whole card fresh, with its position and framing", async () => {
+    const p = page();
+    const lines = cardLines(GOAL, CARD_DEFAULT_SELECTION);
+    p.send({ type: "photo", id: 1, base64: "UEhPVE8=" });
+    p.send({
+      type: "export",
+      id: 2,
+      lines,
+      design: {
+        template: "panel",
+        background: "photo",
+        position: "top-right",
+        framing: { mode: "fill", zoom: 2, x: 0, y: 0, flip: false },
+      },
+      mime: "image/jpeg",
+      quality: 0.92,
+    });
+    await settle();
+    expect(p.posts.slice(1)).toEqual([
+      { type: "done", id: 1 },
+      { type: "exported", id: 2, base64: "QUJD" },
+    ]);
+    expect(p.draws.every((d) => d.canvas === "canvas0")).toBe(true);
+    expect(p.draws.map((d) => d.text)).toContain(lines.result);
   });
 
   it("a failed step answers failed and the next request still runs", async () => {
     const p = page();
+    p.send({ type: "layout", id: 1, pages: boxes });
+    p.send({ type: "draw", id: 2, lines: null, designs: designs("dark") });
     p.send({
-      type: "draw",
-      id: 1,
-      lines: null,
+      type: "export",
+      id: 3,
+      lines: cardLines(SET, CARD_DEFAULT_SELECTION),
       design: { template: "classic", background: "dark" },
-    });
-    p.send({ type: "export", id: 2, mime: "image/jpeg", quality: 0.92 });
-    await settle();
-    expect(p.posts.slice(1)).toEqual([
-      { type: "failed", id: 1, stage: "draw" },
-      { type: "exported", id: 2, base64: "QUJD" },
-    ]);
-  });
-
-  it("snapshots draws every template, small, as JPEGs (R1, RD-37)", async () => {
-    const p = page();
-    const lines = cardLines(SET, CARD_DEFAULT_SELECTION);
-    p.send({
-      type: "snapshots",
-      id: 1,
-      lines,
-      background: "video",
-      templates: ["classic", "spotlight", "panel"],
-      width: 480,
-      height: 852,
+      mime: "image/jpeg",
+      quality: 0.92,
     });
     await settle();
     expect(p.posts.slice(1)).toEqual([
-      {
-        type: "snapshots",
-        id: 1,
-        images: ["U05BUA==", "U05BUA==", "U05BUA=="],
-      },
+      { type: "done", id: 1 },
+      { type: "failed", id: 2, stage: "draw" },
+      { type: "exported", id: 3, base64: "QUJD" },
     ]);
-    // Each template drew the card's lines and the lockup's word.
-    expect(p.texts.filter((t) => t === "Overload")).toHaveLength(3);
-    expect(
-      parseReply(JSON.stringify({ type: "snapshots", id: 1, images: ["a"] })),
-    ).toEqual({ type: "snapshots", id: 1, images: ["a"] });
-    expect(
-      parseReply(JSON.stringify({ type: "snapshots", id: 1, images: [1] })),
-    ).toBeNull();
   });
 
   it("the page loads nothing from the network and allows no navigation", () => {
@@ -726,6 +901,7 @@ describe("the web view page and its bridge", () => {
     expect(allowCardNavigation("about:blank")).toBe(true);
     expect(allowCardNavigation("https://example.com")).toBe(false);
     expect(allowCardNavigation("file:///etc/hosts")).toBe(false);
+    expect(mediaScript(null)).toBe("window.__overloadMedia(null);true;");
   });
 
   it("delivers JSON and accepts only well-formed replies", () => {
@@ -1213,7 +1389,8 @@ describe("M3 photo", () => {
     ).toMatchObject({ selected: true });
     expect(
       requestsOf("draw").every(
-        (r) => (r.design as { background: string }).background !== "photo",
+        (r) =>
+          (r.designs as { background: string }[])[0]!.background !== "photo",
       ),
     ).toBe(true);
   });
@@ -1250,10 +1427,9 @@ describe("M3 photo", () => {
     );
     await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
     await waitFor(() =>
-      expect(
-        (requestsOf("draw").at(-1)!.design as { background: string })
-          .background,
-      ).toBe("photo"),
+      expect((drawnDesign() as { background: string }).background).toBe(
+        "photo",
+      ),
     );
     expect(requestsOf("photo").at(-1)!.base64).toBe("UEhPVE8=");
     expect(
@@ -1429,6 +1605,37 @@ describe("review fixes (PR #414)", () => {
     ).not.toBeDisabled();
   });
 
+  it("R4 #2: nothing queued for a page that reloads reaches the new page before its assets", async () => {
+    await openGoalComposer(
+      {},
+      withPicker(async () => ({
+        kind: "photo" as const,
+        base64: "UEhPVE8=",
+        width: 2880,
+        height: 3840,
+      })),
+    );
+    // The photo never gets an answer (the page is about to be killed);
+    // the drawing waits behind it.
+    mockWeb.hold.add("photo");
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    await waitFor(() => expect(requestsOf("photo").length).toBeGreaterThan(1));
+    mockWeb.hold.clear();
+    const before = mockWeb.requests.length;
+    mockWeb.emit({ type: "ready" });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: CARD_COPY.share }),
+      ).not.toBeDisabled(),
+    );
+    // The new page hears init first, then its own layout, photo, drawing.
+    const after = mockWeb.requests.slice(before).map((r) => r.type);
+    expect(after[0]).toBe("init");
+    expect(after.slice(1, 3).sort()).toEqual(["layout", "photo"]);
+    expect(drawnDesign()).toMatchObject({ background: "photo" });
+    expect(screen.queryByText(CARD_COPY.renderFailed)).toBeNull();
+  });
+
   it("#5 the background can't change while the image is being prepared", async () => {
     let release: (v: unknown) => void = () => undefined;
     let reads = 0;
@@ -1493,57 +1700,91 @@ describe("review fixes (PR #414)", () => {
 
 describe("R1 composer (design §16.3, RD-37, RD-38)", () => {
   const drawn = () =>
-    requestsOf("draw").at(-1)!.design as {
+    drawnDesign() as {
       template: string;
       background: string;
     };
 
-  it("the template pager: swipe, VoiceOver adjust, name, dots, snapshots", async () => {
+  it("the template pager: every template live; swipe, VoiceOver adjust, name, dots", async () => {
     await openGoalComposer();
-    expect(drawn()).toEqual({ template: "classic", background: "dark" });
+    // R4 (RD-67): one drawing, every template on its own page.
+    expect(requestsOf("draw").at(-1)!.designs).toEqual([
+      { template: "classic", background: "dark" },
+      { template: "spotlight", background: "dark" },
+      { template: "panel", background: "dark" },
+    ]);
+    expect(requestsOf("snapshots")).toEqual([]);
+    expect(screen.getByTestId("card-page-spotlight")).toBeTruthy();
     const pager = screen.getByTestId("card-template-pager");
     expect(pager.props.accessibilityRole).toBe("adjustable");
-    expect(pager.props.accessibilityLabel).toBe(
-      `${CARD_COPY.templatePosition("Classic", 0, 3)}. ${cardSummary(
+    const label = (name: string, i: number) =>
+      `${CARD_COPY.templatePosition(name, i, 3)}. ${cardSummary(
         cardLines(GOAL, CARD_DEFAULT_SELECTION),
-      )}`,
-    );
+      )}`;
+    expect(pager.props.accessibilityLabel).toBe(label("Classic", 0));
     expect(pager.props.accessibilityHint).toBe(CARD_COPY.templateHint);
-    // The neighbour pages are snapshots from the same renderer.
-    await waitFor(() =>
-      expect(screen.getByTestId("card-snapshot-spotlight")).toBeTruthy(),
-    );
-    expect(requestsOf("snapshots").at(-1)).toMatchObject({
-      templates: ["classic", "spotlight", "panel"],
-      background: "dark",
-    });
-    // A swipe that settles on page 2.
+    // A swipe that settles on page 2: nothing is drawn, sent, or remounted.
+    const sent = mockWeb.requests.length;
+    const hidden = { includeHiddenElements: true };
+    const web = screen.getByTestId("card-webview", hidden);
     const scroll = screen.getByTestId("card-template-scroll");
     const pageWidth = (scroll.props.style as { width: number }).width;
     await fireEvent(scroll, "scrollBeginDrag");
     await fireEvent(scroll, "momentumScrollEnd", {
       nativeEvent: { contentOffset: { x: pageWidth, y: 0 } },
     });
-    await waitFor(() => expect(drawn().template).toBe("spotlight"));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("card-template-pager").props.accessibilityLabel,
+      ).toBe(label("Spotlight", 1)),
+    );
     expect(
       screen.getByTestId("card-template-name", {
         includeHiddenElements: true,
       }),
     ).toHaveTextContent("Spotlight");
     expect(haptic.selection).toHaveBeenCalled();
+    expect(mockWeb.requests).toHaveLength(sent);
+    expect(screen.getByTestId("card-webview", hidden)).toBe(web);
+    // The stage spans the pages: the scroll moves finished cards.
+    expect(
+      (screen.getByTestId("card-preview").props.style as { width: number })
+        .width,
+    ).toBe(pageWidth * 3);
     // VoiceOver: swipe up / down.
     await fireEvent(pager, "accessibilityAction", {
       nativeEvent: { actionName: "increment" },
     });
-    await waitFor(() => expect(drawn().template).toBe("panel"));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("card-template-pager").props.accessibilityLabel,
+      ).toBe(label("Panel", 2)),
+    );
     await fireEvent(pager, "accessibilityAction", {
       nativeEvent: { actionName: "increment" },
     });
-    expect(drawn().template).toBe("panel");
+    expect(
+      screen.getByTestId("card-template-pager").props.accessibilityLabel,
+    ).toBe(label("Panel", 2));
     await fireEvent(pager, "accessibilityAction", {
       nativeEvent: { actionName: "decrement" },
     });
-    await waitFor(() => expect(drawn().template).toBe("spotlight"));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("card-template-pager").props.accessibilityLabel,
+      ).toBe(label("Spotlight", 1)),
+    );
+    expect(mockWeb.requests).toHaveLength(sent);
+    // Share exports the settled template.
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.share }),
+    );
+    await waitFor(() =>
+      expect(requestsOf("export").at(-1)!.design).toEqual({
+        template: "spotlight",
+        background: "dark",
+      }),
+    );
     // Branding has no switch, on any template.
     expect(screen.queryByText(/branding/i)).toBeNull();
   });
@@ -1694,9 +1935,7 @@ describe("R1 video cards (design §16.7, spec §21.3)", () => {
 
   it("a picked clip plays under the overlay; a long one uses its first 30 s", async () => {
     await openWithVideo({});
-    expect(
-      (requestsOf("draw").at(-1)!.design as { background: string }).background,
-    ).toBe("video");
+    expect((drawnDesign() as { background: string }).background).toBe("video");
     expect(mockVideoLayer.uri).toBe(CLIP.uri);
     expect(mockVideoLayer.still).toBe(false);
     expect(
@@ -2108,8 +2347,9 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
     y: number;
     flip: boolean;
   };
-  const lastFraming = () =>
-    (requestsOf("draw").at(-1)!.design as { framing?: Framing }).framing;
+  /** Where the media was last placed (R4: the live framing, no redraw). */
+  const lastFraming = (): Framing | null | undefined =>
+    mockWeb.media.at(-1) as Framing | null | undefined;
   const touch = (pageX: number, pageY: number) => ({ pageX, pageY });
   /** A responder event: the fingers down now, the first one's location. */
   const gesture = (touches: { pageX: number; pageY: number }[]) => ({
@@ -2165,14 +2405,14 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
       screen.getByRole("radio", { name: CARD_COPY.backgrounds.dark }),
     );
     expect(screen.queryByTestId("card-adjust")).toBeNull();
-    // A Dark card is drawn with no framing at all.
+    // A Dark card is drawn with no framing at all, and no media placed.
     await waitFor(() =>
-      expect(
-        (requestsOf("draw").at(-1)!.design as { background: string })
-          .background,
-      ).toBe("dark"),
+      expect((drawnDesign() as { background: string }).background).toBe("dark"),
     );
-    expect(lastFraming()).toBeUndefined();
+    expect(lastFraming()).toBeNull();
+    expect(
+      requestsOf("draw").every((r) => !JSON.stringify(r).includes("framing")),
+    ).toBe(true);
   });
 
   it("Adjust mode pauses the template carousel, the screen's scroll, and Share; Done restores them", async () => {
@@ -2208,7 +2448,7 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
     );
   });
 
-  it("one finger drags the photo, only as far as its edge; the drawing carries it", async () => {
+  it("one finger drags the photo, only as far as its edge; nothing is redrawn", async () => {
     await openWith(PHOTO);
     const surface = await startAdjust();
     const before = requestsOf("draw").length;
@@ -2222,12 +2462,15 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
     expect(f.y).toBe(0);
     await fireEvent(surface, "responderMove", gesture([touch(900, 280)]));
     await waitFor(() => expect(lastFraming()?.x).toBe(180));
+    // The composer takes the framing when the finger lifts (RD-66): until
+    // then Reset still sees the default.
+    const reset = () =>
+      screen.getByRole("button", { name: CARD_COPY.adjust.reset });
+    expect(reset()).toBeDisabled();
     await fireEvent(surface, "responderRelease", gesture([]));
-    expect(requestsOf("draw").length).toBeGreaterThan(before);
-    // The card's words are the same in every drawing.
-    expect(requestsOf("draw").at(-1)!.lines).toEqual(
-      requestsOf("draw").at(0)!.lines,
-    );
+    await waitFor(() => expect(reset()).not.toBeDisabled());
+    // A move places the media; the graphics are never redrawn for it.
+    expect(requestsOf("draw")).toHaveLength(before);
   });
 
   it("two fingers pinch, between 100 % and 400 %, with a tick at each limit", async () => {
@@ -2268,13 +2511,12 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
     await waitFor(() => expect(lastFraming()?.x).toBeGreaterThan(0));
   });
 
-  it("while dragging, one drawing is in flight and only the latest waits (RD-62)", async () => {
+  it("while dragging, nothing is drawn or awaited: each move only places the media (RD-66)", async () => {
     await openWith(PHOTO);
     const surface = await startAdjust();
     const k = 1080 / (surface.props.style as { width: number }).width;
-    CARD_CANVAS_TIMING.replyTimeoutMs = 50;
-    mockWeb.hold.add("draw");
-    const before = requestsOf("draw").length;
+    const drawn = requestsOf("draw").length;
+    const sent = mockWeb.requests.length;
     await fireEvent(surface, "responderGrant", gesture([touch(100, 300)]));
     for (let i = 1; i <= 10; i++) {
       await fireEvent(
@@ -2283,19 +2525,103 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
         gesture([touch(100 + i * 2, 300)]),
       );
     }
-    // Ten moves, one drawing sent: the page is still busy with it.
-    expect(requestsOf("draw")).toHaveLength(before + 1);
-    mockWeb.hold.delete("draw");
-    // Then exactly one more: the latest framing, not the nine between.
-    await waitFor(() => expect(requestsOf("draw")).toHaveLength(before + 2));
-    expect(lastFraming()!.x).toBeCloseTo(Math.min(180, 20 * k), 6);
-    // The superseded drawing never reports a failure.
     await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: CARD_COPY.adjust.done }),
-      ).toBeTruthy(),
+      expect(lastFraming()!.x).toBeCloseTo(Math.min(180, 20 * k), 6),
     );
+    // No request waits on the page: no drawing, no reply.
+    expect(requestsOf("draw")).toHaveLength(drawn);
+    expect(mockWeb.requests).toHaveLength(sent);
+    await fireEvent(surface, "responderRelease", gesture([]));
+    expect(requestsOf("draw")).toHaveLength(drawn);
     expect(screen.queryByText(CARD_COPY.renderFailed)).toBeNull();
+  });
+
+  it("pinch and pan are one gesture, anchored under the fingers, with no jump as fingers change", async () => {
+    await openWith(PHOTO);
+    const surface = await startAdjust();
+    const width = (surface.props.style as { width: number }).width;
+    const k = 1080 / width;
+    // Card at (40, 100). Two fingers around a point left of center.
+    const a = touch(70, 300);
+    const b = touch(110, 300);
+    await fireEvent(surface, "responderGrant", gesture([a]));
+    await fireEvent(surface, "responderStart", gesture([a, b]));
+    // Spread to twice the distance AND move the midpoint 30 points right,
+    // in one move.
+    await fireEvent(
+      surface,
+      "responderMove",
+      gesture([touch(80, 300), touch(160, 300)]),
+    );
+    await waitFor(() => expect(lastFraming()?.zoom).toBeCloseTo(2, 6));
+    const f = lastFraming()!;
+    // The card point under the first midpoint (card x = (90-40)·k) is now
+    // under the new midpoint ((120-40)·k): zoom 2 about it, then +30 pt.
+    const c = 540;
+    const p0 = (90 - 40) * k;
+    const p1 = (120 - 40) * k;
+    // media center moves so that p0 maps to p1: x = (p1 - c) - 2·(p0 - c)
+    expect(f.x).toBeCloseTo(p1 - c - 2 * (p0 - c), 4);
+    // Direction change mid-gesture: back left, still pinched.
+    await fireEvent(
+      surface,
+      "responderMove",
+      gesture([touch(60, 300), touch(140, 300)]),
+    );
+    await waitFor(() => expect(lastFraming()!.x).toBeCloseTo(f.x - 20 * k, 4));
+    const held = lastFraming()!;
+    // Lift one finger: nothing moves until the remaining finger does.
+    await fireEvent(surface, "responderEnd", gesture([touch(140, 300)]));
+    expect(lastFraming()).toEqual(held);
+    await fireEvent(surface, "responderMove", gesture([touch(150, 300)]));
+    await waitFor(() =>
+      expect(lastFraming()!.x).toBeCloseTo(held.x + 10 * k, 4),
+    );
+    expect(lastFraming()!.zoom).toBeCloseTo(2, 6);
+    // A finger goes down again: still no jump, and the pinch resumes.
+    const again = lastFraming()!;
+    await fireEvent(
+      surface,
+      "responderStart",
+      gesture([touch(150, 300), touch(190, 300)]),
+    );
+    expect(lastFraming()).toEqual(again);
+    await fireEvent(surface, "responderRelease", gesture([]));
+    await waitFor(() =>
+      expect(screen.getByTestId("card-adjust-hint")).toHaveTextContent(
+        `${CARD_COPY.adjust.gestureHint} Fill, 200 %`,
+      ),
+    );
+  });
+
+  it("Fit bounds the gesture too: the whole frame stays on the card, and never below 100 %", async () => {
+    await openWith(PHOTO);
+    const surface = await startAdjust();
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.adjust.fit }),
+    );
+    await waitFor(() => expect(lastFraming()?.mode).toBe("fit"));
+    // A 3:4 photo at 100 % Fit spans the width, 1440 of 1920 px tall: it
+    // moves only up or down, by its 240 px of room, never off the card.
+    await fireEvent(surface, "responderGrant", gesture([touch(100, 300)]));
+    await fireEvent(surface, "responderMove", gesture([touch(400, 900)]));
+    await waitFor(() => expect(lastFraming()).toMatchObject({ x: 0, y: 240 }));
+    await fireEvent(surface, "responderRelease", gesture([]));
+    // Pinching in past 100 % stops there.
+    await fireEvent(surface, "responderGrant", gesture([touch(100, 300)]));
+    await fireEvent(
+      surface,
+      "responderStart",
+      gesture([touch(100, 300), touch(200, 300)]),
+    );
+    await fireEvent(
+      surface,
+      "responderMove",
+      gesture([touch(149, 300), touch(151, 300)]),
+    );
+    await waitFor(() => expect(lastFraming()?.zoom).toBe(1));
+    expect(lastFraming()).toMatchObject({ mode: "fit", x: 0 });
+    expect(Math.abs(lastFraming()!.y)).toBeLessThanOrEqual(240);
   });
 
   it("Fit, Flip, and Reset change only the framing; templates keep it", async () => {
@@ -2344,8 +2670,8 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
       }),
     );
     expect(haptic.selection).toHaveBeenCalled();
-    // Flip, then leave Adjust and change template: the framing stays, and
-    // the neighbour pages are drawn with it.
+    // Flip, then leave Adjust and change template: the framing stays on
+    // every page (the pages share one media placement).
     await fireEvent.press(
       screen.getByRole("switch", { name: CARD_COPY.adjust.flip }),
     );
@@ -2359,15 +2685,12 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
     });
     await waitFor(() =>
       expect(
-        (requestsOf("draw").at(-1)!.design as { template: string }).template,
-      ).toBe("spotlight"),
+        screen.getByTestId("card-template-name", {
+          includeHiddenElements: true,
+        }),
+      ).toHaveTextContent("Spotlight"),
     );
     expect(lastFraming()?.flip).toBe(true);
-    await waitFor(() =>
-      expect(
-        (requestsOf("snapshots").at(-1) as { framing?: Framing }).framing?.flip,
-      ).toBe(true),
-    );
   });
 
   it("VoiceOver: swipe up or down zooms, and the actions move it", async () => {
@@ -2573,10 +2896,194 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
     await chooseMedia(CARD_COPY.mediaPhoto, CARD_COPY.mediaMenu.remove);
     expect(screen.queryByTestId("card-adjust")).toBeNull();
     await waitFor(() =>
-      expect(
-        (requestsOf("draw").at(-1)!.design as { background: string })
-          .background,
-      ).toBe("dark"),
+      expect((drawnDesign() as { background: string }).background).toBe("dark"),
+    );
+  });
+});
+
+// ---------------------------------------------------------------- R4
+
+describe("R4 Position and live pages (design §18, RD-66 to RD-71)", () => {
+  const PHOTO = {
+    kind: "photo" as const,
+    base64: "UEhPVE8=",
+    width: 2880,
+    height: 3840,
+  };
+  const CLIP = {
+    kind: "video" as const,
+    uri: "file:///cache/ImagePicker/clip.mov",
+    seconds: 12,
+    bytes: 9_000_000,
+    width: 1920,
+    height: 1080,
+  };
+  const cell = (name: string) => screen.getByRole("radio", { name });
+  const selected = () =>
+    screen
+      .getAllByRole("radio")
+      .filter((r) => r.props.testID?.startsWith("card-position-"))
+      .filter((r) => r.props.accessibilityState?.selected)
+      .map((r) => r.props.accessibilityLabel as string);
+  const swipeTo = async (page: number) => {
+    const scroll = screen.getByTestId("card-template-scroll");
+    const pageWidth = (scroll.props.style as { width: number }).width;
+    await fireEvent(scroll, "momentumScrollEnd", {
+      nativeEvent: { contentOffset: { x: pageWidth * page, y: 0 } },
+    });
+  };
+
+  it("nine radio cells in reading order; each template opens at its own default", async () => {
+    await openGoalComposer();
+    const cells = screen
+      .getAllByRole("radio")
+      .filter((r) => r.props.testID?.startsWith("card-position-"));
+    expect(cells.map((c) => c.props.accessibilityLabel)).toEqual([
+      "Top left",
+      "Top center",
+      "Top right",
+      "Middle left",
+      "Middle center",
+      "Middle right",
+      "Bottom left",
+      "Bottom center",
+      "Bottom right",
+    ]);
+    // 44-point cells (the touch minimum).
+    for (const c of cells) {
+      const style = (
+        typeof c.props.style === "function"
+          ? c.props.style({ pressed: false })
+          : c.props.style
+      ) as { width: number; height: number };
+      expect([style.width, style.height]).toEqual([44, 44]);
+    }
+    expect(selected()).toEqual(["Bottom left"]);
+    expect(
+      screen.getByTestId("card-position-name", { includeHiddenElements: true }),
+    ).toHaveTextContent("Bottom left");
+    // Nothing chosen yet: the drawing names no position (R3's cards).
+    expect(JSON.stringify(requestsOf("draw").at(-1))).not.toMatch(/position/);
+    await swipeTo(2);
+    await waitFor(() => expect(selected()).toEqual(["Bottom center"]));
+    expect(screen.getByLabelText(CARD_COPY.position.label)).toBeTruthy();
+  });
+
+  it("a picked position draws every page there, holds across templates and media, and is what Share exports", async () => {
+    await openGoalComposer(
+      {},
+      withPicker(async () => PHOTO),
+    );
+    await fireEvent.press(cell("Top right"));
+    await waitFor(() =>
+      expect(requestsOf("draw").at(-1)!.designs).toEqual([
+        { template: "classic", background: "dark", position: "top-right" },
+        { template: "spotlight", background: "dark", position: "top-right" },
+        { template: "panel", background: "dark", position: "top-right" },
+      ]),
+    );
+    expect(haptic.selection).toHaveBeenCalled();
+    // Swiping keeps it, and sends nothing.
+    const sent = mockWeb.requests.length;
+    await swipeTo(2);
+    await waitFor(() => expect(selected()).toEqual(["Top right"]));
+    expect(mockWeb.requests).toHaveLength(sent);
+    // New media keeps it too.
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    await waitFor(() =>
+      expect(drawnDesign()).toEqual({
+        template: "classic",
+        background: "photo",
+        position: "top-right",
+      }),
+    );
+    expect(selected()).toEqual(["Top right"]);
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.share }),
+    );
+    await waitFor(() =>
+      expect(requestsOf("export").at(-1)!.design).toMatchObject({
+        template: "panel",
+        background: "photo",
+        position: "top-right",
+      }),
+    );
+    // Identity stays off: the lines carry no name or username.
+    expect(requestsOf("export").at(-1)!.lines).toEqual(
+      cardLines(GOAL, CARD_DEFAULT_SELECTION),
+    );
+    // Nothing about the position reaches the account.
+    expect(
+      mockApi.request.mock.calls.filter(
+        ([, o]) => o?.method && o.method !== "GET",
+      ),
+    ).toEqual([]);
+    expect(JSON.stringify(mockApi.request.mock.calls)).not.toMatch(
+      /position|top-right/,
+    );
+  });
+
+  it("tapping the shown default chooses it: it then holds on every template", async () => {
+    await openGoalComposer();
+    await fireEvent.press(cell("Bottom left"));
+    await waitFor(() =>
+      expect(drawnDesign()).toMatchObject({ position: "bottom-left" }),
+    );
+    await swipeTo(2);
+    await waitFor(() => expect(selected()).toEqual(["Bottom left"]));
+  });
+
+  it("Adjust hides the grid; Done brings it back with the same choice", async () => {
+    await openGoalComposer(
+      {},
+      withPicker(async () => PHOTO),
+    );
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    await fireEvent.press(cell("Middle center"));
+    await waitFor(() =>
+      expect(screen.getByTestId("card-adjust")).not.toBeDisabled(),
+    );
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.adjust.action }),
+    );
+    expect(screen.queryByTestId("card-position")).toBeNull();
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.adjust.done }),
+    );
+    expect(selected()).toEqual(["Middle center"]);
+  });
+
+  it("a video plays on every page from one player; a swipe never restarts it", async () => {
+    await openGoalComposer(
+      {},
+      withPicker(async () => CLIP),
+    );
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    await waitFor(() => expect(mockVideoLayer.uri).toBe(CLIP.uri));
+    expect(mockVideoLayer.pages).toBe(3);
+    expect(mockVideoLayer.still).toBe(false);
+    const mounts = mockVideoLayer.mounts;
+    await swipeTo(1);
+    await swipeTo(2);
+    await fireEvent.press(cell("Top left"));
+    await waitFor(() =>
+      expect(drawnDesign()).toMatchObject({ position: "top-left" }),
+    );
+    expect(mockVideoLayer.mounts).toBe(mounts);
+    expect(mockVideoLayer.uri).toBe(CLIP.uri);
+    // The pages draw the transparent overlay over the clip.
+    expect(drawnDesign()).toMatchObject({ background: "video" });
+  });
+
+  it("the composer is a full-screen modal: no sheet to drag or swipe away", () => {
+    const fs = jest.requireActual<typeof import("node:fs")>("node:fs");
+    const path = jest.requireActual<typeof import("node:path")>("node:path");
+    const nav = fs.readFileSync(
+      path.join(__dirname, "../src/app-state/RootNavigator.tsx"),
+      "utf8",
+    );
+    expect(nav).toMatch(
+      /name="progress-card"\s+options=\{\{ \.\.\.modalHeader, presentation: "fullScreenModal" \}\}/,
     );
   });
 });

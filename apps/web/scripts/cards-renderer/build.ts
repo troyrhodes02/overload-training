@@ -5,7 +5,8 @@ import ts from "typescript";
 /**
  * Pitch 28 (spec §8, RD-3): turn the shared card renderer into a standalone
  * script the iPhone injects into its web-view canvas. The script defines
- * `globalThis.__overloadCards = { drawProgressCard }` and nothing else.
+ * `globalThis.__overloadCards = { drawProgressCard, placeCardMedia }` and
+ * nothing else (R4: the page places the photo with the shared rule).
  *
  * Deterministic: the same render.ts always yields the same text, so a unit
  * test (tests/unit/cards-render.test.ts) regenerates it and fails when the
@@ -48,7 +49,7 @@ export function buildRendererScript(renderSource: string): string {
   if (/^\s*(import|export)\b/m.test(body)) {
     throw new Error("render.ts must have no runtime imports or re-exports");
   }
-  return `(function () {\n"use strict";\n${body}\nglobalThis.__overloadCards = { drawProgressCard: drawProgressCard };\n})();\n`;
+  return `(function () {\n"use strict";\n${body}\nglobalThis.__overloadCards = { drawProgressCard: drawProgressCard, placeCardMedia: placeCardMedia };\n})();\n`;
 }
 
 /** The committed module's full text. */
