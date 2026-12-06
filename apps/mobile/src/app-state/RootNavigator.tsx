@@ -94,7 +94,13 @@ export function RootNavigator({
             one invitation with its imports, pushed over the tabs. */}
         <Stack.Screen name="share-send" options={modalHeader} />
         {/* Pitch 28: a progress card (a modal; the set flow picks a set first). */}
-        <Stack.Screen name="progress-card" options={modalHeader} />
+        {/* Pitch 28 R4 (RD-66): the card composer covers the screen, so no
+            sheet can be dragged, bounced, or swiped away while a photo is
+            pinched and moved. Cancel in its header closes it. */}
+        <Stack.Screen
+          name="progress-card"
+          options={{ ...modalHeader, presentation: "fullScreenModal" }}
+        />
         <Stack.Screen name="invitation/[id]/index" options={workoutHeader} />
         <Stack.Screen name="invitation/[id]/plan" options={workoutHeader} />
         <Stack.Screen name="invitation/[id]/workout" options={workoutHeader} />

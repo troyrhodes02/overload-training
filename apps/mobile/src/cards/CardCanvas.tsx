@@ -11,10 +11,13 @@ import {
 import { View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import {
+  CARD_TEMPLATES,
   cardImageFormat,
   type CardBackground,
+  type CardDesign,
   type CardFraming,
   type CardLines,
+  type CardPosition,
   type CardTemplate,
 } from "@overload/shared/cards/content";
 import {
@@ -29,34 +32,42 @@ import {
   allowCardNavigation,
   cardHtml,
   deliverScript,
+  mediaScript,
   parseReply,
   type CardBridgeReply,
   type CardBridgeRequest,
+  type CardPageBox,
 } from "./bridge";
 import { loadCardAssets, type CardInitAssets } from "./card-assets";
+import { useLiveFraming, type LiveFraming } from "./live-framing";
 
 /**
- * The card preview (Pitch 28 design §15, spec §7.2): the SHARED renderer
- * drawing on a canvas inside a web view, so the preview is the exact image
- * Share sends. The web view loads only its own page, takes no touches, and
- * is hidden from VoiceOver; the wrapping view is one image element whose
- * label is the card's accessible summary.
+ * The card preview (Pitch 28 design §15, §18; spec §7.2, §21.8): the
+ * template pager's content. Every template is a finished page, side by side
+ * (R4, RD-67): a native frame, the media under it (the video's views; the
+ * photo is in the web view), and the SHARED renderer drawing each
+ * template's graphics on its own canvas in one web view that spans the
+ * pages. A swipe moves finished pages: nothing is redrawn, hidden, or
+ * swapped in when it settles. The graphics are drawn only when the lines,
+ * background, or position change; the media follows the live framing
+ * without redrawing anything. Exports draw the whole card fresh, off
+ * screen, with the same renderer and placement.
+ *
+ * The web view loads only its own page, takes no touches, and is hidden
+ * from VoiceOver; the stage is one image element whose label is the card's
+ * accessible summary.
  */
 
 export type CardCanvasHandle = {
   /**
-   * The current drawing, encoded for `background`: PNG, JPEG for Photo, and
-   * for Video the transparent overlay PNG the native module composites.
+   * The chosen template drawn whole, encoded for `background`: PNG, JPEG
+   * for Photo, and for Video the transparent overlay PNG the native module
+   * composites.
    */
   exportImage(background: CardBackground): Promise<string>;
-  /** Each template drawn small (JPEG base64), for the carousel (RD-37). */
-  snapshots(
-    templates: readonly CardTemplate[],
-    size: { width: number; height: number },
-  ): Promise<string[]>;
 };
 
-/** Where the clip sits in the preview, in points (R3, RD-61). */
+/** Where the clip sits in a page, in points (R3, RD-61). */
 export type CardVideoPlacement = {
   left: number;
   top: number;
@@ -65,18 +76,23 @@ export type CardVideoPlacement = {
   flip: boolean;
 };
 
-type VideoLayer = ComponentType<{
+/** The video layer (R4): one player, one clipped view per page. */
+export type CardVideoLayerProps = {
   uri: string;
   span: number;
   still: boolean;
+  /** Each page's inner box, in stage points. */
+  pages: readonly CardPageBox[];
+  /** The clip's place inside a page's box; null covers it (R1). */
   placement?: CardVideoPlacement | null;
-}>;
+};
+type VideoLayer = ComponentType<CardVideoLayerProps>;
 
 /**
- * The clip's place in a preview `previewWidth` points wide: the renderer's
- * own placement (the one the export frames every frame with), scaled from
- * card pixels to points. Null when the clip's size isn't known: the layer
- * then covers the card, as R1 did.
+ * The clip's place in a preview box: the renderer's own placement (the one
+ * the export frames every frame with), scaled from card pixels to points.
+ * Null when the clip's size isn't known: the layer then covers the card, as
+ * R1 did.
  */
 export function videoPlacement(
   video: { width?: number; height?: number },
@@ -101,8 +117,41 @@ export function videoPlacement(
   };
 }
 
-/** The preview's border: the web view and the clip both sit inside it. */
-const PREVIEW_BORDER = 1;
+/** A page's border: the media and the canvas sit inside it. */
+export const PREVIEW_BORDER = 1;
+
+/**
+ * Every page's inner box in the stage (R4): page `i` is centered in the
+ * i-th `pageWidth` slot, inside its border.
+ */
+export function cardPageBoxes(
+  count: number,
+  pageWidth: number,
+  card: { width: number; height: number },
+  radius: number,
+): CardPageBox[] {
+  const boxes: CardPageBox[] = [];
+  for (let i = 0; i < count; i++) {
+    boxes.push({
+      left: i * pageWidth + (pageWidth - card.width) / 2 + PREVIEW_BORDER,
+      top: PREVIEW_BORDER,
+      width: card.width - 2 * PREVIEW_BORDER,
+      height: card.height - 2 * PREVIEW_BORDER,
+      radius: Math.max(0, radius - PREVIEW_BORDER),
+    });
+  }
+  return boxes;
+}
+
+/** The designs the pages draw: every template, the same background and position. */
+export function stageDesigns(
+  background: CardBackground,
+  position: CardPosition | null,
+): CardDesign[] {
+  return CARD_TEMPLATES.map((template) =>
+    position ? { template, background, position } : { template, background },
+  );
+}
 
 /** The video layer, or null on a build without expo-video (RD-34). */
 export function loadCardVideoLayer(available: boolean): VideoLayer | null {
@@ -124,16 +173,54 @@ type Pending = {
   timer: ReturnType<typeof setTimeout>;
 };
 
+/** The clip, placed by the live framing: only this re-renders as it moves. */
+function StageVideo({
+  Layer,
+  live,
+  framed,
+  video,
+  pages,
+  still,
+}: {
+  Layer: VideoLayer;
+  live: LiveFraming;
+  framed: boolean;
+  video: { uri: string; span: number; width?: number; height?: number };
+  pages: readonly CardPageBox[];
+  still: boolean;
+}) {
+  const framing = useLiveFraming(live);
+  const box = pages[0];
+  const placement = box
+    ? videoPlacement(video, framed ? framing : undefined, box)
+    : null;
+  return (
+    <Layer
+      uri={video.uri}
+      span={video.span}
+      still={still}
+      pages={pages}
+      placement={placement}
+    />
+  );
+}
+
 export const CardCanvas = forwardRef<
   CardCanvasHandle,
   {
     lines: CardLines;
+    /** The settled template: the one exported. */
     template: CardTemplate;
     background: CardBackground;
+    /** Where the block sits (R4); null = each template's default. */
+    position: CardPosition | null;
     /** Base64 JPEG for the Photo background; memory only. */
     photo: string | null;
-    /** How the photo or video sits on the card (R3, RD-57). */
+    /** The committed framing (R3, RD-57): what the export frames with.
+     *  Undefined when the media isn't the background. */
     framing?: CardFraming;
+    /** The framing as the fingers move (R4, RD-66): what the media shows. */
+    live: LiveFraming;
     /** The picked clip for the Video background (the cache file), with its
      *  displayed size (RD-61). */
     video?: {
@@ -146,6 +233,9 @@ export const CardCanvas = forwardRef<
     VideoLayer?: VideoLayer | null;
     /** Reduce Motion: the video holds its first frame (RD-41). */
     still?: boolean;
+    /** One pager page's width; the stage is one page per template. */
+    pageWidth: number;
+    /** The card's size on a page. */
     width: number;
     height: number;
     summary: string;
@@ -160,11 +250,14 @@ export const CardCanvas = forwardRef<
     lines,
     template,
     background,
+    position,
     photo,
     framing,
+    live,
     video = null,
     VideoLayer = null,
     still = false,
+    pageWidth,
     width,
     height,
     summary,
@@ -186,13 +279,27 @@ export const CardCanvas = forwardRef<
   const [generation, setGeneration] = useState(0);
   const [drawn, setDrawn] = useState(false);
   const status = useRef(onStatus);
-  status.current = onStatus;
-  /** One draw in flight; while it is, only the latest request waits (RD-62):
-   *  a pinch asks for a drawing per touch move, and the page draws the last. */
+  useEffect(() => {
+    status.current = onStatus;
+  }, [onStatus]);
+  /** One draw in flight; while it is, only the latest request waits (RD-62). */
   const drawing = useRef<{
     busy: boolean;
     next: Extract<CardBridgeRequest, { type: "draw" }> | null;
   }>({ busy: false, next: null });
+
+  const stageWidth = pageWidth * CARD_TEMPLATES.length;
+  const pages = useMemo(
+    () =>
+      cardPageBoxes(
+        CARD_TEMPLATES.length,
+        pageWidth,
+        { width, height },
+        radius.xl,
+      ),
+    [pageWidth, width, height, radius.xl],
+  );
+  const framed = framing !== undefined;
 
   const send = useCallback(
     (request: CardBridgeRequest): Promise<CardBridgeReply> =>
@@ -234,7 +341,7 @@ export const CardCanvas = forwardRef<
           p.reject(new Error(RELOADED));
         }
         pending.current.clear();
-        // A (re)loaded page: send the assets first, then redraw everything.
+        // A (re)loaded page: send the assets first, then everything else.
         chain.current = loadAssets()
           .then((assets) => send({ type: "init", ...assets }))
           .catch(() => undefined);
@@ -250,7 +357,13 @@ export const CardCanvas = forwardRef<
     [loadAssets, send],
   );
 
-  // The photo first (only when it changes), then the drawing.
+  // The page boxes (when the geometry changes), then the photo (only when
+  // it changes); the drawing follows.
+  useEffect(() => {
+    if (generation === 0) return;
+    void enqueue({ type: "layout", pages });
+  }, [enqueue, generation, pages]);
+
   useEffect(() => {
     if (generation === 0) return;
     void enqueue({ type: "photo", base64: photo });
@@ -258,52 +371,73 @@ export const CardCanvas = forwardRef<
 
   const draw = useCallback(
     (request: Extract<CardBridgeRequest, { type: "draw" }>) => {
-      if (drawing.current.busy) {
-        drawing.current.next = request;
-        return;
-      }
-      drawing.current.busy = true;
-      status.current?.("drawing");
-      const after = () => {
-        drawing.current.busy = false;
-        const next = drawing.current.next;
-        drawing.current.next = null;
-        if (next) draw(next);
-      };
-      enqueue(request)
-        .then(
-          (r) => {
-            // A newer drawing is waiting: it decides the status.
-            if (drawing.current.next) return;
-            if (r.type === "done") {
-              setDrawn(true);
-              status.current?.("ready");
-            } else {
+      function run(r: Extract<CardBridgeRequest, { type: "draw" }>) {
+        if (drawing.current.busy) {
+          drawing.current.next = r;
+          return;
+        }
+        drawing.current.busy = true;
+        status.current?.("drawing");
+        const after = () => {
+          drawing.current.busy = false;
+          const next = drawing.current.next;
+          drawing.current.next = null;
+          if (next) run(next);
+        };
+        enqueue(r)
+          .then(
+            (reply) => {
+              // A newer drawing is waiting: it decides the status.
+              if (drawing.current.next) return;
+              if (reply.type === "done") {
+                setDrawn(true);
+                status.current?.("ready");
+              } else {
+                status.current?.("failed");
+              }
+            },
+            (error: unknown) => {
+              if (drawing.current.next) return;
+              // Superseded by the reloaded page's own redraw.
+              if (error instanceof Error && error.message === RELOADED) return;
               status.current?.("failed");
-            }
-          },
-          (error: unknown) => {
-            if (drawing.current.next) return;
-            // Superseded by the reloaded page's own redraw.
-            if (error instanceof Error && error.message === RELOADED) return;
-            status.current?.("failed");
-          },
-        )
-        .finally(after);
+            },
+          )
+          .finally(after);
+      }
+      run(request);
     },
     [enqueue],
   );
 
+  // The graphics: only for what they show (never the template or framing).
   useEffect(() => {
     if (generation === 0) return;
     draw({
       type: "draw",
       lines,
-      design: framing
-        ? { template, background, framing }
-        : { template, background },
+      designs: stageDesigns(background, position),
     });
-  }, [draw, generation, lines, template, background, framing, photo, attempt]);
+  }, [draw, generation, lines, background, position, attempt]);
+
+  // The photo follows the live framing: a CSS move in the page, one per
+  // animation frame at most, with no reply and no redraw.
+  useEffect(() => {
+    if (generation === 0) return;
+    let frame: number | null = null;
+    const place = () => {
+      frame = null;
+      web.current?.injectJavaScript(mediaScript(framed ? live.get() : null));
+    };
+    place();
+    const unsubscribe = live.subscribe(() => {
+      if (frame === null) frame = requestAnimationFrame(place);
+    });
+    return () => {
+      unsubscribe();
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [generation, live, framed, photo]);
 
   useEffect(
     () => () => {
@@ -321,8 +455,13 @@ export const CardCanvas = forwardRef<
     () => ({
       async exportImage(s: CardBackground) {
         const format = cardImageFormat(s);
+        const design: CardDesign = { template, background: s };
+        if (framing) design.framing = framing;
+        if (position) design.position = position;
         const reply = await enqueue({
           type: "export",
+          lines,
+          design,
           mime: format.mime,
           quality: format.quality,
         });
@@ -331,31 +470,11 @@ export const CardCanvas = forwardRef<
         }
         return reply.base64;
       },
-      async snapshots(templates, size) {
-        const reply = await enqueue({
-          type: "snapshots",
-          lines,
-          background,
-          ...(framing ? { framing } : {}),
-          templates,
-          width: Math.round(size.width),
-          height: Math.round(size.height),
-        });
-        if (reply.type !== "snapshots") throw new Error("snapshots");
-        return reply.images;
-      },
     }),
-    [enqueue, lines, background, framing],
+    [enqueue, lines, template, framing, position],
   );
 
   const playing = background === "video" && video && VideoLayer;
-  // Absolute children sit inside the border, like the web view's canvas.
-  const placement = playing
-    ? videoPlacement(video, framing, {
-        width: width - 2 * PREVIEW_BORDER,
-        height: height - 2 * PREVIEW_BORDER,
-      })
-    : null;
 
   return (
     <View
@@ -363,31 +482,48 @@ export const CardCanvas = forwardRef<
       accessibilityRole="image"
       accessibilityLabel={summary}
       testID="card-preview"
-      style={{
-        width,
-        height,
-        borderRadius: radius.xl,
-        overflow: "hidden",
-        borderWidth: PREVIEW_BORDER,
-        borderColor: colors.border,
-        alignSelf: "center",
-        // Under the clip: Fit's backdrop, the card's own near-black (RD-57).
-        backgroundColor: playing ? CARD_FIT_BACKDROP : undefined,
-      }}
+      style={{ width: stageWidth, height }}
     >
+      {/* The page frames: a border, and the backdrop under a clip. */}
+      {pages.map((box, i) => (
+        <View
+          key={CARD_TEMPLATES[i]}
+          testID={`card-page-${CARD_TEMPLATES[i]}`}
+          style={{
+            position: "absolute",
+            left: box.left - PREVIEW_BORDER,
+            top: 0,
+            width,
+            height,
+            borderRadius: radius.xl,
+            borderWidth: PREVIEW_BORDER,
+            borderColor: colors.border,
+            // Under the clip: Fit's backdrop, the card's own near-black (RD-57).
+            backgroundColor: playing ? CARD_FIT_BACKDROP : undefined,
+          }}
+        />
+      ))}
       {playing ? (
-        <VideoLayer
-          uri={video.uri}
-          span={video.span}
+        <StageVideo
+          Layer={VideoLayer}
+          live={live}
+          framed={framed}
+          video={video}
+          pages={pages}
           still={still}
-          placement={placement}
         />
       ) : null}
       <View
         pointerEvents="none"
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={{ flex: 1 }}
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: stageWidth,
+          height,
+        }}
       >
         <WebView
           ref={web}
@@ -405,13 +541,24 @@ export const CardCanvas = forwardRef<
           style={{ backgroundColor: "transparent", flex: 1 }}
         />
       </View>
-      {drawn ? null : (
-        <View
-          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-        >
-          <Skeleton width={width} height={height} />
-        </View>
-      )}
+      {drawn
+        ? null
+        : pages.map((box, i) => (
+            <View
+              key={CARD_TEMPLATES[i]}
+              style={{
+                position: "absolute",
+                left: box.left - PREVIEW_BORDER,
+                top: 0,
+                width,
+                height,
+                borderRadius: radius.xl,
+                overflow: "hidden",
+              }}
+            >
+              <Skeleton width={width} height={height} />
+            </View>
+          ))}
     </View>
   );
 });

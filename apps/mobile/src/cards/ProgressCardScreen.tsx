@@ -14,10 +14,10 @@ import type {
   WorkoutCardSetsDto,
 } from "@overload/shared/contracts/cards";
 import { CARD_COPY } from "@overload/shared/cards/copy";
+import { CARD_TEMPLATE_POSITION } from "@overload/shared/cards/render";
 import {
   CARD_DEFAULT_SELECTION,
   CARD_DEFAULT_TEMPLATE,
-  CARD_TEMPLATES,
   cardFileName,
   cardImageFormat,
   cardLines,
@@ -26,6 +26,7 @@ import {
   sameCardContent,
   type CardBackground,
   type CardFraming,
+  type CardPosition,
   type CardSelection,
   type CardTemplate,
 } from "@overload/shared/cards/content";
@@ -81,9 +82,11 @@ import {
   Chip,
   ChipRow,
   ExportProgress,
+  PositionGrid,
   TemplatePager,
 } from "./ComposerControls";
 import { AdjustBar, FramingSurface } from "./FramingControls";
+import { createLiveFraming } from "./live-framing";
 
 /**
  * The progress card modal (Pitch 28 design §15–§16, spec §7.2, §21.3,
@@ -516,6 +519,10 @@ function Composer({
    *  reset with new media, never sent or stored. */
   const [framing, setFraming] = useState<CardFraming>(resetCardFraming);
   const [adjusting, setAdjusting] = useState(false);
+  /** Where the card's text sits (R4, RD-68): null until the lifter picks
+   *  one, so each template opens at its own default; once picked it holds
+   *  across templates and media. Never sent or stored. */
+  const [position, setPosition] = useState<CardPosition | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   const [canvasStatus, setCanvasStatus] = useState<CardCanvasStatus>("drawing");
   const [attempt, setAttempt] = useState(0);
@@ -525,10 +532,6 @@ function Composer({
   const [failure, setFailure] = useState<{
     message: string;
     retry: boolean;
-  } | null>(null);
-  const [snapshots, setSnapshots] = useState<{
-    key: string;
-    images: string[];
   } | null>(null);
   /** The "can't make a card" words once the source went away (or ineligible). */
   const [gone, setGone] = useState<string | null>(null);
@@ -556,35 +559,12 @@ function Composer({
   }, [videoUri]);
   useEffect(() => () => exporting.current?.abort(), []);
 
-  // The neighbour pages: every template drawn small, once per content change.
-  const photoKey = media?.kind === "photo" ? media.base64.length : 0;
-  const snapKey = JSON.stringify([lines, background, photoKey, framing]);
+  // The framing while a finger is down (R4, RD-66): only the media reads
+  // it. It follows the committed framing (a toolbar step, a reset, new media).
+  const live = useMemo(() => createLiveFraming(resetCardFraming()), []);
   useEffect(() => {
-    // Adjust mode hides the neighbour pages: draw them once it's done.
-    if (adjusting || canvasStatus !== "ready" || snapshots?.key === snapKey)
-      return;
-    let alive = true;
-    const scale = 2;
-    canvas.current
-      ?.snapshots(CARD_TEMPLATES, {
-        width: size.width * scale,
-        height: size.height * scale,
-      })
-      .then(
-        (images) => alive && setSnapshots({ key: snapKey, images }),
-        () => undefined,
-      );
-    return () => {
-      alive = false;
-    };
-  }, [
-    adjusting,
-    canvasStatus,
-    snapKey,
-    snapshots?.key,
-    size.width,
-    size.height,
-  ]);
+    live.set(framing);
+  }, [live, framing]);
 
   async function openMedia(from: CardMediaFrom) {
     if (!kit.pick || busy) return;
@@ -846,29 +826,30 @@ function Composer({
             template={template}
             onChange={setTemplate}
             pageWidth={pageWidth}
-            card={size}
-            snapshots={snapshots?.key === snapKey ? snapshots.images : null}
             summary={summary}
             disabled={busy}
             adjust={
               inAdjust && mediaSize ? (
                 <FramingSurface
                   framing={framing}
+                  live={live}
                   media={mediaSize}
                   width={size.width}
                   height={size.height}
-                  onChange={setFraming}
+                  onCommit={setFraming}
                 />
               ) : undefined
             }
-            live={
+            stage={
               <CardCanvas
                 ref={canvas}
                 lines={lines}
                 template={template}
                 background={background}
+                position={position}
                 photo={media?.kind === "photo" ? media.base64 : null}
                 framing={framed ? framing : undefined}
+                live={live}
                 video={
                   media?.kind === "video"
                     ? {
@@ -881,6 +862,7 @@ function Composer({
                 }
                 VideoLayer={VideoLayer}
                 still={reduceMotion || progress !== null}
+                pageWidth={pageWidth}
                 width={size.width}
                 height={size.height}
                 summary={summary}
@@ -946,6 +928,11 @@ function Composer({
                   />
                 ) : null}
               </ChipRow>
+              <PositionGrid
+                value={position ?? CARD_TEMPLATE_POSITION[template]}
+                onChange={setPosition}
+                disabled={busy}
+              />
               {media?.kind === "video" && isTrimmed(media.seconds) ? (
                 <Text size="sm" tone="muted" testID="card-first-seconds">
                   {CARD_COPY.firstSeconds(formatClipLength(media.seconds))}

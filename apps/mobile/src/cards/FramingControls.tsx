@@ -18,6 +18,7 @@ import { haptic } from "../ui/haptics";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { useTheme } from "../ui/ThemeProvider";
 import { Chip } from "./ComposerControls";
+import type { LiveFraming } from "./live-framing";
 
 /**
  * Adjust mode on the iPhone (Pitch 28 R3, design §17.2, RD-59): a surface
@@ -26,6 +27,13 @@ import { Chip } from "./ComposerControls";
  * responder system; no gesture library. Every change goes through the
  * shared framing functions, so it is clamped by the same rules the
  * renderer and the video export frame with.
+ *
+ * R4 (design §18.1, RD-66): pinch and pan are one gesture. Two fingers
+ * zoom about the point between them while that point's travel pans, so the
+ * spot under the fingers stays under them. Adding or lifting a finger
+ * restarts from where the media is, so nothing jumps. Each move goes to the
+ * live framing, which only the media layers read; the composer takes the
+ * framing when the last finger lifts.
  */
 
 function touchesOf(e: GestureResponderEvent): FramingPointer[] {
@@ -44,16 +52,21 @@ const atLimit = (zoom: number) =>
  */
 export function FramingSurface({
   framing,
+  live,
   media,
   width,
   height,
-  onChange,
+  onCommit,
 }: {
+  /** The committed framing (the composer's). */
   framing: CardFraming;
+  /** Where each move goes while a finger is down. */
+  live: LiveFraming;
   media: CardMediaSize;
   width: number;
   height: number;
-  onChange: (framing: CardFraming) => void;
+  /** The framing when the fingers lift (or a VoiceOver step). */
+  onCommit: (framing: CardFraming) => void;
 }) {
   const { colors, radius } = useTheme();
   const start = useRef<FramingGestureStart | null>(null);
@@ -94,8 +107,14 @@ export function FramingSurface({
         void haptic.light();
       }
       latest.current = next;
-      onChange(next);
+      live.set(next);
     }
+  }
+
+  /** The last finger lifted (or the gesture was taken): commit once. */
+  function finish() {
+    start.current = null;
+    if (latest.current !== framing) onCommit(latest.current);
   }
 
   function act(name: string) {
@@ -114,7 +133,8 @@ export function FramingSurface({
     if (!next) return;
     // Two quick VoiceOver swipes before a render each build on the last.
     latest.current = next;
-    onChange(next);
+    live.set(next);
+    onCommit(next);
   }
 
   return (
@@ -142,12 +162,8 @@ export function FramingSurface({
       onResponderStart={begin}
       onResponderMove={move}
       onResponderEnd={begin}
-      onResponderRelease={() => {
-        start.current = null;
-      }}
-      onResponderTerminate={() => {
-        start.current = null;
-      }}
+      onResponderRelease={finish}
+      onResponderTerminate={finish}
       style={{
         width,
         height,
