@@ -433,4 +433,135 @@ test.describe("web video cards", () => {
     });
     expect(reasons).toEqual(["too-short", "unusable"]);
   });
+
+  test("R4: every recorded frame is the preview's picture, with the text where the Position put it", async ({
+    page,
+  }) => {
+    await open(page);
+    const result = await page.evaluate(async () => {
+      type Api = Record<string, (...a: unknown[]) => unknown>;
+      const w = window as unknown as {
+        __cards: Api & { CARD_DEFAULT_SELECTION: unknown };
+        makeClip: (s: number) => Promise<File>;
+      };
+      const api = w.__cards;
+      const type = api.cardRecorderType() as {
+        mime: string;
+        extension: string;
+      } | null;
+      if (!type) return { error: "no recorder" };
+      const loaded = (await api.loadCardVideo(await w.makeClip(2.5))) as {
+        ok: boolean;
+        video: { element: HTMLVideoElement; seconds: number };
+      };
+      if (!loaded.ok) return { error: "load" };
+      const lines = api.cardLines(
+        {
+          kind: "goal",
+          goalId: "g",
+          exerciseName: "Barbell Bench Press",
+          targetWeightLbs: 315,
+          targetReps: 1,
+          achieved: { weightLbs: 320, reps: 1 },
+          reachedOnIso: "2026-11-29",
+          identity: { displayName: null, username: null },
+        },
+        api.CARD_DEFAULT_SELECTION,
+      );
+      const framing = { mode: "fill", zoom: 1.4, x: -120, y: 0, flip: true };
+      const overlayAt = (position?: string) => {
+        const c = document.createElement("canvas");
+        c.width = 1080;
+        c.height = 1920;
+        api.drawProgressCard(
+          c.getContext("2d"),
+          lines,
+          position
+            ? { template: "panel", background: "video", position }
+            : { template: "panel", background: "video" },
+          {},
+        );
+        return c;
+      };
+      const overlay = overlayAt("top-right");
+      const blob = (await api.recordCardVideo({
+        video: loaded.video.element,
+        overlay,
+        seconds: loaded.video.seconds,
+        type,
+        onProgress: () => {},
+        signal: new AbortController().signal,
+        framing,
+      })) as Blob;
+
+      // The preview's own composite (the clip is two still halves, so any
+      // of its frames is every frame), drawn the way the composer previews.
+      const preview = (o: HTMLCanvasElement) => {
+        const c = document.createElement("canvas");
+        c.width = 1080;
+        c.height = 1920;
+        const ctx = c.getContext("2d", { willReadFrequently: true })!;
+        api.drawVideoFrame(
+          ctx,
+          loaded.video.element,
+          o,
+          { width: 1080, height: 1920 },
+          framing,
+        );
+        return ctx.getImageData(0, 0, 1080, 1920).data;
+      };
+      loaded.video.element.currentTime = 0.5;
+      await new Promise((r) => (loaded.video.element.onseeked = r));
+      const want = preview(overlay);
+      const wrong = preview(overlayAt());
+
+      const out = document.createElement("video");
+      out.muted = true;
+      out.src = URL.createObjectURL(blob);
+      await new Promise((r) => (out.onloadeddata = r));
+      const canvas = document.createElement("canvas");
+      canvas.width = 1080;
+      canvas.height = 1920;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+      /** Mean difference in a region (the top panel's), 0–255. */
+      const diff = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
+        let sum = 0;
+        let n = 0;
+        for (let y = 240; y < 760; y += 2) {
+          for (let x = 72; x < 1008; x += 2) {
+            const i = (y * 1080 + x) * 4;
+            sum +=
+              (Math.abs(a[i]! - b[i]!) +
+                Math.abs(a[i + 1]! - b[i + 1]!) +
+                Math.abs(a[i + 2]! - b[i + 2]!)) /
+              3;
+            n++;
+          }
+        }
+        return sum / n;
+      };
+      const frames: { right: number; wrong: number }[] = [];
+      for (const t of [0.2, 1.0, Math.max(0.3, loaded.video.seconds - 0.4)]) {
+        await new Promise<void>((r) => {
+          out.onseeked = () => r();
+          out.currentTime = t;
+        });
+        ctx.drawImage(out, 0, 0, 1080, 1920);
+        const got = ctx.getImageData(0, 0, 1080, 1920).data;
+        frames.push({ right: diff(got, want), wrong: diff(got, wrong) });
+      }
+      return { frames };
+    });
+    expect(result).not.toHaveProperty("error");
+    const { frames } = result as {
+      frames: { right: number; wrong: number }[];
+    };
+    for (const f of frames) {
+      // Compression aside, the frame is the preview; the default position's
+      // picture is far off in the same region.
+      expect(f.right).toBeLessThan(8);
+      expect(f.wrong).toBeGreaterThan(f.right * 3);
+      expect(f.wrong).toBeGreaterThan(15);
+    }
+  });
 });

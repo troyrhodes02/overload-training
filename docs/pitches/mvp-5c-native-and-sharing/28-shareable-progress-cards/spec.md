@@ -866,5 +866,12 @@ Decisions are RD-65 to RD-73. Design §18 and the preview's R4 screens are the c
   - Playwright: iPhone page preview against its export, and web video frames against the preview;
   - the Swift harness with a renderer-made overlay.
 
+**As built (2026-12-06).** These refine the plan above; none changes a decision.
+- **`media` is a direct call, not a queued request:** `window.__overloadMedia(framing)` has no id and gets no reply, and the app sends it at most once per animation frame.
+- **`FramingSurface` writes moves to a live-framing store (`live-framing.ts`):** the photo and video layers subscribe to it. It calls `onCommit` when the last finger lifts and on each VoiceOver step, instead of taking an `onLive` callback.
+- **The generated renderer also exposes `placeCardMedia`,** so the page places the photo with the shared rule.
+- **The web `PositionGrid` sits in its own row after Background** (above Details), which works at every width. Left and Right step through the cells in reading order across rows; Up and Down change row; Home and End jump to the first and last cell.
+- **Both clients show the current position's name beside the "Position" label** (design §18.4).
+
 **Acceptance (owner, on the iPhone):** see runbook §9.9 (R4-1 to R4-4). Device behaviour stays unverified until the owner checks it.
 

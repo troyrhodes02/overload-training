@@ -255,6 +255,46 @@ let rotMoved = try await framed("rotated-moved", CardFraming(zoom: 2, y: 300), s
 let rmA = try await pixel(rotMoved, at: 1, 540, 1150), rmB = try await pixel(rotMoved, at: 1, 540, 1370)
 check("rotated clip framed: boundary moved down to 1260", isColor(rmA, 255, 0, 0) && isColor(rmB, 0, 0, 255), "y1150 \(rmA) y1370 \(rmB)")
 
+// R4 (RD-68, RD-73): a real overlay from the shared renderer, Panel at
+// "top right" (made in Chrome from packages/shared/src/cards/render.ts; see
+// run.sh). The composer lays it over every frame untouched, so the text sits
+// exactly where the renderer put it: its solid white pixels are white on
+// the exported frames, and the frame below the panel is the clip.
+if CommandLine.arguments.count > 3 {
+  let png = URL(fileURLWithPath: CommandLine.arguments[3])
+  guard let isrc = CGImageSourceCreateWithURL(png as CFURL, nil),
+        let img = CGImageSourceCreateImageAtIndex(isrc, 0, nil) else { fail("overlay fixture") }
+  let w = img.width, h = img.height
+  var px = [UInt8](repeating: 0, count: w * h * 4)
+  let bctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+  bctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+  // Solid white text cores (rows top-down in the bitmap's memory).
+  var solid: [(Int, Int)] = []
+  for y in stride(from: 0, to: h, by: 3) { for x in stride(from: 0, to: w, by: 3) {
+    let i = (y * w + x) * 4
+    if px[i + 3] == 255 && px[i] >= 250 && px[i + 1] >= 250 && px[i + 2] >= 250 { solid.append((x, y)) }
+  } }
+  check("renderer overlay: 1080x1920 with text", w == 1080 && h == 1920 && solid.count > 200, "\(w)x\(h) solid \(solid.count)")
+  let lowest = solid.map { $0.1 }.max() ?? 0, leftmost = solid.map { $0.0 }.min() ?? 0
+  check("renderer overlay: the text is at the top right", lowest < 700 && leftmost > 400, "lowest y \(lowest), leftmost x \(leftmost)")
+  let out = dir.appendingPathComponent("positioned.mp4")
+  var o = CardVideoOptions(source: dir.appendingPathComponent("landscape.mov"), overlay: png, output: out)
+  o.framing = CardFraming(zoom: 1.4, x: -120, flip: true)
+  _ = try await CardVideoComposer().export(o) { _ in }
+  let samples = stride(from: 0, to: solid.count, by: max(1, solid.count / 12)).map { solid[$0] }
+  for t in [0.2, 1.5] {
+    var off: [String] = []
+    for (x, y) in samples {
+      let c = try await pixel(out, at: t, x, y)
+      if !isColor(c, 255, 255, 255) { off.append("(\(x),\(y)) \(c)") }
+    }
+    check("positioned overlay: \(samples.count) text pixels white at \(t)s", off.isEmpty, off.joined(separator: " "))
+    let below = try await pixel(out, at: t, 540, 1500)
+    check("positioned overlay: the frame below the panel is the clip at \(t)s", !isColor(below, 255, 255, 255) && !isColor(below, 11, 11, 12), "\(below)")
+  }
+}
+
 // Too short, and cancel.
 let short = dir.appendingPathComponent("short.mov")
 try await makeClip(short, w: 640, h: 1136, seconds: 0.5, transform: .identity)

@@ -184,9 +184,26 @@ export function PositionGrid({
   const cell = controlHeight.touchMin;
   return (
     <View style={{ gap: spacing.xs }} testID="card-position">
-      <Text size="sm" tone="muted" accessibilityRole="header">
-        {CARD_COPY.position.label}
-      </Text>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          width: cell * 3 + 8,
+        }}
+      >
+        <Text size="sm" tone="muted" accessibilityRole="header">
+          {CARD_COPY.position.label}
+        </Text>
+        <Text
+          size="sm"
+          weight="medium"
+          testID="card-position-name"
+          importantForAccessibility="no"
+          accessibilityElementsHidden
+        >
+          {CARD_COPY.position.names[value]}
+        </Text>
+      </View>
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={CARD_COPY.position.label}
