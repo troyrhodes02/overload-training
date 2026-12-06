@@ -507,3 +507,35 @@ What the run checked:
   - the iPhone's own card page: each live page is pixel-equal to its exported PNG (mean difference ≤ 0.25 / 255) across 3 templates × 3 positions × 3 framings;
   - web video: every recorded frame matches the preview (mean difference 0.9–1.6 / 255, against about 31 for the wrong position).
 - **The Swift compositor on this Mac:** with a renderer-made Panel "top right" overlay, the text pixels are white on every exported frame.
+
+**Staging delivery (R4).**
+- **Feature PR:** #445, squash-merged into `staging` as `222d684` on 2026-12-06. The Vercel staging deployment succeeded.
+  - Ticket PRs: #440 (design, preview, spec), #441 (OVE-311), #442 (OVE-312), #443 (OVE-313), and #444 (the independent review's fixes).
+- **No new build.** The merged code still resolves to runtime `4f0548ab4d9ee727de57f7cd31fbb60741653ad6`, the runtime of build `086c1d0e` (0.1.0 (2)).
+- **Staging OTA:** published with `npm run mobile:update:staging`, to the **`staging` channel only**. Only build 0.1.0 (2) can receive it.
+
+  | Field | Value |
+  | --- | --- |
+  | Update group | `5a420c97-347c-4b55-a8d4-b424731713db` |
+  | iOS update | `01a24be7-45e4-7a6a-9522-49c07739c4c3` |
+  | Runtime | `4f0548ab4d9ee727de57f7cd31fbb60741653ad6` |
+  | Commit | `222d684` |
+
+- **Checks run:**
+  - lint, typecheck, format;
+  - unit tests: mobile 1045, web and shared 3177, workspace boundaries;
+  - integration: 131 suites, 2158 tests;
+  - production build;
+  - Playwright `cards`, `cards-video`, and `cards-iphone-page`: 10 of 10;
+  - the Swift harness on this Mac.
+- **Independent review:** 8 findings. Six were fixed in #444:
+  - the photo is decoded once from one shared blob URL;
+  - requests queued before a web-view reload are dropped;
+  - a golden test pins R3's default drawings;
+  - the pager re-aligns when its width changes;
+  - letter-spaced rows align by their ink;
+  - tapping the shown default chooses it.
+
+  One is a device check, added to R4-2 (one video player on several pages). One was kept: the grid's radio state follows the Background chips on the same screen.
+- **Unverified until R4-1 to R4-3 are done on the iPhone:** the gestures, the swipe with no flash, the shared video player, memory with a large photo, and the positioned exports in Photos.
+- **Nothing reached Production:** no merge into `main`, no `production` channel, and no TestFlight upload.
