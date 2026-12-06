@@ -228,7 +228,12 @@ export async function getCorrectionContext(
       .filter(
         (r) => loggedSetCount === 0 || requiresExternalWeight(r) === weighted,
       )
-      .map((r) => ({ id: r.id, name: r.name, isFavorite: favorites.has(r.id) }))
+      .map((r) => ({
+        id: r.id,
+        name: r.name,
+        isFavorite: favorites.has(r.id),
+        requiresExternalWeight: requiresExternalWeight(r),
+      }))
       .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite)),
   };
 }

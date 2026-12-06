@@ -11,7 +11,7 @@ Tests for this package live in the web's unit project (`apps/web/tests/unit`), w
 | Path | Contents |
 | --- | --- |
 | `progression/` | e1RM (the one formula), constants, scheduled-deload math, the reactive engine, its types, history projections, the one recommendation-wording builder |
-| `logging/` | RIR scale, logging-card rules, the weight rule and the one weight formatter, the reps rule, effective schedule and missed days |
+| `logging/` | RIR scale, logging-card rules, the weight rule and the one weight formatter, the reps rule, effective schedule and missed days, workout corrections (finish and change-exercise words, Edit workout parsing and draft rules) |
 | `sharing/` | Friends & Workout Sharing (Pitch 27): share codes (generate, normalize, parse a pasted link), the strict snapshot shape (a workout, or a whole block since 27B), limits, and the shared words |
 | `social/` | Profiles, Friends & In-App Sharing (Pitch 27B): limits, the profile and username-query parsers, which profile fields a save sends (`profile-changes`), and the shared words |
 | `cards/` | Shareable Progress Cards (Pitch 28 and its R1 refinement): the card content model (what a card draws, defaults with identity off, the accessible summary, freshness check, templates and backgrounds, image format and file name), the video limits and recorder types (`video.ts`), the words, and the one canvas renderer (three templates, mandatory branding, the transparent video overlay) with its generated WebView source |

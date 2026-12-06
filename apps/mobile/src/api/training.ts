@@ -28,6 +28,7 @@ import type {
   StartWorkoutResponseDto,
   CorrectExerciseResponseDto,
   CorrectionContextDto,
+  SaveWorkoutEditsResponseDto,
   SwapContextDto,
   SwapExerciseResponseDto,
 } from "@overload/shared/contracts/logging";
@@ -39,6 +40,7 @@ import type {
   LogSetRequest,
   ResolveMissedDayRequest,
   StartWorkoutRequest,
+  WorkoutEdit,
 } from "@overload/shared/contracts/requests";
 import {
   CORE_FIELDS_QUERY,
@@ -88,8 +90,14 @@ export const TRAINING_KEYS = {
   swap: (loggedExerciseId: string, muscle: MuscleGroupValue | null) =>
     ["swap", loggedExerciseId, muscle ?? "planned"] as const,
   /** The Add exercise picker's list for one group, or all (Pitch 25 W2). */
-  addCandidates: (loggedSessionId: string, muscle: MuscleGroupValue | null) =>
-    ["add-candidates", loggedSessionId, muscle ?? "all"] as const,
+  addCandidates: (
+    loggedSessionId: string,
+    muscle: MuscleGroupValue | null,
+    purpose: "edit" | null = null,
+  ) =>
+    purpose
+      ? (["add-candidates", loggedSessionId, muscle ?? "all", purpose] as const)
+      : (["add-candidates", loggedSessionId, muscle ?? "all"] as const),
   /** Change exercise's list for one group (null: the current exercise's). */
   correction: (loggedExerciseId: string, muscle: MuscleGroupValue | null) =>
     ["correction", loggedExerciseId, muscle ?? "current"] as const,
@@ -869,9 +877,11 @@ export function useSwapExercise() {
 export function useCorrectionCandidates(
   loggedExerciseId: string,
   muscle: MuscleGroupValue | null,
+  opts: { enabled?: boolean } = {},
 ) {
   const api = useApi();
   return useQuery<CorrectionContextDto, ApiError>({
+    enabled: opts.enabled ?? true,
     queryKey: TRAINING_KEYS.correction(loggedExerciseId, muscle),
     queryFn: ({ signal }) =>
       api.request<CorrectionContextDto>(
@@ -918,6 +928,51 @@ export function useCorrectExercise() {
       });
       void markDerivedStale(client);
       await refreshWorkout(client, loggedSessionId);
+    },
+  });
+}
+
+export type SaveWorkoutEditsVariables = {
+  loggedSessionId: string;
+  edits: WorkoutEdit[];
+  /** One per save intent (useIntentKey): a retry carries the same key. */
+  key: string;
+};
+
+/**
+ * Edit workout's Save changes (OVE-320): `POST /workouts/{id}/edits` with an
+ * Idempotency-Key. The server applies the whole draft as one change or none.
+ * On success the logged workout, History, and every derived read (goals,
+ * exercise history) are read again; the response carries no detail (RD-20).
+ */
+export function useSaveWorkoutEdits() {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation<
+    SaveWorkoutEditsResponseDto,
+    ApiError,
+    SaveWorkoutEditsVariables
+  >({
+    mutationFn: ({ loggedSessionId, edits, key }) =>
+      api.request<SaveWorkoutEditsResponseDto>(
+        `/workouts/${enc(loggedSessionId)}/edits`,
+        {
+          method: "POST",
+          body: { edits },
+          headers: { "Idempotency-Key": key },
+        },
+      ),
+    onSuccess: async (_data, { loggedSessionId }) => {
+      void markDerivedStale(client);
+      void client.invalidateQueries({ queryKey: ["history-week"] });
+      void client.invalidateQueries({ queryKey: ["history-month"] });
+      void client.invalidateQueries({
+        queryKey: TRAINING_KEYS.historyInsights(loggedSessionId),
+      });
+      void client.invalidateQueries({ queryKey: ["correction"] });
+      await client.invalidateQueries({
+        queryKey: TRAINING_KEYS.historyWorkout(loggedSessionId),
+      });
     },
   });
 }
@@ -1165,14 +1220,22 @@ export function useStartWingIt() {
 export function useAddExerciseCandidates(
   loggedSessionId: string,
   muscle: MuscleGroupValue | null,
+  /** "edit" (OVE-320): Edit workout's Add exercise, on a finished workout. */
+  opts: { purpose?: "edit"; enabled?: boolean } = {},
 ) {
   const api = useApi();
+  const purpose = opts.purpose ?? null;
+  const params = [
+    muscle ? `muscle=${enc(muscle)}` : null,
+    purpose ? `purpose=${purpose}` : null,
+  ].filter(Boolean);
   return useQuery<AddExerciseContextDto, ApiError>({
-    queryKey: TRAINING_KEYS.addCandidates(loggedSessionId, muscle),
+    enabled: opts.enabled ?? true,
+    queryKey: TRAINING_KEYS.addCandidates(loggedSessionId, muscle, purpose),
     queryFn: ({ signal }) =>
       api.request<AddExerciseContextDto>(
         `/workouts/${enc(loggedSessionId)}/exercise-candidates${
-          muscle ? `?muscle=${enc(muscle)}` : ""
+          params.length > 0 ? `?${params.join("&")}` : ""
         }`,
         { signal },
       ),

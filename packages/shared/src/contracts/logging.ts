@@ -349,7 +349,11 @@ export type CorrectionContextDto = {
   loggedSetCount: number;
   selectedMuscle: MuscleGroupValue;
   selectedMuscleLabel: string;
-  candidates: SwapCandidate[];
+  /**
+   * `requiresExternalWeight` (always sent): weighted or bodyweight, so Edit
+   * workout keeps a draft's rows valid after a change.
+   */
+  candidates: (SwapCandidate & { requiresExternalWeight?: boolean })[];
 };
 
 /**
