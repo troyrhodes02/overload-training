@@ -116,6 +116,7 @@ describe("the page", () => {
       "Account information",
       "Training records",
       "Feedback and screenshots",
+      "Progress cards: photos, videos, the camera, and the microphone",
       "Subscription and billing information",
       "Technical and security information",
       "How we use it",
@@ -169,6 +170,84 @@ describe("the page", () => {
     // Deletion says what can remain.
     expect(t).toContain("some information can remain after deletion");
     expect(t).toContain("backups");
+  });
+});
+
+describe("progress cards: the media claims match the app (OVE-315)", () => {
+  // The iPhone app's permission strings and plugins live in app.config.ts.
+  // Whatever the app can ask iOS for, the policy must describe, and the
+  // policy must never say the app doesn't use it.
+  const config = read("apps/mobile/app.config.ts", REPO_ROOT);
+
+  it("the app really asks for the camera, the microphone, and add-to-Photos", () => {
+    // If a later change drops one of these, update the policy with it.
+    expect(config).toMatch(/cameraPermission:\s*CARD_MEDIA_STRINGS\.camera/);
+    expect(config).toMatch(
+      /microphonePermission:\s*CARD_MEDIA_STRINGS\.microphone/,
+    );
+    expect(config).toContain("NSPhotoLibraryAddUsageDescription");
+    expect(config).not.toMatch(/cameraPermission:\s*false/);
+  });
+
+  it("the policy no longer says the app doesn't use the camera or microphone", async () => {
+    const t = text(await renderPage()).toLowerCase();
+    expect(t).not.toMatch(
+      /the iphone app doesn't use[^.]*\b(camera|microphone)\b/,
+    );
+    expect(t).not.toMatch(/never uses? (the|your) (camera|microphone)/);
+    // Location, contacts, and Apple Health stay unused.
+    expect(t).toContain(
+      "the iphone app doesn't use your location, contacts, or apple health",
+    );
+  });
+
+  it("separates choosing media, recording it, making the card, and saving it", async () => {
+    const t = text(await renderPage());
+    expect(t).toContain(
+      "Progress cards: photos, videos, the camera, and the microphone",
+    );
+    for (const part of [
+      "Choosing a photo or video.",
+      "Taking a photo or recording a video.",
+      "Making the card.",
+      "Saving to Photos and sharing.",
+    ]) {
+      expect(t).toContain(part);
+    }
+    // Each permission iOS shows is explained where it applies.
+    expect(t).toContain("only through the system picker");
+    expect(t).toContain(
+      "uses the camera only when you tap Take Photo or Video",
+    );
+    expect(t).toContain("iOS may also ask for the microphone");
+    expect(t).toContain("the card video is made without sound");
+    expect(t).toContain("Save Image and Save Video in the share sheet");
+    expect(t).toContain("doesn't let Overload read your library");
+  });
+
+  it("says media stays on the device, backed by the cards guards", async () => {
+    const t = text(await renderPage());
+    expect(t).toContain(
+      "Overload doesn't upload your photo, your video, or the finished card to its servers",
+    );
+    // cards-guards.test.ts pins the code side: no card file uploads or
+    // touches Storage, and the web composer and recorder make no network
+    // call. The policy must not promise more than that, such as a deletion
+    // time.
+    const lower = t.toLowerCase();
+    expect(lower).not.toContain("never leaves your device");
+    expect(lower).not.toContain("deleted immediately");
+    expect(lower).toContain("temporary copies");
+    // Independent review (OVE-315): some copies can outlive the card, and
+    // the policy says so rather than promising a deletion it can't make.
+    expect(lower).toContain("a copy can stay in that private storage");
+    expect(lower).toContain("doesn't send these copies anywhere");
+    // The website's file chooser may offer the camera on a phone.
+    expect(lower).toContain(
+      "the website never turns on your camera or microphone itself",
+    );
+    // Sharing hands the card to someone else's terms.
+    expect(t).toContain("that app or person handles it under their own terms");
   });
 });
 
