@@ -2901,6 +2901,9 @@ describe("R4 Position and live pages (design §18, RD-66 to RD-71)", () => {
       expect([style.width, style.height]).toEqual([44, 44]);
     }
     expect(selected()).toEqual(["Bottom left"]);
+    expect(
+      screen.getByTestId("card-position-name", { includeHiddenElements: true }),
+    ).toHaveTextContent("Bottom left");
     // Nothing chosen yet: the drawing names no position (R3's cards).
     expect(JSON.stringify(requestsOf("draw").at(-1))).not.toMatch(/position/);
     await swipeTo(2);

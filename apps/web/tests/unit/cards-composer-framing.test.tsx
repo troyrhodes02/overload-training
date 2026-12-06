@@ -260,3 +260,126 @@ describe("the web composer frames its exports (R3)", () => {
     expect(canvas().getAttribute("aria-label")).toMatch(/Fill, 100 %/);
   });
 });
+
+describe("the web composer places the card's text (R4, RD-68, RD-71)", () => {
+  const radios = () => [
+    ...host.querySelectorAll<HTMLButtonElement>(
+      '[role="radiogroup"][aria-labelledby="card-position-label"] [role="radio"]',
+    ),
+  ];
+  const checked = () =>
+    radios()
+      .filter((r) => r.getAttribute("aria-checked") === "true")
+      .map((r) => r.getAttribute("aria-label"));
+  const lastDesign = (template = "classic") =>
+    mockDraw.mock.calls
+      .map((c) => c[2] as Record<string, unknown>)
+      .filter((d) => d.template === template)
+      .at(-1);
+  const key = async (el: HTMLElement, k: string) => {
+    await act(async () => {
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+    });
+    await settle();
+  };
+  const tile = (name: string) =>
+    [...host.querySelectorAll<HTMLElement>('[role="radio"]')].find(
+      (el) => el.textContent?.trim() === name,
+    )!;
+
+  it("nine radios in reading order, one tab stop, each template's default", async () => {
+    expect(radios().map((r) => r.getAttribute("aria-label"))).toEqual([
+      "Top left",
+      "Top center",
+      "Top right",
+      "Middle left",
+      "Middle center",
+      "Middle right",
+      "Bottom left",
+      "Bottom center",
+      "Bottom right",
+    ]);
+    expect(checked()).toEqual(["Bottom left"]);
+    expect(radios().filter((r) => r.tabIndex === 0)).toHaveLength(1);
+    expect(
+      host.querySelector('[data-testid="card-position-name"]')!.textContent,
+    ).toBe("Bottom left");
+    // Nothing picked: the drawing names no position (R3's cards exactly).
+    expect(lastDesign()).toEqual({ template: "classic", background: "dark" });
+    await click(tile(CARD_COPY.templates.panel));
+    expect(checked()).toEqual(["Bottom center"]);
+  });
+
+  it("arrow keys move the selection in two dimensions; the preview follows", async () => {
+    const start = radios()[6]!;
+    start.focus();
+    await key(start, "ArrowUp");
+    expect(checked()).toEqual(["Middle left"]);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(
+      "Middle left",
+    );
+    await key(document.activeElement as HTMLElement, "ArrowRight");
+    expect(checked()).toEqual(["Middle center"]);
+    await key(document.activeElement as HTMLElement, "ArrowUp");
+    await key(document.activeElement as HTMLElement, "ArrowUp");
+    expect(checked()).toEqual(["Top center"]);
+    await key(document.activeElement as HTMLElement, "End");
+    expect(checked()).toEqual(["Bottom right"]);
+    await key(document.activeElement as HTMLElement, "ArrowRight");
+    expect(checked()).toEqual(["Top left"]);
+    expect(lastDesign()).toEqual({
+      template: "classic",
+      background: "dark",
+      position: "top-left",
+    });
+  });
+
+  it("a picked position holds across templates and media, and reaches the download and every recorded frame's overlay", async () => {
+    await click(radios()[2]!); // Top right
+    expect(lastDesign()).toMatchObject({ position: "top-right" });
+    // The tiles draw every template there too.
+    expect(lastDesign("spotlight")).toMatchObject({ position: "top-right" });
+    await click(tile(CARD_COPY.templates.panel));
+    expect(checked()).toEqual(["Top right"]);
+    await choose(new File(["v"], "lift.mp4", { type: "video/mp4" }));
+    expect(checked()).toEqual(["Top right"]);
+    mockDraw.mockClear();
+    await click(button(CARD_COPY.downloadVideo));
+    expect(mockRecord).toHaveBeenCalledTimes(1);
+    // The recording's overlay: the chosen template and position, no framing.
+    expect(mockDraw.mock.calls.at(-1)![2]).toEqual({
+      template: "panel",
+      background: "video",
+      position: "top-right",
+    });
+  });
+
+  it("Adjust hides the grid; Done brings back the same choice", async () => {
+    await choose(new File(["p"], "lift.png", { type: "image/png" }));
+    await click(radios()[4]!);
+    await click(button(CARD_COPY.adjust.action));
+    expect(radios()).toHaveLength(0);
+    await click(button(CARD_COPY.adjust.done));
+    expect(checked()).toEqual(["Middle center"]);
+    await click(button(CARD_COPY.download));
+    expect(lastDesign()).toMatchObject({
+      background: "photo",
+      position: "middle-center",
+    });
+  });
+});
+
+describe("positionForKey", () => {
+  it("steps in reading order across rows, moves rows, and stops at the edges", async () => {
+    const { positionForKey } = await import("@/components/cards/card-position");
+    expect(positionForKey("ArrowRight", 2)).toBe(3);
+    expect(positionForKey("ArrowRight", 8)).toBe(0);
+    expect(positionForKey("ArrowLeft", 0)).toBe(8);
+    expect(positionForKey("ArrowDown", 1)).toBe(4);
+    expect(positionForKey("ArrowDown", 7)).toBe(7);
+    expect(positionForKey("ArrowUp", 2)).toBe(2);
+    expect(positionForKey("Home", 5)).toBe(0);
+    expect(positionForKey("End", 5)).toBe(8);
+    expect(positionForKey("Enter", 5)).toBeNull();
+  });
+});

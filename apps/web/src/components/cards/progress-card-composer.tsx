@@ -26,6 +26,7 @@ import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { refreshCardSourceAction } from "@/app/(app)/cards/actions";
 import { AdjustPanel, useFramingGestures } from "./card-adjust";
+import { PositionGrid } from "./card-position";
 import {
   CARD_DEFAULT_BACKGROUND,
   CARD_DEFAULT_SELECTION,
@@ -37,8 +38,10 @@ import {
   cardSummary,
   sameCardContent,
   type CardBackground,
+  type CardDesign,
   type CardFraming,
   type CardLines,
+  type CardPosition,
   type CardSelection,
   type CardTemplate,
 } from "@overload/shared/cards/content";
@@ -51,6 +54,7 @@ import {
   CARD_HEIGHT,
   CARD_WIDTH,
   drawProgressCard,
+  CARD_TEMPLATE_POSITION,
   type Card2D,
   type CardImage,
 } from "@overload/shared/cards/render";
@@ -151,6 +155,7 @@ type Assets = { mark: HTMLImageElement | null; family: string | undefined };
 /**
  * Draw a still card (Dark, Light, Photo), or the transparent overlay (Video).
  * `framing` places the photo (R3, RD-57); the overlay never takes it.
+ * `position` places the information block (R4, RD-68), on both.
  */
 function drawCard(
   ctx: CanvasRenderingContext2D,
@@ -159,18 +164,17 @@ function drawCard(
   background: CardBackground,
   assets: Assets,
   photo: ImageBitmap | null,
-  framing?: CardFraming,
+  framing: CardFraming | undefined,
+  position: CardPosition | null,
 ) {
-  drawProgressCard(
-    ctx as unknown as Card2D,
-    lines,
-    framing ? { template, background, framing } : { template, background },
-    {
-      mark: assets.mark as CardImage | null,
-      photo: photo as CardImage | null,
-      fontFamily: assets.family,
-    },
-  );
+  const design: CardDesign = { template, background };
+  if (framing) design.framing = framing;
+  if (position) design.position = position;
+  drawProgressCard(ctx as unknown as Card2D, lines, design, {
+    mark: assets.mark as CardImage | null,
+    photo: photo as CardImage | null,
+    fontFamily: assets.family,
+  });
 }
 
 /** A live mini render of one template, for the template picker. */
@@ -314,6 +318,10 @@ export function ProgressCardComposer({
    *  reset with new media, never sent or stored. */
   const [framing, setFraming] = useState<CardFraming>(resetCardFraming);
   const [adjusting, setAdjusting] = useState(false);
+  /** Where the card's text sits (R4, RD-68): null until picked, so each
+   *  template opens at its own default; once picked it holds across
+   *  templates and media. Never sent or stored. */
+  const [position, setPosition] = useState<CardPosition | null>(null);
   const [gone, setGone] = useState<string | null>(null);
   const [webShare, setWebShare] = useState(false);
 
@@ -351,6 +359,7 @@ export function ProgressCardComposer({
     background,
     mediaVersion,
     cardFraming ?? null,
+    position,
   ]);
   const ready = prepared?.key === designKey ? prepared.file : null;
   const shareReady = status === "share-ready" && ready !== null;
@@ -399,7 +408,16 @@ export function ProgressCardComposer({
     if (!ctx || !assets) return;
     const frame = requestAnimationFrame(() => {
       try {
-        drawCard(ctx, lines, template, background, assets, photo, cardFraming);
+        drawCard(
+          ctx,
+          lines,
+          template,
+          background,
+          assets,
+          photo,
+          cardFraming,
+          position,
+        );
         setDrawFailed(false);
       } catch {
         setDrawFailed(true);
@@ -414,6 +432,7 @@ export function ProgressCardComposer({
     background,
     photo,
     cardFraming,
+    position,
     isVideo,
     attempt,
   ]);
@@ -431,7 +450,16 @@ export function ProgressCardComposer({
       const octx = overlay.getContext("2d");
       try {
         if (!octx) throw new Error("no canvas");
-        drawCard(octx, lines, template, "video", assets, null);
+        drawCard(
+          octx,
+          lines,
+          template,
+          "video",
+          assets,
+          null,
+          undefined,
+          position,
+        );
         setDrawFailed(false);
       } catch {
         setDrawFailed(true);
@@ -462,6 +490,7 @@ export function ProgressCardComposer({
     template,
     recording,
     cardFraming,
+    position,
     attempt,
   ]);
 
@@ -483,13 +512,13 @@ export function ProgressCardComposer({
         overlay.height = CARD_HEIGHT;
         const octx = overlay.getContext("2d");
         if (!octx) return;
-        drawCard(octx, lines, t, "video", assets, null);
+        drawCard(octx, lines, t, "video", assets, null, undefined, position);
         ctx.drawImage(overlay, 0, 0);
         return;
       }
-      drawCard(ctx, lines, t, background, assets, photo, cardFraming);
+      drawCard(ctx, lines, t, background, assets, photo, cardFraming, position);
     },
-    [assets, isVideo, media, lines, background, photo, cardFraming],
+    [assets, isVideo, media, lines, background, photo, cardFraming, position],
   );
 
   function set(key: keyof CardSelection) {
@@ -629,7 +658,7 @@ export function ProgressCardComposer({
       setStatus("video-failed");
       return null;
     }
-    drawCard(octx, lines, template, "video", assets, null);
+    drawCard(octx, lines, template, "video", assets, null, undefined, position);
     const controller = new AbortController();
     abortRef.current = controller;
     setProgress(0);
@@ -949,6 +978,14 @@ export function ProgressCardComposer({
               </p>
             ) : null}
           </div>
+
+          {inAdjust ? null : (
+            <PositionGrid
+              value={position ?? CARD_TEMPLATE_POSITION[template]}
+              onChange={setPosition}
+              disabled={busy}
+            />
+          )}
 
           <div className="space-y-2">
             <p className="text-sm font-medium">{CARD_COPY.detailsLabel}</p>
