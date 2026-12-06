@@ -6,7 +6,9 @@ import { toActionResult, type ActionResult } from "@/lib/actions/result";
 import {
   editLoggedSetAndReconcile,
   editPlannedSetsAndReconcile,
+  saveWorkoutEditsAndReconcile,
 } from "@/lib/logging/workflows";
+import type { WorkoutEdit } from "@overload/shared/contracts/requests";
 import { editCardioLog } from "@/lib/cardio/cardio-logs";
 
 /*
@@ -50,6 +52,24 @@ export async function editPlannedSetsAction(input: {
     await editPlannedSetsAndReconcile(account, input);
     return { ok: true as const };
   }, "Couldn't update the planned sets.");
+  if (result.ok) refresh();
+  return result;
+}
+
+/**
+ * Edit workout's Save changes (Workout Corrections & Recovery, OVE-320): a
+ * finished workout's whole draft, applied as one change or not at all. The
+ * workout stays finished; goals are reconciled once after the commit.
+ */
+export async function saveWorkoutEditsAction(input: {
+  loggedSessionId: string;
+  edits: WorkoutEdit[];
+}): Promise<ActionResult<{ changed: boolean }>> {
+  const account = await requireAccount();
+  const result = await toActionResult(async () => {
+    const r = await saveWorkoutEditsAndReconcile(account, input);
+    return { changed: r.changed };
+  }, "Couldn't save your changes. Nothing was saved.");
   if (result.ok) refresh();
   return result;
 }

@@ -18,6 +18,7 @@ import {
 } from "@/lib/logging/schedule-adjustments";
 import {
   completeWorkoutAndReconcile,
+  correctExerciseAndReconcile,
   logSetAndReconcile,
 } from "@/lib/logging/workflows";
 import { logCardio } from "@/lib/cardio/cardio-logs";
@@ -112,6 +113,24 @@ export async function swapExerciseAction(input: {
     await swapExercise(account, input);
     return { ok: true as const };
   }, "Couldn't swap the exercise.");
+  if (result.ok) refresh();
+  return result;
+}
+
+/**
+ * Change exercise on a card with logged sets (OVE-319), after the lifter
+ * confirmed it: the sets move unchanged. Workouts in progress only; a
+ * finished one is changed through Edit workout.
+ */
+export async function correctExerciseAction(input: {
+  loggedExerciseId: string;
+  exerciseId: string;
+}): Promise<ActionResult<{ movedSets: number; changed: boolean }>> {
+  const account = await requireAccount();
+  const result = await toActionResult(async () => {
+    const r = await correctExerciseAndReconcile(account, input);
+    return { movedSets: r.movedSets, changed: r.changed };
+  }, "Couldn't change the exercise.");
   if (result.ok) refresh();
   return result;
 }

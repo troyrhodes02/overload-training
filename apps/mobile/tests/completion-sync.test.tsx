@@ -35,6 +35,7 @@ import LoggedWorkoutRoute from "../src/app/(tabs)/history/[loggedSessionId]";
 import WorkoutRoute from "../src/app/workout/[loggedSessionId]/index";
 import SummaryRoute from "../src/app/workout/[loggedSessionId]/summary";
 import { card, rows, view, workout } from "./fixtures/workout";
+import { autoConfirmFinish } from "./harness";
 
 const mockApi = { request: jest.fn() };
 jest.mock("../src/api/ApiProvider", () => ({ useApi: () => mockApi }));
@@ -312,6 +313,13 @@ beforeEach(() => {
   serve();
 });
 
+// OVE-318: every Finish asks first; answer it as the lifter would.
+let finishConfirm: jest.SpyInstance;
+beforeEach(() => {
+  finishConfirm = autoConfirmFinish();
+});
+afterEach(() => finishConfirm.mockRestore());
+
 describe("after the server confirms a finish", () => {
   it("Summary → View in History opens the finished workout, read-only, with no Resume", async () => {
     await openWorkoutFromToday();
@@ -479,6 +487,34 @@ describe("before the server confirms", () => {
 });
 
 describe("recording a confirmed finish in cached reads", () => {
+  it("OVE-318: a finished Wing-It workout is no longer open on a cached Today", () => {
+    const open = {
+      loggedSessionId: "ls-w",
+      gymName: null,
+      exerciseCount: 2,
+      setsLogged: 3,
+      startedOn: "2026-11-14",
+    };
+    const t: TodayDto = {
+      ...todayDto(),
+      wingIt: { open, finishedToday: [], blockedBy: null },
+      unfinishedWorkouts: [
+        {
+          loggedSessionId: "ls-w",
+          kind: "wing_it",
+          sessionName: "Wing-It workout",
+          scheduledFor: "2026-11-13",
+        } as NonNullable<TodayDto["unfinishedWorkouts"]>[number],
+      ],
+    };
+    const done = markTodayComplete(t, "ls-w");
+    expect(done.wingIt?.open).toBeNull();
+    expect(done.wingIt?.finishedToday).toEqual([open]);
+    expect(done.unfinishedWorkouts).toEqual([]);
+    // Another workout's finish leaves the open one alone.
+    expect(markTodayComplete(t, "other").wingIt?.open).toEqual(open);
+  });
+
   it("Today: the shown day, or the day below a missed one, and nothing else", () => {
     server = { ...server, status: "in_progress" };
     const t = todayDto();

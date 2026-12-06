@@ -19,7 +19,8 @@ import { fewerSetsConfirmation } from "../workout/exercise-actions";
 import { haptic } from "../ui/haptics";
 import { setValueLabel } from "../workout/labels";
 import { changeFailureMessage } from "../workout/messages";
-import { editSetHref, workoutHref } from "../workout/routes";
+import { editSetHref, editWorkoutHref, workoutHref } from "../workout/routes";
+import { EDIT_COPY } from "@overload/shared/logging/corrections";
 import { shareWorkoutHref } from "../sharing/share-model";
 import { CARD_COPY } from "@overload/shared/cards/copy";
 import { progressCardHref } from "../cards/card-model";
@@ -170,14 +171,29 @@ export function LoggedWorkoutScreen({
           // Pitch 28 R1 (design §16.2, RD-36): one share icon for a finished
           // workout with saved sets: its structure (Pitch 27) or a set card.
           ...headerActions({
-            right: shareable ? (
-              <IconButton
-                icon="square.and.arrow.up"
-                label={CARD_COPY.shareIcon}
-                hint={CARD_COPY.shareIconHint}
-                onPress={() => showWorkoutShareMenu(loggedSessionId)}
-              />
-            ) : null,
+            right:
+              detail?.finished === true ? (
+                <View style={{ flexDirection: "row", alignItems: "center" }}>
+                  {/* OVE-320: correct a finished workout in Edit workout. */}
+                  <Button
+                    label="Edit"
+                    variant="text"
+                    accessibilityLabel={EDIT_COPY.editWorkout}
+                    accessibilityHint="Opens this workout to correct exercises and add sets"
+                    onPress={() =>
+                      router.push(editWorkoutHref(loggedSessionId))
+                    }
+                  />
+                  {shareable ? (
+                    <IconButton
+                      icon="square.and.arrow.up"
+                      label={CARD_COPY.shareIcon}
+                      hint={CARD_COPY.shareIconHint}
+                      onPress={() => showWorkoutShareMenu(loggedSessionId)}
+                    />
+                  ) : null}
+                </View>
+              ) : null,
           }),
         }}
       />
@@ -283,8 +299,9 @@ export function LoggedWorkoutScreen({
               );
             })}
             <Text size="xs" tone="muted" align="center">
-              Corrections change this record only. Exercise, gym, and date
-              can&apos;t be changed.
+              {detail.finished === true
+                ? EDIT_COPY.footerNote
+                : "Corrections change this record only. Gym and date can’t be changed."}
             </Text>
           </>
         )}

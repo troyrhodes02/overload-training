@@ -106,6 +106,9 @@ import { PUT as putSetRoute } from "@/app/api/mobile/v1/logged-exercises/[logged
 import { PUT as changeGymRoute } from "@/app/api/mobile/v1/workouts/[loggedSessionId]/gym/route";
 import { GET as swapCandidatesRoute } from "@/app/api/mobile/v1/logged-exercises/[loggedExerciseId]/swap-candidates/route";
 import { PUT as swapExerciseRoute } from "@/app/api/mobile/v1/logged-exercises/[loggedExerciseId]/exercise/route";
+import { GET as correctionCandidatesRoute } from "@/app/api/mobile/v1/logged-exercises/[loggedExerciseId]/correction-candidates/route";
+import { PUT as correctExerciseRoute } from "@/app/api/mobile/v1/logged-exercises/[loggedExerciseId]/correction/route";
+import { POST as saveWorkoutEditsRoute } from "@/app/api/mobile/v1/workouts/[loggedSessionId]/edits/route";
 import { PUT as setSkippedRoute } from "@/app/api/mobile/v1/logged-exercises/[loggedExerciseId]/skipped/route";
 import { PATCH as plannedSetsRoute } from "@/app/api/mobile/v1/logged-exercises/[loggedExerciseId]/planned-sets/route";
 import { PATCH as editSetRoute } from "@/app/api/mobile/v1/sets/[loggedSetId]/route";
@@ -128,9 +131,13 @@ import {
   setExerciseFavorite,
 } from "@/lib/exercises/exercises";
 import { logCardio } from "@/lib/cardio/cardio-logs";
-import type { SwapContextDto } from "@overload/shared/contracts/logging";
+import type {
+  CorrectionContextDto,
+  SwapContextDto,
+} from "@overload/shared/contracts/logging";
 import { createGoal } from "@/lib/goals/goals";
 import { startOrResumeWorkout } from "@/lib/logging/sessions";
+import { addWingItExercise, startWingItWorkout } from "@/lib/logging/wing-it";
 import {
   completeWorkoutAndReconcile,
   logSetAndReconcile,
@@ -1213,6 +1220,278 @@ const LOGGING_CASES: Record<string, () => void> = {
         expect(foreign.status).toBe(400);
         expect(foreign.text).not.toContain("Bravo");
         expect(await snapshotAccount(a.userId)).toEqual(aSnap);
+      });
+    });
+  },
+
+  // Workout Corrections & Recovery (OVE-319)
+  "GET api/mobile/v1/logged-exercises/[loggedExerciseId]/correction-candidates":
+    () => {
+      accountEndpointMatrix(
+        "GET /logged-exercises/{id}/correction-candidates",
+        correctionCandidatesRoute as Handler,
+        { params: { loggedExerciseId: randomUUID() } },
+        404,
+      );
+      describe("GET /logged-exercises/{id}/correction-candidates: isolation", () => {
+        it("another account's exercise occurrence is a 404 with nothing of A's", async () => {
+          const { a, b, plan } = await twoAccounts(lib);
+          const { loggedExerciseId } = await aStartsToday(a, plan);
+          const get = (id: string) =>
+            call(correctionCandidatesRoute as Handler, {
+              token: tokenFor(b.userId),
+              params: { loggedExerciseId: id },
+            });
+          await expectLikeMissing(
+            a,
+            plan,
+            () => get(loggedExerciseId),
+            () => get(randomUUID()),
+          );
+        });
+
+        it("lists the library and the account's own exercises, never another account's", async () => {
+          const { a, b, plan } = await twoAccounts(lib);
+          const bCustom = await createCustomExercise(b, {
+            name: "Bravo Secret Press",
+            primaryMuscle: "chest",
+            equipmentType: "other",
+          });
+          const { loggedExerciseId } = await aStartsToday(a, plan);
+          const r = await call(correctionCandidatesRoute as Handler, {
+            token: tokenFor(a.userId),
+            params: { loggedExerciseId },
+            query: "muscle=chest",
+          });
+          expect(r.status).toBe(200);
+          const ids = (r.body as CorrectionContextDto).candidates.map(
+            (c) => c.id,
+          );
+          expect(ids).toContain(lib.incline.id);
+          expect(ids).not.toContain(bCustom.id);
+          expect(r.text).not.toContain("Bravo Secret Press");
+        });
+      });
+    },
+
+  "PUT api/mobile/v1/logged-exercises/[loggedExerciseId]/correction": () => {
+    accountEndpointMatrix(
+      "PUT /logged-exercises/{id}/correction",
+      correctExerciseRoute as Handler,
+      {
+        method: "PUT",
+        json: { exerciseId: randomUUID() },
+        params: { loggedExerciseId: randomUUID() },
+      },
+      404,
+    );
+    describe("PUT /logged-exercises/{id}/correction: isolation", () => {
+      it("B can't change A's exercise", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const { loggedExerciseId } = await aStartsToday(a, plan);
+        const put = (id: string) =>
+          call(correctExerciseRoute as Handler, {
+            token: tokenFor(b.userId),
+            method: "PUT",
+            json: { exerciseId: lib.incline.id, userId: a.userId },
+            params: { loggedExerciseId: id },
+          });
+        await expectLikeMissing(
+          a,
+          plan,
+          () => put(loggedExerciseId),
+          () => put(randomUUID()),
+        );
+      });
+
+      it("A can't change to B's custom exercise: it reads as unavailable", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const bCustom = await createCustomExercise(b, {
+          name: "Bravo Secret Press",
+          primaryMuscle: "chest",
+          equipmentType: "other",
+        });
+        const { loggedExerciseId } = await aStartsToday(a, plan);
+        const aSnap = await snapshotAccount(a.userId);
+        const put = (exerciseId: string) =>
+          call(correctExerciseRoute as Handler, {
+            token: tokenFor(a.userId),
+            method: "PUT",
+            json: { exerciseId },
+            params: { loggedExerciseId },
+          });
+        const missing = await put(randomUUID());
+        const foreign = await put(bCustom.id);
+        expect([foreign.status, foreign.body]).toEqual([
+          missing.status,
+          missing.body,
+        ]);
+        expect(foreign.status).toBe(400);
+        expect(foreign.text).not.toContain("Bravo");
+        expect(await snapshotAccount(a.userId)).toEqual(aSnap);
+      });
+
+      it("A's own correction succeeds and a retry answers the same", async () => {
+        const { a, plan } = await twoAccounts(lib);
+        const { loggedExerciseId } = await aStartsToday(a, plan);
+        const put = () =>
+          call(correctExerciseRoute as Handler, {
+            token: tokenFor(a.userId),
+            method: "PUT",
+            json: { exerciseId: lib.incline.id },
+            params: { loggedExerciseId },
+          });
+        const first = await put();
+        expect([first.status, first.body]).toEqual([
+          200,
+          {
+            loggedExerciseId,
+            exerciseId: lib.incline.id,
+            changed: true,
+            movedSets: 0,
+          },
+        ]);
+        const again = await put();
+        expect([again.status, again.body.changed]).toEqual([200, false]);
+      });
+    });
+  },
+
+  // Workout Corrections & Recovery (OVE-320)
+  "POST api/mobile/v1/workouts/[loggedSessionId]/edits": () => {
+    accountEndpointMatrix(
+      "POST /workouts/{id}/edits",
+      saveWorkoutEditsRoute as Handler,
+      {
+        method: "POST",
+        headers: { "Idempotency-Key": "matrix-edits-0001" },
+        json: {
+          edits: [
+            {
+              kind: "edit_set",
+              loggedSetId: randomUUID(),
+              weightLbs: 100,
+              reps: 5,
+            },
+          ],
+        },
+        params: { loggedSessionId: randomUUID() },
+      },
+      404,
+    );
+    describe("POST /workouts/{id}/edits: isolation and retries", () => {
+      it("B can't edit A's finished workout, nor name A's rows from B's own", async () => {
+        const { a, b, plan, bGym } = await twoAccounts(lib);
+        const aSet = await aLoggedSet(a);
+        const aLe = await getTestPrisma().loggedExercise.findUniqueOrThrow({
+          where: { id: aSet.loggedExerciseId },
+        });
+        const edits = [
+          { kind: "edit_set", loggedSetId: aSet.id, weightLbs: 1, reps: 1 },
+        ];
+        const post = (id: string, json: unknown = { edits }) =>
+          call(saveWorkoutEditsRoute as Handler, {
+            token: tokenFor(b.userId),
+            method: "POST",
+            headers: { "Idempotency-Key": `k-${randomUUID()}` },
+            json,
+            params: { loggedSessionId: id },
+          });
+        await expectLikeMissing(
+          a,
+          plan,
+          () => post(aLe.loggedSessionId),
+          () => post(randomUUID()),
+        );
+        // B's own finished workout, naming A's set and A's exercise row.
+        const bEx = await createCustomExercise(b, {
+          name: "Bravo Press",
+          primaryMuscle: "chest",
+          equipmentType: "other",
+        });
+        const bLs = await startWingItWorkout(b, { gymId: bGym.id });
+        const bLe = await addWingItExercise(b, {
+          loggedSessionId: bLs.loggedSessionId,
+          exerciseId: bEx.id,
+        });
+        await logSetAndReconcile(b, {
+          loggedExerciseId: bLe.loggedExerciseId,
+          setNumber: 1,
+          weightLbs: 50,
+          reps: 5,
+        });
+        await completeWorkoutAndReconcile(b, {
+          loggedSessionId: bLs.loggedSessionId,
+        });
+        for (const json of [
+          { edits },
+          {
+            edits: [
+              {
+                kind: "add_set",
+                loggedExerciseId: aLe.id,
+                setNumber: 9,
+                weightLbs: 1,
+                reps: 1,
+              },
+            ],
+          },
+        ]) {
+          const aSnap = await snapshotAccount(a.userId);
+          const r = await post(bLs.loggedSessionId, json);
+          expect([r.status, r.body.error.code]).toEqual([404, "not_found"]);
+          expect(await snapshotAccount(a.userId)).toEqual(aSnap);
+        }
+      });
+
+      it("A's save applies once; the same key replays the stored answer; the workout stays finished", async () => {
+        const { a, plan } = await twoAccounts(lib);
+        const aSet = await aLoggedSet(a);
+        const le = await getTestPrisma().loggedExercise.findUniqueOrThrow({
+          where: { id: aSet.loggedExerciseId },
+          include: { loggedSession: true },
+        });
+        const key = `k-${randomUUID()}`;
+        const edits = [
+          {
+            kind: "edit_set",
+            loggedSetId: aSet.id,
+            weightLbs: Number(aSet.weightLbs) + 5,
+            reps: aSet.reps,
+          },
+        ];
+        const post = (k: string) =>
+          call(saveWorkoutEditsRoute as Handler, {
+            token: tokenFor(a.userId),
+            method: "POST",
+            headers: { "Idempotency-Key": k },
+            json: { edits },
+            params: { loggedSessionId: le.loggedSessionId },
+          });
+        const first = await post(key);
+        expect([first.status, first.body]).toEqual([
+          200,
+          { loggedSessionId: le.loggedSessionId, changed: true },
+        ]);
+        const replay = await post(key);
+        expect([replay.status, replay.body]).toEqual([200, first.body]);
+        // A new key for the same draft is a no-op, not a second change.
+        const fresh = await post(`k-${randomUUID()}`);
+        expect([fresh.status, fresh.body.changed]).toEqual([200, false]);
+        expect(
+          await getTestPrisma().loggedSession.findUniqueOrThrow({
+            where: { id: le.loggedSessionId },
+          }),
+        ).toEqual(le.loggedSession);
+        // No key is refused before anything is read.
+        const unkeyed = await call(saveWorkoutEditsRoute as Handler, {
+          token: tokenFor(a.userId),
+          method: "POST",
+          json: { edits },
+          params: { loggedSessionId: le.loggedSessionId },
+        });
+        expect(unkeyed.status).toBe(400);
+        void plan;
       });
     });
   },

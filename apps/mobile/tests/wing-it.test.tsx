@@ -510,9 +510,10 @@ describe("open-ended cards (Pitch 25)", () => {
       "details",
       "remove",
     ]);
+    // With sets logged it stays, and can be changed to the right one (OVE-319).
     expect(
       exerciseActions(wingItCard(), { status: "in_progress" }).actions,
-    ).toEqual(["details"]);
+    ).toEqual(["details", "change"]);
   });
 
   it("a confirmed set gets the next open row straight away", () => {

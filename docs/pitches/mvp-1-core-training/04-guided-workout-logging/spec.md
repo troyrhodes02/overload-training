@@ -565,7 +565,7 @@ Authority: the Pitch 4 one-shot run prompt (controlling for this run), `CLAUDE.m
 24. **Logged workout detail shows factual history** (no derived values). *Run prompt #24.*
 25. **Swap eligibility = active + same `primaryMuscle` only;** secondary overlap doesn't qualify; favorites don't affect eligibility. *Run prompt #25; method-note.*
 26. **Swap affects one LoggedExercise occurrence only;** never the template/other workouts. *Run prompt #26; CLAUDE.md.*
-27. **Swap locked once a LoggedSet exists** for that occurrence. *Run prompt #27 (product default); amendment 3.*
+27. **Swap locked once a LoggedSet exists** for that occurrence. *Run prompt #27 (product default); amendment 3.* **Amended 2026-12-06 (Workout Corrections & Recovery RD-2, RD-8, owner-approved):** the swap stays the fast path before the first set; once sets exist the exercise can be *corrected* after a confirmation naming both exercises and the set count, moving its sets unchanged.
 28. **Archived planned exercise requires explicit substitution;** never reactivated/dropped/auto-chosen. *Run prompt #28; PRD.*
 29. **No eligible substitute → cannot false-complete;** never cross muscle groups. *Run prompt #29.*
 30. **Missed day = past planned lifting day, no completion, no resolution;** detected from plan + effective-week state + logged history + resolutions, not UI. *Run prompt #30.*
@@ -589,7 +589,7 @@ Authority: the Pitch 4 one-shot run prompt (controlling for this run), `CLAUDE.m
 48. **Baseline changes affect only the current `(gymId, exerciseId)`.** *Run prompt #48.*
 49. **Current working weight is not stored on SessionExercise;** derive from gym baseline (gym-variable) or recent LoggedSets (gym-consistent). *Run prompt #49; guide.*
 50. **Suggested/prior weight is display-only,** never auto-submitted as history. *Run prompt #50.*
-51. **Past-log correction supports weight + reps only;** not exercise/gym/mesocycle/session/set-number/day/resolution. *Run prompt #51.*
+51. **Past-log correction supports weight + reps only;** not exercise/gym/mesocycle/session/set-number/day/resolution. *Run prompt #51.* **Amended 2026-12-06 (Workout Corrections & Recovery, owner-approved):** a finished workout's exercise identity can be corrected, and sets (and, on Wing-It, exercises) added, through Edit workout; gym, block, session, date, set numbers of saved sets, and resolutions stay uncorrectable. RD-52 (no deletion) and RD-53/54 (baseline-neutral corrections) stand and extend to these corrections.
 52. **No LoggedSet deletion.** *Run prompt #52; guide.*
 53. **Historical edit does not replay baseline history;** current baseline stays the latest established/corrected value. Recorded as amendment 6. *Run prompt #53 (product default).*
 54. **Editing the most recent set does not alter the baseline** either; correction path is baseline-neutral and deterministic. *Run prompt #54.*

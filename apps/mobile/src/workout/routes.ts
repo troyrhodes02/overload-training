@@ -13,6 +13,17 @@ export const loggedWorkoutHref = (loggedSessionId: string) =>
 export const swapHref = (loggedSessionId: string, loggedExerciseId: string) =>
   `/workout/${encodeURIComponent(loggedSessionId)}/swap?loggedExerciseId=${encodeURIComponent(loggedExerciseId)}` as const;
 
+/** Change exercise (OVE-319): a modal over the workout. */
+export const changeExerciseHref = (
+  loggedSessionId: string,
+  loggedExerciseId: string,
+) =>
+  `/workout/${encodeURIComponent(loggedSessionId)}/change?loggedExerciseId=${encodeURIComponent(loggedExerciseId)}` as const;
+
+/** Edit workout (OVE-320): a full-screen modal over a finished workout. */
+export const editWorkoutHref = (loggedSessionId: string) =>
+  `/workout/${encodeURIComponent(loggedSessionId)}/edit` as const;
+
 /**
  * E1 Edit set: a modal over the workout or over the logged workout (Pitch 21f
  * RD-13). `from` says which read already holds the set's stored values.
