@@ -26,6 +26,8 @@ import type {
   SetSkippedResponseDto,
   StartWingItResponseDto,
   StartWorkoutResponseDto,
+  CorrectExerciseResponseDto,
+  CorrectionContextDto,
   SwapContextDto,
   SwapExerciseResponseDto,
 } from "@overload/shared/contracts/logging";
@@ -88,6 +90,9 @@ export const TRAINING_KEYS = {
   /** The Add exercise picker's list for one group, or all (Pitch 25 W2). */
   addCandidates: (loggedSessionId: string, muscle: MuscleGroupValue | null) =>
     ["add-candidates", loggedSessionId, muscle ?? "all"] as const,
+  /** Change exercise's list for one group (null: the current exercise's). */
+  correction: (loggedExerciseId: string, muscle: MuscleGroupValue | null) =>
+    ["correction", loggedExerciseId, muscle ?? "current"] as const,
 };
 
 const enc = encodeURIComponent;
@@ -855,6 +860,63 @@ export function useSwapExercise() {
         queryKey: ["swap", loggedExerciseId],
         refetchType: "none",
       });
+      await refreshWorkout(client, loggedSessionId);
+    },
+  });
+}
+
+/** Change exercise's list (OVE-319): `GET /logged-exercises/{id}/correction-candidates`. */
+export function useCorrectionCandidates(
+  loggedExerciseId: string,
+  muscle: MuscleGroupValue | null,
+) {
+  const api = useApi();
+  return useQuery<CorrectionContextDto, ApiError>({
+    queryKey: TRAINING_KEYS.correction(loggedExerciseId, muscle),
+    queryFn: ({ signal }) =>
+      api.request<CorrectionContextDto>(
+        `/logged-exercises/${enc(loggedExerciseId)}/correction-candidates${
+          muscle ? `?muscle=${enc(muscle)}` : ""
+        }`,
+        { signal },
+      ),
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export type CorrectExerciseVariables = {
+  loggedSessionId: string;
+  loggedExerciseId: string;
+  exerciseId: string;
+};
+
+/**
+ * Change exercise in a workout in progress (OVE-319), after the lifter
+ * confirmed it: the logged sets move to the right exercise unchanged. The
+ * workout is read again before the picker closes; every derived read (goals,
+ * exercise history, calls) is marked stale, since the sets now count for
+ * another exercise.
+ */
+export function useCorrectExercise() {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation<
+    CorrectExerciseResponseDto,
+    ApiError,
+    CorrectExerciseVariables
+  >({
+    mutationFn: ({ loggedExerciseId, exerciseId }) =>
+      api.request<CorrectExerciseResponseDto>(
+        `/logged-exercises/${enc(loggedExerciseId)}/correction`,
+        { method: "PUT", body: { exerciseId } },
+      ),
+    onSuccess: async (_data, { loggedSessionId, loggedExerciseId }) => {
+      void client.invalidateQueries({
+        queryKey: ["correction", loggedExerciseId],
+        refetchType: "none",
+      });
+      void markDerivedStale(client);
       await refreshWorkout(client, loggedSessionId);
     },
   });

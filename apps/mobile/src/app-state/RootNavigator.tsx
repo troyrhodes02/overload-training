@@ -67,6 +67,11 @@ export function RootNavigator({
           name="workout/[loggedSessionId]/swap"
           options={modalHeader}
         />
+        {/* OVE-319: change the exercise of a card with logged sets. */}
+        <Stack.Screen
+          name="workout/[loggedSessionId]/change"
+          options={modalHeader}
+        />
         {/* Pitch 25: add an exercise to a Wing-It workout, a modal. */}
         <Stack.Screen
           name="workout/[loggedSessionId]/add"
