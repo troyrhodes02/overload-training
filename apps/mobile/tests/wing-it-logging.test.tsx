@@ -32,7 +32,7 @@ import type {
 } from "@overload/shared/contracts/views";
 import { LEGACY_OPEN_REP_RANGE } from "@overload/shared/logging/wing-it";
 import { ApiError } from "../src/api/errors";
-import { Providers } from "./harness";
+import { autoConfirmFinish, Providers } from "./harness";
 import { WorkoutScreen } from "../src/workout/WorkoutScreen";
 import { LoggedWorkoutScreen } from "../src/history/LoggedWorkoutScreen";
 import { requestCardFocus } from "../src/workout/focus-request";
@@ -246,6 +246,13 @@ beforeEach(() => {
     .spyOn(AccessibilityInfo, "isScreenReaderEnabled")
     .mockResolvedValue(false);
 });
+
+// OVE-318: every Finish asks first; answer it as the lifter would.
+let finishConfirm: jest.SpyInstance;
+beforeEach(() => {
+  finishConfirm = autoConfirmFinish();
+});
+afterEach(() => finishConfirm.mockRestore());
 
 describe("a Wing-It exercise logs set after set on the iPhone", () => {
   it("Set 1 → Set 2 → Set 3 each become editable right after the server confirms the one before", async () => {

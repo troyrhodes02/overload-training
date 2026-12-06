@@ -57,21 +57,25 @@ import {
   subscribeCardFocus,
 } from "./focus-request";
 import { headerActions } from "../ui/stackOptions";
+import { finishConfirmation as sharedFinishConfirmation } from "@overload/shared/logging/corrections";
 
-/** The finish confirmation (design F1), with the web runner's rule and copy. */
+/**
+ * The finish confirmation (design F1; OVE-318 RD-10): every Finish asks
+ * first, with the web runner's rule and the shared words. Unfinished
+ * exercises are listed when there are any.
+ */
 export function finishConfirmation(workout: WorkoutDto): {
   title: string;
   message: string;
-} | null {
-  const unfinished = unfinishedExercises(workout);
-  if (unfinished.length === 0) return null;
-  const lines = unfinished.map(
-    (e) =>
-      `${e.name} — ${e.done === 0 ? "not done" : `${e.done} of ${e.planned} sets`}`,
-  );
+  cancel: string;
+  confirm: string;
+} {
+  const c = sharedFinishConfirmation(unfinishedExercises(workout));
   return {
-    title: "Finish with unfinished exercises?",
-    message: `${lines.join("\n")}\n\nExercises with no sets are recorded as not done. Partly logged ones keep what you logged.`,
+    title: c.title,
+    message: c.message,
+    cancel: c.cancel,
+    confirm: c.confirm,
   };
 }
 
@@ -292,10 +296,9 @@ export function WorkoutScreen({
   function requestFinish() {
     if (!finishable || complete.isPending || !workout) return;
     const confirm = finishConfirmation(workout);
-    if (!confirm) return void finish();
     Alert.alert(confirm.title, confirm.message, [
-      { text: "Keep logging", style: "cancel" },
-      { text: "Finish workout", onPress: () => void finish() },
+      { text: confirm.cancel, style: "cancel" },
+      { text: confirm.confirm, onPress: () => void finish() },
     ]);
   }
 

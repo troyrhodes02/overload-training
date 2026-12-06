@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft, Plus } from "lucide-react";
 import { WING_IT_COPY } from "@overload/shared/logging/wing-it";
+import {
+  FINISH_COPY,
+  finishConfirmation,
+} from "@overload/shared/logging/corrections";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -27,10 +31,10 @@ import { ScheduledDeloadBanner } from "@/components/progression/scheduled-deload
 
 /**
  * The workout runner (design Screen 4/6). Steps through the planned exercises,
- * one card at a time. The lifter can finish once any set is logged: anything
- * unfinished is listed for confirmation first (no sets → recorded as not done;
- * partly logged → kept as logged). Client island; completion is an explicit,
- * server-validated action.
+ * one card at a time. The lifter can finish once any set is logged, and
+ * every Finish asks first (OVE-318): anything unfinished is listed (no sets →
+ * recorded as not done; partly logged → kept as logged). Client island;
+ * completion is an explicit, server-validated action.
  *
  * Faster Logging UX (Screen 4, R13, R16): Next names the exercise it goes to;
  * there is no auto-advance. When a confirmed set leaves the card nothing to
@@ -99,9 +103,11 @@ export function WorkoutRunner({
     setIndex(Math.min(exercises.length - 1, Math.max(0, to)));
   }
 
+  // OVE-318 (RD-10): every Finish asks first, with the shared words.
+  const confirmFinish = finishConfirmation(unfinished);
+
   function requestFinish() {
-    if (unfinished.length > 0) setConfirming(true);
-    else finish();
+    setConfirming(true);
   }
 
   function finish() {
@@ -217,15 +223,37 @@ export function WorkoutRunner({
         </Alert>
       ) : null}
 
+      {wingIt && exercises.length > 0 ? (
+        // OVE-318 (the iPhone's OVE-275 footer): Previous and Add exercise
+        // share a row, and Next or Finish sits alone below, so the button
+        // under the thumb after a set is never Finish by accident.
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            className="h-11 flex-1"
+            disabled={index === 0}
+            onClick={() => go(index - 1)}
+          >
+            Previous
+          </Button>
+          <Button asChild variant="secondary" className="h-11 flex-1">
+            <Link href={`/log/${workout.loggedSessionId}/add`}>
+              <Plus aria-hidden /> {WING_IT_COPY.addExercise}
+            </Link>
+          </Button>
+        </div>
+      ) : null}
       <div className="flex items-center gap-2">
-        <Button
-          variant="secondary"
-          className="h-11"
-          disabled={index === 0}
-          onClick={() => go(index - 1)}
-        >
-          Previous
-        </Button>
+        {wingIt ? null : (
+          <Button
+            variant="secondary"
+            className="h-11"
+            disabled={index === 0}
+            onClick={() => go(index - 1)}
+          >
+            Previous
+          </Button>
+        )}
         {!isLast ? (
           <Button
             ref={primaryRef}
@@ -243,18 +271,10 @@ export function WorkoutRunner({
             disabled={!canFinish || pending}
             onClick={requestFinish}
           >
-            Finish workout
+            {FINISH_COPY.finish}
           </Button>
         )}
       </div>
-      {wingIt && exercises.length > 0 ? (
-        // Pitch 25: an exercise can be added at any time (design §6.7).
-        <Button asChild variant="secondary" className="h-11 w-full">
-          <Link href={`/log/${workout.loggedSessionId}/add`}>
-            <Plus aria-hidden /> {WING_IT_COPY.addExercise}
-          </Link>
-        </Button>
-      ) : null}
       {wingIt && !canFinish ? (
         // Pitch 25: a Wing-It workout starts empty, so say why Finish waits.
         <p className="text-center text-xs text-muted-foreground">
@@ -265,31 +285,31 @@ export function WorkoutRunner({
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader className="text-left">
-            <AlertDialogTitle>
-              Finish with unfinished exercises?
-            </AlertDialogTitle>
+            <AlertDialogTitle>{confirmFinish.title}</AlertDialogTitle>
             <AlertDialogDescription>
-              Exercises with no sets are recorded as not done; partly logged
-              ones keep what you logged. Only exercises with every planned set
-              count toward progression and goals.
+              {confirmFinish.note}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <ul className="space-y-1 text-sm tabular-nums">
-            {unfinished.map((e) => (
-              <li key={e.name} className="flex justify-between gap-2">
-                <span>{e.name}</span>
-                <span className="text-muted-foreground">
-                  {e.done === 0 ? "not done" : `${e.done} of ${e.planned} sets`}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {unfinished.length > 0 ? (
+            <ul className="space-y-1 text-sm tabular-nums">
+              {unfinished.map((e) => (
+                <li key={e.name} className="flex justify-between gap-2">
+                  <span>{e.name}</span>
+                  <span className="text-muted-foreground">
+                    {e.done === 0
+                      ? "not done"
+                      : `${e.done} of ${e.planned} sets`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>
-              Keep logging
+            <AlertDialogCancel disabled={pending} autoFocus>
+              {confirmFinish.cancel}
             </AlertDialogCancel>
             <Button onClick={finish} disabled={pending}>
-              {pending ? "Finishing…" : "Finish workout"}
+              {pending ? FINISH_COPY.finishing : confirmFinish.confirm}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

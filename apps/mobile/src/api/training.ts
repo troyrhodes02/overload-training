@@ -647,6 +647,51 @@ export function markTodayComplete(
   today: TodayDto,
   loggedSessionId: string,
 ): TodayDto {
+  return markDashboardComplete(
+    withoutFinishedOpenWorkout(today, loggedSessionId),
+    loggedSessionId,
+  );
+}
+
+/**
+ * OVE-318: a finished workout is no longer open anywhere on Today. The open
+ * Wing-It workout moves to "finished today" and an unfinished row goes, so a
+ * cached Today (offline, or before its refetch lands) never offers Resume for
+ * a workout that is already finished.
+ */
+function withoutFinishedOpenWorkout(
+  today: TodayDto,
+  loggedSessionId: string,
+): TodayDto {
+  let next = today;
+  const open = today.wingIt?.open;
+  if (today.wingIt && open?.loggedSessionId === loggedSessionId) {
+    next = {
+      ...next,
+      wingIt: {
+        ...today.wingIt,
+        open: null,
+        finishedToday: [...today.wingIt.finishedToday, open],
+      },
+    };
+  }
+  if (
+    today.unfinishedWorkouts?.some((w) => w.loggedSessionId === loggedSessionId)
+  ) {
+    next = {
+      ...next,
+      unfinishedWorkouts: today.unfinishedWorkouts.filter(
+        (w) => w.loggedSessionId !== loggedSessionId,
+      ),
+    };
+  }
+  return next;
+}
+
+function markDashboardComplete(
+  today: TodayDto,
+  loggedSessionId: string,
+): TodayDto {
   const d = today.dashboard;
   if (d.kind === "missed_day") {
     return d.below
