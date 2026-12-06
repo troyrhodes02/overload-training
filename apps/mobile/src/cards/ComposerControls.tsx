@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ComponentRef,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, type ComponentRef, type ReactNode } from "react";
 import {
   Image,
   Pressable,
@@ -15,7 +9,9 @@ import {
 } from "react-native";
 import type { SymbolViewProps } from "expo-symbols";
 import {
+  CARD_POSITIONS,
   CARD_TEMPLATES,
+  type CardPosition,
   type CardTemplate,
 } from "@overload/shared/cards/content";
 import { CARD_COPY } from "@overload/shared/cards/copy";
@@ -26,56 +22,57 @@ import { useTheme } from "../ui/ThemeProvider";
 
 /**
  * The composer's controls (Pitch 28 R1, design §16.3, RD-37, RD-38): the
- * template pager, the chips, and the export progress.
+ * template pager, the Position grid (R4), the chips, and the export
+ * progress.
  */
 
 /**
- * The template pager: one page per template, each `pageWidth` wide. The
- * settled page shows `live` (the canvas, video included) over its snapshot;
- * the others show snapshots while they slide. To VoiceOver it is one
- * adjustable element: "Template, Classic, 1 of 3", then the card summary.
- * In Adjust mode (R3, RD-59) `adjust` lies over the card and takes the
- * touches, the pages don't scroll, and the pager steps aside for VoiceOver
- * so the adjustable photo or video is reachable.
+ * The template pager: one page per template, each `pageWidth` wide. R4
+ * (design §18.2, RD-67): its content is `stage`, every template drawn live
+ * side by side, so a swipe moves finished cards and nothing is swapped in,
+ * hidden, or redrawn when it settles; a playing video keeps playing. To
+ * VoiceOver it is one adjustable element: "Template, Classic, 1 of 3",
+ * then the card summary. In Adjust mode (R3, RD-59) `adjust` lies over the
+ * settled card and takes the touches, the pages don't scroll, and the pager
+ * steps aside for VoiceOver so the adjustable photo or video is reachable.
  */
 export function TemplatePager({
   template,
   onChange,
   pageWidth,
-  card,
-  snapshots,
   summary,
   disabled,
-  live,
+  stage,
   adjust,
 }: {
   template: CardTemplate;
   onChange: (template: CardTemplate) => void;
   pageWidth: number;
-  card: { width: number; height: number };
-  /** JPEG base64 per template (CARD_TEMPLATES order), or null while drawing. */
-  snapshots: readonly string[] | null;
   summary: string;
   disabled: boolean;
-  live: ReactNode;
+  /** Every template's page, side by side (`pageWidth` each). */
+  stage: ReactNode;
   /** The framing surface, in Adjust mode only. */
   adjust?: ReactNode;
 }) {
-  const { colors, radius, spacing } = useTheme();
+  const { colors, spacing } = useTheme();
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const index = CARD_TEMPLATES.indexOf(template);
-  const [sliding, setSliding] = useState(false);
+  // Where the pages are: a settle that matches this needs no scroll back.
+  const shown = useRef(index);
 
   // Keep the pager on the chosen template (VoiceOver, or a reset).
   useEffect(() => {
+    if (shown.current === index) return;
+    shown.current = index;
     scroller.current?.scrollTo({ x: index * pageWidth, animated: false });
   }, [index, pageWidth]);
 
   function settle(e: NativeSyntheticEvent<NativeScrollEvent>) {
-    setSliding(false);
     const next = Math.round(e.nativeEvent.contentOffset.x / pageWidth);
-    const t =
-      CARD_TEMPLATES[Math.max(0, Math.min(next, CARD_TEMPLATES.length - 1))];
+    const i = Math.max(0, Math.min(next, CARD_TEMPLATES.length - 1));
+    shown.current = i;
+    const t = CARD_TEMPLATES[i];
     if (t && t !== template) {
       void haptic.selection();
       onChange(t);
@@ -112,62 +109,14 @@ export function TemplatePager({
           horizontal
           pagingEnabled
           scrollEnabled={!locked}
+          bounces={false}
           showsHorizontalScrollIndicator={false}
-          onScrollBeginDrag={() => setSliding(true)}
           onMomentumScrollEnd={settle}
           contentOffset={{ x: index * pageWidth, y: 0 }}
           style={{ width: pageWidth }}
         >
-          {CARD_TEMPLATES.map((t, i) => (
-            <View
-              key={t}
-              style={{
-                width: pageWidth,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              {snapshots?.[i] ? (
-                <Image
-                  testID={`card-snapshot-${t}`}
-                  source={{ uri: `data:image/jpeg;base64,${snapshots[i]}` }}
-                  style={{
-                    width: card.width,
-                    height: card.height,
-                    borderRadius: radius.xl,
-                  }}
-                  accessibilityIgnoresInvertColors
-                />
-              ) : (
-                <View
-                  style={{
-                    width: card.width,
-                    height: card.height,
-                    borderRadius: radius.xl,
-                    backgroundColor: colors.secondary,
-                  }}
-                />
-              )}
-            </View>
-          ))}
+          {stage}
         </ScrollView>
-        {/* One live canvas, fixed over the settled page: it never remounts
-            when the template changes, and it hides while a page slides. */}
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            top: 0,
-            bottom: 0,
-            left: 0,
-            right: 0,
-            alignItems: "center",
-            justifyContent: "center",
-            opacity: sliding ? 0 : 1,
-          }}
-        >
-          {live}
-        </View>
         {adjust ? (
           <View
             pointerEvents="box-none"
@@ -212,6 +161,97 @@ export function TemplatePager({
         <Text size="sm" weight="medium" testID="card-template-name">
           {name}
         </Text>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The Position control (R4, design §18.4, RD-71): a 3×3 grid of 44-point
+ * radio cells, each a small card with a bar where the text would sit. To
+ * VoiceOver each cell is a radio button ("Top left"), in reading order.
+ */
+export function PositionGrid({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: CardPosition;
+  onChange: (position: CardPosition) => void;
+  disabled?: boolean;
+}) {
+  const { colors, spacing, controlHeight } = useTheme();
+  const cell = controlHeight.touchMin;
+  return (
+    <View style={{ gap: spacing.xs }} testID="card-position">
+      <Text size="sm" tone="muted" accessibilityRole="header">
+        {CARD_COPY.position.label}
+      </Text>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={CARD_COPY.position.label}
+        accessibilityHint={CARD_COPY.position.hint}
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          width: cell * 3 + 8,
+          gap: 4,
+        }}
+      >
+        {CARD_POSITIONS.map((p) => {
+          const selected = p === value;
+          const [row, col] = p.split("-") as [string, string];
+          return (
+            <Pressable
+              key={p}
+              accessibilityRole="radio"
+              accessibilityLabel={CARD_COPY.position.names[p]}
+              accessibilityState={{ selected, disabled: !!disabled }}
+              disabled={disabled}
+              testID={`card-position-${p}`}
+              onPress={() => {
+                if (selected) return;
+                void haptic.selection();
+                onChange(p);
+              }}
+              style={({ pressed }) => ({
+                width: cell,
+                height: cell,
+                borderRadius: 8,
+                padding: 7,
+                justifyContent:
+                  row === "top"
+                    ? "flex-start"
+                    : row === "middle"
+                      ? "center"
+                      : "flex-end",
+                alignItems:
+                  col === "left"
+                    ? "flex-start"
+                    : col === "center"
+                      ? "center"
+                      : "flex-end",
+                backgroundColor: selected
+                  ? colors.primary
+                  : pressed && !disabled
+                    ? colors.secondaryPressed
+                    : colors.secondary,
+                opacity: disabled ? 0.5 : 1,
+              })}
+            >
+              <View
+                style={{
+                  width: 16,
+                  height: 6,
+                  borderRadius: 2,
+                  backgroundColor: selected
+                    ? colors.primaryForeground
+                    : colors.mutedForeground,
+                }}
+              />
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
