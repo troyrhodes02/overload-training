@@ -28,7 +28,7 @@ If a scheduled day passes without being logged, the app notices on next open and
 
 ### Journey: Editing a past log
 
-The lifter can go back and correct a previously logged set's weight or reps, including on a finished workout. Because the progress/deload call is computed from the logged sets whenever it is shown, the corrected number is used from then on, since the original call may have been based on incorrect data. A week that was a scheduled deload week stays suppressed regardless of the underlying data. A finished workout does not accept new sets or swaps; it is corrected only by editing its sets.
+The lifter can go back and correct a previously logged set's weight or reps, including on a finished workout. Because the progress/deload call is computed from the logged sets whenever it is shown, the corrected number is used from then on, since the original call may have been based on incorrect data. A week that was a scheduled deload week stays suppressed regardless of the underlying data. A finished workout stays finished: it never returns to in progress. It is corrected from its History record with Edit workout, a marked edit mode where the lifter can change an exercise (its logged sets move with it, values and times unchanged), correct sets, add sets, and add exercises to a Wing-It workout; nothing is saved until Save changes, Cancel discards, and a failed save changes nothing. During a workout, an exercise that already has logged sets can be changed after a confirmation that names both exercises and the number of sets that move. No logged set or exercise is ever deleted, and corrections never change a gym baseline. *(Amended 2026-12-06, Workout Corrections & Recovery, owner-approved.)*
 
 ### Journey: Managing the exercise library and gyms
 

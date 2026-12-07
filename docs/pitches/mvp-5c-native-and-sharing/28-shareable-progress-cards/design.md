@@ -867,3 +867,138 @@ POSITION              Bottom left            Position   Bottom left
 ### 18.5 Still out of scope
 
 There is no free dragging of individual lines, no typography sliders, no further templates, and no design editor. Position is client state: it is never sent and never stored.
+
+## 19. Refinement R5: longer videos, trimming, and Change media (2026-12-06)
+
+**What the owner reported.** On the Production iPhone build 1.0.0 (4), a 47-second clip made a card whose footage stopped early, though the composer said "Video · 0:47". The cause was R1's 30-second limit (RD-29). The export kept the clip's first 30 s exactly. The composer showed the source's length, and the only notice was a small line, "First 30 s of 0:47". R5 removes that mismatch. The approved order is two steps on both clients:
+
+- **Step 1** works on the installed iPhone builds:
+  - a 60-second limit;
+  - an export line that always says what will export;
+  - a visible Change control for the photo or video.
+- **Step 2** adds trimming: the lifter chooses up to 60 s from anywhere in the clip. On the iPhone this needs a new build. Older iPhone builds keep Step 1.
+
+Templates, framing (§17), position (§18), branding, and silence (RD-29) don't change.
+
+### 19.1 What a card video uses (both clients)
+
+- **Up to 60 seconds.** A clip of 60 s or less is used whole. A longer clip uses 60 s: the first 60 s until the lifter trims it, or wherever they choose (§19.3).
+- **Limits:** at least 1 s, and at most 1 GB, as before.
+- **The iPhone camera** records up to 60 s.
+- **One export line** sits under the media controls whenever the background is a video. It always matches the file:
+
+  | Case | Export line |
+  |---|---|
+  | The whole clip | "Exports the whole clip · 0:47" |
+  | A longer clip, untrimmed | "Exports 0:00.0–1:00.0 of 1:12 · Up to 60 s" |
+  | A trimmed clip | "Exports 0:12.4–0:52.4 of 1:12" |
+
+- **The media chip shows the exported length**, not the source's: "Video · 0:40".
+- **The preview loops exactly the exported range.** With Reduce Motion it holds the range's first frame.
+- **Saved and shared files are the same video,** made from that range.
+
+### 19.2 Change media (both clients)
+
+- **iPhone.**
+  - With no media, the media chip opens the menu (Take Photo or Video, Choose from Library), as now.
+  - Once media is chosen, a **Media** row appears under Background. It holds **Change**, **Adjust** (§17), and, for a video on a build that can trim, **Trim**.
+  - The media chip itself only selects the media as the background.
+  - Change opens one action sheet: **Take Photo or Video**, **Choose from Library**, **Remove Photo or Video** (destructive), and **Cancel**. It is the only place Remove lives.
+- **Web.**
+  - "Photo or video…" adds media.
+  - Once media is chosen, the button reads **Change…** (it opens the file chooser), and a **Remove** button sits beside it. The web had no Remove before.
+- **What a change keeps and resets.**
+  - It keeps the template, the details switches, and the position.
+  - It resets the framing to Fill, centered, and resets a new video's range to its default.
+  - It closes Adjust or Trim if open, and makes the new media the background.
+  - A cancelled or failed pick keeps the current media unchanged.
+  - Remove returns the background to Dark.
+- **The composer never closes or restarts** for any of this.
+
+### 19.3 Trim (iPhone, Step 2)
+
+```text
+ ┌──────────── card preview (loops the range) ────────────┐
+ │                                                        │
+ └────────────────────────────────────────────────────────┘
+ Start 0:12.4         Length 0:40.0            End 0:52.4
+ ┌────────────────────────────────────────────────────────┐
+ │▒▒▒▒▒▒┃██████████████ selected ███████████████┃▒▒▒▒▒▒▒▒▒│  8 frames,
+ └────────────────────────────────────────────────────────┘  dimmed outside
+ 0:00                     Up to 60 s                  1:12
+ [ Cancel ]            [ Reset ]               [ Done ]
+```
+
+- **Entry.** A **Trim** chip (scissors) in the Media row, shown for a video background on a build that can trim. It is hidden on older builds.
+- **Trim mode** replaces the chips under the card, like Adjust:
+  - the card keeps playing the range;
+  - the template carousel and the scroll are paused.
+- **The timeline:**
+  - It spans the whole source, with eight evenly spaced frames. Outside the range it is dimmed.
+  - The range has a 2-point primary outline, with a handle at each end; each handle has a 44-point touch area.
+  - The source's start and end times sit under the ends, with "Up to 60 s" between them.
+- **Readout.** **Start**, **Length**, and **End** sit above the timeline, in tenths of a second, with tabular numerals.
+- **Gestures:**
+  - Drag a handle to move that end.
+  - Drag inside the range to slide the whole range.
+  - While dragging, the preview pauses on the frame at the moving edge (the start, or just before the end). On release it loops the range from its start.
+- **Limits:**
+  - **Up to 60 s:** dragging past it carries the other handle along.
+  - **At least 1 s:** the handle stops.
+  - **The range stays inside the clip.**
+  - A selection tick (haptic) plays when a limit is reached.
+- **Bar.**
+  - **Cancel** restores the range from when Trim opened.
+  - **Reset** returns to the default range.
+  - **Done** keeps the range.
+- **VoiceOver:**
+  - Each handle is an adjustable element: "Start of clip, 0:12.4" and "End of clip, 0:52.4".
+  - Swiping up or down moves it by 0.5 s, within the limits.
+  - The readout is one label.
+- **Frames:**
+  - While the frames load, the strip is a plain bar.
+  - If they can't be made, trimming still works on the plain bar.
+  - Frames are made on the iPhone, kept only in its cache, and deleted when the media changes or the composer closes.
+
+### 19.4 Trim (web, Step 2)
+
+- **Entry.** A **Trim** button (scissors) beside Adjust opens a **Trim panel** under the controls, like the Adjust panel. It holds the same readout, timeline, frames, limits, and Cancel, Reset, and Done.
+- **The handles are sliders:**
+  - "Start of clip" and "End of clip", each reading its time aloud;
+  - ← and → move 0.5 s, Page Up and Page Down move 5 s, and Home and End go to the limit;
+  - dragging with a pointer works as on the iPhone, including sliding the range.
+- **The preview** loops the range.
+- **Making the video** starts at the range's start and stops at its end. It still takes as long as the range ("Keep this tab open").
+
+### 19.5 Older iPhone builds
+
+A build without trimming (1.0.0 (4) and the current Overload Dev build) shows no Trim chip. It uses the first 60 s of a longer clip, and the export line says so. Nothing on such a build offers a range it can't make.
+
+### 19.6 New words (both clients; `CARD_COPY`)
+
+- **Export line:**
+  - "Exports the whole clip · {length}"
+  - "Exports {start}–{end} of {source}"
+  - " · Up to 60 s" when the source is longer than 60 s and untrimmed
+- **Media row:** the label "Photo or video", the actions "Change" and "Remove", and the hint "Changes the photo or video".
+- **Trim:**
+  - "Trim", with the hint "Chooses the part of the video the card uses";
+  - "Start", "End", "Length", "Up to 60 s";
+  - "Start of clip", "End of clip";
+  - "Cancel", "Reset", "Done".
+- **Formats:**
+  - Times read as `m:ss.s` (0:12.4) in the export line and the trim readout.
+  - The chip keeps `m:ss` (0:40).
+
+### 19.7 Still out of scope
+
+The following are not part of R5:
+
+- sound (card videos stay silent);
+- more than one segment;
+- speed changes;
+- trimming a photo;
+- saving a trim between composer sessions;
+- uploading anything.
+
+The range is composer state: it is never sent and never stored.

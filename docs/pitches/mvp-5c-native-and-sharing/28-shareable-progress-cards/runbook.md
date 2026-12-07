@@ -586,6 +586,110 @@ The owner tested Overload Dev, with the R4 staging update, on a physical iPhone.
 
 **Design feedback (not blocking):** some templates look less attractive at certain positions, and the 3 × 3 selector could be more intuitive and polished. Tracked in **OVE-314** (Backlog, design first). Not implemented.
 
+### 9.11 Refinement R5: 60 s videos, Change media, and Trim (2026-12-06)
+
+R5 (design §19, spec §21.9, RD-74 to RD-84) fixes the owner's report that a 47 s video exported only 30 s. The cause was a deliberate 30 s limit in the composer's JavaScript, with a chip label that showed the source's length rather than the exported one; the installed exporter made a clean 30.000 s file as asked. R5 ships in two steps. **Nothing in R5 is in Production.**
+
+#### 9.11.1 Step 1: 60 s, the export line, and Change media (OVE-325)
+
+No new build is needed. Step 1 changes only JavaScript, and the iOS runtime stays `4f0548ab4d9ee727de57f7cd31fbb60741653ad6`, so it reaches the installed Overload Dev 0.1.0 (2) as a staging update. The run proved the unchanged exporter, given the values Step 1 sends, makes a 47.0 s file from a 47 s clip, a 60.0 s file from a 72 s clip, and a 24.5 s file from a range ending at 0:24.5 (`modules/overload-card-video/test/run.sh`, macOS). The camera's 60 s stop is passed straight to iOS's own `videoMaximumDuration`; it needs no rebuild.
+
+**Owner checks on the iPhone** (Overload Dev, after the Step 1 update; `p28-cards@example.com`):
+
+1. **The 47 s clip.** Open a set card. Media → Choose from Library → a 40–55 s video.
+   - Pass if the chip reads "Video · 0:47" (the clip's length) and the line under the Media row reads "Exports the whole clip · 0:47".
+   - Pass if the preview plays the whole clip, then loops.
+   - Share video → Save Video. Pass if the file in Photos runs the whole 47 s, with the statistics and branding to the end.
+2. **A clip over 60 s.** Change → Choose from Library → a 70–90 s video.
+   - Pass if the chip reads "Video · 1:00" and the line reads "Exports 0:00.0–1:00.0 of 1:12 · Up to 60 s" (with that clip's length).
+   - Save Video. Pass if the file in Photos is 1:00.
+3. **The camera stops at 60 s.** Change → Take Photo or Video → record video. Pass if recording stops by itself at 1:00, and the card uses it whole.
+4. **Change media keeps the card.** With a photo: choose Panel, pick Top right, and turn Date off. Then Change → Choose from Library → a video.
+   - Pass if Panel, Top right, and Date off are kept.
+   - Pass if Adjust starts unzoomed and centered.
+   - Pass if Change → Remove Photo or Video returns to Dark, the Media row disappears, and Cancel in the menu changes nothing.
+5. **The media chip only selects.** With media chosen, tap Dark, then the media chip. Pass if it makes the media the background again without opening the menu.
+
+**Owner checks on the web** (the staging URL, `p28-cards@example.com`, desktop and phone width):
+
+1. Photo or video… → a 40–55 s video. Pass if the line under the buttons reads "Exports the whole clip · 0:47" and the downloaded video runs the whole clip.
+2. Change… → a 70–90 s video. Pass if the line reads "Exports 0:00.0–1:00.0 of …· Up to 60 s" and the download is 1:00.
+3. With a photo, choose Panel, pick Top right, and turn Date off, then Change… → a video. Pass if those are kept and Adjust is reset. Remove returns to Dark.
+
+#### 9.11.2 Step 2: Trim (OVE-326 to OVE-328)
+
+Step 2 changes the native exporter (a start time, the timeline's frames, and a capability flag), so it needs the **new Overload Dev build** listed in §9.11.3. Install it from the link there before these checks. On the old build (0.1.0 (2)) and on TestFlight 1.0.0 (4) there is no Trim chip, and a longer clip uses its first 60 s (design §19.5). Check that on the old build first if it is still installed.
+
+**Owner checks on the iPhone** (the new Overload Dev build; `p28-cards@example.com`):
+
+1. **Trim is there.** Open a set card, then Media → Choose from Library → a 70–90 s video. Pass if the Media row shows Change, Adjust, and **Trim**.
+2. **The timeline.** Tap Trim.
+   - Pass if the chips are replaced by Start / Length / End, a strip of eight frames from the clip, and "0:00 · Up to 60 s · 1:12" under it.
+   - Pass if the bar shows Cancel, Reset, and Done, and the template can't be swiped.
+3. **Drag the start handle** right by about 10 s. Pass if the preview holds on the frame at the handle while you drag, the readout follows in tenths, and the card loops from the new start once you let go.
+4. **Slide the range.** Drag inside the outlined range. Pass if the whole range moves, keeps its length, and stops at the clip's end with one tick.
+5. **The limits.**
+   - Drag the end handle right past 60 s of length. Pass if the start comes along, with one tick.
+   - Drag the start handle onto the end. Pass if it stops 1 s before the end.
+6. **Cancel, Reset, Done.**
+   - Cancel restores the range from when Trim opened.
+   - Reset returns to 0:00.0–1:00.0.
+   - Done keeps the range. Pass if the line reads "Exports 0:12.4–0:52.4 of 1:12" (your range), and the chip shows its length.
+7. **The export matches.** Share video → Save Video. Pass if the file in Photos starts on the frame where the range starts, runs its length, and has the statistics and branding throughout. Repeat once with a range that ends at the clip's end.
+8. **Zoom, position, and template are kept.** With a range set, Adjust → zoom and move the clip, pick Top right and Panel, then export. Pass if the file has all three and the range.
+9. **VoiceOver.** Turn on VoiceOver and open Trim.
+   - Pass if each handle reads "Start of clip, 0:12.4" or "End of clip, …, adjustable".
+   - Pass if a swipe up or down moves it half a second.
+   - Pass if the readout reads as one line.
+10. **Change resets the range.** Change → Choose from Library → another video. Pass if Trim closes and the line says the new clip's whole length or its first 60 s.
+11. **Cancel an export.** Start Share video on a long range, then tap Cancel. Pass if it stops and nothing is saved.
+12. **A long source.** A 3–5 minute video. Pass if Trim opens within a few seconds, the frames appear, and dragging stays smooth.
+
+**Owner checks on the web** (the staging URL, desktop and phone width):
+
+1. Photo or video… → a 70–90 s video → **Trim**. Pass if the panel shows the readout, eight frames, two handles, and Cancel / Reset / Done. While it is open, the Position grid is set aside, and Share and Download are disabled until Done or Cancel.
+2. **Keyboard.** Tab to "Start of clip".
+   - Pass if → and ← move it half a second, and Page Up and Page Down move it 5 s.
+   - Pass if Home and End go to the limits.
+   - Pass if a screen reader reads the time.
+3. **Pointer.** Drag a handle, and drag inside the range. Pass if they behave as on the iPhone, and the preview holds the edge while dragging.
+4. Done, then Download video. Pass if the file starts at the range's start and lasts its length (recording takes that long; keep the tab open).
+
+**Not verified by the run (device only):**
+- the drag's feel and frame rate on a real iPhone;
+- the haptic tick;
+- VoiceOver speech;
+- frame-strip speed on long or 4K/HDR sources;
+- the saved files in Photos.
+
+The run verified the native exporter on macOS (the harness) and the web in Chrome.
+
+Step 1's staging delivery (PR, commit, and update group) is recorded in §9.11.3.
+
+#### 9.11.3 Staging delivery record (2026-12-07; nothing in Production)
+
+| Step | What | Where |
+| --- | --- | --- |
+| 1 | PR #455, squash `2c2e11e` | `staging` (web deployed by Vercel) |
+| 1 | OTA group `61fe0e04-418a-40ca-a9d2-880df8bc0dae` (iOS update `01a24f02-6bdd-704a-9713-db2d0eb6aa9f`) | Expo `staging` channel, runtime `4f0548ab…`, for Overload Dev **0.1.0 (2)** |
+| 2 | PR #456, squash `3622b66` (with the independent review's fixes, OVE-329) | `staging` (web deployed by Vercel) |
+| 2 | **New Overload Dev build 0.1.0 (3)**, EAS build `826834bb-6c24-4e45-8c61-1698706811c6`, development profile, internal distribution | Install: <https://expo.dev/accounts/wtrhodes/projects/overload/builds/826834bb-6c24-4e45-8c61-1698706811c6> |
+| 2 | OTA group `f694771c-1097-4548-a545-dc5f2fa6d0f3` (iOS update `01a24f29-695a-7e6e-a177-43c33098cd90`) | Expo `staging` channel, runtime `dd7771ba726dc0a7f83a1669244aab4a6fc52f87`, only for 0.1.0 (3) |
+
+What this means on the owner's phone:
+- **0.1.0 (3)** has Step 1 and Trim.
+- **0.1.0 (2)** keeps Step 1 only (OTA `61fe0e04`), with no Trim chip. That is the older-build behaviour of design §19.5.
+- **TestFlight 1.0.0 (4)** (Production, runtime `ce409536`) is unchanged.
+
+No Production merge, Production OTA, TestFlight build, or Production data change was made.
+
+**Before a Production release** (owner approval required):
+- the owner checks in §9.11.1 and §9.11.2 on 0.1.0 (3) and the staging web;
+- a production build, because the runtime changed, so an OTA can't carry Trim to 1.0.0 (4);
+- re-dating the provisional What's New entry `2026-12-06-card-video-trim`, and holding it out of a web-only release.
+
+Workout Corrections & Recovery (#454) is also still on staging only, and both can be released together.
+
 ## 10. Production readiness (assessed 2026-12-06; read-only, nothing released)
 
 ### 10.1 What would reach Production

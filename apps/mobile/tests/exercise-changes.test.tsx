@@ -107,18 +107,18 @@ describe("which actions a card offers", () => {
     });
   });
 
-  it("a set saved: no swap or skip, with the reason; short of the plan can be counted", () => {
+  it("a set saved: no swap or skip; Change exercise (OVE-319); short of the plan can be counted", () => {
     const partly = card({ sets: [savedRow(1), ...rows(3).slice(1)] });
     expect(exerciseActions(partly, inProgress)).toEqual({
-      actions: ["details", "fewer_sets"],
+      actions: ["details", "change", "fewer_sets"],
       message: SETS_LOGGED_MESSAGE,
     });
   });
 
-  it("every planned set saved: nothing left to offer but the reason", () => {
+  it("every planned set saved: the details and Change exercise (OVE-319)", () => {
     const done = card({ sets: [savedRow(1), savedRow(2), savedRow(3)] });
     expect(exerciseActions(done, inProgress)).toEqual({
-      actions: ["details"],
+      actions: ["details", "change"],
       message: SETS_LOGGED_MESSAGE,
     });
   });
@@ -240,7 +240,7 @@ describe("marking an exercise not done", () => {
     await waitFor(() => expect(reads).toBeGreaterThan(1));
   });
 
-  it("with every set saved the sheet explains the lock and offers only the details", async () => {
+  it("with every set saved the sheet says what Change exercise does and offers it (OVE-319)", async () => {
     const sheet = sheetPicks("Cancel");
     serve({
       "/workouts/ls-1": view(
@@ -256,7 +256,7 @@ describe("marking an exercise not done", () => {
     );
     expect(sheet.mock.calls[0]![0]).toMatchObject({
       message: SETS_LOGGED_MESSAGE,
-      options: ["About this exercise", "Cancel"],
+      options: ["About this exercise", "Change exercise", "Cancel"],
     });
   });
 });

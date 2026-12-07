@@ -16,6 +16,8 @@ import {
   Download,
   Film,
   ImageIcon,
+  RefreshCw,
+  Scissors,
   Share,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,6 +28,7 @@ import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { refreshCardSourceAction } from "@/app/(app)/cards/actions";
 import { AdjustPanel, useFramingGestures } from "./card-adjust";
+import { TrimPanel, makeWebCardFrames } from "./card-trim";
 import { PositionGrid } from "./card-position";
 import {
   CARD_DEFAULT_BACKGROUND,
@@ -59,9 +62,11 @@ import {
   type CardImage,
 } from "@overload/shared/cards/render";
 import {
-  cardVideoSpan,
+  cardExportLine,
+  clipLength,
+  defaultCardClip,
   formatClipLength,
-  isTrimmed,
+  type CardClip,
   type CardRecorderType,
 } from "@overload/shared/cards/video";
 import type { CardSourceDto } from "@overload/shared/contracts/cards";
@@ -318,6 +323,18 @@ export function ProgressCardComposer({
    *  reset with new media, never sent or stored. */
   const [framing, setFraming] = useState<CardFraming>(resetCardFraming);
   const [adjusting, setAdjusting] = useState(false);
+  /** The part of a video the card uses (R5, RD-75): reset with new media,
+   *  never sent or stored. */
+  const [clip, setClip] = useState<CardClip | null>(null);
+  /** Trim (R5, design §19.4): the range when the panel opened (Cancel), the
+   *  time a moving handle holds, and the timeline's frames (memory only). */
+  const [trimFrom, setTrimFrom] = useState<CardClip | null>(null);
+  const [scrub, setScrub] = useState<number | null>(null);
+  const [frames, setFrames] = useState<{
+    url: string;
+    list: string[] | null;
+  } | null>(null);
+  const framesAbort = useRef<AbortController | null>(null);
   /** Where the card's text sits (R4, RD-68): null until picked, so each
    *  template opens at its own default; once picked it holds across
    *  templates and media. Never sent or stored. */
@@ -352,6 +369,7 @@ export function ProgressCardComposer({
   );
   const cardFraming = framed ? framing : undefined;
   const inAdjust = adjusting && framed && mediaSize !== null;
+  const inTrim = trimFrom !== null && background === "video";
   // What the card shows; a prepared file is good only for the same key.
   const designKey = JSON.stringify([
     lines,
@@ -360,6 +378,7 @@ export function ProgressCardComposer({
     mediaVersion,
     cardFraming ?? null,
     position,
+    clip,
   ]);
   const ready = prepared?.key === designKey ? prepared.file : null;
   const shareReady = status === "share-ready" && ready !== null;
@@ -397,6 +416,7 @@ export function ProgressCardComposer({
     if (pickRef.current < 0) pickRef.current = 0;
     return () => {
       abortRef.current?.abort();
+      framesAbort.current?.abort();
       pickRef.current = -1;
     };
   }, []);
@@ -437,7 +457,16 @@ export function ProgressCardComposer({
     attempt,
   ]);
 
-  // Video: the overlay is redrawn on change; the frames loop the first 30 s.
+  // Video: the overlay is redrawn on change; the frames loop the clip's
+  // range (R5, RD-76), the very range the recording makes.
+  const videoClip =
+    media?.kind === "video"
+      ? (clip ?? defaultCardClip(media.video.seconds))
+      : null;
+  // A moving Trim handle holds the preview on its edge (design §19.4).
+  const clipStart = scrub ?? videoClip?.start ?? 0;
+  const clipEnd = scrub !== null ? scrub + 0.05 : (videoClip?.end ?? 0);
+  const holding = scrub !== null;
   useEffect(() => {
     if (!isVideo || !assets || media?.kind !== "video") return;
     const ctx = canvasRef.current?.getContext("2d");
@@ -470,11 +499,12 @@ export function ProgressCardComposer({
         ctx,
         video: media.video.element,
         overlay,
-        span: cardVideoSpan(media.video.seconds),
+        clip: { start: clipStart, end: clipEnd },
         // While recording, the recorder drives the clip; the preview follows.
         follow: recording,
-        // Reduce Motion holds the first frame (design §16.9).
-        still: prefersReducedMotion(),
+        // Reduce Motion holds the first frame (design §16.9); so does a
+        // moving Trim handle.
+        still: prefersReducedMotion() || holding,
         framing: cardFraming,
       });
     });
@@ -492,6 +522,9 @@ export function ProgressCardComposer({
     cardFraming,
     position,
     attempt,
+    clipStart,
+    clipEnd,
+    holding,
   ]);
 
   // Template tiles: the same renderer at a quarter size.
@@ -561,7 +594,9 @@ export function ProgressCardComposer({
     const stale = () => pickRef.current !== pick;
     setMediaError(null);
     if (isVideoFile(file)) {
-      if (!recorder) {
+      // The probe also runs once the fonts load; a pick before then asks
+      // directly, so an early pick is never refused as unusable.
+      if (!(recorder ?? cardRecorderType())) {
         setMediaError(CARD_COPY.videoUnusable);
         return;
       }
@@ -580,8 +615,14 @@ export function ProgressCardComposer({
         );
         return;
       }
+      // R5 (RD-77): new media keeps the template, details, and position;
+      // its framing and range start fresh, and any panel closes.
       setMedia({ kind: "video", video: result.video });
       setFraming(resetCardFraming());
+      setClip(defaultCardClip(result.video.seconds));
+      setAdjusting(false);
+      closeTrim();
+      dropFrames();
       setMediaVersion((v) => v + 1);
       setBackground("video");
       return;
@@ -597,10 +638,58 @@ export function ProgressCardComposer({
       }
       setMedia({ kind: "photo", bitmap });
       setFraming(resetCardFraming());
+      setClip(null);
+      setAdjusting(false);
+      closeTrim();
+      dropFrames();
       setMediaVersion((v) => v + 1);
       setBackground("photo");
     } catch {
       if (!stale()) setMediaError(CARD_COPY.photoFailed);
+    }
+  }
+
+  /** R5 (design §19.4): opens over the current range; the frames are made
+   *  once per clip, in memory. */
+  function openTrim() {
+    if (media?.kind !== "video") return;
+    const { url, seconds } = media.video;
+    setAdjusting(false);
+    setTrimFrom(clip ?? defaultCardClip(seconds));
+    if (frames?.url === url) return;
+    framesAbort.current?.abort();
+    const controller = new AbortController();
+    framesAbort.current = controller;
+    setFrames({ url, list: null });
+    void makeWebCardFrames(url, seconds, controller.signal).then((list) =>
+      setFrames((f) => (f?.url === url ? { url, list } : f)),
+    );
+  }
+
+  function closeTrim() {
+    setTrimFrom(null);
+    setScrub(null);
+  }
+
+  /** New or removed media: its frames go with it (RD-82, review). */
+  function dropFrames() {
+    framesAbort.current?.abort();
+    framesAbort.current = null;
+    setFrames(null);
+  }
+
+  /** R5 (RD-77): Remove drops the media and returns to Dark. */
+  function removeMedia() {
+    pickRef.current += 1; // a pick still loading lands stale
+    setMedia(null);
+    setFraming(resetCardFraming());
+    setClip(null);
+    setAdjusting(false);
+    closeTrim();
+    dropFrames();
+    setMediaError(null);
+    if (background === "photo" || background === "video") {
+      setBackground("dark");
     }
   }
 
@@ -668,6 +757,7 @@ export function ProgressCardComposer({
         video: media.video.element,
         overlay,
         seconds: media.video.seconds,
+        clip: clip ?? defaultCardClip(media.video.seconds),
         type: recorder,
         onProgress: setProgress,
         signal: controller.signal,
@@ -710,6 +800,8 @@ export function ProgressCardComposer({
   }
 
   async function download() {
+    // R5 (review): Trim open means the range isn't settled (as on the iPhone).
+    if (inTrim) return;
     const file = await exportFile();
     if (file) save(file);
   }
@@ -732,6 +824,7 @@ export function ProgressCardComposer({
   }
 
   async function share() {
+    if (inTrim) return;
     if (ready) {
       // Called straight from the click, before any await (review #1).
       const file = ready;
@@ -782,7 +875,7 @@ export function ProgressCardComposer({
   const hasAchieved = source.kind === "goal" && source.achieved !== null;
   const mediaLabel =
     media?.kind === "video"
-      ? CARD_COPY.mediaVideo(formatClipLength(media.video.seconds))
+      ? CARD_COPY.mediaVideo(formatClipLength(clipLength(videoClip!)))
       : CARD_COPY.photoChip;
   const backgroundValue =
     background === "photo" || background === "video" ? "media" : background;
@@ -927,10 +1020,30 @@ export function ProgressCardComposer({
                 variant="outline"
                 className="h-11"
                 disabled={busy}
+                aria-label={media ? CARD_COPY.changeLabel : undefined}
+                title={media ? CARD_COPY.changeHint : undefined}
                 onClick={() => fileRef.current?.click()}
               >
-                {CARD_COPY.mediaWeb}
+                {media ? (
+                  <>
+                    <RefreshCw aria-hidden className="size-4" />
+                    {CARD_COPY.changeWeb}
+                  </>
+                ) : (
+                  CARD_COPY.mediaWeb
+                )}
               </Button>
+              {media ? (
+                <Button
+                  variant="outline"
+                  className="h-11"
+                  disabled={busy}
+                  aria-label={CARD_COPY.removeLabel}
+                  onClick={removeMedia}
+                >
+                  {CARD_COPY.remove}
+                </Button>
+              ) : null}
               {framed && mediaSize ? (
                 <Button
                   variant="outline"
@@ -939,10 +1052,28 @@ export function ProgressCardComposer({
                   aria-expanded={inAdjust}
                   aria-controls="card-adjust-panel"
                   title={CARD_COPY.adjust.actionHint}
-                  onClick={() => setAdjusting((a) => !a)}
+                  onClick={() => {
+                    closeTrim();
+                    setAdjusting((a) => !a);
+                  }}
                 >
                   <Crop aria-hidden className="size-4" />
                   {CARD_COPY.adjust.action}
+                </Button>
+              ) : null}
+              {isVideo ? (
+                <Button
+                  variant="outline"
+                  className="h-11"
+                  disabled={busy}
+                  aria-expanded={inTrim}
+                  aria-controls="card-trim-panel"
+                  title={CARD_COPY.trim.actionHint}
+                  data-testid="card-trim-button"
+                  onClick={() => (inTrim ? closeTrim() : openTrim())}
+                >
+                  <Scissors aria-hidden className="size-4" />
+                  {CARD_COPY.trim.action}
                 </Button>
               ) : null}
             </div>
@@ -957,6 +1088,24 @@ export function ProgressCardComposer({
                 />
               </div>
             ) : null}
+            {inTrim && media?.kind === "video" && videoClip && trimFrom ? (
+              <div id="card-trim-panel">
+                <TrimPanel
+                  clip={videoClip}
+                  seconds={media.video.seconds}
+                  frames={frames?.url === media.video.url ? frames.list : null}
+                  disabled={busy}
+                  onChange={setClip}
+                  onScrub={setScrub}
+                  onCancel={() => {
+                    setClip(trimFrom);
+                    closeTrim();
+                  }}
+                  onReset={() => setClip(defaultCardClip(media.video.seconds))}
+                  onDone={closeTrim}
+                />
+              </div>
+            ) : null}
             <input
               ref={fileRef}
               type="file"
@@ -967,9 +1116,12 @@ export function ProgressCardComposer({
               data-testid="card-photo-input"
               onChange={(e) => void onMedia(e.target.files?.[0])}
             />
-            {media?.kind === "video" && isTrimmed(media.video.seconds) ? (
-              <p className="text-sm text-muted-foreground">
-                {CARD_COPY.firstSeconds(formatClipLength(media.video.seconds))}
+            {isVideo && media?.kind === "video" && videoClip ? (
+              <p
+                className="text-sm tabular-nums text-muted-foreground"
+                data-testid="card-export-line"
+              >
+                {cardExportLine(videoClip, media.video.seconds, CARD_COPY)}
               </p>
             ) : null}
             {mediaError ? (
@@ -979,7 +1131,7 @@ export function ProgressCardComposer({
             ) : null}
           </div>
 
-          {inAdjust ? null : (
+          {inAdjust || inTrim ? null : (
             <PositionGrid
               value={position ?? CARD_TEMPLATE_POSITION[template]}
               onChange={setPosition}
@@ -1070,7 +1222,7 @@ export function ProgressCardComposer({
                 {webShare ? (
                   <Button
                     className="h-11 flex-1 md:flex-none"
-                    disabled={busy}
+                    disabled={busy || inTrim}
                     onClick={() => void share()}
                   >
                     <Share aria-hidden className="size-4" />
@@ -1080,7 +1232,7 @@ export function ProgressCardComposer({
                 <Button
                   variant={webShare ? "outline" : "default"}
                   className="h-11 flex-1 md:flex-none"
-                  disabled={busy}
+                  disabled={busy || inTrim}
                   onClick={() => void download()}
                 >
                   <Download aria-hidden className="size-4" />

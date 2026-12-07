@@ -19,9 +19,10 @@ function bundle(): string {
     stdin: {
       contents: `
         import * as video from "./src/components/cards/card-video";
+        import { makeWebCardFrames } from "./src/components/cards/card-trim";
         import { drawProgressCard } from "@overload/shared/cards/render";
         import { cardLines, CARD_DEFAULT_SELECTION } from "@overload/shared/cards/content";
-        globalThis.__cards = { ...video, drawProgressCard, cardLines, CARD_DEFAULT_SELECTION };
+        globalThis.__cards = { ...video, makeWebCardFrames, drawProgressCard, cardLines, CARD_DEFAULT_SELECTION };
       `,
       resolveDir: WEB,
       loader: "ts",
@@ -333,6 +334,191 @@ test.describe("web video cards", () => {
       expect(f.lockupLeft).toBeGreaterThan(200);
       expect(f.lockupMirror).toBeLessThan(f.lockupLeft / 4);
     }
+  });
+
+  test("R5: a range records only that part of the clip, from its start time", async ({
+    page,
+  }) => {
+    await open(page);
+    const result = await page.evaluate(async () => {
+      type Api = Record<string, (...a: unknown[]) => unknown>;
+      const api = (window as unknown as { __cards: Api }).__cards;
+      const type = api.cardRecorderType() as {
+        mime: string;
+        extension: string;
+      } | null;
+      if (!type) return { error: "no recorder" };
+      // A 4.5 s clip: red for its first 2 s, then green.
+      const c = document.createElement("canvas");
+      c.width = 640;
+      c.height = 360;
+      const x = c.getContext("2d")!;
+      const began = performance.now();
+      const draw = () => {
+        x.fillStyle = performance.now() - began < 2000 ? "#ff0000" : "#00ff00";
+        x.fillRect(0, 0, 640, 360);
+      };
+      draw();
+      const rec = new MediaRecorder(c.captureStream(30), {
+        mimeType: "video/webm",
+      });
+      const chunks: Blob[] = [];
+      rec.ondataavailable = (e) => chunks.push(e.data);
+      const timer = setInterval(draw, 33);
+      rec.start(100);
+      await new Promise((r) => setTimeout(r, 4500));
+      await new Promise<void>((r) => {
+        rec.onstop = () => r();
+        rec.stop();
+      });
+      clearInterval(timer);
+      const file = new File(chunks, "clip.webm", { type: "video/webm" });
+      const loaded = (await api.loadCardVideo(file)) as {
+        ok: boolean;
+        video: { element: HTMLVideoElement; seconds: number };
+        reason?: string;
+      };
+      if (!loaded.ok) return { error: `load ${loaded.reason}` };
+      const overlay = document.createElement("canvas");
+      overlay.width = 1080;
+      overlay.height = 1920;
+      const progress: number[] = [];
+      const started = performance.now();
+      const blob = (await api.recordCardVideo({
+        video: loaded.video.element,
+        overlay,
+        seconds: loaded.video.seconds,
+        clip: { start: 2.5, end: 4 },
+        type,
+        onProgress: (p: number) => progress.push(p),
+        signal: new AbortController().signal,
+      })) as Blob;
+      const took = (performance.now() - started) / 1000;
+      const out = document.createElement("video");
+      out.muted = true;
+      out.src = URL.createObjectURL(blob);
+      await new Promise((r) => (out.onloadeddata = r));
+      const canvas = document.createElement("canvas");
+      canvas.width = 1080;
+      canvas.height = 1920;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+      async function colorAt(t: number) {
+        await new Promise<void>((r) => {
+          out.onseeked = () => r();
+          out.currentTime = t;
+        });
+        ctx.drawImage(out, 0, 0, 1080, 1920);
+        return Array.from(ctx.getImageData(540, 960, 1, 1).data.slice(0, 3));
+      }
+      return {
+        took,
+        first: await colorAt(0.05),
+        later: await colorAt(0.8),
+        progressStart: progress[0],
+        progressEnd: progress.at(-1),
+      };
+    });
+    expect(result).not.toHaveProperty("error");
+    const r = result as {
+      took: number;
+      first: number[];
+      later: number[];
+      progressStart: number;
+      progressEnd: number;
+    };
+    // Recorded in real time: about the range's 1.5 s, not the clip's 4.5 s.
+    expect(r.took).toBeGreaterThan(1.2);
+    expect(r.took).toBeLessThan(3);
+    // From the range's start: the clip's green part, never its red opening.
+    for (const px of [r.first, r.later]) {
+      expect(px[1]).toBeGreaterThan(180);
+      expect(px[0]).toBeLessThan(80);
+    }
+    expect(r.progressStart).toBeLessThan(0.3);
+    expect(r.progressEnd).toBe(1);
+  });
+
+  test("R5: the Trim timeline's frames come from the right parts of the clip, in memory", async ({
+    page,
+  }) => {
+    await open(page);
+    const result = await page.evaluate(async () => {
+      type Api = Record<string, (...a: unknown[]) => unknown>;
+      const api = (window as unknown as { __cards: Api }).__cards;
+      // A 4 s clip: red for its first 2 s, then green.
+      const c = document.createElement("canvas");
+      c.width = 320;
+      c.height = 568;
+      const x = c.getContext("2d")!;
+      const began = performance.now();
+      const draw = () => {
+        x.fillStyle = performance.now() - began < 2000 ? "#ff0000" : "#00ff00";
+        x.fillRect(0, 0, 320, 568);
+      };
+      draw();
+      const rec = new MediaRecorder(c.captureStream(30), {
+        mimeType: "video/webm",
+      });
+      const chunks: Blob[] = [];
+      rec.ondataavailable = (e) => chunks.push(e.data);
+      const timer = setInterval(draw, 33);
+      rec.start(100);
+      await new Promise((r) => setTimeout(r, 4000));
+      await new Promise<void>((r) => {
+        rec.onstop = () => r();
+        rec.stop();
+      });
+      clearInterval(timer);
+      const loaded = (await api.loadCardVideo(
+        new File(chunks, "clip.webm", { type: "video/webm" }),
+      )) as { ok: boolean; video: { url: string; seconds: number } };
+      if (!loaded.ok) return { error: "load" };
+      const frames = (await api.makeWebCardFrames(
+        loaded.video.url,
+        loaded.video.seconds,
+        new AbortController().signal,
+      )) as string[] | null;
+      if (!frames) return { error: "no frames" };
+      const color = async (src: string) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const k = document.createElement("canvas");
+        k.width = img.width;
+        k.height = img.height;
+        const kx = k.getContext("2d")!;
+        kx.drawImage(img, 0, 0);
+        return {
+          rgb: Array.from(
+            kx
+              .getImageData(img.width >> 1, img.height >> 1, 1, 1)
+              .data.slice(0, 3),
+          ),
+          w: img.width,
+          h: img.height,
+        };
+      };
+      return {
+        count: frames.length,
+        jpeg: frames.every((f) => f.startsWith("data:image/jpeg")),
+        first: await color(frames[0]!),
+        last: await color(frames[frames.length - 1]!),
+      };
+    });
+    expect(result).not.toHaveProperty("error");
+    const r = result as {
+      count: number;
+      jpeg: boolean;
+      first: { rgb: number[]; w: number; h: number };
+      last: { rgb: number[]; w: number; h: number };
+    };
+    expect(r.count).toBe(8);
+    expect(r.jpeg).toBe(true);
+    expect(Math.max(r.first.w, r.first.h)).toBeLessThanOrEqual(160);
+    expect(r.first.rgb[0]).toBeGreaterThan(180);
+    expect(r.first.rgb[1]).toBeLessThan(80);
+    expect(r.last.rgb[1]).toBeGreaterThan(180);
+    expect(r.last.rgb[0]).toBeLessThan(80);
   });
 
   test("cancel stops at once and gives no file", async ({ page }) => {

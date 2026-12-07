@@ -14,6 +14,9 @@ const MODULES = [
   "src/lib/logging/sessions.ts",
   "src/lib/logging/logged-sets.ts",
   "src/lib/logging/wing-it.ts",
+  // Workout Corrections & Recovery (OVE-319, OVE-320).
+  "src/lib/logging/corrections.ts",
+  "src/lib/logging/workout-edits.ts",
 ];
 
 /** A write to a workout, one of its exercises, or one of its sets. */
@@ -49,9 +52,10 @@ describe("OVE-220: workout writes take the workout lock", () => {
       "setExerciseSkipped",
       "editPlannedSets",
       "completeWorkout",
-      "logSetInTx",
+      "writeSetInTx", // logSet and addSetToFinishedWorkout (OVE-320)
       "startWingItWorkout",
-      "addWingItExercise",
+      "addOpenEndedExerciseInTx", // addWingItExercise and Edit workout (OVE-320)
+      "correctLoggedExercise",
     ]) {
       expect(writers).toContain(name);
     }

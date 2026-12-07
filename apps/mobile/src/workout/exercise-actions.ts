@@ -4,6 +4,7 @@ import type {
   WorkoutDto,
 } from "@overload/shared/contracts/logging";
 import { WING_IT_COPY } from "@overload/shared/logging/wing-it";
+import { CORRECTION_COPY } from "@overload/shared/logging/corrections";
 import { isOpenEnded, savedWorkingSets } from "./card-model";
 
 /**
@@ -14,11 +15,13 @@ import { isOpenEnded, savedWorkingSets } from "./card-model";
  * says why.
  */
 export type ExerciseAction =
-  "details" | "swap" | "skip" | "fewer_sets" | "remove";
+  "details" | "swap" | "change" | "skip" | "fewer_sets" | "remove";
 
 const LABELS: Record<ExerciseAction, string> = {
   details: "About this exercise",
   swap: "Swap exercise",
+  // OVE-319: sets are logged, so the exercise is corrected (they move with it).
+  change: CORRECTION_COPY.change,
   skip: "Didn't do this exercise",
   fewer_sets: "I meant to do fewer sets",
   // Pitch 25: the "not done" mark on a Wing-It exercise with no sets, which
@@ -26,8 +29,8 @@ const LABELS: Record<ExerciseAction, string> = {
   remove: WING_IT_COPY.remove,
 };
 
-export const SETS_LOGGED_MESSAGE =
-  "Sets are logged, so this exercise can't be swapped or marked not done.";
+/** On a card with saved sets (OVE-319): what Change exercise does. */
+export const SETS_LOGGED_MESSAGE = CORRECTION_COPY.sheetMessage;
 
 export function exerciseActions(
   card: ExerciseCardDto,
@@ -46,13 +49,11 @@ function workoutChanges(
   if (workout.status !== "in_progress") return { actions: [], message: null };
   const anySaved = card.sets.some((s) => s.saved);
   // A Wing-It exercise (Pitch 25) was chosen, not planned: no swap, no plan
-  // to shorten. With nothing saved it can be removed; after that it stays.
+  // to shorten. With nothing saved it can be removed; once sets are logged
+  // it stays, and can be changed to the right exercise (OVE-319).
   if (isOpenEnded(card)) {
     return anySaved
-      ? {
-          actions: [],
-          message: "Sets are logged, so this exercise stays in the workout.",
-        }
+      ? { actions: ["change"], message: SETS_LOGGED_MESSAGE }
       : { actions: ["remove"], message: null };
   }
   if (anySaved) {
@@ -63,7 +64,7 @@ function workoutChanges(
       savedWorkingSets: savedWorkingSets(card),
     });
     return {
-      actions: short ? ["fewer_sets"] : [],
+      actions: short ? ["change", "fewer_sets"] : ["change"],
       message: SETS_LOGGED_MESSAGE,
     };
   }

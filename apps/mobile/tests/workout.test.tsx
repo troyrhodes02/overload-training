@@ -13,7 +13,7 @@ import {
 } from "@testing-library/react-native";
 import type { LoggedSetDto } from "@overload/shared/contracts/views";
 import { ApiError } from "../src/api/errors";
-import { Providers } from "./harness";
+import { autoConfirmFinish, Providers } from "./harness";
 import { WorkoutScreen } from "../src/workout/WorkoutScreen";
 import { SummaryScreen } from "../src/workout/SummaryScreen";
 import {
@@ -165,6 +165,13 @@ describe.each(["light", "dark"] as const)(
     });
   },
 );
+
+// OVE-318: every Finish asks first; answer it as the lifter would.
+let finishConfirm: jest.SpyInstance;
+beforeEach(() => {
+  finishConfirm = autoConfirmFinish();
+});
+afterEach(() => finishConfirm.mockRestore());
 
 describe("saving a set", () => {
   it("shows Saving…, then the server's set as logged, and offers it to set 2", async () => {
@@ -500,5 +507,60 @@ describe("the summary (S1, 21e RD-14 → 21g RD-10)", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));
     expect(mockRouter.dismissAll).toHaveBeenCalled();
     expect(mockRouter.navigate).toHaveBeenCalledWith("/today");
+  });
+});
+
+describe("every Finish asks first (OVE-318)", () => {
+  const fullyLogged = () =>
+    workout({
+      exercises: [
+        card({
+          sets: rows(3).map((r, i) => ({
+            ...r,
+            loggedSetId: `s${i}`,
+            weightLbs: 255,
+            reps: 5,
+            saved: true,
+          })),
+        }),
+      ],
+    });
+
+  it("with nothing unfinished it still confirms; Keep logging sends nothing", async () => {
+    const complete = jest.fn(() => ({
+      loggedSessionId: "ls-1",
+      status: "complete",
+    }));
+    serve({
+      "/workouts/ls-1": view(fullyLogged()),
+      "/workouts/ls-1/complete": complete,
+    });
+    finishConfirm.mockRestore();
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await open();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Finish workout" }),
+    );
+    expect(alert).toHaveBeenCalledWith(
+      "Finish workout?",
+      "You can still correct it later from History.",
+      expect.any(Array),
+    );
+    const buttons = alert.mock.calls[0]![2] as {
+      text: string;
+      style?: string;
+      onPress?: () => void;
+    }[];
+    expect(buttons.map((b) => b.text)).toEqual([
+      "Keep logging",
+      "Finish workout",
+    ]);
+    const keep = buttons.find((b) => b.text === "Keep logging");
+    expect(keep?.style).toBe("cancel");
+    await act(async () => keep?.onPress?.());
+    expect(complete).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    alert.mockRestore();
+    finishConfirm = autoConfirmFinish();
   });
 });
