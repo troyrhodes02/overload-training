@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Geist } from "next/font/google";
 import "./globals.css";
 import { THEME_COLORS } from "@overload/shared/appearance/appearance";
 import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance/boot-script";
 import { SITE_DESCRIPTION } from "@/lib/marketing/site";
 
-const inter = Inter({
-  variable: "--font-inter",
+// Geist, the Overload 2.0 Layered typeface (RD-2), self-hosted by next/font.
+const geist = Geist({
+  variable: "--font-geist",
   subsets: ["latin"],
 });
 
@@ -47,7 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             no account data — the shell re-applies the stored value. */}
         <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
       </head>
-      <body className={`${inter.variable} font-sans antialiased`}>
+      <body className={`${geist.variable} font-sans antialiased`}>
         {children}
       </body>
     </html>

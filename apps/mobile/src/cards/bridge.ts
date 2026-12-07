@@ -68,8 +68,8 @@ export type CardBridgeReply =
   | { type: "exported"; id: number; base64: string }
   | { type: "failed"; id: number; stage: string };
 
-/** The family the page registers the bundled Inter faces under. */
-export const CARD_FONT_FAMILY = "OverloadInter";
+/** The family the page registers the bundled Geist faces under. */
+export const CARD_FONT_FAMILY = "OverloadGeist";
 
 /** The page's bridge (ES2019, no imports; runs after the renderer). */
 export const CARD_BRIDGE_SOURCE = `(function () {

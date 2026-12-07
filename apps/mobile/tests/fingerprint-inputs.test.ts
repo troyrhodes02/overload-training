@@ -11,9 +11,9 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-const TOKENS = path.resolve(
+const SPLASH = path.resolve(
   __dirname,
-  "../../../packages/shared/src/design/tokens.ts",
+  "../../../packages/shared/src/design/splash.ts",
 );
 
 const ENVIRONMENT = path.resolve(
@@ -22,7 +22,7 @@ const ENVIRONMENT = path.resolve(
 );
 
 describe("native fingerprint inputs", () => {
-  it("the evaluated staging config is unchanged (it is hashed into the runtime; changed for the Pitch 28 R1 build: camera, video, expo-video)", () => {
+  it("the evaluated staging config is unchanged (it is hashed into the runtime; changed for the Overload 2.0 A1 build: Layered splash colors)", () => {
     const saved = { ...process.env };
     for (const k of Object.keys(process.env))
       if (k.startsWith("EXPO_PUBLIC_") || k.startsWith("EAS_"))
@@ -56,7 +56,7 @@ describe("native fingerprint inputs", () => {
       .update(JSON.stringify(sorted(config)))
       .digest("hex");
     expect(hash).toBe(
-      "184df2a4555500c40bace4d95e8ec3c53fbe8ba36e6c20ff31897ee8a546d84b",
+      "342b9b37c7f238af96205b7680b602aaf83b72992a0f67a304438de61dc82dad",
     );
   });
 
@@ -74,7 +74,7 @@ describe("native fingerprint inputs", () => {
     );
   });
 
-  it("app.config.ts imports only environment.ts and tokens.ts at the top, and loads the Production module only for a Production target", () => {
+  it("app.config.ts imports only environment.ts and splash.ts at the top, and loads the Production module only for a Production target", () => {
     const config = fs.readFileSync(
       path.resolve(__dirname, "../app.config.ts"),
       "utf8",
@@ -84,7 +84,7 @@ describe("native fingerprint inputs", () => {
       .filter((p) => !p.startsWith("expo/"));
     expect(imports).toEqual([
       "../../packages/shared/src/mobile/environment.ts",
-      "../../packages/shared/src/design/tokens.ts",
+      "../../packages/shared/src/design/splash.ts",
     ]);
     const requires = [...config.matchAll(/require\("([^"]+)"\)/g)].map(
       (m) => m[1],
@@ -98,26 +98,27 @@ describe("native fingerprint inputs", () => {
     );
   });
 
-  it("tokens.ts is unchanged since the installed build (runtime f98506f78a)", () => {
+  it("splash.ts is unchanged since the Overload 2.0 A1 build (tokens.ts is no longer a fingerprint input)", () => {
     const hash = crypto
       .createHash("sha256")
-      .update(fs.readFileSync(TOKENS))
+      .update(fs.readFileSync(SPLASH))
       .digest("hex");
     expect(hash).toBe(
-      "86ef2d5136726e54501cd8e3e05f6a22bac99cf9e9981ef161b349e6bffcca04",
+      "319b1d2fd30faef845c0ae2fce09752ec65a2ce656a16de5e082f4a5c71370d0",
     );
   });
 
-  it("app.config.ts still imports only the splash colors from tokens.ts", () => {
+  it("app.config.ts reads only the two splash colors", () => {
     const config = fs.readFileSync(
       path.resolve(__dirname, "../app.config.ts"),
       "utf8",
     );
     // Both targets (staging and, since 21l, Production) use the same two.
-    expect([...new Set(config.match(/colors\.[a-z]+\.[a-zA-Z]+/g))]).toEqual([
-      "colors.light.background",
-      "colors.dark.background",
+    expect([...new Set(config.match(/splashBackground\.[a-z]+/g))]).toEqual([
+      "splashBackground.light",
+      "splashBackground.dark",
     ]);
+    expect(config).not.toMatch(/design\/tokens/);
   });
 
   it("expo-file-system is declared at exactly the range expo itself links (Pitch 21j RD-8)", () => {

@@ -19,108 +19,190 @@
 }
 
 /*
-  Overload theme tokens — industrial, technical, minimal; a serious strength
-  instrument. Charcoal/steel/white base with a single electric-blue accent used
-  intentionally for CTAs, selected/active states, progress cues, data emphasis,
-  and focus — never as a large bright surface.
+  Overload 2.0 Layered tokens (Signature Night Refined — Layered; design.md in
+  docs/pitches/overload-2-0/o2-00-design-governance). The values are the
+  shared tokens in packages/shared/src/design/tokens.ts and status-colors.ts;
+  apps/web/tests/unit/design-tokens.test.ts keeps every block equal to them.
 
-  Brand electric blue (sampled from the Overload mark): #0159fd. The primary
-  token is tuned per theme so white labels on it and the accent on near-black
-  both stay legible. Light is the :root default; dark applies via the .dark
-  class (the account chose Dark) and, under System, via the OS preference.
-  The .light class (the account chose Light) blocks the OS preference.
-  Semantic green/amber/red (progress/deload/destructive) and the attention
-  amber (a missed workout; Pitch 21e RD-25) are preserved — blue
-  never replaces them.
+  Charcoal layers on a near-black canvas in dark, white cards on a cool grey
+  canvas in light; one electric blue (shadcn `primary`, Layered `accent`) for
+  action and position; green, amber and red for status only. shadcn's
+  `accent` is the quiet hover surface, not the blue. Light is the :root
+  default; dark applies via the .dark class (the account chose Dark) and,
+  under System, via the OS preference. The .light class blocks the OS
+  preference. The elevation values are box-shadow lists.
 */
 
 :root {
   color-scheme: light;
-  --radius: 0.5rem;
+  --radius: 0.75rem;
 
-  --background: #f7f7f8;
-  --foreground: #0e0e10;
+  --background: #eef1f6;
+  --foreground: #0c1220;
   --card: #ffffff;
-  --card-foreground: #0e0e10;
+  --card-foreground: #0c1220;
   --popover: #ffffff;
-  --popover-foreground: #0e0e10;
-  /* Electric blue — brand accent (white label ≈ 6.5:1; blue-on-white ≈ 6.5:1). */
+  --popover-foreground: #0c1220;
   --primary: #0159fd;
   --primary-foreground: #ffffff;
-  --secondary: #ececed;
-  --secondary-foreground: #0e0e10;
-  --muted: #ececed;
-  --muted-foreground: #5f5f68;
-  --accent: #ececed;
-  --accent-foreground: #0e0e10;
+  --secondary: #f4f6fa;
+  --secondary-foreground: #0c1220;
+  --muted: #f4f6fa;
+  --muted-foreground: #566074;
+  --accent: #eceff4;
+  --accent-foreground: #0c1220;
   --destructive: #b42318;
   --destructive-foreground: #ffffff;
-  --border: #e4e4e8;
-  --input: #e4e4e8;
+  --border: #0c12201f;
+  --input: #0c12201f;
   --ring: #0159fd;
-
-  /* Functional status tokens (semantic; not replaced by the brand blue). */
-  --progress: #2f9e6b;
-  --deload: #b7791f;
+  --progress: #1a7349;
+  --deload: #8a5a0b;
+  --canvas: #eef1f6;
+  --surface: #ffffff;
+  --surface-top: #ffffff;
+  --surface-raised: #f4f6fa;
+  --surface-inset: #eceff4;
+  --surface-strong: #e1e5ec;
+  --edge: #0c122014;
+  --edge-strong: #0c12201f;
+  --highlight: #ffffffff;
+  --text-secondary: #566074;
+  --scrim: #0c122066;
+  --accent-text: #0050e0;
+  --accent-soft: #0159fd14;
+  --accent-edge: #0159fd80;
+  --progress-text: #1a7349;
+  --progress-fill: #e3f3ea;
+  --deload-text: #8a5a0b;
+  --deload-fill: #fcf1da;
+  --deload-segment: #d99a2b;
+  --record-text: #0050e0;
+  --record-fill: #0159fd14;
+  --destructive-text: #b42318;
+  --on-destructive: #ffffff;
+  --glass: #ffffffb8;
+  --glass-solid: #ffffff;
+  --glass-edge: #0c122017;
   --attention: #a15c00;
+  --elevation-card: 0px 1px 2px 0px #0c12200d, 0px 16px 32px -22px #0c122057;
+  --elevation-float: 0px 12px 30px -18px #0c12204d;
+  --elevation-glow-primary: 0px 10px 22px -12px #0159fd99;
+  --elevation-glow-current: 0px 8px 18px -10px #0159fdb3;
 }
 
 .dark {
   color-scheme: dark;
-  --background: #0b0b0c;
-  --foreground: #f2f2f3;
-  --card: #141416;
-  --card-foreground: #f2f2f3;
-  --popover: #1c1c1f;
-  --popover-foreground: #f2f2f3;
-  /* Electric blue lifted for near-black (white label ≈ 4.8:1; accent ≈ 3.9:1). */
+  --background: #090a0d;
+  --foreground: #f2f4f8;
+  --card: #14171d;
+  --card-foreground: #f2f4f8;
+  --popover: #1f232b;
+  --popover-foreground: #f2f4f8;
   --primary: #1a66ff;
   --primary-foreground: #ffffff;
-  --secondary: #1c1c1f;
-  --secondary-foreground: #f2f2f3;
-  --muted: #1c1c1f;
-  --muted-foreground: #a1a1a8;
-  --accent: #1c1c1f;
-  --accent-foreground: #f2f2f3;
+  --secondary: #1f232b;
+  --secondary-foreground: #f2f4f8;
+  --muted: #1f232b;
+  --muted-foreground: #9aa3b2;
+  --accent: #272c35;
+  --accent-foreground: #f2f4f8;
   --destructive: #e5484d;
-  --destructive-foreground: #0b0b0c;
-  --border: #26262a;
-  --input: #26262a;
-  /* Brighter electric blue so focus rings stay clearly visible on near-black. */
-  --ring: #2f7bff;
-
-  --progress: #4cc38a;
-  --deload: #e0a93b;
+  --destructive-foreground: #090a0d;
+  --border: #ffffff21;
+  --input: #ffffff21;
+  --ring: #1a66ff;
+  --progress: #73d9a6;
+  --deload: #f2bf66;
+  --canvas: #090a0d;
+  --surface: #14171d;
+  --surface-top: #20242d;
+  --surface-raised: #1f232b;
+  --surface-inset: #272c35;
+  --surface-strong: #30353f;
+  --edge: #ffffff14;
+  --edge-strong: #ffffff21;
+  --highlight: #ffffff0f;
+  --text-secondary: #9aa3b2;
+  --scrim: #000000a6;
+  --accent-text: #6a9bff;
+  --accent-soft: #1a66ff29;
+  --accent-edge: #6a9bff8c;
+  --progress-text: #73d9a6;
+  --progress-fill: #173226;
+  --deload-text: #f2bf66;
+  --deload-fill: #3a2c10;
+  --deload-segment: #d99a2b;
+  --record-text: #6a9bff;
+  --record-fill: #1a66ff29;
+  --destructive-text: #f07478;
+  --on-destructive: #090a0d;
+  --glass: #1c1f26b8;
+  --glass-solid: #1c1f26;
+  --glass-edge: #ffffff1a;
   --attention: #e0a33a;
+  --elevation-card: 0px 22px 44px -24px #000000f2;
+  --elevation-float: 0px 16px 36px -18px #00000099;
+  --elevation-glow-primary: 0px 12px 28px -12px #1a66ffd9;
+  --elevation-glow-current: 0px 10px 22px -10px #1a66fff2;
 }
 
 /* System default: follow the OS when no explicit mode class is set. */
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
     color-scheme: dark;
-    --background: #0b0b0c;
-    --foreground: #f2f2f3;
-    --card: #141416;
-    --card-foreground: #f2f2f3;
-    --popover: #1c1c1f;
-    --popover-foreground: #f2f2f3;
+    --background: #090a0d;
+    --foreground: #f2f4f8;
+    --card: #14171d;
+    --card-foreground: #f2f4f8;
+    --popover: #1f232b;
+    --popover-foreground: #f2f4f8;
     --primary: #1a66ff;
     --primary-foreground: #ffffff;
-    --secondary: #1c1c1f;
-    --secondary-foreground: #f2f2f3;
-    --muted: #1c1c1f;
-    --muted-foreground: #a1a1a8;
-    --accent: #1c1c1f;
-    --accent-foreground: #f2f2f3;
+    --secondary: #1f232b;
+    --secondary-foreground: #f2f4f8;
+    --muted: #1f232b;
+    --muted-foreground: #9aa3b2;
+    --accent: #272c35;
+    --accent-foreground: #f2f4f8;
     --destructive: #e5484d;
-    --destructive-foreground: #0b0b0c;
-    --border: #26262a;
-    --input: #26262a;
-    --ring: #2f7bff;
-
-    --progress: #4cc38a;
-    --deload: #e0a93b;
+    --destructive-foreground: #090a0d;
+    --border: #ffffff21;
+    --input: #ffffff21;
+    --ring: #1a66ff;
+    --progress: #73d9a6;
+    --deload: #f2bf66;
+    --canvas: #090a0d;
+    --surface: #14171d;
+    --surface-top: #20242d;
+    --surface-raised: #1f232b;
+    --surface-inset: #272c35;
+    --surface-strong: #30353f;
+    --edge: #ffffff14;
+    --edge-strong: #ffffff21;
+    --highlight: #ffffff0f;
+    --text-secondary: #9aa3b2;
+    --scrim: #000000a6;
+    --accent-text: #6a9bff;
+    --accent-soft: #1a66ff29;
+    --accent-edge: #6a9bff8c;
+    --progress-text: #73d9a6;
+    --progress-fill: #173226;
+    --deload-text: #f2bf66;
+    --deload-fill: #3a2c10;
+    --deload-segment: #d99a2b;
+    --record-text: #6a9bff;
+    --record-fill: #1a66ff29;
+    --destructive-text: #f07478;
+    --on-destructive: #090a0d;
+    --glass: #1c1f26b8;
+    --glass-solid: #1c1f26;
+    --glass-edge: #ffffff1a;
     --attention: #e0a33a;
+    --elevation-card: 0px 22px 44px -24px #000000f2;
+    --elevation-float: 0px 16px 36px -18px #00000099;
+    --elevation-glow-primary: 0px 12px 28px -12px #1a66ffd9;
+    --elevation-glow-current: 0px 10px 22px -10px #1a66fff2;
   }
 }
 
@@ -146,14 +228,101 @@
   --color-ring: var(--ring);
   --color-progress: var(--progress);
   --color-deload: var(--deload);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-top: var(--surface-top);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-inset: var(--surface-inset);
+  --color-surface-strong: var(--surface-strong);
+  --color-edge: var(--edge);
+  --color-edge-strong: var(--edge-strong);
+  --color-highlight: var(--highlight);
+  --color-text-secondary: var(--text-secondary);
+  --color-scrim: var(--scrim);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-edge: var(--accent-edge);
+  --color-progress-text: var(--progress-text);
+  --color-progress-fill: var(--progress-fill);
+  --color-deload-text: var(--deload-text);
+  --color-deload-fill: var(--deload-fill);
+  --color-deload-segment: var(--deload-segment);
+  --color-record-text: var(--record-text);
+  --color-record-fill: var(--record-fill);
+  --color-destructive-text: var(--destructive-text);
+  --color-on-destructive: var(--on-destructive);
+  --color-glass: var(--glass);
+  --color-glass-solid: var(--glass-solid);
+  --color-glass-edge: var(--glass-edge);
   --color-attention: var(--attention);
 
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-control: 12px;
+  --radius-panel: 16px;
+  --radius-card: 20px;
+  --radius-sheet: 28px;
+
+  --shadow-card: var(--elevation-card);
+  --shadow-float: var(--elevation-float);
+  --shadow-glow-primary: var(--elevation-glow-primary);
+  --shadow-glow-current: var(--elevation-glow-current);
+
+  /* Motion presets (packages/shared/src/design/motion.ts). */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/*
+  Layered surfaces as utilities (design.md §2.3, §5.1). A card is the surface
+  with the dark top gradient (flat in light), an inner top highlight, a 1 px
+  edge ring and the card elevation. Glass is only for floating chrome, with a
+  solid fallback where blur is unsupported or transparency is reduced.
+*/
+@utility layered-card {
+  background-color: var(--surface);
+  background-image: linear-gradient(
+    to bottom,
+    var(--surface-top),
+    var(--surface)
+  );
+  box-shadow:
+    inset 0 1px 0 var(--highlight),
+    0 0 0 1px var(--edge-strong),
+    var(--elevation-card);
+}
+
+@utility layered-panel {
+  background-color: var(--surface-raised);
+  box-shadow:
+    inset 0 1px 0 var(--highlight),
+    inset 0 0 0 1px var(--edge-strong);
+}
+
+@utility layered-float {
+  box-shadow:
+    0 0 0 1px var(--glass-edge),
+    var(--elevation-float);
+}
+
+@utility glass {
+  background-color: var(--glass);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  @supports not (
+    (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+  ) {
+    background-color: var(--glass-solid);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--glass-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 @layer base {

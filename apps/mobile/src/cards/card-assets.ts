@@ -3,16 +3,16 @@ import { File } from "expo-file-system";
 
 /**
  * The card's bundled assets as base64 for the web view (spec §7.2, RD-17):
- * the same Inter faces the app already ships, and the Overload mark (the
+ * the same Geist faces the app already ships (Overload 2.0 RD-2), and the Overload mark (the
  * splash glyph, the same image the web draws). Nothing is downloaded from the
  * network: `downloadAsync` copies a bundled asset to the device. A missing
  * one degrades quietly (the system font, or the wordmark alone).
  */
 
 const FONTS = {
-  "400": require("@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf"),
-  "500": require("@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf"),
-  "600": require("@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf"),
+  "400": require("@expo-google-fonts/geist/400Regular/Geist_400Regular.ttf"),
+  "500": require("@expo-google-fonts/geist/500Medium/Geist_500Medium.ttf"),
+  "600": require("@expo-google-fonts/geist/600SemiBold/Geist_600SemiBold.ttf"),
 } as const;
 const MARK = require("../../assets/splash-icon.png");
 

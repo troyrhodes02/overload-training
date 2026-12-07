@@ -80,23 +80,25 @@ const VARIANTS: ButtonVariant[] = [
 /* ---------------------------------------------------------------- tests */
 
 describe("derived control colors", () => {
-  it("light mode keeps the shipped tokens for every text color", () => {
-    const c = buildTheme("light").colors;
-    expect(c.primaryText).toBe(tokens.light.primary);
-    expect(c.destructiveText).toBe(tokens.light.destructive);
-    expect(c.segmentSelected).toBe(tokens.light.card);
+  it("text colors are the Layered AA text tokens (Overload 2.0 A1)", () => {
+    for (const scheme of SCHEMES) {
+      const c = buildTheme(scheme).colors;
+      expect(c.primaryText).toBe(tokens[scheme].accentText);
+      expect(c.destructiveText).toBe(tokens[scheme].destructiveText);
+    }
+    expect(buildTheme("light").colors.segmentSelected).toBe(
+      tokens.light.surface,
+    );
+    expect(buildTheme("dark").colors.segmentSelected).toBe(
+      tokens.dark.surfaceStrong,
+    );
   });
 
-  it("dark mode lifts the accent and destructive only as text, from tokens", () => {
+  it("dark mode keeps the fills and lifts the accent and destructive only as text", () => {
     const c = buildTheme("dark").colors;
     expect(c.primary).toBe(tokens.dark.primary); // fills unchanged
-    expect(c.primaryText).toBe(
-      mix(tokens.dark.primary, tokens.dark.foreground, 0.25),
-    );
-    expect(c.destructiveText).toBe(
-      mix(tokens.dark.destructive, tokens.dark.foreground, 0.15),
-    );
     expect(c.primaryText).not.toBe(c.primary);
+    expect(c.destructiveText).not.toBe(c.destructive);
   });
 
   it("mix blends two token hexes and refuses anything else", () => {

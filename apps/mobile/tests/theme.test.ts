@@ -18,12 +18,15 @@ describe("native theme", () => {
     ];
     for (const scheme of ["light", "dark"] as const) {
       const c = buildTheme(scheme).colors;
+      // destructiveText is a Layered token the theme also derives (equal).
       expect(c).toMatchObject({ ...colors[scheme], ...statusColors[scheme] });
       expect(Object.keys(c).sort()).toEqual(
         [
-          ...Object.keys(colors[scheme]),
-          ...Object.keys(statusColors[scheme]),
-          ...DERIVED,
+          ...new Set([
+            ...Object.keys(colors[scheme]),
+            ...Object.keys(statusColors[scheme]),
+            ...DERIVED,
+          ]),
         ].sort(),
       );
     }

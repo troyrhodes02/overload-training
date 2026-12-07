@@ -4,7 +4,7 @@ import {
   checkMobileEnvironment,
   mentionsProduction,
 } from "../../packages/shared/src/mobile/environment.ts";
-import { colors } from "../../packages/shared/src/design/tokens.ts";
+import { splashBackground } from "../../packages/shared/src/design/splash.ts";
 
 // Expo evaluates this file with Node, which strips the shared package's
 // TypeScript natively (Node >= 22.18; eas.json pins the build's Node). The
@@ -177,10 +177,10 @@ function productionConfig(config: ConfigContext["config"]): ExpoConfig {
         {
           image: "./assets/splash-icon.png",
           imageWidth: 96,
-          backgroundColor: colors.light.background,
+          backgroundColor: splashBackground.light,
           dark: {
             image: "./assets/splash-icon.png",
-            backgroundColor: colors.dark.background,
+            backgroundColor: splashBackground.dark,
           },
         },
       ],
@@ -273,10 +273,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         {
           image: "./assets/splash-icon.png",
           imageWidth: 96,
-          backgroundColor: colors.light.background,
+          backgroundColor: splashBackground.light,
           dark: {
             image: "./assets/splash-icon.png",
-            backgroundColor: colors.dark.background,
+            backgroundColor: splashBackground.dark,
           },
         },
       ],

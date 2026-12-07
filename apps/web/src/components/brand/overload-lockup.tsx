@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The Overload brand lockup: the electric-blue geometric mark beside the
- * "Overload" wordmark set in the app's Inter. The mark is a transparent PNG so
+ * "Overload" wordmark set in the app's Geist. The mark is a transparent PNG so
  * it reads on both dark and light surfaces, and the wordmark is live text so it
  * stays sharp at any size and inherits the theme foreground. No baked image
  * whitespace — the mark is pre-trimmed to its glyph (public/brand/overload-mark.png).

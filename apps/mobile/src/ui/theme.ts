@@ -1,9 +1,12 @@
 import {
   colors as tokenColors,
   controlHeight,
+  elevation,
   font,
   radius,
+  typeScale,
   type ColorTokens,
+  type TypeRoleName,
 } from "@overload/shared/design/tokens";
 import {
   statusColors,
@@ -15,7 +18,7 @@ import type { Appearance } from "@overload/shared/appearance/appearance";
  * The native theme (Pitch 21d spec §8, RD-2): a pure mapping of the shared
  * design tokens (Pitch 21b), which are the single visual authority for the
  * web and the app. The only native-only values are the 4-point spacing scale
- * and the font family names of the bundled Inter weights. No color literal
+ * and the font family names of the bundled Geist weights. No color literal
  * lives anywhere else in src/ (a guard test enforces it).
  */
 
@@ -32,11 +35,11 @@ export const spacing = {
   xxxl: 48,
 } as const;
 
-/** Inter, bundled with the app (no network): weight → family. */
+/** Geist (Overload 2.0 RD-2), bundled with the app (no network): weight → family. */
 export const fontFamily = {
-  regular: "Inter_400Regular",
-  medium: "Inter_500Medium",
-  semibold: "Inter_600SemiBold",
+  regular: "Geist_400Regular",
+  medium: "Geist_500Medium",
+  semibold: "Geist_600SemiBold",
 } as const;
 export type FontWeight = keyof typeof fontFamily;
 
@@ -111,13 +114,10 @@ export function mix(from: string, to: string, t: number): string {
 
 /**
  * Colors the native controls derive from the tokens (dark-mode button
- * contrast chore, 2026-11-28). The shared tokens stay the visual authority
- * and tokens.ts is not edited (it is a native fingerprint input, OVE-209).
- *
- * Dark mode's primary (#1a66ff) is right as a fill under white text (4.8:1)
- * but measures 3.6–4.1:1 as TEXT on the dark surfaces, under the 4.5:1 a
- * label needs; destructive measures 4.3:1 on a gray surface. Light mode
- * already passes, so its values are the tokens unchanged.
+ * contrast chore, 2026-11-28; Overload 2.0 A1). The shared tokens stay the
+ * visual authority: since Layered, the AA text versions of the accent and of
+ * destructive are tokens themselves (`accentText`, `destructiveText`), so
+ * only the pressed fills and the selected segment are blended here.
  */
 export type DerivedColors = {
   /** The accent as text: text buttons, links, header actions, the tab tint. */
@@ -137,21 +137,17 @@ export type DerivedColors = {
 export type ThemeColors = ColorTokens & StatusColorTokens & DerivedColors;
 
 function derive(scheme: Scheme, c: ColorTokens): DerivedColors {
-  if (scheme === "light") {
-    return {
-      primaryText: c.primary,
-      destructiveText: c.destructive,
-      primaryPressed: mix(c.primary, c.foreground, 0.15),
-      secondaryPressed: mix(c.secondary, c.foreground, 0.08),
-      segmentSelected: c.card,
-    };
-  }
   return {
-    primaryText: mix(c.primary, c.foreground, 0.25),
-    destructiveText: mix(c.destructive, c.foreground, 0.15),
-    primaryPressed: mix(c.primary, c.background, 0.15),
-    secondaryPressed: mix(c.secondary, c.foreground, 0.08),
-    segmentSelected: mix(c.secondary, c.foreground, 0.2),
+    primaryText: c.accentText,
+    destructiveText: c.destructiveText,
+    primaryPressed:
+      scheme === "light"
+        ? mix(c.primary, c.foreground, 0.15)
+        : // Deeper but still 3:1 off a dark card (white label 5.6:1).
+          mix(c.primary, c.canvas, 0.1),
+    secondaryPressed: c.surfaceInset,
+    // Layered (design.md §5.1): white on the light track, strong in dark.
+    segmentSelected: scheme === "light" ? c.surface : c.surfaceStrong,
   };
 }
 
@@ -174,9 +170,9 @@ export type Theme = {
   radius: typeof radius;
   spacing: typeof spacing;
   controlHeight: typeof controlHeight;
-  /** Primary buttons on account screens: 44 + 4 for thumb reach (design §3). */
+  /** The Layered primary button height (design.md §4): 52. */
   primaryButtonHeight: number;
-  /** The token overlay (rgba black at 50%). */
+  /** The scrim behind sheets and dialogs (Layered `scrim`). */
   overlay: string;
 };
 
@@ -187,8 +183,8 @@ export function buildTheme(scheme: Scheme): Theme {
     radius,
     spacing,
     controlHeight,
-    primaryButtonHeight: controlHeight.lg + 4,
-    overlay: "rgba(0, 0, 0, 0.5)",
+    primaryButtonHeight: controlHeight.xl,
+    overlay: THEME_COLORS[scheme].scrim,
   };
 }
 
@@ -199,4 +195,58 @@ export function resolveScheme(
 ): Scheme {
   if (preference === "light" || preference === "dark") return preference;
   return system === "dark" ? "dark" : "light";
+}
+
+/**
+ * A Layered elevation as iOS shadow props (design.md §2.3): the largest
+ * shadow of the token's list, since a native view casts one shadow. Spread
+ * has no native equivalent, so a negative spread shortens the radius.
+ */
+export function elevationStyle(
+  theme: Theme,
+  level: keyof (typeof elevation)["light"],
+): {
+  shadowColor: string;
+  shadowOpacity: number;
+  shadowRadius: number;
+  shadowOffset: { width: number; height: number };
+} {
+  const list = elevation[theme.scheme][level];
+  const s = list[list.length - 1];
+  const hex = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(s.color);
+  return {
+    shadowColor: hex ? `#${hex[1]}` : s.color,
+    shadowOpacity: hex?.[2] ? parseInt(hex[2], 16) / 255 : 1,
+    shadowRadius: Math.max(1, (s.blur + Math.min(0, s.spread)) / 2),
+    shadowOffset: { width: s.x, height: s.y },
+  };
+}
+
+/** A Layered type role as native text style (design.md §3). */
+export function roleStyle(role: TypeRoleName): {
+  fontSize: number;
+  lineHeight: number;
+  fontFamily: string;
+  letterSpacing: number;
+  textTransform?: "uppercase";
+} {
+  const r: {
+    size: number;
+    lineHeight: number;
+    weight: 400 | 500 | 600;
+    tracking: number;
+    uppercase?: true;
+  } = typeScale[role];
+  return {
+    fontSize: r.size,
+    lineHeight: r.lineHeight,
+    fontFamily:
+      r.weight === 600
+        ? fontFamily.semibold
+        : r.weight === 500
+          ? fontFamily.medium
+          : fontFamily.regular,
+    letterSpacing: Math.round(r.tracking * r.size * 100) / 100,
+    ...(r.uppercase ? { textTransform: "uppercase" as const } : null),
+  };
 }

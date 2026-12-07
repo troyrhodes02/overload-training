@@ -40,7 +40,15 @@ const METADATA_ROUTES = [
   "/manifest.webmanifest",
 ] as const;
 
+/**
+ * The Layered component gallery (Overload 2.0 A1): static mock content and
+ * no account data, reachable without a session so screenshot baselines can
+ * run; the page answers not-found on a Production deployment.
+ */
+const DESIGN_GALLERY = "/design-system";
+
 const SIGNED_IN_SAFE_PUBLIC = [
+  DESIGN_GALLERY,
   "/forgot-password",
   "/reset-password",
   "/support",
