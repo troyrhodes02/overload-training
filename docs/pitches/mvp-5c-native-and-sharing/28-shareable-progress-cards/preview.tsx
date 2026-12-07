@@ -44,6 +44,13 @@
  *          pinch-and-pan gesture
  *   R4 W4 — the web Position radiogroup beside Background
  *   R4 Positions — every template at each of the nine positions
+ *
+ * Refinement R5 (design §19, 2026-12-06): longer videos, trimming, and
+ * Change media.
+ *   R5 M — the Media row (Change, Adjust, Trim) and the export line; the
+ *          Change sheet; Trim mode (timeline, handles, readout); an older
+ *          build without Trim
+ *   R5 W4 — Change… and Remove, the export line, and the Trim panel
  */
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import {
@@ -58,6 +65,8 @@ import {
   Film,
   ImageIcon,
   ListTree,
+  RefreshCw,
+  Scissors,
   Share,
   Share2,
 } from "lucide-react";
@@ -1678,6 +1687,203 @@ function R4Positions() {
 
 /* ───────────────────────────── preview chrome ───────────────────────────── */
 
+
+/* ───────────── R5: longer videos, trimming, Change media (design §19) ───────────── */
+
+const R5_SOURCE = 72; // a 1:12 clip
+const R5_MAX = 60;
+const R5_MIN = 1;
+type Clip = { start: number; end: number };
+
+/** m:ss.s, tenths, tabular (design §19.6). */
+function clipTime(t: number) {
+  const tenths = Math.max(0, Math.floor(t * 10 + 1e-6));
+  const m = Math.floor(tenths / 600);
+  const s = (tenths % 600) / 10;
+  return `${m}:${s.toFixed(1).padStart(4, "0")}`;
+}
+function clipShort(t: number) {
+  const whole = Math.floor(t);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+/** The export line (design §19.1). */
+function exportLine(clip: Clip, source: number, trimmed: boolean) {
+  if (clip.start <= 0 && clip.end >= source) return `Exports the whole clip · ${clipShort(source)}`;
+  const base = `Exports ${clipTime(clip.start)}–${clipTime(clip.end)} of ${clipShort(source)}`;
+  return trimmed ? base : `${base} · Up to 60 s`;
+}
+/** Handle rules (design §19.3): ≤ 60 s carries the other end, ≥ 1 s stops. */
+function moveEdge(clip: Clip, edge: "start" | "end", t: number, source: number): Clip {
+  const q = (v: number) => Math.round(v * 10) / 10;
+  if (edge === "start") {
+    const start = Math.min(Math.max(0, q(t)), clip.end - R5_MIN);
+    return { start, end: Math.min(clip.end, start + R5_MAX) };
+  }
+  const end = Math.max(Math.min(source, q(t)), clip.start + R5_MIN);
+  return { start: Math.max(clip.start, end - R5_MAX), end };
+}
+
+/** The timeline: frames, dimmed outside the range, two handles (44-pt touch). */
+function TrimTimeline({ clip, onChange, source = R5_SOURCE }: { clip: Clip; onChange: (c: Clip) => void; source?: number }) {
+  const pct = (t: number) => `${(t / source) * 100}%`;
+  const step = (edge: "start" | "end", by: number) => onChange(moveEdge(clip, edge, clip[edge] + by, source));
+  const handle = (edge: "start" | "end") => (
+    <button
+      type="button"
+      role="slider"
+      aria-label={edge === "start" ? "Start of clip" : "End of clip"}
+      aria-valuemin={0}
+      aria-valuemax={source}
+      aria-valuenow={clip[edge]}
+      aria-valuetext={clipTime(clip[edge])}
+      onKeyDown={(e) => {
+        const by = e.key === "ArrowRight" ? 0.5 : e.key === "ArrowLeft" ? -0.5 : e.key === "PageUp" ? 5 : e.key === "PageDown" ? -5 : 0;
+        if (by) { e.preventDefault(); step(edge, by); }
+      }}
+      className="absolute top-0 flex h-full w-11 -translate-x-1/2 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      style={{ left: pct(clip[edge]) }}
+    >
+      <span className="h-10 w-2 rounded-full bg-primary" />
+    </button>
+  );
+  return (
+    <div className="space-y-2">
+      <div className="flex justify-between text-xs tabular-nums" aria-live="polite">
+        <span><span className="text-muted-foreground">Start </span>{clipTime(clip.start)}</span>
+        <span><span className="text-muted-foreground">Length </span>{clipTime(clip.end - clip.start)}</span>
+        <span><span className="text-muted-foreground">End </span>{clipTime(clip.end)}</span>
+      </div>
+      <div className="relative h-12 select-none">
+        <div className="absolute inset-0 flex overflow-hidden rounded-md">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="h-full flex-1 border-r border-black/20 last:border-r-0" style={{ background: `linear-gradient(160deg, hsl(${210 + i * 6} 25% ${22 + (i % 3) * 6}%), hsl(${200 + i * 5} 30% ${12 + (i % 2) * 5}%))` }} />
+          ))}
+        </div>
+        <div className="absolute inset-y-0 left-0 rounded-l-md bg-black/55" style={{ width: pct(clip.start) }} />
+        <div className="absolute inset-y-0 right-0 rounded-r-md bg-black/55" style={{ width: `calc(100% - ${pct(clip.end)})` }} />
+        <div className="absolute inset-y-0 rounded-md border-2 border-primary" style={{ left: pct(clip.start), width: `calc(${pct(clip.end)} - ${pct(clip.start)})` }} />
+        {handle("start")}
+        {handle("end")}
+      </div>
+      <div className="flex justify-between text-[11px] tabular-nums text-muted-foreground">
+        <span>0:00</span><span>Up to 60 s</span><span>{clipShort(source)}</span>
+      </div>
+    </div>
+  );
+}
+
+function R5MediaChip({ icon, label, selected = false }: { icon: ReactNode; label: string; selected?: boolean }) {
+  return (
+    <span className={`flex h-11 items-center gap-2 rounded-full border px-4 ${selected ? "border-primary bg-primary/10 font-medium" : "border-border"}`}>
+      {icon} {label}
+    </span>
+  );
+}
+
+/** iPhone composer (design §19.1–§19.5). */
+function R5NativeComposer({ state }: { state: "whole" | "long" | "sheet" | "trim" | "older" }) {
+  const [clip, setClip] = useState<Clip>({ start: 12.4, end: 52.4 });
+  const source = state === "whole" ? 47 : R5_SOURCE;
+  const shownClip = state === "whole" ? { start: 0, end: 47 } : state === "trim" ? clip : { start: 0, end: 60 };
+  const trimming = state === "trim";
+  const canTrim = state !== "older";
+  return (
+    <Phone
+      title="Progress card"
+      left="Cancel"
+      footer={
+        trimming ? (
+          <div className="grid grid-cols-3 gap-2 text-sm" role="toolbar" aria-label="Trim the video">
+            <span className="flex h-11 items-center justify-center rounded-full bg-secondary">Cancel</span>
+            <span className="flex h-11 items-center justify-center gap-2 rounded-full bg-secondary"><RotateCcw className="size-4" /> Reset</span>
+            <span className="flex h-11 items-center justify-center rounded-full bg-primary font-medium text-primary-foreground">Done</span>
+          </div>
+        ) : (
+          <Button className="h-12 w-full"><Share className="size-4" /> Share video</Button>
+        )
+      }
+    >
+      <div className="mx-auto w-[210px]"><PlacedCard template="spotlight" position={DEFAULT_POSITION.spotlight} width={210} /></div>
+      {trimming ? (
+        <TrimTimeline clip={clip} onChange={setClip} />
+      ) : (
+        <>
+          <div className="space-y-2">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Background</p>
+            <div className="flex flex-wrap gap-2 text-sm">
+              <R5MediaChip icon={null} label="Dark" />
+              <R5MediaChip icon={null} label="Light" />
+              <R5MediaChip icon={<Film className="size-4" />} label={`Video · ${clipShort(shownClip.end - shownClip.start)}`} selected />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Photo or video</p>
+            <div className="flex flex-wrap gap-2 text-sm">
+              <R5MediaChip icon={<RefreshCw className="size-4" />} label="Change" />
+              <R5MediaChip icon={<Crop className="size-4" />} label="Adjust" />
+              {canTrim ? <R5MediaChip icon={<Scissors className="size-4" />} label="Trim" /> : null}
+            </div>
+            <p className="text-sm tabular-nums text-muted-foreground">{exportLine(shownClip, source, false)}</p>
+          </div>
+          {state === "older" ? (
+            <p className="text-[11px] text-muted-foreground">Preview chrome: build 1.0.0 (4) or the current Overload Dev build — no Trim; the first 60 s export.</p>
+          ) : null}
+          {state === "sheet" ? (
+            <div className="space-y-2 rounded-2xl bg-secondary p-2 text-center text-sm">
+              <div className="divide-y divide-border rounded-xl bg-background">
+                <p className="py-3 text-primary">Take Photo or Video</p>
+                <p className="py-3 text-primary">Choose from Library</p>
+                <p className="py-3 text-destructive">Remove Photo or Video</p>
+              </div>
+              <p className="rounded-xl bg-background py-3 font-medium text-primary">Cancel</p>
+            </div>
+          ) : null}
+        </>
+      )}
+    </Phone>
+  );
+}
+
+/** Web (design §19.2, §19.4): Change… and Remove, the export line, the Trim panel. */
+function R5WebComposer({ trimming }: { trimming: boolean }) {
+  const [clip, setClip] = useState<Clip>({ start: 0, end: 60 });
+  const [open, setOpen] = useState(trimming);
+  const trimmed = clip.start > 0 || clip.end < 60;
+  return (
+    <div className="grid gap-6 md:grid-cols-[300px_1fr]">
+      <PlacedCard template="classic" position={DEFAULT_POSITION.classic} width={300} />
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Background</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <ToggleGroup type="single" value="media" variant="outline">
+              <ToggleGroupItem value="dark" className="h-11 px-3">Dark</ToggleGroupItem>
+              <ToggleGroupItem value="light" className="h-11 px-3">Light</ToggleGroupItem>
+              <ToggleGroupItem value="media" className="h-11 px-3"><Film className="size-4" /> Video · {clipShort(clip.end - clip.start)}</ToggleGroupItem>
+            </ToggleGroup>
+            <Button variant="outline" className="h-11"><RefreshCw className="size-4" /> Change…</Button>
+            <Button variant="outline" className="h-11">Remove</Button>
+            <Button variant="outline" className="h-11"><Crop className="size-4" /> Adjust</Button>
+            <Button variant="outline" className="h-11" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Scissors className="size-4" /> Trim</Button>
+          </div>
+          <p className="text-sm tabular-nums text-muted-foreground">{exportLine(clip, R5_SOURCE, trimmed)}</p>
+        </div>
+        {open ? (
+          <div className="space-y-4 rounded-lg border border-border p-4" role="group" aria-label="Trim the video">
+            <TrimTimeline clip={clip} onChange={setClip} />
+            <div className="flex gap-2">
+              <Button variant="ghost" className="h-11" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button variant="outline" className="h-11" onClick={() => setClip({ start: 0, end: 60 })}><RotateCcw className="size-4" /> Reset</Button>
+              <Button className="ml-auto h-11" onClick={() => setOpen(false)}>Done</Button>
+            </div>
+            <p className="text-xs text-muted-foreground">← → move half a second. Page Up and Page Down move 5 seconds.</p>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 const SCREENS = [
   "W1 Goal (reached)",
   "W2 Workout (finished)",
@@ -1722,6 +1928,13 @@ const SCREENS = [
   "R4 M Adjust: one continuous gesture",
   "R4 W4 Position",
   "R4 Positions: every template",
+  "R5 M Video: the whole clip (0:47)",
+  "R5 M Video: longer than 60 s",
+  "R5 M Change sheet",
+  "R5 M Trim",
+  "R5 M Older build (no Trim)",
+  "R5 W4 Change, Remove, export line",
+  "R5 W4 Trim panel",
 ] as const;
 
 export default function ProgressCardsPreview() {
@@ -1827,6 +2040,20 @@ export default function ProgressCardsPreview() {
         return <R4WebPosition />;
       case "R4 Positions: every template":
         return <R4Positions />;
+      case "R5 M Video: the whole clip (0:47)":
+        return <R5NativeComposer state="whole" />;
+      case "R5 M Video: longer than 60 s":
+        return <R5NativeComposer state="long" />;
+      case "R5 M Change sheet":
+        return <R5NativeComposer state="sheet" />;
+      case "R5 M Trim":
+        return <R5NativeComposer state="trim" />;
+      case "R5 M Older build (no Trim)":
+        return <R5NativeComposer state="older" />;
+      case "R5 W4 Change, Remove, export line":
+        return <R5WebComposer trimming={false} />;
+      case "R5 W4 Trim panel":
+        return <R5WebComposer trimming />;
     }
   }, [screen, webShare]);
 

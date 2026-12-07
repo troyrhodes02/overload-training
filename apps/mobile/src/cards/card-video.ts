@@ -1,6 +1,10 @@
 import { Directory, File, Paths } from "expo-file-system";
 import type { CardFraming } from "@overload/shared/cards/content";
-import { CARD_VIDEO } from "@overload/shared/cards/video";
+import {
+  CARD_VIDEO,
+  clipLength,
+  type CardClip,
+} from "@overload/shared/cards/video";
 import {
   cardVideoErrorCode,
   cardVideoModule,
@@ -77,12 +81,30 @@ export async function exportCardVideo(options: {
   fileName: string;
   /** R3 (RD-57): the lifter's framing; every exported frame is framed so. */
   framing?: CardFraming;
+  /**
+   * R5 (RD-75, RD-79): the range of the source to export, and the source's
+   * length. The file holds exactly `[start, end)`.
+   */
+  clip: CardClip;
+  sourceSeconds: number;
   onProgress: (fraction: number) => void;
   signal: AbortSignal;
 }): Promise<File> {
   const mod = cardVideoModule();
   if (!mod) throw new CardVideoFailed(null);
   if (options.signal.aborted) throw new CardVideoCancelled();
+  // A range that doesn't start at 0:00 needs a build that exports from a
+  // start time (RD-79). This one doesn't: refuse rather than make a file
+  // with different footage from the preview.
+  if (options.clip.start > 0) throw new CardVideoFailed(null);
+  const length = clipLength(options.clip);
+  // A range that runs to the clip's end asks for a little more, so a
+  // length rounded by the picker never shaves the last frame; the module
+  // stops at the clip's real end, and never past 60 s.
+  const reachesEnd = options.clip.end >= options.sourceSeconds - 0.001;
+  const maxSeconds = reachesEnd
+    ? Math.min(CARD_VIDEO.maxSeconds, length + 0.5)
+    : length;
 
   let overlay: File;
   let output: File;
@@ -110,7 +132,7 @@ export async function exportCardVideo(options: {
       sourceUri: options.sourceUri,
       overlayUri: overlay.uri,
       outputUri: output.uri,
-      maxSeconds: CARD_VIDEO.maxSeconds,
+      maxSeconds,
       minSeconds: CARD_VIDEO.minSeconds,
       ...(options.framing ? { framing: options.framing } : {}),
     });

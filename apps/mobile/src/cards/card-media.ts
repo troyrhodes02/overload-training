@@ -1,7 +1,7 @@
 import * as ImagePicker from "expo-image-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { coverResize } from "@overload/shared/cards/content";
-import { checkCardVideo } from "@overload/shared/cards/video";
+import { CARD_VIDEO, checkCardVideo } from "@overload/shared/cards/video";
 import { deleteLocalImage } from "../account/screenshot-files";
 import { cardVideoModule } from "../../modules/overload-card-video";
 
@@ -127,7 +127,13 @@ export async function withDisplaySize(video: CardVideo): Promise<CardVideo> {
       info.width > 0 &&
       info.height > 0
     ) {
-      return { ...video, width: info.width, height: info.height };
+      // R5: the asset's own length too, so the range and the export line
+      // use the exact seconds the export does.
+      const seconds =
+        Number.isFinite(info.seconds) && info.seconds > 0
+          ? info.seconds
+          : video.seconds;
+      return { ...video, width: info.width, height: info.height, seconds };
     }
   } catch {
     // An older build, or an unreadable track: keep the picker's size.
@@ -136,7 +142,7 @@ export async function withDisplaySize(video: CardVideo): Promise<CardVideo> {
 }
 
 /**
- * The camera (photo or video, stopping at 30 s) or the library. The library
+ * The camera (photo or video, stopping at 60 s) or the library. The library
  * is the system picker, which needs no photos permission; the camera asks
  * the first time. Cancel resolves null and changes nothing.
  */
@@ -160,7 +166,8 @@ export async function pickCardMedia(
       if (!perm.granted) return "denied";
       picked = await ImagePicker.launchCameraAsync({
         mediaTypes,
-        videoMaxDuration: 30,
+        // R5 (RD-78): the card limit; the installed picker takes it as is.
+        videoMaxDuration: CARD_VIDEO.maxSeconds,
         quality: 1,
         exif: false,
       });

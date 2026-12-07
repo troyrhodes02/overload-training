@@ -586,6 +586,38 @@ The owner tested Overload Dev, with the R4 staging update, on a physical iPhone.
 
 **Design feedback (not blocking):** some templates look less attractive at certain positions, and the 3 × 3 selector could be more intuitive and polished. Tracked in **OVE-314** (Backlog, design first). Not implemented.
 
+### 9.11 Refinement R5: 60 s videos, Change media, and Trim (2026-12-06)
+
+R5 (design §19, spec §21.9, RD-74 to RD-84) fixes the owner's report that a 47 s video exported only 30 s. The cause was a deliberate 30 s limit in the composer's JavaScript, with a chip label that showed the source's length rather than the exported one; the installed exporter made a clean 30.000 s file as asked. R5 ships in two steps. **Nothing in R5 is in Production.**
+
+#### 9.11.1 Step 1: 60 s, the export line, and Change media (OVE-325)
+
+No new build is needed. Step 1 changes only JavaScript, and the iOS runtime stays `4f0548ab4d9ee727de57f7cd31fbb60741653ad6`, so it reaches the installed Overload Dev 0.1.0 (2) as a staging update. The run proved the unchanged exporter, given the values Step 1 sends, makes a 47.0 s file from a 47 s clip, a 60.0 s file from a 72 s clip, and a 24.5 s file from a range ending at 0:24.5 (`modules/overload-card-video/test/run.sh`, macOS). The camera's 60 s stop is passed straight to iOS's own `videoMaximumDuration`; it needs no rebuild.
+
+**Owner checks on the iPhone** (Overload Dev, after the Step 1 update; `p28-cards@example.com`):
+
+1. **The 47 s clip.** Open a set card. Media → Choose from Library → a 40–55 s video.
+   - Pass if the chip reads "Video · 0:47" (the clip's length) and the line under the Media row reads "Exports the whole clip · 0:47".
+   - Pass if the preview plays the whole clip, then loops.
+   - Share video → Save Video. Pass if the file in Photos runs the whole 47 s, with the statistics and branding to the end.
+2. **A clip over 60 s.** Change → Choose from Library → a 70–90 s video.
+   - Pass if the chip reads "Video · 1:00" and the line reads "Exports 0:00.0–1:00.0 of 1:12 · Up to 60 s" (with that clip's length).
+   - Save Video. Pass if the file in Photos is 1:00.
+3. **The camera stops at 60 s.** Change → Take Photo or Video → record video. Pass if recording stops by itself at 1:00, and the card uses it whole.
+4. **Change media keeps the card.** With a photo: choose Panel, pick Top right, and turn Date off. Then Change → Choose from Library → a video.
+   - Pass if Panel, Top right, and Date off are kept.
+   - Pass if Adjust starts unzoomed and centered.
+   - Pass if Change → Remove Photo or Video returns to Dark, the Media row disappears, and Cancel in the menu changes nothing.
+5. **The media chip only selects.** With media chosen, tap Dark, then the media chip. Pass if it makes the media the background again without opening the menu.
+
+**Owner checks on the web** (the staging URL, `p28-cards@example.com`, desktop and phone width):
+
+1. Photo or video… → a 40–55 s video. Pass if the line under the buttons reads "Exports the whole clip · 0:47" and the downloaded video runs the whole clip.
+2. Change… → a 70–90 s video. Pass if the line reads "Exports 0:00.0–1:00.0 of …· Up to 60 s" and the download is 1:00.
+3. With a photo, choose Panel, pick Top right, and turn Date off, then Change… → a video. Pass if those are kept and Adjust is reset. Remove returns to Dark.
+
+Step 1's staging delivery (PR, commit, and update group) is recorded in §9.11.3.
+
 ## 10. Production readiness (assessed 2026-12-06; read-only, nothing released)
 
 ### 10.1 What would reach Production

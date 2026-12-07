@@ -295,6 +295,26 @@ if CommandLine.arguments.count > 3 {
   }
 }
 
+// R5 Step 1 (RD-74, RD-76): the installed exporter, given the values the
+// JavaScript now sends, makes the whole 47 s clip, the first 60 s of a 72 s
+// one, and a range from 0:00 that ends early. No native change is needed.
+for (name, seconds, maxSeconds, expected) in [
+  ("r5-47-whole", 47.0, 47.5, 47.0),
+  ("r5-72-first-60", 72.0, 60.0, 60.0),
+  ("r5-47-to-24.5", 47.0, 24.5, 24.5),
+] {
+  let src = dir.appendingPathComponent("\(name).mov")
+  try await makeClip(src, w: 640, h: 1136, seconds: seconds, transform: .identity)
+  let out = dir.appendingPathComponent("\(name)-card.mp4")
+  var o = CardVideoOptions(source: src, overlay: overlay, output: out)
+  o.maxSeconds = maxSeconds
+  let r = try await CardVideoComposer().export(o) { _ in }
+  let dur = CMTimeGetSeconds(try await AVURLAsset(url: out).load(.duration))
+  check("\(name) duration", abs(dur - expected) < 0.2 && abs(r.seconds - expected) < 0.2, "\(dur)s result \(r.seconds)s")
+  let brand = try await pixel(out, at: expected - 0.3, 200, 270)
+  check("\(name) overlay on the last frames", isColor(brand, 0, 255, 0), "\(brand)")
+}
+
 // Too short, and cancel.
 let short = dir.appendingPathComponent("short.mov")
 try await makeClip(short, w: 640, h: 1136, seconds: 0.5, transform: .identity)
