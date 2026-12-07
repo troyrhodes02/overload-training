@@ -72,6 +72,36 @@ Each check names the client. "Both" means the staging web Preview and the iPhone
 
 Device-only behavior (the keyboard over set rows, the page-sheet pickers, haptics) was not verified by the run. It needs the iPhone checks above.
 
-## 4. Production (later, not in this run)
+## 4. Production
 
-A Production release follows the promotion workflow (`docs/pipeline/production-promotion-prompt.md`): a release branch from `main`, the approved commits only, a release PR, and the owner's merge. No migration is involved. The iPhone side needs an OTA to the `production` channel or a new build, both human steps, and a backward-compatibility check against installed builds 1.0.0 (2) to (4); every API change here is additive.
+**Release A (web and API) is LIVE (2026-12-07).**
+- #458 was squash-merged as `main` `e617f30`; Vercel `overload-training-k5kzd2c95`.
+- No migration. Production data is identical row for row before and after.
+- Synced to staging by #459.
+
+**Release B is UPLOADED, with App Store Connect pending.**
+- iPhone build **1.0.0 (5)** (EAS `a5e01aaa`, runtime `bf0aa15a…`) was uploaded to App Store Connect by submission `1371be9f`.
+- Adding it to iOS Overload Beta, and any Beta App Review, are owner steps.
+
+**What's New:** `2026-12-07-workout-corrections` waits in draft PR #460 until the build is available to testers.
+
+Full record: `docs/releases/2026-12-workout-corrections-card-trim-production.md`, which holds the owner's App Store Connect steps (§9).
+
+### 4.1 Final iPhone acceptance on build 1.0.0 (5) (Production, the owner's own account)
+
+**Edit workout writes real history.**
+- A saved set can be corrected later, but nothing can be deleted: an added set is permanent.
+- Prefer discarding a draft, or editing a value and editing it back.
+- Add a set only where it really belongs.
+
+| # | Check | Pass if |
+| --- | --- | --- |
+| P1 | More → About / Diagnostics | Version 1.0.0 (5) and runtime `bf0aa15a…`. No update is applied |
+| P2 | Start any workout, log one set, tap Finish | A confirmation appears first. Cancel keeps the workout open, and Finish completes it |
+| P3 | In a workout, More on a card with logged sets → Change exercise → pick one → confirm | The confirmation names both exercises and the set count. The sets move unchanged, with the same values. Re-run it to change back |
+| P4 | History → a finished workout → Edit workout → change one weight → Cancel → Discard | Nothing changes, and the record is identical |
+| P5 | Edit workout → change one weight → Save changes, then edit it back → Save changes | Each save shows the new value. The workout stays finished with the same date. The Today recommendation and gym baseline don't change |
+| P6 | History with an unfinished workout (if any) | It offers Resume, which opens the workout |
+| P7 | What's New, after PR #460 merges | "Fix a workout after you log it" appears once and not again after it's dismissed |
+
+Not verifiable by the run: the keyboard over set rows, the page-sheet pickers, haptics, and anything on a device.

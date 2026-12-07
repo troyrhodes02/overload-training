@@ -690,6 +690,29 @@ No Production merge, Production OTA, TestFlight build, or Production data change
 
 Workout Corrections & Recovery (#454) is also still on staging only, and both can be released together.
 
+#### 9.11.4 Production release (2026-12-07)
+
+**Release A (web) is LIVE.**
+- #458 → `main` `e617f30`, Vercel `overload-training-k5kzd2c95`.
+- The website has 60 s videos, Change media, and Trim.
+
+**Release B is UPLOADED, with App Store Connect pending.**
+- iPhone build **1.0.0 (5)**: EAS `a5e01aaa-88f5-43cc-a2fd-270593fcc19d`, runtime `bf0aa15a16c217029a857da0223375859672757c`.
+- The native exporter's start time and frames are in the IPA.
+- Submission `1371be9f` uploaded the build.
+- The group, any review, and availability are owner steps (record §9).
+
+**Old builds:** builds 1.0.0 (1)–(4) never show Trim, because they lack `supportsClipRange`, and they receive no update.
+
+**What's New:** `2026-12-07-card-video-trim` waits in draft PR #460.
+
+**Record:** `docs/releases/2026-12-workout-corrections-card-trim-production.md`.
+
+**Final iPhone acceptance on build (5):**
+- Checks 1, 6, 7 and 10 of §9.11.2, on a 70–90 s video;
+- Change in §9.11.1;
+- Diagnostics shows the runtime `bf0aa15a…` and "Installed build" 5.
+
 ## 10. Production readiness (assessed 2026-12-06; read-only, nothing released)
 
 ### 10.1 What would reach Production
