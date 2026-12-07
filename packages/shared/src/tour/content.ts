@@ -32,7 +32,7 @@ export const TOUR_CONTENT = [
   {
     id: "navigation",
     title: "Getting around",
-    body: "Everything else is in this menu: Plan, History, Goals, Exercises, Gyms, and Settings.",
+    body: "Use the tabs to get around: Today, History, Plan, Goals, and You. Exercises and Gyms are in Plan, and Settings is behind the gear on You.",
   },
   {
     id: "plan",
@@ -76,7 +76,7 @@ export const TOUR_CONTENT = [
   {
     id: "settings",
     title: "Settings",
-    body: "Your name, timezone, and appearance live here, in the Account & app section of the navigation. Come back to replay this tour any time.",
+    body: "Your name, timezone, and appearance live here, behind the gear on You. Come back to replay this tour any time.",
   },
 ] as const satisfies readonly TourStepContent[];
 
@@ -97,13 +97,12 @@ export const TOUR_LOGGING_NO_START_BODY =
  * so the tour has one source of copy.
  */
 export const TOUR_NATIVE_BODIES: Partial<Record<TourStepId, string>> = {
-  // The phone has a tab bar, not a menu.
-  // Pitch 27C RD-16: the fifth tab is You.
+  // Overload 2.0 A2: the phone's tabs sit along the bottom.
   navigation:
-    "Use the tabs along the bottom to get around: Today, History, Plan, Goals, and You. Your profile, friends, Exercises, Gyms, and settings are under You.",
+    "Use the tabs along the bottom to get around: Today, History, Plan, Goals, and You. Exercises and Gyms are in Plan; your profile, friends, and settings are under You.",
   // The phone's plan is read-only (Pitch 21h); it is built on the web.
   plan: "Your training plan lives here: the weeks of your mesocycle, the sessions on the days you train, and the sets and rep ranges for each exercise. You build and edit it on the web; the Plan Library here keeps your drafts and earlier blocks, and activating one always asks first.",
-  // There is no "Account & app section of the navigation" on the phone.
+  // On the phone the tour stops on You itself.
   settings:
     "Your profile, friends, and settings live here in You. Come back to Take a tour to see this again any time.",
 };

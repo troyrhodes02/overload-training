@@ -136,7 +136,7 @@ beforeEach(() => {
 });
 
 describe("Y1 You (Pitch 27C; was M1 More)", () => {
-  it("leads with the profile and people, then training, Settings, and help", async () => {
+  it("leads with the profile and people, then help (Overload 2.0 A2)", async () => {
     serve({});
     await render(
       <Providers>
@@ -144,19 +144,13 @@ describe("Y1 You (Pitch 27C; was M1 More)", () => {
       </Providers>,
     );
     expect(screen.getByText("You")).toBeTruthy();
-    await fireEvent.press(
-      screen.getByRole("button", {
-        name: /Sam Ortiz, @sam_lifts.*Profile & privacy/,
-      }),
-    );
-    expect(mockRouter.push).toHaveBeenLastCalledWith("/more/profile-social");
     for (const [name, href] of [
-      ["Friends", "/more/friends"],
+      ["Edit profile", "/more/profile-social"],
+      ["Find friends", "/more/people"],
+      ["Friends and requests", "/more/friends"],
       ["Shared with me", "/more/shared-with-me"],
-      ["Find people", "/more/people"],
-      ["Exercises", "/more/exercises"],
-      ["Gyms", "/more/gyms"],
-      [/^Settings/, "/more/settings"],
+      ["Help", "/more/help"],
+      ["Settings", "/more/settings"],
       ["What's New", "/more/whats-new"],
       ["Send feedback", "/feedback"],
       ["Get help", "/more/help"],
@@ -165,6 +159,10 @@ describe("Y1 You (Pitch 27C; was M1 More)", () => {
       expect(mockRouter.push).toHaveBeenLastCalledWith(href);
     }
     // The link tools moved to Shared with me (RD-18); settings to Settings.
+    // Overload 2.0 A2: Exercises and Gyms live in Plan; Settings is the gear.
+    expect(screen.queryByRole("button", { name: "Exercises" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Gyms" })).toBeNull();
+    expect(screen.getByText(/Only you see this page/)).toBeTruthy();
     for (const gone of [
       "Shared by me",
       "Shared links",

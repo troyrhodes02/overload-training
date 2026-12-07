@@ -5,7 +5,7 @@ import { Button } from "../ui/Button";
 import { clearNotice, useNotice } from "../ui/notice-store";
 import { FavoriteStar } from "./FavoriteStar";
 import { LibraryScreen } from "./LibraryScreen";
-import { libraryExerciseHref } from "./NewExerciseScreen";
+import { exerciseDetailHrefIn } from "../exercise-history/history-model";
 
 /** Where "Add your own exercise" and the header's + open L2. */
 export function newExerciseHref(name: string | null): string {
@@ -14,12 +14,21 @@ export function newExerciseHref(name: string | null): string {
     : "/exercise-new";
 }
 
+/** The notice's "View" link (written for More's stack) in this stack. */
+export function viewHrefIn(stack: "more" | "plan", href: string): string {
+  return stack === "plan"
+    ? href.replace(/^\/more\/exercises\//, "/plan/exercise/")
+    : href;
+}
+
 /**
- * L1 as More shows it (Pitch 21h design L1): the library with stars, the
- * header's + for a new exercise, the "Added X." notice L2 leaves behind, and
- * a failed star said once at the top.
+ * L1 (Pitch 21h design L1): the library with stars, the header's + for a new
+ * exercise, the "Added X." notice L2 leaves behind, and a failed star said
+ * once at the top. Overload 2.0 A2: it opens from Plan → Training resources,
+ * and its rows open the exercise in the same stack (More's route stays for
+ * deep links and older builds).
  */
-export function LibraryRoute() {
+export function LibraryRoute({ stack = "more" }: { stack?: "more" | "plan" }) {
   const notice = useNotice("exercises");
   const [failure, setFailure] = useState<string | null>(null);
   // The notice is for this visit: leaving the library clears it.
@@ -31,7 +40,7 @@ export function LibraryRoute() {
   }, [failure]);
   return (
     <LibraryScreen
-      detailHref={libraryExerciseHref}
+      detailHref={(id) => exerciseDetailHrefIn(stack, id)}
       trailing={(e) => <FavoriteStar exercise={e} onFailure={setFailure} />}
       headerAction={
         <Button
@@ -54,7 +63,7 @@ export function LibraryRoute() {
                   ? {
                       label: "View",
                       onPress: () => {
-                        const href = notice.viewHref!;
+                        const href = viewHrefIn(stack, notice.viewHref!);
                         clearNotice("exercises");
                         router.push(href);
                       },

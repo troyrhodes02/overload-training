@@ -1,204 +1,228 @@
 import fs from "node:fs";
 import path from "node:path";
+import { destinationIcons, icons } from "@overload/shared/design/icons";
 import {
-  NAV_ITEMS,
-  isActive,
-  isInMoreGroup,
-  moreNavItems,
+  ADMIN_LINK,
+  DESTINATIONS,
+  HELP_LINK,
+  SETTINGS_LINK,
+  WHATS_NEW_LINK,
+  destinationFor,
+  hidesTabBar,
+  isSubActive,
+  navCount,
 } from "@/components/shell/nav-items";
-import { initialsOf } from "@/components/shell/account-footer";
 
 /**
- * Phone navigation (Personalization & Navigation Polish, spec §14.6–14.7):
- * one destination list for the rail and the sheet, the same active rule, no
- * change to the destinations, and no stale "above the bottom nav" offsets.
+ * Overload 2.0 A2 (design.md §1–§4): five destinations in one order on every
+ * width, every existing route owned by exactly one of them, the phone tab bar
+ * that steps aside in a workout, the sidebar's sub-pages, and the pages the
+ * old navigation sheet held now reachable from Settings.
  */
+const SRC = path.join(process.cwd(), "src");
+const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), "utf8");
+const pascal = (kebab: string) =>
+  kebab.replace(/(^|-)([a-z0-9])/g, (_m, _d, c: string) => c.toUpperCase());
 
-describe("navigation destinations", () => {
-  it("keeps the existing destinations, labels, and order (no IA change)", () => {
-    expect(NAV_ITEMS.map((i) => [i.href, i.label])).toEqual([
-      ["/", "Today"],
-      ["/plan", "Plan"],
-      ["/history", "History"],
-      ["/goals", "Goals"],
+describe("the five destinations", () => {
+  it("Today, History, Plan, Goals, You — in that order, at their URLs", () => {
+    expect(DESTINATIONS.map((d) => [d.id, d.href, d.label])).toEqual([
+      ["today", "/", "Today"],
+      ["history", "/history", "History"],
+      ["plan", "/plan", "Plan"],
+      ["goals", "/goals", "Goals"],
+      ["you", "/you", "You"],
+    ]);
+  });
+
+  it("uses the shared icon map's icons (design.md §6)", () => {
+    expect(DESTINATIONS.map((d) => d.icon.displayName)).toEqual(
+      destinationIcons.map((c) => pascal(icons[c].lucide)),
+    );
+  });
+
+  it("Plan holds Plan library, Exercises and Gyms; You holds Profile, Friends and Shared", () => {
+    const sub = (id: string) =>
+      DESTINATIONS.find((d) => d.id === id)?.children?.map((c) => [
+        c.href,
+        c.label,
+      ]);
+    expect(sub("plan")).toEqual([
+      ["/plan", "Plan library"],
       ["/exercises", "Exercises"],
       ["/gyms", "Gyms"],
     ]);
-  });
-
-  it("the Account & app group: People and Shared with me (Pitch 27B), Settings, Plan & Billing, What's New, Send feedback; Admin only for admins (OVE-119)", () => {
-    expect(moreNavItems(false).map((i) => [i.href, i.label])).toEqual([
-      ["/people", "People"],
-      ["/shared", "Shared with me"],
-      ["/settings", "Settings"],
-      ["/settings/billing", "Plan & Billing"],
-      ["/settings/whats-new", "What's New"],
-      ["/feedback", "Send feedback"],
-    ]);
-    expect(moreNavItems(true).map((i) => i.href)).toEqual([
-      "/people",
-      "/shared",
-      "/settings",
-      "/settings/billing",
-      "/settings/whats-new",
-      "/feedback",
-      "/admin",
+    expect(sub("you")).toEqual([
+      ["/you", "Profile"],
+      ["/people", "Friends"],
+      ["/shared", "Shared"],
     ]);
   });
+
+  it("the sidebar's bottom links: Help, What's New, Settings, and Admin", () => {
+    expect(HELP_LINK.href).toBe("/support");
+    expect(WHATS_NEW_LINK.href).toBe("/settings/whats-new");
+    expect(SETTINGS_LINK.href).toBe("/settings");
+    expect(ADMIN_LINK.href).toBe("/admin");
+  });
 });
 
-describe("isActive", () => {
+describe("every route belongs to exactly one destination", () => {
   it.each([
-    ["/", "/", true],
-    ["/plan", "/", false],
-    ["/plan", "/plan", true],
-    ["/plan/abc/sessions/def", "/plan", true],
-    ["/planx", "/plan", false],
-    ["/history/123", "/history", true],
-    ["/settings/delete-account", "/settings", true],
-    ["/settings", "/gyms", false],
-    // The more specific destination wins (OVE-119).
-    ["/settings/billing", "/settings", false],
-    ["/settings/billing", "/settings/billing", true],
-    ["/settings/whats-new", "/settings/whats-new", true],
-    ["/admin/accounts", "/admin", true],
-  ])("%s with %s → %s", (pathname, href, expected) => {
-    expect(isActive(pathname, href)).toBe(expected);
+    ["/", "today"],
+    ["/log/abc", "today"],
+    ["/log/start", "today"],
+    ["/history", "history"],
+    ["/history/2026-12-01", "history"],
+    ["/cards/workout/x", "history"],
+    ["/plan", "plan"],
+    ["/plan/new", "plan"],
+    ["/plan/import", "plan"],
+    ["/exercises", "plan"],
+    ["/exercises/abc", "plan"],
+    ["/gyms", "plan"],
+    ["/goals", "goals"],
+    ["/goals/abc", "goals"],
+    ["/you", "you"],
+    ["/people", "you"],
+    ["/people/sam", "you"],
+    ["/shared", "you"],
+    ["/share/CODE", "you"],
+    ["/settings", "you"],
+    ["/settings/billing", "you"],
+    ["/settings/whats-new", "you"],
+    ["/feedback", "you"],
+  ])("%s → %s", (pathname, id) => {
+    expect(destinationFor(pathname)).toBe(id);
   });
 
-  it("marks exactly one destination active on every app path", () => {
-    const all = [...NAV_ITEMS, ...moreNavItems(true)];
-    for (const p of [
-      "/",
-      "/plan/x",
-      "/goals/new",
-      "/gyms",
-      "/settings",
-      "/settings/billing",
-      "/settings/whats-new",
-      "/settings/delete-account",
-      "/feedback",
-    ]) {
-      expect([p, all.filter((i) => isActive(p, i.href)).length]).toEqual([
-        p,
-        1,
-      ]);
-    }
+  it("a page outside the five (Admin, Help) marks none", () => {
+    expect(destinationFor("/admin")).toBeNull();
+    expect(destinationFor("/support")).toBeNull();
   });
 
-  it("the group knows when it holds the current page", () => {
-    expect(isInMoreGroup("/settings/billing", false)).toBe(true);
-    expect(isInMoreGroup("/plan", false)).toBe(false);
-    expect(isInMoreGroup("/admin", false)).toBe(false);
-    expect(isInMoreGroup("/admin", true)).toBe(true);
+  it("prefixes match whole segments only", () => {
+    expect(destinationFor("/plans")).toBeNull();
+    expect(destinationFor("/goalsx")).toBeNull();
   });
-});
 
-describe("account footer initials", () => {
-  const a = { firstName: "", lastName: "", username: "", email: "" };
-  it.each([
-    [{ ...a, firstName: "Jamie", lastName: "Smith" }, "JS"],
-    [{ ...a, firstName: "jamie" }, "J"],
-    [{ ...a, username: "lifter9" }, "L"],
-    [{ ...a, email: "x@example.com" }, "X"],
-    [a, "?"],
-  ])("%j → %s", (acct, expected) => {
-    expect(initialsOf(acct)).toBe(expected);
+  it("the longest sub-page wins (Plan library is not active on Gyms)", () => {
+    const plan = DESTINATIONS.find((d) => d.id === "plan")!.children!;
+    expect(isSubActive("/gyms", "/gyms", plan)).toBe(true);
+    expect(isSubActive("/plan/new", "/plan", plan)).toBe(true);
+    expect(isSubActive("/gyms", "/plan", plan)).toBe(false);
   });
 });
 
-describe("phone layout guards", () => {
-  const SRC = path.join(process.cwd(), "src");
-  const files = (dir: string): string[] =>
-    fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-      const full = path.join(dir, e.name);
-      if (e.isDirectory()) return files(full);
-      return /\.(ts|tsx)$/.test(e.name) ? [full] : [];
-    });
+describe("counts", () => {
+  const counts = { pendingInvitations: 2, incomingRequests: 3 };
+  it("You shows both; Friends the requests; Shared the invitations", () => {
+    expect(navCount("/you", counts)).toBe(5);
+    expect(navCount("/people", counts)).toBe(3);
+    expect(navCount("/shared", counts)).toBe(2);
+    expect(navCount("/plan", counts)).toBe(0);
+  });
+  it("a failed count read shows nothing", () => {
+    expect(navCount("/you", undefined)).toBe(0);
+  });
+});
 
-  it("no thumb-reach bar is offset for the removed bottom navigation bar", () => {
+describe("the phone tab bar (design.md §2)", () => {
+  const bar = read("components/shell/tab-bar.tsx");
+
+  it("steps aside inside a workout only", () => {
+    expect(hidesTabBar("/log/abc")).toBe(true);
+    expect(hidesTabBar("/")).toBe(false);
+    expect(hidesTabBar("/history")).toBe(false);
+  });
+
+  it("is phone-only, labelled, glass, and marks the current tab", () => {
+    expect(bar).toMatch(/md:hidden/);
+    expect(bar).toMatch(/aria-label="Primary"/);
+    // "page" on the exact page, "true" anywhere else inside the destination.
+    expect(bar).toMatch(/pathname === d\.href \? "page" : "true"/);
+    expect(bar).toMatch(/\bglass\b/);
+    expect(bar).toMatch(/env\(safe-area-inset-bottom\)/);
+    // A hidden bar is gone for the keyboard and assistive tech (inert).
+    expect(bar).toMatch(/inert=\{hidden\}/);
+  });
+
+  it("pinned bars and the page end sit above it (--tabbar-space)", () => {
+    const css = read("app/globals.css");
+    expect(css).toMatch(/:root:has\(\[data-tabbar="visible"\]\)/);
+    expect(read("components/shell/app-shell.tsx")).toMatch(
+      /var\(--tabbar-space\)/,
+    );
+    const files = (dir: string): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) return files(full);
+        return /\.(ts|tsx)$/.test(e.name) ? [full] : [];
+      });
     const offenders = files(SRC)
-      .filter((f) => /\bbottom-16\b/.test(fs.readFileSync(f, "utf8")))
+      .filter((f) =>
+        /fixed inset-x-0 bottom-0\b/.test(fs.readFileSync(f, "utf8")),
+      )
       .map((f) => path.relative(process.cwd(), f));
     expect(offenders).toEqual([]);
   });
+});
 
-  it("the sidebar stays hidden below md and keeps its md+ classes", () => {
-    const nav = fs.readFileSync(
-      path.join(SRC, "components/shell/app-nav.tsx"),
-      "utf8",
-    );
+describe("the md+ rail and sidebar (design.md §3–§4)", () => {
+  const nav = read("components/shell/app-nav.tsx");
+  it("hidden below md; a 96 px rail at md and a 248 px sidebar at lg", () => {
     expect(nav).toContain('"hidden md:flex md:flex-col"');
-    expect(nav).toContain(
-      '"md:sticky md:top-0 md:h-dvh md:w-56 md:shrink-0 md:border-r md:border-t-0 md:bg-transparent"',
-    );
+    expect(nav).toMatch(/md:w-24/);
+    expect(nav).toMatch(/lg:w-62/);
   });
-
-  it("the menu button is phone-only", () => {
-    const mobile = fs.readFileSync(
-      path.join(SRC, "components/shell/mobile-nav.tsx"),
-      "utf8",
-    );
-    expect(mobile).toMatch(/aria-label="Open navigation"/);
-    expect(mobile).toMatch(/md:hidden/);
+  it("Admin only for an allowlisted account", () => {
+    expect(nav).toMatch(/isAdmin \? \[ADMIN_LINK\] : \[\]/);
+  });
+  it("the rail's avatar link has a name (its text is hidden below lg)", () => {
+    expect(nav).toMatch(/aria-label=\{`You: \$\{displayName\(account\)\}`\}/);
   });
 });
 
-describe("no ⋮ account menu in the app shell (OVE-119)", () => {
-  const SRC = path.join(process.cwd(), "src");
-  it("the shell renders no account menu; sign out lives in the account footer", () => {
-    const shell = fs.readFileSync(
-      path.join(SRC, "components/shell/app-shell.tsx"),
-      "utf8",
-    );
-    expect(shell).not.toMatch(/AccountMenu/);
-    const footer = fs.readFileSync(
-      path.join(SRC, "components/shell/account-footer.tsx"),
-      "utf8",
-    );
-    expect(footer).toMatch(/signOutAction/);
-    for (const f of ["app-nav.tsx", "mobile-nav.tsx"]) {
-      expect(
-        fs.readFileSync(path.join(SRC, "components/shell", f), "utf8"),
-      ).toMatch(/<AccountFooter account=\{account\} \/>/);
+describe("the pages the old sheet held stay reachable (design.md §1)", () => {
+  it("Settings links Plan & Billing, What's New, Help, feedback, Admin, and sign-out", () => {
+    const links = read("components/shell/settings-links.tsx");
+    for (const href of [
+      "/settings/billing",
+      "/settings/whats-new",
+      "/support",
+      "/feedback",
+      "/admin",
+    ]) {
+      expect(links).toContain(`href: "${href}"`);
     }
-  });
-});
-
-describe("the Account & app group animates instead of popping (OVE-119)", () => {
-  it("renders open with a height-and-fade transition, never the hidden attribute", async () => {
-    const { renderToStaticMarkup } = await import("react-dom/server");
-    const React = await import("react");
-    const { NavMoreGroup } = await import("@/components/shell/nav-more-group");
-    const html = renderToStaticMarkup(
-      React.createElement(
-        NavMoreGroup,
-        // Children go as the third argument (react/no-children-prop). The
-        // other props are still type-checked by `satisfies`; the cast only
-        // covers `children`, which the props type declares required.
-        { containsCurrent: false } satisfies Omit<
-          Parameters<typeof NavMoreGroup>[0],
-          "children"
-        > as Parameters<typeof NavMoreGroup>[0],
-        React.createElement("a", { href: "/settings" }, "Settings"),
-      ),
+    expect(links).toMatch(/signOutAction/);
+    expect(links).toMatch(/isAdmin\s*\?/);
+    expect(read("app/(app)/settings/page.tsx")).toMatch(
+      /<SettingsLinks isAdmin=\{isAdminUserId\(account\.userId\)\} \/>/,
     );
-    expect(html).toContain('aria-expanded="true"');
-    expect(html).toContain("grid-rows-[1fr]");
-    expect(html).not.toMatch(/\shidden(=|\s|>)/);
-    expect(html).not.toContain("inert");
-    // The first render never animates (no transition until mounted).
-    expect(html).not.toContain("transition-[grid-template-rows,opacity]");
   });
 
-  it("uses the grid-rows technique with a reduced-motion opt-out", () => {
-    const src = fs.readFileSync(
-      path.join(process.cwd(), "src/components/shell/nav-more-group.tsx"),
-      "utf8",
-    );
-    expect(src).toContain('"grid-rows-[1fr] opacity-100"');
-    expect(src).toContain('"grid-rows-[0fr] opacity-0"');
-    expect(src).toContain("motion-reduce:transition-none");
-    expect(src).toMatch(/inert=\{!shown\}/);
+  it("You has Help, Settings, Friends and Shared; Plan lists Exercises and Gyms", () => {
+    const you = read("app/(app)/you/page.tsx");
+    expect(you).toMatch(/href="\/support"/);
+    expect(you).toMatch(/href="\/settings"/);
+    expect(you).toContain('href: "/people"');
+    expect(you).toContain('href: "/shared"');
+    const resources = read("components/plan/training-resources.tsx");
+    expect(resources).toContain('href: "/exercises"');
+    expect(resources).toContain('href: "/gyms"');
+    // Both branches: a new account with no block reaches them too (A2 review).
+    expect(
+      read("app/(app)/plan/page.tsx").match(/<TrainingResources \/>/g),
+    ).toHaveLength(2);
+  });
+
+  it("the shell renders no menu sheet and no account menu", () => {
+    const shell = read("components/shell/app-shell.tsx");
+    expect(shell).not.toMatch(/MobileNav|AccountMenu/);
+    expect(shell).toMatch(/<TabBar account=\{account\} \/>/);
+    expect(
+      fs.existsSync(path.join(SRC, "components/shell/mobile-nav.tsx")),
+    ).toBe(false);
   });
 });

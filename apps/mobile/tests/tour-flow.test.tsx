@@ -288,8 +288,8 @@ describe("a full run", () => {
       { title: "Plan", path: "/plan", lit: true },
       { title: "History", path: "/history", lit: true },
       { title: "Goals", path: "/goals", lit: true },
-      { title: "Exercises", path: "/more", lit: true },
-      { title: "Gyms", path: "/more", lit: true },
+      { title: "Exercises", path: "/plan", lit: true },
+      { title: "Gyms", path: "/plan", lit: true },
       { title: "Settings", path: "/more", lit: true },
     ]);
     // Each anchored step measured its real anchor.
@@ -299,8 +299,8 @@ describe("a full run", () => {
       "plan-header",
       "history-header",
       "goals-header",
-      "more-exercises",
-      "more-gyms",
+      "plan-exercises",
+      "plan-gyms",
       "more-tour",
     ]) {
       expect(measured).toContain(a);

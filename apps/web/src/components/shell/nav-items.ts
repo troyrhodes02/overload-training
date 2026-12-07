@@ -1,119 +1,179 @@
 import {
-  Building2,
-  Inbox,
-  Users,
+  BuildingComplex,
   CalendarRange,
-  CreditCard,
+  CircleQuestionMark,
+  CircleUserRound,
   Dumbbell,
-  History,
-  House,
-  MessageSquare,
-  ScrollText,
+  Inbox,
+  Library,
+  RotateCcwClock,
   Settings,
   Shield,
+  Sparkles,
+  Sun,
   Target,
+  Users,
+  type LucideIcon,
 } from "lucide-react";
 import type { TourAnchor } from "@/lib/tour/steps";
 
 /**
- * The app's navigation — one set of lists, rendered two ways: the left
- * sidebar at md+ (AppNav) and the phone navigation sheet below md
- * (MobileNav), so both always hold the same destinations in the same order.
- *
- * - NAV_ITEMS: the training destinations (unchanged order).
- * - moreNavItems(): below a divider, a collapsible group with the account and
- *   app pages (OVE-119): Settings, Plan & Billing, What's New, Send feedback,
- *   and — only when the server resolved the account as an admin — Admin.
- *   Hiding Admin is courtesy; requireAdmin() is the check.
- * - The account (initials, username, sign out) sits at the bottom of both.
+ * The app's navigation model (Overload 2.0 A2; design.md §1). Five
+ * destinations in the same order on every client — Today, History, Plan,
+ * Goals, You — rendered three ways: the phone tab bar (below md), the tablet
+ * rail (md to lg) and the desktop sidebar (lg+), which also lists each
+ * destination's sub-pages. Icons come from the shared icon map
+ * (@overload/shared/design/icons). Every existing URL is unchanged; each
+ * belongs to exactly one destination (`destinationFor`).
  */
-export type NavItem = {
+export type NavLink = {
   href: string;
   label: string;
-  icon: typeof House;
-  /** The sidebar item's onboarding-tour anchor (desktop sidebar only). */
+  icon: LucideIcon;
+  /** The onboarding tour's anchor for this link (sidebar / tab bar). */
   tourAnchor?: TourAnchor;
 };
 
-export const NAV_ITEMS: readonly NavItem[] = [
-  { href: "/", label: "Today", icon: House },
-  { href: "/plan", label: "Plan", icon: CalendarRange, tourAnchor: "nav-plan" },
+export type DestinationId = "today" | "history" | "plan" | "goals" | "you";
+
+export type Destination = NavLink & {
+  id: DestinationId;
+  /** Sub-pages, shown under the active destination in the desktop sidebar. */
+  children?: readonly NavLink[];
+  /** Other URL prefixes that belong to this destination. */
+  owns?: readonly string[];
+};
+
+export const DESTINATIONS: readonly Destination[] = [
+  { id: "today", href: "/", label: "Today", icon: Sun, owns: ["/log"] },
   {
+    id: "history",
     href: "/history",
     label: "History",
-    icon: History,
+    icon: RotateCcwClock,
     tourAnchor: "nav-history",
+    // Progress cards are made from logged workouts and records.
+    owns: ["/cards"],
   },
-  { href: "/goals", label: "Goals", icon: Target, tourAnchor: "nav-goals" },
   {
-    href: "/exercises",
-    label: "Exercises",
-    icon: Dumbbell,
-    tourAnchor: "nav-exercises",
+    id: "plan",
+    href: "/plan",
+    label: "Plan",
+    icon: CalendarRange,
+    tourAnchor: "nav-plan",
+    owns: ["/exercises", "/gyms"],
+    children: [
+      { href: "/plan", label: "Plan library", icon: Library },
+      {
+        href: "/exercises",
+        label: "Exercises",
+        icon: Dumbbell,
+        tourAnchor: "nav-exercises",
+      },
+      {
+        href: "/gyms",
+        label: "Gyms",
+        icon: BuildingComplex,
+        tourAnchor: "nav-gyms",
+      },
+    ],
   },
-  { href: "/gyms", label: "Gyms", icon: Building2, tourAnchor: "nav-gyms" },
+  {
+    id: "goals",
+    href: "/goals",
+    label: "Goals",
+    icon: Target,
+    tourAnchor: "nav-goals",
+  },
+  {
+    id: "you",
+    href: "/you",
+    label: "You",
+    icon: CircleUserRound,
+    owns: ["/people", "/shared", "/share", "/settings", "/feedback"],
+    children: [
+      { href: "/you", label: "Profile", icon: CircleUserRound },
+      { href: "/people", label: "Friends", icon: Users },
+      { href: "/shared", label: "Shared", icon: Inbox },
+    ],
+  },
 ];
 
-const MORE_NAV_ITEMS: readonly NavItem[] = [
-  // Pitch 27B (RD-36): people and direct sharing live with the account pages,
-  // never as a training destination.
-  { href: "/people", label: "People", icon: Users },
-  { href: "/shared", label: "Shared with me", icon: Inbox },
-  { href: "/settings", label: "Settings", icon: Settings },
-  {
-    href: "/settings/billing",
-    label: "Plan & Billing",
-    icon: CreditCard,
-    tourAnchor: "nav-billing",
-  },
-  { href: "/settings/whats-new", label: "What's New", icon: ScrollText },
-  { href: "/feedback", label: "Send feedback", icon: MessageSquare },
-];
-
-const ADMIN_NAV_ITEM: NavItem = {
+/** The desktop sidebar's bottom links (design.md §4). */
+export const HELP_LINK: NavLink = {
+  // Until the Help & Learning Center (A5), the existing help page.
+  href: "/support",
+  label: "Help & guides",
+  icon: CircleQuestionMark,
+};
+export const WHATS_NEW_LINK: NavLink = {
+  href: "/settings/whats-new",
+  label: "What's New",
+  icon: Sparkles,
+};
+export const SETTINGS_LINK: NavLink = {
+  href: "/settings",
+  label: "Settings",
+  icon: Settings,
+};
+/** Shown only when the server resolved the account as an admin. */
+export const ADMIN_LINK: NavLink = {
   href: "/admin",
   label: "Admin",
   icon: Shield,
 };
 
-/** The collapsible group's items; Admin only for an allowlisted account. */
-export function moreNavItems(isAdmin: boolean): readonly NavItem[] {
-  return isAdmin ? [...MORE_NAV_ITEMS, ADMIN_NAV_ITEM] : MORE_NAV_ITEMS;
+function under(pathname: string, prefix: string): boolean {
+  return prefix === "/"
+    ? pathname === "/"
+    : pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
-/** The collapsible group's heading. */
-export const MORE_NAV_LABEL = "Account & app";
+/** The destination the current page belongs to (exactly one, or none). */
+export function destinationFor(pathname: string): DestinationId | null {
+  for (const d of DESTINATIONS) {
+    if (d.id === "today") {
+      if (pathname === "/" || (d.owns ?? []).some((p) => under(pathname, p)))
+        return d.id;
+      continue;
+    }
+    if (
+      under(pathname, d.href) ||
+      (d.owns ?? []).some((p) => under(pathname, p))
+    )
+      return d.id;
+  }
+  return null;
+}
 
 /**
- * Whether `href` is the current destination. Today matches only `/`; every
- * other destination matches its path and sub-paths — except when a more
- * specific destination also matches (Settings vs. Plan & Billing at
- * /settings/billing), so exactly one item is ever active.
+ * Whether a sub-page link is the current page: the longest matching link of
+ * its destination wins, so Plan library (`/plan`) is not active on `/gyms`.
  */
-export function isActive(
+export function isSubActive(
   pathname: string,
   href: string,
-  all: readonly NavItem[] = [...NAV_ITEMS, ...moreNavItems(true)],
+  siblings: readonly NavLink[],
 ): boolean {
-  const matches = (h: string) =>
-    h === "/"
-      ? pathname === "/"
-      : pathname === h || pathname.startsWith(`${h}/`);
-  if (!matches(href)) return false;
-  return !all.some((i) => i.href.length > href.length && matches(i.href));
+  if (!under(pathname, href)) return false;
+  return !siblings.some(
+    (s) => s.href.length > href.length && under(pathname, s.href),
+  );
 }
 
-/** True when the current page is one of the group's destinations. */
-export function isInMoreGroup(pathname: string, isAdmin: boolean): boolean {
-  return moreNavItems(isAdmin).some((i) => isActive(pathname, i.href));
+/** Routes where the phone tab bar steps aside: the workout has its own bar. */
+export function hidesTabBar(pathname: string): boolean {
+  return under(pathname, "/log");
 }
 
-/** Pitch 27B: the count a nav item shows, if any (0 shows nothing). */
+/** The social counts a destination or sub-page shows (0 shows nothing). */
 export function navCount(
   href: string,
   counts?: { pendingInvitations: number; incomingRequests: number },
 ): number {
   if (!counts) return 0;
+  if (href === "/you")
+    return counts.pendingInvitations + counts.incomingRequests;
   if (href === "/shared") return counts.pendingInvitations;
   if (href === "/people") return counts.incomingRequests;
   return 0;

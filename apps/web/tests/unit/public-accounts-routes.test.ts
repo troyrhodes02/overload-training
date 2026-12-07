@@ -96,7 +96,7 @@ describe("public paths (PA3 / R9)", () => {
 
   // "/" is not a public path: signed out it is REWRITTEN to the landing page
   // (routeRewrite), signed in it is Today. See marketing-routing.test.ts.
-  it.each(["/settings", "/plan", "/goals", "/admin", "/loginx"])(
+  it.each(["/settings", "/plan", "/goals", "/you", "/admin", "/loginx"])(
     "%s still requires an auth session",
     (path) => {
       expect(isPublicPath(path)).toBe(false);

@@ -135,7 +135,9 @@ describe("no workout logging, plan building, or progression", () => {
     // outside the lifter shell, at src/app/admin). Friends & Workout Sharing
     // (Pitch 27) adds `share` (a code someone sent, and the code entry).
     // Shareable Progress Cards (Pitch 28) adds `cards` (the set picker and
-    // the composer; nothing there is stored or public).
+    // the composer; nothing there is stored or public). Overload 2.0 A2 adds
+    // `you` (the profile-first root of the You destination; existing fields
+    // only).
     expect(routes).toEqual([
       "cards",
       "exercises",
@@ -149,6 +151,7 @@ describe("no workout logging, plan building, or progression", () => {
       "settings",
       "share",
       "shared",
+      "you",
     ]);
   });
 });

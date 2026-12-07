@@ -233,7 +233,8 @@ describe.each(["light", "dark"] as const)("in %s appearance", (scheme) => {
         <MoreScreen />
       </Providers>,
     );
-    expect(screen.getByText("Sam Ortiz")).toBeTruthy();
+    // Overload 2.0 A2: the profile header leads with the public name.
+    expect(screen.getAllByText(/@sam_lifts/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/upgrade|subscribe|buy|price|\$/i)).toBeNull();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
     await render(
@@ -245,7 +246,7 @@ describe.each(["light", "dark"] as const)("in %s appearance", (scheme) => {
     expect(screen.queryByText(/upgrade|subscribe|buy|price|\$/i)).toBeNull();
   });
 
-  it("M1 opens Exercises and Gyms in the app (Pitch 21h)", async () => {
+  it("Y1 opens Help and Settings from its header (Overload 2.0 A2)", async () => {
     const { router } = jest.requireMock("expo-router") as {
       router: { push: jest.Mock };
     };
@@ -254,12 +255,15 @@ describe.each(["light", "dark"] as const)("in %s appearance", (scheme) => {
         <MoreScreen />
       </Providers>,
     );
-    await fireEvent.press(screen.getByRole("button", { name: "Exercises" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Gyms" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Help" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Settings" }));
     expect(router.push.mock.calls.map(([href]) => href)).toEqual([
-      "/more/exercises",
-      "/more/gyms",
+      "/more/help",
+      "/more/settings",
     ]);
+    // Exercises and Gyms moved to Plan → Training resources.
+    expect(screen.queryByRole("button", { name: "Exercises" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Gyms" })).toBeNull();
   });
 
   it("M2 explains System on its own row, not in a footer", async () => {

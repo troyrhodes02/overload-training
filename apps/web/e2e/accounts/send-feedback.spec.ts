@@ -29,7 +29,9 @@ test.afterAll(async ({ browser }) => {
   await c.close();
 });
 
-test("a lifter sends feedback from the phone menu", async ({ browser }) => {
+test("a lifter sends feedback from Settings on a phone", async ({
+  browser,
+}) => {
   const ctx = await browser.newContext({
     ...PHONE_CONTEXT,
     colorScheme: "light",
@@ -37,14 +39,15 @@ test("a lifter sends feedback from the phone menu", async ({ browser }) => {
   const page = await ctx.newPage();
   await signUpThroughApp(page, WHO);
 
-  // Phone sheet: the Account & app group has Send feedback (never Admin).
-  await page.getByRole("button", { name: "Open navigation" }).click();
-  const sheet = page.getByRole("dialog");
-  await expect(
-    sheet.getByRole("link", { name: "Send feedback" }),
-  ).toBeVisible();
-  await expect(sheet.getByRole("link", { name: /admin/i })).toHaveCount(0);
-  await sheet.getByRole("link", { name: "Send feedback" }).click();
+  // Overload 2.0 A2: You → the gear → Settings has Send feedback (never Admin).
+  await page
+    .getByRole("navigation", { name: "Primary" })
+    .getByRole("link", { name: "You" })
+    .click();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole("link", { name: /admin/i })).toHaveCount(0);
+  await page.getByRole("link", { name: "Send feedback" }).click();
   await expect(page).toHaveURL(/\/feedback$/);
   await expect(
     page.getByRole("heading", { name: "Send feedback" }),
@@ -118,10 +121,11 @@ test("the sidebar reaches it on desktop, dark", async ({ browser }) => {
   await page.getByLabel("Password", { exact: true }).fill(WHO.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/$/);
-  // OVE-119: the desktop sidebar (no ⋮ menu).
+  // Overload 2.0 A2: the sidebar's gear → Settings → Send feedback.
   const nav = page.getByRole("navigation", { name: "Primary" });
   await expect(nav.getByRole("link", { name: /admin/i })).toHaveCount(0);
-  await nav.getByRole("link", { name: "Send feedback" }).click();
+  await nav.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "Send feedback" }).click();
   await expect(page).toHaveURL(/\/feedback$/);
   await page.getByLabel("Idea").check();
   await page.screenshot({

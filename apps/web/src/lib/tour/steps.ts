@@ -14,7 +14,7 @@
  *
  * Each step names the route it lives on and the controls it can point at, in
  * priority order. The first one that is actually visible at the current width
- * wins (rail item on desktop, heading or menu button on a phone); a target can
+ * wins (sidebar item on desktop, the page heading or the tab bar on a phone); a target can
  * carry its own body when the step should say something different there. A
  * step with no visible target is skipped. Copy is design doc Screen 2,
  * verbatim, and a later pitch's added step is its design doc's "Tour steps
@@ -31,7 +31,7 @@ export const TOUR_ANCHORS = [
   "today-heading",
   "today-start",
   "today-day",
-  "nav-menu",
+  "nav-tabs",
   "nav-plan",
   "nav-history",
   "nav-goals",
@@ -43,7 +43,6 @@ export const TOUR_ANCHORS = [
   "page-goals",
   "page-exercises",
   "page-gyms",
-  "nav-billing",
   "page-billing",
   "settings-replay",
 ] as const;
@@ -99,7 +98,8 @@ const PLACEMENT: Record<TourStepId, TourPlacement> = {
   navigation: {
     route: "/",
     layout: "phone",
-    targets: [{ anchor: "nav-menu" }],
+    // Overload 2.0 A2: the phone tab bar (there is no menu any more).
+    targets: [{ anchor: "nav-tabs" }],
   },
   plan: {
     route: "/plan",
@@ -138,10 +138,8 @@ const PLACEMENT: Record<TourStepId, TourPlacement> = {
   },
   "plan-billing": {
     route: "/settings/billing",
-    targets: [
-      { anchor: "nav-billing", side: RAIL },
-      { anchor: "page-billing" },
-    ],
+    // Overload 2.0 A2: Plan & Billing left the navigation for Settings.
+    targets: [{ anchor: "page-billing" }],
   },
   settings: {
     route: "/settings",

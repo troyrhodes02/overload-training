@@ -158,7 +158,7 @@ function Unavailable({
                   label: "Gyms",
                   onPress: () => {
                     close();
-                    router.push("/more/gyms");
+                    router.push("/plan/gyms");
                   },
                 }
               : { label: "Close", onPress: close }

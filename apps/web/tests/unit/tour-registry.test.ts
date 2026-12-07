@@ -86,7 +86,7 @@ describe("registry validity", () => {
     }
   });
 
-  it("the only phone-only step is the menu button; rail targets ask for the right side", () => {
+  it("the only phone-only step is the tab bar (Overload 2.0 A2); rail targets ask for the right side", () => {
     expect(
       TOUR_STEPS.filter((s) => s.layout !== undefined).map((s) => [
         s.id,
@@ -95,7 +95,7 @@ describe("registry validity", () => {
     ).toEqual([["navigation", "phone"]]);
     for (const s of TOUR_STEPS) {
       for (const t of s.targets) {
-        if (t.anchor.startsWith("nav-") && t.anchor !== "nav-menu") {
+        if (t.anchor.startsWith("nav-") && t.anchor !== "nav-tabs") {
           expect([t.anchor, t.side]).toEqual([t.anchor, "right"]);
         }
       }
@@ -104,8 +104,8 @@ describe("registry validity", () => {
 });
 
 describe("copy is the design doc's, verbatim (R32)", () => {
-  type Row = { id: string; title: string; body: string };
-  function tableRows(section: string): Row[] {
+  type Row = { id: string; title: string; body: string; file?: string };
+  function tableRows(section: string, file?: string): Row[] {
     const rows: Row[] = [];
     for (const line of section.split("\n")) {
       if (!/^\| (\d+)? *\|/.test(line)) continue;
@@ -114,7 +114,12 @@ describe("copy is the design doc's, verbatim (R32)", () => {
         .slice(1, -1)
         .map((c) => c.trim());
       const id = cols[1].replace(/`/g, "") || rows[rows.length - 1].id;
-      rows.push({ id, title: cols[4].replace(/\*\*/g, ""), body: cols[5] });
+      rows.push({
+        id,
+        title: cols[4].replace(/\*\*/g, ""),
+        body: cols[5],
+        file,
+      });
     }
     return rows;
   }
@@ -158,12 +163,19 @@ describe("copy is the design doc's, verbatim (R32)", () => {
       if (at < 0) return [];
       const rest = text.slice(at + 1);
       const end = rest.search(/\n#{2,3} /);
-      return tableRows(end < 0 ? rest : rest.slice(0, end));
+      return tableRows(end < 0 ? rest : rest.slice(0, end), f);
     });
-  const changedIds = new Set(changed.map((r) => r.id));
+  // A step changed again later (Overload 2.0 A2 after OVE-119) keeps only
+  // its latest rows: the last design doc (path order) that changes it wins.
+  const latest = new Map<string, Row[]>();
+  for (const r of changed) {
+    const prev = latest.get(r.id);
+    const last = prev?.[prev.length - 1];
+    latest.set(r.id, last && last.file === r.file ? [...prev!, r] : [r]);
+  }
   const rows = [
-    ...[...initial, ...added].filter((r) => !changedIds.has(r.id)),
-    ...changed,
+    ...[...initial, ...added].filter((r) => !latest.has(r.id)),
+    ...[...latest.values()].flat(),
   ];
 
   it("the design doc tables were found", () => {
@@ -173,7 +185,11 @@ describe("copy is the design doc's, verbatim (R32)", () => {
       "plan-billing",
       "plan-import",
     ]);
-    expect(changed.map((r) => r.id)).toEqual(["settings"]);
+    expect(changed.map((r) => r.id)).toEqual([
+      "settings", // OVE-119
+      "navigation", // Overload 2.0 A2
+      "settings", // Overload 2.0 A2
+    ]);
   });
 
   it.each(TOUR_STEPS.map((s) => [s.id, s]))(
@@ -209,16 +225,17 @@ describe("every anchor names a control the app renders", () => {
     expect([...TOUR_ANCHORS].filter((a) => !used.has(a))).toEqual([]);
   });
 
-  it("rail anchors live on the md+ rail only, never in the phone sheet", () => {
-    const sheet = fs.readFileSync(
-      path.join(SRC, "components/shell/mobile-nav.tsx"),
+  it("sidebar anchors live on the md+ sidebar only, never on the phone tab bar", () => {
+    const tabs = fs.readFileSync(
+      path.join(SRC, "components/shell/tab-bar.tsx"),
       "utf8",
     );
-    expect(sheet).not.toMatch(/item\.tourAnchor|navItem\.tourAnchor/);
+    expect(tabs).not.toMatch(/d\.tourAnchor/);
     const rail = fs.readFileSync(
       path.join(SRC, "components/shell/app-nav.tsx"),
       "utf8",
     );
-    expect(rail).toMatch(/tourAnchor\(item\.tourAnchor\)/);
+    expect(rail).toMatch(/tourAnchor\(d\.tourAnchor\)/);
+    expect(rail).toMatch(/tourAnchor\(c\.tourAnchor\)/);
   });
 });

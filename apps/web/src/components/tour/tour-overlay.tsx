@@ -100,7 +100,9 @@ export function TourOverlay({
     const r = target.el.getBoundingClientRect();
     const bottomLimit =
       window.innerHeight - (isPhone ? PHONE_CARD_ROOM_PX : PAD);
-    if (r.top < PAD || r.bottom > bottomLimit) {
+    // A fixed target (the tab bar) can't scroll; the card docks above it.
+    const fixed = getComputedStyle(target.el).position === "fixed";
+    if (!fixed && (r.top < PAD || r.bottom > bottomLimit)) {
       target.el.scrollIntoView({ block: "center", inline: "nearest" });
     }
   }, [target, isPhone]);
@@ -160,6 +162,13 @@ export function TourOverlay({
 
   const loading = target === null;
   const anchored = !isPhone && place !== null;
+  // Overload 2.0 A2: a target in the lower half (the phone tab bar, which is
+  // fixed and can't scroll into view) puts the docked card at the top.
+  const dockTop =
+    isPhone &&
+    rect !== null &&
+    viewport.height > 0 &&
+    rect.top > viewport.height / 2;
   const visible = isPhone || anchored;
 
   // Every shown step starts with focus on its primary action — once the card
@@ -220,7 +229,11 @@ export function TourOverlay({
           className={cn(
             "fixed z-50 flex flex-col gap-3 rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-lg outline-none",
             "duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none",
-            isPhone ? "inset-x-4 bottom-4" : "w-80",
+            isPhone
+              ? dockTop
+                ? "inset-x-4 top-[calc(1rem+env(safe-area-inset-top))]"
+                : "inset-x-4 bottom-4"
+              : "w-80",
             !visible && "invisible",
           )}
           style={isPhone || !place ? undefined : place}

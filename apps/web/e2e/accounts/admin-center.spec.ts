@@ -106,10 +106,13 @@ test("a lifter finds no admin area: 404 everywhere, no menu item", async ({
     await expectNotFound(page, url);
   }
   await page.goto("/");
-  // OVE-119: the sidebar's Account & app group (no ⋮ menu).
+  // Overload 2.0 A2: no Admin in the sidebar or on Settings for a lifter.
   const nav = page.getByRole("navigation", { name: "Primary" });
-  await expect(nav.getByRole("link", { name: "Send feedback" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "What's New" })).toBeVisible();
   await expect(nav.getByRole("link", { name: /admin/i })).toHaveCount(0);
+  await page.goto("/settings");
+  await expect(page.getByRole("link", { name: "Send feedback" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /admin/i })).toHaveCount(0);
   await ctx.close();
 
   // Signed out: like every protected path, the login screen.

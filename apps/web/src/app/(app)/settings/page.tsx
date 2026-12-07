@@ -13,6 +13,8 @@ import { SharedWorkoutsSection } from "@/components/sharing/shared-workouts-sect
 import { listShares } from "@/lib/sharing/shares";
 import { getMySocial } from "@/lib/social/profiles";
 import { PrivacyForm } from "@/components/social/privacy-form";
+import { SettingsLinks } from "@/components/shell/settings-links";
+import { isAdminUserId } from "@/lib/data/admin/identity";
 
 export const metadata = { title: "Settings · Overload" };
 
@@ -59,6 +61,8 @@ export default async function SettingsPage() {
         <PrivacyForm initial={await getMySocial(account)} />
       </div>
       <AppearanceSetting initial={appearance} />
+      {/* Overload 2.0 A2: billing, updates, help, feedback, Admin, sign-out. */}
+      <SettingsLinks isAdmin={isAdminUserId(account.userId)} />
       {/* Onboarding Tour: the one permanent way to take the tour again. */}
       <div className="space-y-2">
         <h2 className="text-base font-semibold">Tour</h2>

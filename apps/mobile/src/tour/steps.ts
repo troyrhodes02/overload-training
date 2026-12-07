@@ -26,8 +26,8 @@ export const TOUR_ANCHORS = [
   "plan-header",
   "history-header",
   "goals-header",
-  "more-exercises",
-  "more-gyms",
+  "plan-exercises",
+  "plan-gyms",
   "more-tour",
 ] as const;
 
@@ -86,17 +86,18 @@ const PLACEMENT: Record<TourStepId, NativePlacement | null> = {
     targets: [{ anchor: "goals-header", label: "the Goals screen title" }],
     where: "the Goals tab",
   },
+  // Overload 2.0 A2: Exercises and Gyms moved to Plan → Training resources.
   exercises: {
-    tab: "more",
+    tab: "plan",
     kind: "anchored",
-    targets: [{ anchor: "more-exercises", label: "the Exercises row" }],
-    where: "You",
+    targets: [{ anchor: "plan-exercises", label: "the Exercises row" }],
+    where: "Plan, under Training resources",
   },
   gyms: {
-    tab: "more",
+    tab: "plan",
     kind: "anchored",
-    targets: [{ anchor: "more-gyms", label: "the Gyms row" }],
-    where: "You",
+    targets: [{ anchor: "plan-gyms", label: "the Gyms row" }],
+    where: "Plan, under Training resources",
   },
   // No billing path on the phone; the plan is one read-only row (RD-2).
   "plan-billing": null,

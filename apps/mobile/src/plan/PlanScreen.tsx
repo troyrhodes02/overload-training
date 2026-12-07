@@ -104,7 +104,35 @@ export function PlanScreen() {
       onRefresh={() => void query.refetch()}
     >
       {body}
+      {/* Overload 2.0 A2 (design.md §6): Exercises and Gyms live here. */}
+      <TrainingResources />
     </TabScreen>
+  );
+}
+
+/**
+ * Plan → Training resources (Overload 2.0 A2, design.md §6; `p3p-plan-*`):
+ * the exercise library and gyms, in the Plan stack. Plan Library has its own
+ * row above, so it isn't repeated.
+ */
+function TrainingResources() {
+  return (
+    <GroupedList header="Training resources">
+      <ListRow
+        title="Exercises"
+        subtitle="The library, your own exercises, and each one's history"
+        accessory="chevron"
+        tourAnchor="plan-exercises"
+        onPress={() => router.push("/plan/exercises")}
+      />
+      <ListRow
+        title="Gyms"
+        subtitle="Where you train, and machine weights per gym"
+        accessory="chevron"
+        tourAnchor="plan-gyms"
+        onPress={() => router.push("/plan/gyms")}
+      />
+    </GroupedList>
   );
 }
 
