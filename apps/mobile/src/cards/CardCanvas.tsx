@@ -83,6 +83,9 @@ export type CardVideoLayerProps = {
   /** The range the card uses (R5, RD-75): the layer loops `[start, end)`. */
   clip: CardClip;
   still: boolean;
+  /** R5 (design §19.3): while a Trim handle moves, the frame to hold on;
+   *  null plays the range. */
+  scrub?: number | null;
   /** Each page's inner box, in stage points. */
   pages: readonly CardPageBox[];
   /** The clip's place inside a page's box; null covers it (R1). */
@@ -187,7 +190,13 @@ function StageVideo({
   Layer: VideoLayer;
   live: LiveFraming;
   framed: boolean;
-  video: { uri: string; clip: CardClip; width?: number; height?: number };
+  video: {
+    uri: string;
+    clip: CardClip;
+    scrub?: number | null;
+    width?: number;
+    height?: number;
+  };
   pages: readonly CardPageBox[];
   still: boolean;
 }) {
@@ -200,6 +209,7 @@ function StageVideo({
     <Layer
       uri={video.uri}
       clip={video.clip}
+      scrub={video.scrub ?? null}
       still={still}
       pages={pages}
       placement={placement}
@@ -228,6 +238,8 @@ export const CardCanvas = forwardRef<
     video?: {
       uri: string;
       clip: CardClip;
+      /** R5: the frame a moving Trim handle shows; null plays the range. */
+      scrub?: number | null;
       width?: number;
       height?: number;
     } | null;

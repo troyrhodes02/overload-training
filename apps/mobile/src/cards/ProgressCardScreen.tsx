@@ -74,6 +74,8 @@ import {
 import type { CardMedia, CardMediaFrom, CardMediaResult } from "./card-media";
 import { composerCardSize } from "./card-model";
 import { clearCardFiles, shareCardFile, shareCardImage } from "./card-share";
+import { clearCardFrames, makeCardFrames } from "./card-frames";
+import { TrimBar, TrimControls } from "./TrimControls";
 import {
   cardMediaSupport,
   CardVideoCancelled,
@@ -110,6 +112,8 @@ export type CardMediaKit = {
   exportVideo: typeof exportCardVideo;
   shareFile: typeof shareCardFile;
   shareImage: typeof shareCardImage;
+  /** R5: the Trim timeline's frames (null when they can't be made). */
+  makeFrames: typeof makeCardFrames;
 };
 
 /** The picker, or null on a build without the native modules (RD-34). */
@@ -130,6 +134,7 @@ function defaultKit(): CardMediaKit {
     exportVideo: exportCardVideo,
     shareFile: shareCardFile,
     shareImage: shareCardImage,
+    makeFrames: makeCardFrames,
   };
 }
 
@@ -174,10 +179,15 @@ export function ProgressCardScreen({
     };
   }, [media]);
 
-  // Any leftover file from an interrupted share is removed on open.
+  // Any leftover file from an interrupted share, and any Trim frame, is
+  // removed on open and on close (RD-82).
   useEffect(() => {
     clearCardFiles();
-    return clearCardFiles;
+    clearCardFrames();
+    return () => {
+      clearCardFiles();
+      clearCardFrames();
+    };
   }, []);
 
   if (kind === "goal") {
@@ -524,6 +534,14 @@ function Composer({
   /** The part of a video the card uses (R5, RD-75): reset with new media,
    *  never sent or stored. Null for a photo or no media. */
   const [clip, setClip] = useState<CardClip | null>(null);
+  /** Trim mode (R5, design §19.3): the range when it opened (for Cancel),
+   *  the frame a moving handle holds, and the timeline's frames. */
+  const [trimFrom, setTrimFrom] = useState<CardClip | null>(null);
+  const [scrub, setScrub] = useState<number | null>(null);
+  const [frames, setFrames] = useState<{
+    uri: string;
+    files: string[] | null;
+  } | null>(null);
   /** Where the card's text sits (R4, RD-68): null until the lifter picks
    *  one, so each template opens at its own default; once picked it holds
    *  across templates and media. Never sent or stored. */
@@ -558,9 +576,13 @@ function Composer({
   // The picked clip is the picker's own cache copy: delete it when it is
   // replaced, removed, or the composer closes (RD-40). Cancel any export.
   const videoUri = media?.kind === "video" ? media.uri : null;
+  // Its Trim frames go with it (RD-82).
   useEffect(() => {
     if (!videoUri) return;
-    return () => deleteLocalImage(videoUri);
+    return () => {
+      deleteLocalImage(videoUri);
+      clearCardFrames();
+    };
   }, [videoUri]);
   useEffect(() => () => exporting.current?.abort(), []);
 
@@ -590,6 +612,9 @@ function Composer({
     setFraming(resetCardFraming());
     setClip(result.kind === "video" ? defaultCardClip(result.seconds) : null);
     setAdjusting(false);
+    endTrim();
+    setFrames(null);
+    clearCardFrames();
     setBackground(result.kind);
   }
 
@@ -598,10 +623,35 @@ function Composer({
     setFraming(resetCardFraming());
     setClip(null);
     setAdjusting(false);
+    endTrim();
+    setFrames(null);
+    clearCardFrames();
     setNote(null);
     if (background === "photo" || background === "video") {
       setBackground("dark");
     }
+  }
+
+  /** Trim (R5, design §19.3): opens over the current range; the frames are
+   *  made once per clip, in the background. */
+  function startTrim(video: Extract<CardMedia, { kind: "video" }>) {
+    setFailure(null);
+    setTrimFrom(clip ?? defaultCardClip(video.seconds));
+    if (frames?.uri !== video.uri) {
+      setFrames({ uri: video.uri, files: null });
+      void kit
+        .makeFrames(video.uri, video.seconds)
+        .then((files) =>
+          setFrames((f) =>
+            f?.uri === video.uri ? { uri: video.uri, files } : f,
+          ),
+        );
+    }
+  }
+
+  function endTrim() {
+    setTrimFrom(null);
+    setScrub(null);
   }
 
   /** The media menu (design §16.3, §19.2): camera, library, and, from
@@ -736,7 +786,7 @@ function Composer({
   }
 
   async function share() {
-    if (adjusting) return;
+    if (adjusting || trimFrom) return;
     // Busy (every control disabled) from the tap until the share sheet closes:
     // two exports would share one overlay and output file (review R1 #1).
     if (busy || sharing.current) return;
@@ -791,6 +841,11 @@ function Composer({
     (media.kind === "photo" || kit.support.videoFraming === true);
   const mediaSize = media ? { width: media.width, height: media.height } : null;
   const inAdjust = adjusting && framed && mediaSize !== null;
+  // R5 (RD-79, design §19.5): only a build that exports from a start time.
+  const canTrim =
+    isVideo && kit.support.videoTrim === true && canvasStatus !== "failed";
+  const inTrim = trimFrom !== null && canTrim && media?.kind === "video";
+  const locked = inAdjust || inTrim;
   const mediaLabel = !media
     ? kit.support.video
       ? CARD_COPY.media
@@ -805,12 +860,12 @@ function Composer({
 
   return (
     <>
-      <Header title={CARD_COPY.composerTitle} left={left} locked={inAdjust} />
+      <Header title={CARD_COPY.composerTitle} left={left} locked={locked} />
       <View style={{ flex: 1, backgroundColor: colors.background }}>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
           // Adjust mode: one finger moves the media, not the screen.
-          scrollEnabled={!inAdjust}
+          scrollEnabled={!locked}
           contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
         >
           {changed ? (
@@ -847,7 +902,7 @@ function Composer({
             onChange={setTemplate}
             pageWidth={pageWidth}
             summary={summary}
-            disabled={busy}
+            disabled={busy || inTrim}
             adjust={
               inAdjust && mediaSize ? (
                 <FramingSurface
@@ -875,6 +930,7 @@ function Composer({
                     ? {
                         uri: media.uri,
                         clip: videoClip,
+                        scrub: inTrim ? scrub : null,
                         width: media.width,
                         height: media.height,
                       }
@@ -900,6 +956,14 @@ function Composer({
             >
               {`${CARD_COPY.adjust.gestureHint} ${describeCardFraming(framing)}`}
             </Text>
+          ) : inTrim && media?.kind === "video" && videoClip ? (
+            <TrimControls
+              clip={videoClip}
+              seconds={media.seconds}
+              frames={frames?.uri === media.uri ? frames.files : null}
+              onChange={setClip}
+              onScrub={setScrub}
+            />
           ) : (
             <>
               <ChipRow label={CARD_COPY.backgroundLabel}>
@@ -956,6 +1020,18 @@ function Composer({
                           setFailure(null);
                           setAdjusting(true);
                         }}
+                      />
+                    ) : null}
+                    {canTrim && media.kind === "video" ? (
+                      <Chip
+                        role="button"
+                        testID="card-trim-chip"
+                        label={CARD_COPY.trim.action}
+                        selected={false}
+                        disabled={busy}
+                        icon="scissors"
+                        hint={CARD_COPY.trim.actionHint}
+                        onPress={() => startTrim(media)}
                       />
                     ) : null}
                   </ChipRow>
@@ -1027,7 +1103,18 @@ function Composer({
             backgroundColor: colors.background,
           }}
         >
-          {inAdjust && mediaSize ? (
+          {inTrim && media?.kind === "video" && videoClip && trimFrom ? (
+            <TrimBar
+              clip={videoClip}
+              seconds={media.seconds}
+              onCancel={() => {
+                setClip(trimFrom);
+                endTrim();
+              }}
+              onReset={() => setClip(defaultCardClip(media.seconds))}
+              onDone={endTrim}
+            />
+          ) : inAdjust && mediaSize ? (
             <AdjustBar
               framing={framing}
               onMode={(mode) =>

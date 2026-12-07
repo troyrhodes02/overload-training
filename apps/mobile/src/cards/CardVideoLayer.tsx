@@ -29,6 +29,7 @@ export function CardVideoLayer({
   uri,
   clip,
   still,
+  scrub = null,
   pages,
   placement = null,
 }: CardVideoLayerProps) {
@@ -41,6 +42,12 @@ export function CardVideoLayer({
   const { start, end } = clip;
 
   useEffect(() => {
+    // R5 (design §19.3): a moving Trim handle holds the frame at its edge.
+    if (scrub !== null) {
+      player.pause();
+      seek(player, scrub);
+      return;
+    }
     if (still) {
       player.pause();
       seek(player, start);
@@ -55,7 +62,7 @@ export function CardVideoLayer({
       }
     });
     return () => sub.remove();
-  }, [player, start, end, still]);
+  }, [player, start, end, still, scrub]);
 
   // R4 (RD-67): one player, one view per page, so the clip plays on every
   // template at once and a swipe moves playing pages. Each view sits in its

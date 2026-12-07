@@ -154,6 +154,8 @@ export const CARD_COPY = {
     keysHint: "← → move half a second. Page Up and Page Down move 5 seconds.",
     timeline: "Clip timeline",
     cancel: "Cancel",
+    /** Spoken: the header also has a Cancel (it closes the composer). */
+    cancelLabel: "Cancel trim",
     reset: "Reset",
     done: "Done",
   },

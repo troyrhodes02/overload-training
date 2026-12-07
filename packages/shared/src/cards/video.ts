@@ -123,6 +123,76 @@ export function moveClip(
   return { start, end: start + length };
 }
 
+/** What a Trim drag moves (design §19.3): one end, or the whole range. */
+export type CardTrimTarget = "start" | "end" | "range";
+
+/**
+ * What a finger that lands at `x` (points across a `width`-point timeline
+ * of a `seconds`-long clip) moves: a handle within `slop` points of it (the
+ * nearer, when both are), the range when inside it, else the nearer end.
+ */
+export function cardTrimTargetAt(
+  clip: CardClip,
+  seconds: number,
+  width: number,
+  x: number,
+  slop: number,
+): CardTrimTarget {
+  const at = (t: number) =>
+    seconds > 0 && width > 0 ? (t / seconds) * width : 0;
+  const s = at(clip.start);
+  const e = at(clip.end);
+  const ds = Math.abs(x - s);
+  const de = Math.abs(x - e);
+  if (ds <= slop || de <= slop) {
+    if (ds !== de) return ds < de ? "start" : "end";
+    return x < s ? "start" : "end";
+  }
+  if (x > s && x < e) return "range";
+  return x <= s ? "start" : "end";
+}
+
+/**
+ * A Trim drag (design §19.3): the range `from` (as it was when the finger
+ * landed) with `target` moved by the finger's travel, `dx` points across a
+ * `width`-point timeline. `limited` is true when a limit (1 s, 60 s, or the
+ * clip's ends) stopped or carried it, for the haptic tick; `edge` is the
+ * time the preview holds on while dragging.
+ */
+export function dragCardTrim(
+  from: CardClip,
+  target: CardTrimTarget,
+  dx: number,
+  width: number,
+  seconds: number,
+): { clip: CardClip; limited: boolean; edge: number } {
+  const delta = width > 0 && Number.isFinite(dx) ? (dx / width) * seconds : 0;
+  if (target === "range") {
+    const clip = moveClip(from, delta, seconds);
+    const wanted = tenths(from.start + delta);
+    return {
+      clip,
+      limited: Math.abs(clip.start - wanted) > 0.05,
+      edge: clip.start,
+    };
+  }
+  const other = target === "start" ? "end" : "start";
+  const wanted = from[target] + delta;
+  const clip = moveClipEdge(from, target, wanted, seconds);
+  const pinned =
+    Math.abs(clip[target] - wanted) > 0.06 &&
+    !(target === "end" && wanted >= seconds && clip.end === seconds);
+  return {
+    clip,
+    limited:
+      pinned ||
+      Math.abs(clip[other] - from[other]) > 0.001 ||
+      (target === "end" && wanted > seconds),
+    edge:
+      target === "start" ? clip.start : Math.max(clip.start, clip.end - 0.05),
+  };
+}
+
 export function clipLength(clip: CardClip): number {
   return Math.max(0, clip.end - clip.start);
 }
@@ -137,6 +207,18 @@ export function isDefaultCardClip(clip: CardClip, seconds: number): boolean {
   const d = defaultCardClip(seconds);
   return (
     Math.abs(clip.start - d.start) < 0.001 && Math.abs(clip.end - d.end) < 0.001
+  );
+}
+
+/**
+ * The times of the Trim timeline's frames (design §19.3): one in the middle
+ * of each of `CARD_VIDEO.trimFrames` equal parts of the source.
+ */
+export function cardTrimFrameTimes(seconds: number): number[] {
+  const total = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+  const n = CARD_VIDEO.trimFrames;
+  return Array.from({ length: n }, (_, i) =>
+    total > 0 ? Math.round(((i + 0.5) * total * 100) / n) / 100 : 0,
   );
 }
 

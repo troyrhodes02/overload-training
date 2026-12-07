@@ -21,6 +21,8 @@ struct CardVideoExportOptions: Record {
   @Field var minSeconds: Double = 1
   /// R3: absent from an older JavaScript bundle, which means Fill, centered.
   @Field var framing: CardFramingRecord? = nil
+  /// R5 (RD-79): where the card video starts in the source; absent = 0.
+  @Field var startSeconds: Double = 0
 }
 
 private func fileURL(_ uri: String) -> URL? {
@@ -71,6 +73,7 @@ public class OverloadCardVideoModule: Module {
       var o = CardVideoOptions(source: source, overlay: overlay, output: output)
       o.maxSeconds = options.maxSeconds
       o.minSeconds = options.minSeconds
+      o.startSeconds = options.startSeconds
       if let f = options.framing {
         o.framing = CardFraming(mode: f.mode, zoom: f.zoom, x: f.x, y: f.y, flip: f.flip)
       }
@@ -114,6 +117,33 @@ public class OverloadCardVideoModule: Module {
           promise.resolve(["width": info.width, "height": info.height, "seconds": info.seconds])
         } catch {
           promise.reject(cardVideoException("ERR_CARD_VIDEO_NO_VIDEO", "The file has no video."))
+        }
+      }
+    }
+
+    // R5 (RD-79): this build exports from a start time. An older one has no
+    // such function and would silently ignore `startSeconds`, so the app
+    // offers Trim only where this answers true.
+    Function("supportsClipRange") { () -> Bool in
+      true
+    }
+
+    // R5 (RD-79, RD-82): the Trim timeline's frames, as JPEGs in a cache
+    // folder the app names. Local files only.
+    AsyncFunction("videoThumbnails") { (uri: String, times: [Double], maxSide: Double, directoryUri: String, prefix: String, promise: Promise) in
+      guard let url = fileURL(uri), let directory = fileURL(directoryUri),
+            !prefix.isEmpty, prefix.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }),
+            times.count <= 32 else {
+        promise.reject(cardVideoException("ERR_CARD_VIDEO_NO_VIDEO", "Card videos are made from files on this iPhone."))
+        return
+      }
+      Task {
+        do {
+          let files = try await cardVideoThumbnails(url, times: times, maxSide: maxSide,
+                                                    directory: directory, prefix: prefix)
+          promise.resolve(files.map { $0.absoluteString })
+        } catch {
+          promise.reject(cardVideoException("ERR_CARD_VIDEO_NO_VIDEO", "The video's frames could not be read."))
         }
       }
     }
