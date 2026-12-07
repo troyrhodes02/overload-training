@@ -86,23 +86,23 @@ Overload's iPhone app is a native interface on the same backend as the web produ
   - it engages after 24 points horizontal and more than 20° off vertical, and vertical scroll wins;
   - it never starts on a stepper, field, chip or action;
   - Previous and Next stay as VoiceOver actions and in All exercises.
-- **Haptics:**
+- **Haptics:** the shipped categories, kept (design.md §8.4):
 
   | Event | Haptic |
   |---|---|
   | Set logged | light |
-  | Workout finished | success |
-  | Paging snap | selection |
-  | Destructive confirm | warning |
+  | Workout finished, a completed save | success |
+  | A choice changes (paging, chips, segments, chart scrub) | selection |
+  | Destructive confirm, a failed save | warning |
 
   Nothing decorative.
 - **Targets:** at least 44 points. Every action is reachable without a hidden gesture.
 - **Layout:** respect safe areas and Dynamic Type. Pull to refresh on lists that can be stale. Light and dark follow the system unless the in-app setting overrides.
-- **Quiet by default:** no streaks, confetti or countdowns. The greeting is one line, and the Pro note is one sentence with no link or price.
+- **Quiet by default:** no streaks, confetti or countdowns. The greeting is one line, and the Pro note is one dismissible sentence with no link or price.
 
 ## Motion and accessibility settings
 
-- **Animation:** use Reanimated with the shared motion presets.
+- **Animation:** Reanimated (already a dependency since 21d) with the shared motion presets. Anything on the set-entry path is 150 ms or less.
 - **Reduce Motion** (`AccessibilityInfo.isReduceMotionEnabled` / `useReducedMotion`): crossfades, rings at their final value, no shimmer.
 - **Reduce Transparency** (`isReduceTransparencyEnabled`): custom floating elements use `glassSolid`. The system handles its own materials.
 - **VoiceOver:** labels on every control. Rings read "1 of 3 sets logged" and "86 percent of goal". The Spotlight is one button with a full sentence. Reading order follows the layout.
@@ -140,8 +140,8 @@ A run can type-check, lint and unit test mobile code, build a simulator build, l
 - Reduce Motion and Reduce Transparency on and off;
 - larger text.
 
-Before judging any state, confirm the API origin (You → Settings → Diagnostics). Hide the development tools button before capturing.
+Before judging any state, confirm the API origin (You → Settings → Diagnostics). Hide the development tools button before capturing. Use a fresh, disposable seeded account for each state (`npm run dev:test-account`). Never reuse a modified QA account, or the owner's own account.
 
 ## In an unattended run
 
-Decide, don't ask. Record native-pattern choices as Resolved Decisions. Preserve owner design approvals: a material deviation from an approved detail is a stop, not a judgement call.
+Decide, don't ask. Record native-pattern choices as Resolved Decisions. If the slice specs have not chosen a library a screen needs, record that as an open question for the controlling slice rather than adding one. Preserve owner design approvals: a material deviation from an approved detail is a stop, not a judgement call.

@@ -56,7 +56,7 @@ Semantic names are shared by both clients. Hex values with an alpha suffix (`#RR
 
 | Token | Dark | Light | Use |
 |---|---|---|---|
-| `accent` | `#1a66ff` | `#0159fd` | Primary button fill, selected tab pill, today cell, the current-week segment, chart line, ring arc |
+| `accent` | `#1a66ff` | `#0159fd` | Primary button fill, today cell, the current-week segment, chart line, ring arc |
 | `onAccent` | `#ffffff` | `#ffffff` | Text on accent (4.79:1 dark, 5.46:1 light) |
 | `accentText` | `#6a9bff` | `#0050e0` | Links, text buttons, selected labels |
 | `accentSoft` | `#1a66ff29` | `#0159fd14` | Selected backgrounds, the current set |
@@ -66,6 +66,7 @@ Semantic names are shared by both clients. Hex values with an alpha suffix (`#RR
 | `deloadSegment` | `#d99a2b` | `#d99a2b` | The deload-week segment in the block card |
 | `recordText` / `recordFill` | `#6a9bff` / `#1a66ff29` | `#0050e0` / `#0159fd14` | New best set tag (blue, never gold) |
 | `destructive` | `#e5484d` | `#b42318` | Destructive fills and icons |
+| `onDestructive` | `#090a0d` | `#ffffff` | Text on a destructive fill (dark 5.06:1; white on dark `destructive` is only 3.9:1) |
 | `destructiveText` | `#f07478` | `#b42318` | Destructive text and text buttons (dark `destructive` is only 4.0:1 on `surfaceRaised`) |
 | `attention` | `#e0a33a` | `#a15c00` | Scheduling problems only (missed day) |
 
@@ -88,8 +89,13 @@ Semantic names are shared by both clients. Hex values with an alpha suffix (`#RR
 
 ### 2.4 Contrast rules
 
-- Text pairs pass WCAG AA: 4.5:1 for normal text, 3:1 at 18.66 px semibold or larger. The lowest approved pair is `onAccent` on dark `accent`, at 4.79:1.
-- Non-text UI parts (focus rings, the selected segment, the ring arc) are 3:1 against their background.
+- Text pairs pass WCAG AA: 4.5:1 for normal text, 3:1 at 18.66 px semibold or larger. The lowest approved text pair is `onAccent` on dark `accent`, at 4.79:1. Destructive text uses `destructiveText`, and text on a destructive fill uses `onDestructive`.
+- Non-text UI parts that carry meaning on their own (focus rings, the ring arc, the today cell, input outlines) are 3:1 against their background.
+- Parts whose meaning is also given in text are exempt from the 3:1 rule, and the text carries it:
+  - the selected segment, which is also carried by `bodyStrong` weight and `elevation.card`;
+  - the block card's week segments: "Week 4 of 6" and the Deload tag with its date say the same;
+  - past-week segments.
+- The A1 contrast test checks every text pair in §2.1 and §2.2 and every 3:1 part listed above, in both themes.
 - Disabled controls use `textSecondary`, never opacity.
 - A test checks every token pair listed as a text pair (A1).
 
@@ -186,7 +192,7 @@ Every screen is built from these. Each is listed with its web primitive (`apps/w
 | Component | Contract (see references) |
 |---|---|
 | `BlockCard` (`r3x-calendar-*`, `r3c-today-*`) | **One card** directly under the greeting, in the Round 1 Soft Glass structure. It contains: the block name (label role) with "Week 4 of 6" in `accentText`; seven day cells (weekday, date, planned label), today a solid `accent` cell with `glow.current`; a dashed divider; week segments (past `accent` at 55%, current `accent`, future `surfaceInset`, the deload week `deloadSegment`); and the Deload tag with the deload week's date. It is the only place the block appears on Today. On desktop the day cells are raised tiles. |
-| `WorkoutCard` (hero) | Gym line (map-pin + gym), `title1` session name, meta line, `Ring` with sets "0 of 12", the exercise list (name `bodyStrong`, target `caption`, call or gym-weight line), primary Start or Resume, then the quiet schedule actions row (Swap day · Skip workout · Wing-It) that changes this week only. Rest-day and in-progress variants. |
+| `WorkoutCard` (hero) | Gym line (map-pin + gym), `title1` session name, meta line, `Ring` with sets "0 of 12", the exercise list (name `bodyStrong`, target `caption`, call or gym-weight line), primary Start or Resume, then the quiet schedule actions row (Swap day · Skip workout · Wing-It) directly under the Start button, as in `r3c-today-*` and `p3t-today-*` (this supersedes architecture §3.2's "above the tab bar"); they change this week only. Rest-day and in-progress variants. |
 | `CallLine` | Status tag + action text ("Try 185 lb today (+5 lb)") + evidence line in `callout`. The words come from the engine's shipped wording only. |
 | `ExerciseCard` (`r3c-workout-*`) | Title `title2`, target line, `Ring` "1 of 3", recommendation `Panel` with "?" (contextual help), "Last time" line, set rows, and **the inline editor for the current set**. The current set is a `Panel` with `accentEdge` outline and `glow.current`, a "SET 2 · NOW" label, a "Pre-filled from set 1" hint, and weight and reps in `display`, each with − / step chip / + below. There is no bottom dock. |
 | `StepChip` | Shows the step ("± 5 lb") and opens a picker of equipment-appropriate steps (OD-13). Steppers are 44 px. Typing always works. |
@@ -195,7 +201,7 @@ Every screen is built from these. Each is listed with its web primitive (`apps/w
 | `LogSetBar` | Pinned at the bottom (iPhone above the home indicator, and above the keyboard while typing; web sticky on phone, inline in the card's column on desktop): primary button "✓ Log set 2 \| 185 × 8". |
 | `WorkoutPager` | Header with Back, the session name and the time, and Finish. A row of exercise dots ("EXERCISE 1 OF 4") and "All exercises". Horizontal swipe on the card body only (§8.3). |
 | `AllExercisesSheet` | A numbered list with set counts and status, tap to jump, Add exercise, Finish workout. |
-| `Spotlight` | `Card` with `topLight`: a "PROGRESS SPOTLIGHT" label and the source ("In today's workout"), the lift name, the value in `display` (e1RM for Pro, best set for Free), a change pill, a sparkline, the call line, and "Exercise history ›". The whole card is one link. States: progress, hold or flat, falling, new best set, not enough history, Free. |
+| `Spotlight` | `Card` with `topLight`: a "PROGRESS SPOTLIGHT" label and the source ("In today's workout"), the lift name, the value in `display` (e1RM for Pro, best set for Free), a change pill, a sparkline, the call line, and "Exercise history ›". The whole card is one link. States: progress, hold or flat, falling, new best set, not enough history, Free. **Free (`p3e-freeToday-*`):** the server chooses the lift by OD-6 rules 2 and 4 only (rules 1 and 3 depend on the Pro call, so using them would reveal a Pro result), and the card shows the lift, its best set and one quiet locked line. It has no change pill, no sparkline, no e1RM and no call line. |
 | `GoalCard` | `Ring` with the one-line % and its label, value and current e1RM. A reached goal is a calm full-width card. |
 | `ProfileHeader` (`p3s-me-*`) | Avatar 88, three counts (Workouts, Friends, Goals reached), display name, `@username` with a lock when private, bio, then Edit profile and Find friends. |
 
@@ -271,13 +277,13 @@ Every screen is built from these. Each is listed with its web primitive (`apps/w
 
 | Preset | Duration | Easing | Use |
 |---|---|---|---|
-| `tap` | 120 ms | ease-out | Press states, scale 0.98 at most |
+| `tap` | 120 ms | ease-out | Press states, scale 0.98 at most. The only preset allowed on an input path (set entry, steppers, Log set): anything there stays at 150 ms or less |
 | `standard` | 200 ms | (0.2, 0, 0, 1) | Panel expand, tab change, segment |
 | `emphasis` | 280 ms | (0.2, 0, 0, 1) | Sheet in, page swipe settle |
 | `exit` | 160 ms | (0.4, 0, 1, 1) | Dismiss |
 | `ring` | 400 ms | (0.2, 0, 0, 1) | Ring arc growth after a logged set |
 
-- No animation blocks input.
+- No animation blocks input. Motion on input paths is 150 ms or less (architecture §14.1).
 - Number changes in the editor are instant.
 - Nothing loops except the skeleton shimmer.
 
@@ -301,11 +307,11 @@ Every screen is built from these. Each is listed with its web primitive (`apps/w
 | Event | Haptic |
 |---|---|
 | Set logged | light impact |
-| Workout finished | success notification |
-| Paging snap | selection |
-| Destructive confirm | warning |
+| Workout finished, and a save that completes (the shipped `success` uses) | success notification |
+| A choice changes: paging snap, chips, segmented controls, chart scrubbing (the shipped `selection` uses) | selection |
+| Destructive confirm, and a failed save (the shipped `warning` uses) | warning |
 
-Nothing else vibrates.
+These are the shipped categories (21e–21j), kept as they are. Decorative haptics are not added.
 
 ## 9. Accessibility
 
@@ -364,7 +370,7 @@ The Expo fingerprint changes, so the app needs a new development build (no over-
 - `app.config.ts`;
 - the mobile `package.json` scripts.
 
-**Shared token values are JavaScript.** Changing a token value alone is OTA-safe, except where the value is read by `app.config.ts` (splash and icon backgrounds).
+**`tokens.ts` is a fingerprint input.** `app.config.ts` imports `packages/shared/src/design/tokens.ts` for the splash background, so any byte change to that file moves the runtime fingerprint (`apps/mobile/tests/fingerprint-inputs.test.ts` pins its hash; Pitch 21e RD-25). Until A1 changes that, every `tokens.ts` edit needs a new development build and a hash update. **A1 moves the colours `app.config.ts` reads into a small separate module** (the splash colours only), so later token changes in `tokens.ts` are plain JavaScript and travel by OTA. Colours added outside `tokens.ts` before then go in `status-colors.ts`, as before.
 
 - **A1 ships a new staging development build.**
 - Builds on older runtimes keep their last compatible OTA, so old installs keep working.

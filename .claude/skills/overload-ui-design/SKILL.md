@@ -49,7 +49,7 @@ These rules apply when answering in chat. In Pipeline artifact mode (below), the
 
 - **Code:** TypeScript React (TSX) with shadcn/ui components and Tailwind utilities, in a single code block. shadcn/ui with Tailwind is the only component and styling system: no Material UI, styled-components, CSS modules, or inline style objects for layout.
 - **Components:** use the Layered primitives (`apps/web/src/components/ui`, `components/layered`) once A1 has built them.
-- **Styling:** only the semantic token utilities (`bg-canvas`, `bg-surface`, `text-text-secondary`, `bg-accent`, `text-progress-text` …). Never a literal color.
+- **Styling:** only the semantic token utilities (`bg-canvas`, `bg-surface`, `bg-surface-raised`, `text-text-secondary`, `bg-primary`, `text-accent-text`, `text-progress-text` …). Never a literal color. On the web the Layered `accent` (the blue) is the shadcn `primary` utility; shadcn's own `accent` stays the quiet hover surface (A1 spec).
 - **Response:** start with a brief response, then the code, then a brief closing response. Don't mention the implementation format, styling framework or markup language in the response text.
 - **Icons:** `lucide-react`, chosen from the icon map (`overload-design-system`), at 1.75 stroke for 20 px and 2 for 16 px. No filled or multicolor icons, and no emoji as icons.
 - **Charts:** Recharts only, inside `ResponsiveContainer`, styled from tokens: accent line, soft accent area, a last-point dot.
@@ -146,6 +146,25 @@ Each item names its reference.
   - the iPhone app described with its actual TestFlight beta status;
   - no countdowns, fake scarcity or testimonials.
 - **Admin (web-only):** the same system, utilitarian. It never shows training content.
+
+## Unchanged product surfaces
+
+The redesign changes how these look, never what they do:
+
+- **Logo:** use the shipped lockup (`apps/web/src/components/brand/overload-lockup.tsx`) and app icon exactly as they are. The "compact mark" on Today (OD-2) is that same mark at a small size. Never redraw, recolor or approximate it.
+- **Imagery:** the exercise library's images are the only imagery, shown small and consistent and never as hero banners. Custom exercises show a quiet monogram tile.
+- **Missed-day prompt:** three equal-weight choices ("Log it late", "Shift the week", "Skip it"), one tap each, with a one-line description under each.
+- **Cardio log:** type and duration only.
+- **Plan import (web-only):**
+  - a paste area, then a review screen with each proposed session and exercise;
+  - ambiguous matches are a quiet choice, and unmatched exercises an offer to add a custom exercise;
+  - everything is editable, with one confirm action;
+  - nothing implies it is saved until confirmed.
+- **Signup** has no invite code (first name, last name, username, email, password, the bot challenge).
+- **Delete account** is the one destructive action in Settings and uses a confirmation. Admin actions confirm by naming the account.
+- **Upgrade note and trial status:**
+  - one short, plain, **dismissible** sentence where a Pro feature would be;
+  - during the trial, a small line in Settings and nothing that interrupts.
 
 ## States
 

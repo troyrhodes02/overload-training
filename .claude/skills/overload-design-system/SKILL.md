@@ -34,7 +34,7 @@ The owner approved **Signature Night Refined — Layered** (Round 3, Concept C) 
    - `r3x-*`: block card and logging close-ups.
    - `p3*-*`: every Phase 3 board.
 
-   All are in light and dark. They are contracts, not inspiration: a screen that has a reference must match its structure, order, hierarchy, tokens, icons and words.
+   All are in light and dark. They are contracts, not inspiration: a screen that has a reference must match its structure, order, hierarchy, tokens, icons and words. **Non-binding:** `p3s-youB-*` and `p3h-todayHelpB-*` (alternatives not chosen) and `p3s-friendOptIn-*` (a Phase C proposal). Never implement a data exposure because a board depicts it.
 4. **The binding decisions:** `docs/pitches/overload-2-0/README.md` (OD-1 to OD-14, RD-1 to RD-10), plus each slice spec's Resolved Decisions.
 
 ## Non-negotiables
@@ -74,6 +74,7 @@ Use semantic tokens, never literal colors. The full tables are in design.md §2 
   - `accent` for fills, with `onAccent` text;
   - `accentText` for links and selected labels;
   - `accentSoft` and `accentEdge` for the current set and selection.
+  - **Naming on the web:** the Layered `accent` is the shadcn `primary` (`bg-primary`, `text-primary-foreground` for `onAccent`). shadcn's own `accent` is the quiet hover surface, not the blue.
 - **Status pairs:** `progressText`/`progressFill`, `deloadText`/`deloadFill`, `recordText`/`recordFill`, `deloadSegment`, `destructive`, and `attention` (scheduling only).
 - **Materials and elevation:**
   - `glass`, `glassSolid`, `glassEdge`;
@@ -91,7 +92,7 @@ Use semantic tokens, never literal colors. The full tables are in design.md §2 
 1. Change `packages/shared/src/design/tokens.ts` first, then the web CSS and the native theme. The parity tests fail until all three agree.
 2. Check every text pair you add with the contrast test: AA 4.5:1, or 3:1 for large text and UI parts.
 3. Native build:
-   - A token value is JavaScript, so an OTA update can carry it.
+   - `tokens.ts` is imported by `app.config.ts`, so until A1 moves the splash colours out, any edit to it changes the Expo fingerprint: update the hash in `apps/mobile/tests/fingerprint-inputs.test.ts` and make a new development build. After A1, a token value in `tokens.ts` is plain JavaScript and travels by OTA; the splash-colour module stays a fingerprint input.
    - A new font, a new native module, an `app.config.ts` change or a mobile `package.json` script change alters the Expo fingerprint and needs a new staging development build.
    - Say which applies in the spec.
 4. Update design.md if the contract itself changed, and record why as a Resolved Decision.
@@ -145,7 +146,8 @@ Profiles, friends and sharing are designed privacy-first. These rules bind desig
 
 1. **Friendship never reveals training.**
    - A friend's profile shows display name, `@username`, bio, the friend controls, and what the two accounts already shared with each other through the sharing paths.
-   - It never shows workouts, records, plans, gyms, goals, counts or dates, unless Phase C's opt-in visibility allows that category and the server returns it.
+   - It never shows workouts, records, plans, gyms, goals, counts or dates.
+   - Until Phase C's privacy spec and security review amend this rule, nothing more is shown. Even then (architecture §7.4), anything shown to friends is opt-in per item and off by default, is never shown to non-friends, and never includes per-set weights, gyms, goals or plans.
 2. **Your own profile data is yours.** Counts, Highlights, Blocks and Workouts on your own profile come from owner-only reads. Say so on the screen ("Only you see …").
 3. **Opt-in, off by default, per category** (Phase C):
    - Only me / Friends / Public; the default is Only me.
@@ -154,6 +156,12 @@ Profiles, friends and sharing are designed privacy-first. These rules bind desig
 5. **No legal names or gym locations** on social surfaces. Use display name and username only.
 6. **No avatars from photos** (not approved). Use the neutral placeholder.
 7. **No feed, likes, comments, followers, leaderboards or messaging.**
+8. **The tier test for any new profile field** (architecture §7.3). Before a design shows a new field, classify it:
+   - Tier 1: UI only, from existing fields;
+   - Tier 2: your own data, through new owner-only reads, with Pro rules applying;
+   - Tier 3: a new social capability, which needs its own pitch, a migration and a security review.
+
+   A design never moves a field up a tier on its own.
 
 ## Help surfaces
 

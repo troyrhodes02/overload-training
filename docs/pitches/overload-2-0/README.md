@@ -4,7 +4,7 @@ Overload 2.0 is the owner-approved redesign of Overload on the web and the iPhon
 
 - **Pitch (owner brief):** [program-brief.md](program-brief.md).
 - **Approved architecture:** [phase-3-architecture.md](phase-3-architecture.md): navigation, the feature-location map, privacy tiers, Help IA, the Free/Pro matrix, the Spotlight, the landing brief and the roadmap. Where it lists an owner decision, [Binding decisions](#binding-decisions) below records the outcome.
-- **Visual acceptance references:** [`o2-00-design-governance/assets/reference/`](o2-00-design-governance/assets/reference/). These are the Round 3 C boards (`r3c-*`, `r3x-*`) and every Phase 3 board (`p3*-*`), in light and dark, at 1×. They are contracts, not inspiration.
+- **Visual acceptance references:** [`o2-00-design-governance/assets/reference/`](o2-00-design-governance/assets/reference/). These are the Round 3 C boards (`r3c-*`, `r3x-*`) and every Phase 3 board (`p3*-*`), in light and dark, at 1×. They are contracts, not inspiration, **except** these non-binding boards: `p3s-youB-*` and `p3h-todayHelpB-*` (alternatives that were not chosen), and `p3s-friendOptIn-*` (a Phase C proposal: it shows data to friends that only Phase C's privacy spec and security review can approve). Their privacy-relevant content is never implemented because a board shows it. Where a board conflicts with a later decision, the decision wins (OD-6 Free Spotlight rules, design.md §6 icon map).
 - **Design-system contract:** [o2-00-design-governance/design.md](o2-00-design-governance/design.md). The `overload-design-system` skill carries it as working guidance.
 - **Source galleries (owner-reviewed, private artifacts):**
   - Phase 1 audit: https://claude.ai/artifact/8mDyt2LSbv38ntYK3mXkbU
@@ -40,8 +40,9 @@ Each slice is its own pitch folder with design, preview (if it has UI), spec, ru
 
 | Phase | Status |
 |---|---|
-| 0 | In progress |
-| A1 to D | Not started |
+| 0 | Done: reviewed independently, merged to `staging` |
+| A1 | In progress |
+| A2 to D | Not started |
 
 ## Binding decisions
 

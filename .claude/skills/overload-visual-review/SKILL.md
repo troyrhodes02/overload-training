@@ -68,7 +68,7 @@ For each screen, against its reference, check:
 | Transparency | Reduce Transparency gives solid glass |
 | Responsive | 390 / 768 / 1024 / 1440: phone tabs, rail, sidebar; no horizontal overflow |
 
-**Every difference is either fixed or recorded** as a Resolved Decision in the slice spec, with its reason. Never accept a difference silently. A material deviation from an approved design detail (design.md §1, README OD-2) is a stop condition; report it.
+**Every difference is either fixed or recorded** as a Resolved Decision in the slice spec, with its reason. Never accept a difference silently. A material deviation from an approved design detail (README OD-2) is a stop condition; report it.
 
 ## Reporting
 
