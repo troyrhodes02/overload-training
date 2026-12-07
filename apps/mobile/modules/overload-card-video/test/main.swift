@@ -18,7 +18,10 @@ func check(_ name: String, _ ok: Bool, _ detail: String = "") {
 
 /// A clip whose buffers are `w`×`h`: left half red, right half blue, and a
 /// frame-number stripe; `transform` sets the track's preferredTransform.
-func makeClip(_ url: URL, w: Int, h: Int, seconds: Double, transform: CGAffineTransform, hdr: Bool = false) async throws {
+/// R5: from `greenAfter` seconds on, the left half is green instead of red,
+/// so a frame's color tells which part of the source it came from.
+func makeClip(_ url: URL, w: Int, h: Int, seconds: Double, transform: CGAffineTransform, hdr: Bool = false,
+              greenAfter: Double? = nil) async throws {
   try? FileManager.default.removeItem(at: url)
   let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
   var settings: [String: Any] = [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: w, AVVideoHeightKey: h]
@@ -52,6 +55,7 @@ func makeClip(_ url: URL, w: Int, h: Int, seconds: Double, transform: CGAffineTr
     CVPixelBufferLockBaseAddress(buf, [])
     let base = CVPixelBufferGetBaseAddress(buf)!.assumingMemoryBound(to: UInt8.self)
     let row = CVPixelBufferGetBytesPerRow(buf)
+    let green = greenAfter.map { Double(i) / 30 >= $0 } ?? false
     for y in 0..<h { for x in 0..<w {
       let p = base + y * row + x * 4
       let red = x < w / 2
@@ -61,6 +65,7 @@ func makeClip(_ url: URL, w: Int, h: Int, seconds: Double, transform: CGAffineTr
         let v: UInt32 = (3 << 30) | (r << 20) | b
         p.withMemoryRebound(to: UInt32.self, capacity: 1) { $0.pointee = v.littleEndian }
       } else {
+        if red && green { p[0] = 0; p[1] = 255; p[2] = 0; p[3] = 255; continue }
         p[0] = red ? 0 : 255; p[1] = 0; p[2] = red ? 255 : 0; p[3] = 255
       }
     } }
@@ -314,6 +319,70 @@ for (name, seconds, maxSeconds, expected) in [
   let brand = try await pixel(out, at: expected - 0.3, 200, 270)
   check("\(name) overlay on the last frames", isColor(brand, 0, 255, 0), "\(brand)")
 }
+
+// R5 Step 2 (RD-79): a start time. A 10 s clip, red on the left for its
+// first 5 s and green after; each range must hold exactly its part.
+let ranged = dir.appendingPathComponent("r5-ranged.mov")
+try await makeClip(ranged, w: 640, h: 1136, seconds: 10, transform: .identity, greenAfter: 5)
+for (name, start, maxSeconds, expected, samples) in [
+  ("r5-start-6-for-3", 6.0, 3.0, 3.0, [(0.05, "green"), (2.9, "green")]),
+  ("r5-start-2-for-2", 2.0, 2.0, 2.0, [(0.05, "red"), (1.9, "red")]),
+  ("r5-across-4.5-for-1.5", 4.5, 1.5, 1.5, [(0.2, "red"), (1.2, "green")]),
+  ("r5-start-8-to-end", 8.0, 60.0, 2.0, [(0.05, "green"), (1.9, "green")]),
+] {
+  let out = dir.appendingPathComponent("\(name).mp4")
+  var o = CardVideoOptions(source: ranged, overlay: overlay, output: out)
+  o.startSeconds = start; o.maxSeconds = maxSeconds
+  let r = try await CardVideoComposer().export(o) { _ in }
+  let dur = CMTimeGetSeconds(try await AVURLAsset(url: out).load(.duration))
+  check("\(name) duration", abs(dur - expected) < 0.1 && abs(r.seconds - expected) < 0.1, "\(dur)s result \(r.seconds)s")
+  for (t, color) in samples {
+    let c = try await pixel(out, at: t, 300, 960)
+    let ok = color == "green" ? isColor(c, 0, 255, 0) : isColor(c, 255, 0, 0)
+    check("\(name) \(color) at \(t)s", ok, "\(c)")
+  }
+  let brand = try await pixel(out, at: expected - 0.2, 200, 270)
+  check("\(name) overlay on the last frames", isColor(brand, 0, 255, 0), "\(brand)")
+}
+for (name, start) in [("r5-start-leaves-under-1s", 9.5), ("r5-start-past-end", 20.0)] {
+  var o = CardVideoOptions(source: ranged, overlay: overlay, output: dir.appendingPathComponent("\(name).mp4"))
+  o.startSeconds = start; o.maxSeconds = 60
+  do { _ = try await CardVideoComposer().export(o) { _ in }; check("\(name) refused", false) }
+  catch { check("\(name) refused", (error as? CardVideoError) == .tooShort, "\(error)") }
+}
+// Cancel mid-range leaves no file.
+do {
+  let c = CardVideoComposer()
+  let out = dir.appendingPathComponent("r5-cancel.mp4")
+  var o = CardVideoOptions(source: ranged, overlay: overlay, output: out)
+  o.startSeconds = 3; o.maxSeconds = 7
+  Task { try await Task.sleep(nanoseconds: 200_000_000); c.cancel() }
+  do { _ = try await c.export(o) { _ in }; check("r5 cancel mid-range", false, "completed") }
+  catch { check("r5 cancel mid-range leaves no file", (error as? CardVideoError) == .cancelled && !FileManager.default.fileExists(atPath: out.path), "\(error)") }
+}
+
+// R5 (RD-79, RD-82): the Trim timeline's frames, upright, small, in order.
+func jpegPixel(_ url: URL, fx: Double, fy: Double) -> (Int, Int, Int, Int, Int) {
+  let src = CGImageSourceCreateWithURL(url as CFURL, nil)!
+  let img = CGImageSourceCreateImageAtIndex(src, 0, nil)!
+  let x = Int(Double(img.width) * fx), y = Int(Double(img.height) * fy)
+  let ctx = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+  ctx.draw(img, in: CGRect(x: -x, y: -(img.height - 1 - y), width: img.width, height: img.height))
+  let d = ctx.data!.assumingMemoryBound(to: UInt8.self)
+  return (Int(d[0]), Int(d[1]), Int(d[2]), img.width, img.height)
+}
+let frames = dir.appendingPathComponent("progress-card-frames", isDirectory: true)
+let thumbs = try await cardVideoThumbnails(ranged, times: [1, 7, 99], maxSide: 160, directory: frames, prefix: "t1")
+check("thumbnails: one file per time, in order", thumbs.map { $0.lastPathComponent } == ["t1-0.jpg", "t1-1.jpg", "t1-2.jpg"], "\(thumbs)")
+let t0 = jpegPixel(thumbs[0], fx: 0.25, fy: 0.5), t1 = jpegPixel(thumbs[1], fx: 0.25, fy: 0.5), t2 = jpegPixel(thumbs[2], fx: 0.25, fy: 0.5)
+check("thumbnails: the frame at each time (red, green, last)", isColor((t0.0, t0.1, t0.2), 255, 0, 0) && isColor((t1.0, t1.1, t1.2), 0, 255, 0) && isColor((t2.0, t2.1, t2.2), 0, 255, 0), "\(t0) \(t1) \(t2)")
+check("thumbnails: small (longest side ≤ 160)", max(t0.3, t0.4) <= 160 && t0.4 > t0.3, "\(t0.3)x\(t0.4)")
+let rotatedThumbs = try await cardVideoThumbnails(dir.appendingPathComponent("portrait-rotated.mov"), times: [1], maxSide: 160, directory: frames, prefix: "t2")
+let top = jpegPixel(rotatedThumbs[0], fx: 0.5, fy: 0.1), bottom = jpegPixel(rotatedThumbs[0], fx: 0.5, fy: 0.9)
+check("thumbnails: upright (a rotated clip: red top, blue bottom)", isColor((top.0, top.1, top.2), 255, 0, 0) && isColor((bottom.0, bottom.1, bottom.2), 0, 0, 255) && top.4 > top.3, "\(top) \(bottom)")
+do { _ = try await cardVideoThumbnails(overlay, times: [0], maxSide: 160, directory: frames, prefix: "t3"); check("thumbnails: no video refused", false) }
+catch { check("thumbnails: no video refused", true, "\(error)") }
 
 // Too short, and cancel.
 let short = dir.appendingPathComponent("short.mov")

@@ -22,6 +22,11 @@ export type CardVideoExportOptions = {
   minSeconds: number;
   /** R3 (RD-57): how the clip sits in the card; absent = Fill, centered. */
   framing?: CardFraming;
+  /**
+   * R5 (RD-79): where in the source the video starts. Only a build whose
+   * `supportsClipRange` answers true reads it; an older one ignores it.
+   */
+  startSeconds?: number;
 };
 
 /** The clip as it plays: its track's orientation applied (R3, RD-61). */
@@ -45,6 +50,17 @@ declare class OverloadCardVideoModule extends NativeModule<Events> {
   cameraAvailable(): Promise<boolean>;
   /** R3: the size the export frames (and so the preview must frame). */
   videoInfo(uri: string): Promise<CardVideoInfo>;
+  /** R5: present (and true) only on a build that reads `startSeconds`. */
+  supportsClipRange?: () => boolean;
+  /** R5: JPEG frames at `times`, written to `directoryUri` as
+   *  `<prefix>-<i>.jpg`; resolves with their file URIs, in order. */
+  videoThumbnails?: (
+    uri: string,
+    times: number[],
+    maxSide: number,
+    directoryUri: string,
+    prefix: string,
+  ) => Promise<string[]>;
 }
 
 let cached: OverloadCardVideoModule | null | undefined;

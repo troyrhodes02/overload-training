@@ -4,7 +4,10 @@ import {
   cardVideoSpan,
   checkCardVideo,
   cardExportLine,
+  cardTrimFrameTimes,
+  cardTrimTargetAt,
   clampCardClip,
+  dragCardTrim,
   clipLength,
   defaultCardClip,
   formatClipLength,
@@ -263,5 +266,65 @@ describe("the clip (R5)", () => {
         }
       }
     });
+  });
+});
+
+describe("Trim gestures (R5 Step 2, design §19.3)", () => {
+  const C = { start: 10, end: 40 };
+  // 72 s across 288 points: 4 points a second; start at 40, end at 160.
+  it("what a finger moves: a handle within the slop, the range inside, else the nearer end", () => {
+    expect(cardTrimTargetAt(C, 72, 288, 45, 22)).toBe("start");
+    expect(cardTrimTargetAt(C, 72, 288, 150, 22)).toBe("end");
+    expect(cardTrimTargetAt(C, 72, 288, 100, 22)).toBe("range");
+    expect(cardTrimTargetAt(C, 72, 288, 5, 22)).toBe("start");
+    expect(cardTrimTargetAt(C, 72, 288, 280, 22)).toBe("end");
+    // Handles 4 points apart: the side of the touch decides.
+    const tight = { start: 10, end: 11 };
+    expect(cardTrimTargetAt(tight, 72, 288, 41, 22)).toBe("start");
+    expect(cardTrimTargetAt(tight, 72, 288, 43, 22)).toBe("end");
+  });
+
+  it("dragging: handles, the range, the limits, and the held edge", () => {
+    expect(dragCardTrim(C, "start", 20, 288, 72)).toEqual({
+      clip: { start: 15, end: 40 },
+      limited: false,
+      edge: 15,
+    });
+    expect(dragCardTrim(C, "end", -8, 288, 72)).toMatchObject({
+      clip: { start: 10, end: 38 },
+      limited: false,
+    });
+    expect(dragCardTrim(C, "end", -8, 288, 72).edge).toBeCloseTo(37.95, 6);
+    // 1 s minimum: stopped, with the tick.
+    expect(dragCardTrim(C, "start", 400, 288, 72)).toMatchObject({
+      clip: { start: 39, end: 40 },
+      limited: true,
+    });
+    // 60 s maximum: the end carries the start, with the tick.
+    expect(
+      dragCardTrim({ start: 0, end: 60 }, "end", 40, 288, 72),
+    ).toMatchObject({ clip: { start: 10, end: 70 }, limited: true });
+    // The range slides and stops at the clip's ends.
+    expect(dragCardTrim(C, "range", 48, 288, 72)).toEqual({
+      clip: { start: 22, end: 52 },
+      limited: false,
+      edge: 22,
+    });
+    expect(dragCardTrim(C, "range", 999, 288, 72)).toMatchObject({
+      clip: { start: 42, end: 72 },
+      limited: true,
+    });
+    expect(dragCardTrim(C, "range", -999, 288, 72)).toMatchObject({
+      clip: { start: 0, end: 30 },
+      limited: true,
+    });
+    // No width yet: nothing moves.
+    expect(dragCardTrim(C, "start", 50, 0, 72).clip).toEqual(C);
+  });
+
+  it("the timeline's eight frames: the middle of each eighth", () => {
+    expect(cardTrimFrameTimes(80)).toEqual([5, 15, 25, 35, 45, 55, 65, 75]);
+    expect(cardTrimFrameTimes(47)).toHaveLength(8);
+    expect(cardTrimFrameTimes(Number.NaN)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
   });
 });

@@ -70,6 +70,14 @@ jest.mock("@/components/cards/card-video", () => ({
   startVideoPreview: (o: unknown) => mockPreview(o),
 }));
 
+const mockFrames = jest.fn<Promise<string[]>, unknown[]>(async () => [
+  "data:image/jpeg;base64,AA==",
+]);
+jest.mock("@/components/cards/card-trim", () => ({
+  ...jest.requireActual("@/components/cards/card-trim"),
+  makeWebCardFrames: (...a: unknown[]) => mockFrames(...a),
+}));
+
 import { toast } from "sonner";
 import { ProgressCardComposer } from "@/components/cards/progress-card-composer";
 
@@ -122,6 +130,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   mockClipSeconds = 8;
+  mockFrames.mockClear();
   mockDraw.mockClear();
   mockRecord.mockClear();
   mockPreview.mockClear();
@@ -496,5 +505,182 @@ describe("the web composer's 60 s videos and Change media (R5 Step 1, design §1
     expect(() => button(CARD_COPY.changeWeb)).toThrow();
     expect(button(CARD_COPY.mediaWeb)).toBeTruthy();
     expect(button("Dark").getAttribute("aria-checked")).toBe("true");
+  });
+});
+
+describe("the web composer's Trim (R5 Step 2, design §19.4, RD-81)", () => {
+  const video = () => new File(["v"], "lift.mp4", { type: "video/mp4" });
+  const q = (id: string) =>
+    host.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+  const readout = () => q("card-trim-readout")?.textContent ?? null;
+  const key = async (el: HTMLElement, k: string) => {
+    await act(async () => {
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+    });
+  };
+  const lastClip = () =>
+    (mockPreview.mock.calls.at(-1)?.[0] as { clip: unknown; still: boolean })
+      .clip;
+  async function openTrim(seconds = 72) {
+    mockClipSeconds = seconds;
+    await choose(video());
+    await click(q("card-trim-button")!);
+  }
+  /** 288 px across: 4 px a second of a 72 s clip. */
+  function sized() {
+    q("card-trim-timeline")!.getBoundingClientRect = () =>
+      ({
+        left: 100,
+        width: 288,
+        top: 0,
+        height: 48,
+        right: 388,
+        bottom: 48,
+      }) as DOMRect;
+  }
+  const pointer = (type: string, x: number) => {
+    const e = new MouseEvent(type, { bubbles: true, clientX: x });
+    Object.assign(e, { pointerId: 1 });
+    return e;
+  };
+
+  it("Trim is offered for a video background only", async () => {
+    expect(q("card-trim-button")).toBeNull();
+    await choose(new File(["p"], "a.jpg", { type: "image/jpeg" }));
+    expect(q("card-trim-button")).toBeNull();
+    mockClipSeconds = 72;
+    await choose(video());
+    expect(q("card-trim-button")).not.toBeNull();
+  });
+
+  it("the panel: readout, sliders, frames made once, the Position grid set aside", async () => {
+    await openTrim();
+    expect(readout()).toBe("Start 0:00.0Length 1:00.0End 1:00.0");
+    const start = q("card-trim-start")!;
+    expect(start.getAttribute("role")).toBe("slider");
+    expect(start.getAttribute("aria-label")).toBe(CARD_COPY.trim.startHandle);
+    expect(start.getAttribute("aria-valuetext")).toBe("0:00.0");
+    expect(mockFrames).toHaveBeenCalledTimes(1);
+    expect(mockFrames.mock.calls[0]!.slice(0, 2)).toEqual(["blob:clip", 72]);
+    expect(
+      host.querySelectorAll('[data-testid="card-trim-timeline"] img'),
+    ).toHaveLength(1);
+    expect(
+      host.querySelector('[aria-labelledby="card-position-label"]'),
+    ).toBeNull();
+    await click(button(CARD_COPY.trim.done));
+    await click(q("card-trim-button")!);
+    expect(mockFrames).toHaveBeenCalledTimes(1);
+  });
+
+  it("keys: arrows half a second, Page Up 5 s, Home and End to the limits", async () => {
+    await openTrim();
+    const start = q("card-trim-start")!;
+    await key(start, "ArrowRight");
+    expect(readout()).toBe("Start 0:00.5Length 0:59.5End 1:00.0");
+    await key(start, "PageUp");
+    expect(readout()).toBe("Start 0:05.5Length 0:54.5End 1:00.0");
+    await key(start, "End");
+    expect(readout()).toBe("Start 0:59.0Length 0:01.0End 1:00.0");
+    await key(start, "Home");
+    expect(readout()).toBe("Start 0:00.0Length 1:00.0End 1:00.0");
+    const end = q("card-trim-end")!;
+    await key(end, "End");
+    // Past 60 s the start comes along.
+    expect(readout()).toBe("Start 0:12.0Length 1:00.0End 1:12.0");
+    await key(end, "PageDown");
+    expect(readout()).toBe("Start 0:12.0Length 0:55.0End 1:07.0");
+  });
+
+  it("a pointer drags a handle (the preview holds its frame) and slides the range", async () => {
+    await openTrim();
+    sized();
+    const timeline = q("card-trim-timeline")!;
+    await act(async () => {
+      timeline.dispatchEvent(pointer("pointerdown", 101));
+      timeline.dispatchEvent(pointer("pointermove", 141)); // +10 s
+    });
+    await settle();
+    expect(readout()).toBe("Start 0:10.0Length 0:50.0End 1:00.0");
+    expect(mockPreview.mock.calls.at(-1)?.[0]).toMatchObject({
+      still: true,
+      clip: { start: 10 },
+    });
+    await act(async () => timeline.dispatchEvent(pointer("pointerup", 141)));
+    await settle();
+    expect(lastClip()).toEqual({ start: 10, end: 60 });
+    // Slide from the middle of the range by +12 s: stops at the clip's end.
+    await act(async () => {
+      timeline.dispatchEvent(pointer("pointerdown", 250));
+      timeline.dispatchEvent(pointer("pointermove", 298));
+      timeline.dispatchEvent(pointer("pointerup", 298));
+    });
+    await settle();
+    expect(readout()).toBe("Start 0:22.0Length 0:50.0End 1:12.0");
+  });
+
+  it("Cancel restores, Reset defaults, Done keeps; the recording uses the range", async () => {
+    await openTrim();
+    await key(q("card-trim-start")!, "PageUp");
+    await click(button(CARD_COPY.trim.done));
+    expect(host.textContent).toContain("Exports 0:05.0–1:00.0 of 1:12");
+    await click(q("card-trim-button")!);
+    await key(q("card-trim-start")!, "PageUp");
+    await click(
+      host.querySelector<HTMLElement>(
+        `button[aria-label="${CARD_COPY.trim.cancelLabel}"]`,
+      )!,
+    );
+    expect(host.textContent).toContain("Exports 0:05.0–1:00.0 of 1:12");
+    await click(q("card-trim-button")!);
+    await click(button(new RegExp(CARD_COPY.trim.reset)));
+    expect(readout()).toBe("Start 0:00.0Length 1:00.0End 1:00.0");
+    await key(q("card-trim-end")!, "End");
+    await click(button(CARD_COPY.trim.done));
+    await click(button(CARD_COPY.downloadVideo));
+    expect(mockRecord.mock.calls.at(-1)![0]).toMatchObject({
+      seconds: 72,
+      clip: { start: 12, end: 72 },
+    });
+  });
+
+  it("new media closes Trim and starts a fresh range", async () => {
+    await openTrim();
+    await key(q("card-trim-start")!, "PageUp");
+    mockClipSeconds = 47;
+    await choose(video());
+    expect(q("card-trim-panel")).toBeNull();
+    expect(host.textContent).toContain("Exports the whole clip · 0:47");
+  });
+
+  it("no export while Trim is open: the range isn't settled (review)", async () => {
+    await openTrim();
+    await key(q("card-trim-start")!, "PageUp");
+    const download = button(CARD_COPY.downloadVideo) as HTMLButtonElement;
+    expect(download.disabled).toBe(true);
+    await click(download);
+    expect(mockRecord).not.toHaveBeenCalled();
+    await click(button(CARD_COPY.trim.done));
+    await click(button(CARD_COPY.downloadVideo));
+    expect(mockRecord.mock.calls.at(-1)![0]).toMatchObject({
+      clip: { start: 5, end: 60 },
+    });
+  });
+
+  it("new media drops the old clip's frames, and its late result (review, RD-82)", async () => {
+    let finish: (v: string[]) => void = () => undefined;
+    mockFrames.mockImplementationOnce(
+      () => new Promise<string[]>((r) => (finish = r)),
+    );
+    await openTrim();
+    const signal = mockFrames.mock.calls[0]![2] as AbortSignal;
+    mockClipSeconds = 47;
+    await choose(video());
+    expect(signal.aborted).toBe(true);
+    await act(async () => finish(["data:image/jpeg;base64,OLD"]));
+    await click(q("card-trim-button")!);
+    // Fresh frames for the new clip, never the old one's.
+    expect(mockFrames).toHaveBeenCalledTimes(2);
+    expect(host.innerHTML).not.toContain("OLD");
   });
 });

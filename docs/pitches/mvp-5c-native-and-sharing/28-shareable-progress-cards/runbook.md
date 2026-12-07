@@ -616,6 +616,54 @@ No new build is needed. Step 1 changes only JavaScript, and the iOS runtime stay
 2. Change… → a 70–90 s video. Pass if the line reads "Exports 0:00.0–1:00.0 of …· Up to 60 s" and the download is 1:00.
 3. With a photo, choose Panel, pick Top right, and turn Date off, then Change… → a video. Pass if those are kept and Adjust is reset. Remove returns to Dark.
 
+#### 9.11.2 Step 2: Trim (OVE-326 to OVE-328)
+
+Step 2 changes the native exporter (a start time, the timeline's frames, and a capability flag), so it needs the **new Overload Dev build** listed in §9.11.3. Install it from the link there before these checks. On the old build (0.1.0 (2)) and on TestFlight 1.0.0 (4) there is no Trim chip, and a longer clip uses its first 60 s (design §19.5). Check that on the old build first if it is still installed.
+
+**Owner checks on the iPhone** (the new Overload Dev build; `p28-cards@example.com`):
+
+1. **Trim is there.** Open a set card, then Media → Choose from Library → a 70–90 s video. Pass if the Media row shows Change, Adjust, and **Trim**.
+2. **The timeline.** Tap Trim.
+   - Pass if the chips are replaced by Start / Length / End, a strip of eight frames from the clip, and "0:00 · Up to 60 s · 1:12" under it.
+   - Pass if the bar shows Cancel, Reset, and Done, and the template can't be swiped.
+3. **Drag the start handle** right by about 10 s. Pass if the preview holds on the frame at the handle while you drag, the readout follows in tenths, and the card loops from the new start once you let go.
+4. **Slide the range.** Drag inside the outlined range. Pass if the whole range moves, keeps its length, and stops at the clip's end with one tick.
+5. **The limits.**
+   - Drag the end handle right past 60 s of length. Pass if the start comes along, with one tick.
+   - Drag the start handle onto the end. Pass if it stops 1 s before the end.
+6. **Cancel, Reset, Done.**
+   - Cancel restores the range from when Trim opened.
+   - Reset returns to 0:00.0–1:00.0.
+   - Done keeps the range. Pass if the line reads "Exports 0:12.4–0:52.4 of 1:12" (your range), and the chip shows its length.
+7. **The export matches.** Share video → Save Video. Pass if the file in Photos starts on the frame where the range starts, runs its length, and has the statistics and branding throughout. Repeat once with a range that ends at the clip's end.
+8. **Zoom, position, and template are kept.** With a range set, Adjust → zoom and move the clip, pick Top right and Panel, then export. Pass if the file has all three and the range.
+9. **VoiceOver.** Turn on VoiceOver and open Trim.
+   - Pass if each handle reads "Start of clip, 0:12.4" or "End of clip, …, adjustable".
+   - Pass if a swipe up or down moves it half a second.
+   - Pass if the readout reads as one line.
+10. **Change resets the range.** Change → Choose from Library → another video. Pass if Trim closes and the line says the new clip's whole length or its first 60 s.
+11. **Cancel an export.** Start Share video on a long range, then tap Cancel. Pass if it stops and nothing is saved.
+12. **A long source.** A 3–5 minute video. Pass if Trim opens within a few seconds, the frames appear, and dragging stays smooth.
+
+**Owner checks on the web** (the staging URL, desktop and phone width):
+
+1. Photo or video… → a 70–90 s video → **Trim**. Pass if the panel shows the readout, eight frames, two handles, and Cancel / Reset / Done. While it is open, the Position grid is set aside, and Share and Download are disabled until Done or Cancel.
+2. **Keyboard.** Tab to "Start of clip".
+   - Pass if → and ← move it half a second, and Page Up and Page Down move it 5 s.
+   - Pass if Home and End go to the limits.
+   - Pass if a screen reader reads the time.
+3. **Pointer.** Drag a handle, and drag inside the range. Pass if they behave as on the iPhone, and the preview holds the edge while dragging.
+4. Done, then Download video. Pass if the file starts at the range's start and lasts its length (recording takes that long; keep the tab open).
+
+**Not verified by the run (device only):**
+- the drag's feel and frame rate on a real iPhone;
+- the haptic tick;
+- VoiceOver speech;
+- frame-strip speed on long or 4K/HDR sources;
+- the saved files in Photos.
+
+The run verified the native exporter on macOS (the harness) and the web in Chrome.
+
 Step 1's staging delivery (PR, commit, and update group) is recorded in §9.11.3.
 
 ## 10. Production readiness (assessed 2026-12-06; read-only, nothing released)

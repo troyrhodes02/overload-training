@@ -34,7 +34,29 @@ export type CardMediaSupport = {
    * Adjust is hidden there rather than previewing what the export ignores.
    */
   videoFraming?: boolean;
+  /**
+   * R5 (RD-79): the export can start partway into the clip, and the module
+   * makes the Trim timeline's frames. Only a build whose module answers
+   * `supportsClipRange()` with true; any older one (1.0.0 (4), Overload Dev
+   * 0.1.0 (2)) would ignore a start time, so Trim is hidden there.
+   */
+  videoTrim?: boolean;
 };
+
+/** Whether this module reads `startSeconds` (R5, RD-79). Never throws. */
+export function supportsClipRange(module: unknown): boolean {
+  const m = module as {
+    supportsClipRange?: unknown;
+    videoThumbnails?: unknown;
+  } | null;
+  if (!m || typeof m.supportsClipRange !== "function") return false;
+  if (typeof m.videoThumbnails !== "function") return false;
+  try {
+    return (m.supportsClipRange as () => unknown)() === true;
+  } catch {
+    return false;
+  }
+}
 
 /** What this build can do. An older build keeps Photo from the library. */
 export function cardMediaSupport(
@@ -49,7 +71,14 @@ export function cardMediaSupport(
   const videoFraming =
     native &&
     typeof (module as { videoInfo?: unknown }).videoInfo === "function";
-  return { photo: pickers, camera: native, video: native, videoFraming };
+  const videoTrim = videoFraming && supportsClipRange(module);
+  return {
+    photo: pickers,
+    camera: native,
+    video: native,
+    videoFraming,
+    videoTrim,
+  };
 }
 
 export class CardVideoCancelled extends Error {
@@ -94,9 +123,10 @@ export async function exportCardVideo(options: {
   if (!mod) throw new CardVideoFailed(null);
   if (options.signal.aborted) throw new CardVideoCancelled();
   // A range that doesn't start at 0:00 needs a build that exports from a
-  // start time (RD-79). This one doesn't: refuse rather than make a file
+  // start time (RD-79). On one that doesn't, refuse rather than make a file
   // with different footage from the preview.
-  if (options.clip.start > 0) throw new CardVideoFailed(null);
+  const start = options.clip.start > 0 ? options.clip.start : 0;
+  if (start > 0 && !supportsClipRange(mod)) throw new CardVideoFailed(null);
   const length = clipLength(options.clip);
   // A range that runs to the clip's end asks for a little more, so a
   // length rounded by the picker never shaves the last frame; the module
@@ -135,6 +165,9 @@ export async function exportCardVideo(options: {
       maxSeconds,
       minSeconds: CARD_VIDEO.minSeconds,
       ...(options.framing ? { framing: options.framing } : {}),
+      // Sent only when the range starts later, so a range from 0:00 makes
+      // exactly the call an older build understands.
+      ...(start > 0 ? { startSeconds: start } : {}),
     });
     if (options.signal.aborted) throw new CardVideoCancelled();
     options.onProgress(1);
