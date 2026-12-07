@@ -38,9 +38,11 @@ import {
   setCardFramingMode,
 } from "@overload/shared/cards/framing";
 import {
-  cardVideoSpan,
+  cardExportLine,
+  clipLength,
+  defaultCardClip,
   formatClipLength,
-  isTrimmed,
+  type CardClip,
 } from "@overload/shared/cards/video";
 import {
   useGoalCardSource,
@@ -519,6 +521,9 @@ function Composer({
    *  reset with new media, never sent or stored. */
   const [framing, setFraming] = useState<CardFraming>(resetCardFraming);
   const [adjusting, setAdjusting] = useState(false);
+  /** The part of a video the card uses (R5, RD-75): reset with new media,
+   *  never sent or stored. Null for a photo or no media. */
+  const [clip, setClip] = useState<CardClip | null>(null);
   /** Where the card's text sits (R4, RD-68): null until the lifter picks
    *  one, so each template opens at its own default; once picked it holds
    *  across templates and media. Never sent or stored. */
@@ -579,14 +584,19 @@ function Composer({
       );
       return;
     }
+    // R5 (RD-77): new media keeps the template, details, and position;
+    // its framing and range start fresh, and any mode closes.
     setMedia(result);
     setFraming(resetCardFraming());
+    setClip(result.kind === "video" ? defaultCardClip(result.seconds) : null);
+    setAdjusting(false);
     setBackground(result.kind);
   }
 
   function removeMedia() {
     setMedia(null);
     setFraming(resetCardFraming());
+    setClip(null);
     setAdjusting(false);
     setNote(null);
     if (background === "photo" || background === "video") {
@@ -594,7 +604,8 @@ function Composer({
     }
   }
 
-  /** The media menu (design §16.3): camera, library, remove. */
+  /** The media menu (design §16.3, §19.2): camera, library, and, from
+   *  Change, remove. */
   function showMediaMenu() {
     const actions: { label: string; run: () => void }[] = [];
     if (kit.support.camera) {
@@ -620,9 +631,11 @@ function Composer({
     );
   }
 
+  /** R5 (RD-77): with media, the chip only makes it the background;
+   *  Change (in the Media row) replaces or removes it. */
   function pressMediaChip() {
     if (busy) return;
-    if (!media || background === media.kind) showMediaMenu();
+    if (!media) showMediaMenu();
     else setBackground(media.kind);
   }
 
@@ -690,6 +703,9 @@ function Composer({
         sourceUri: video.uri,
         overlayBase64: overlay,
         fileName: cardFileName(source, "mp4"),
+        // The range the preview loops and the export line states (RD-76).
+        clip: clip ?? defaultCardClip(video.seconds),
+        sourceSeconds: video.seconds,
         // Every exported frame is framed like the preview (RD-57).
         ...(isDefaultCardFraming(framing) ? {} : { framing }),
         signal: controller.signal,
@@ -781,7 +797,11 @@ function Composer({
       : CARD_COPY.photoChip
     : media.kind === "photo"
       ? CARD_COPY.mediaPhoto
-      : CARD_COPY.mediaVideo(formatClipLength(media.seconds));
+      : CARD_COPY.mediaVideo(
+          formatClipLength(clipLength(clip ?? defaultCardClip(media.seconds))),
+        );
+  const videoClip =
+    media?.kind === "video" ? (clip ?? defaultCardClip(media.seconds)) : null;
 
   return (
     <>
@@ -851,10 +871,10 @@ function Composer({
                 framing={framed ? framing : undefined}
                 live={live}
                 video={
-                  media?.kind === "video"
+                  media?.kind === "video" && videoClip
                     ? {
                         uri: media.uri,
-                        span: cardVideoSpan(media.seconds),
+                        clip: videoClip,
                         width: media.width,
                         height: media.height,
                       }
@@ -904,40 +924,53 @@ function Composer({
                       media?.kind === "video" ? "video" : "photo.on.rectangle"
                     }
                     thumbnail={media?.kind === "photo" ? media.base64 : null}
-                    hint={
-                      media && background !== media.kind
-                        ? undefined
-                        : CARD_COPY.mediaMenu.library
-                    }
+                    hint={media ? undefined : CARD_COPY.mediaMenu.library}
                     onPress={pressMediaChip}
                   />
                 ) : null}
-                {framed ? (
-                  <Chip
-                    role="button"
-                    testID="card-adjust"
-                    label={CARD_COPY.adjust.action}
-                    selected={false}
-                    disabled={busy || canvasStatus === "failed"}
-                    icon="crop"
-                    hint={CARD_COPY.adjust.actionHint}
-                    onPress={() => {
-                      setFailure(null);
-                      setAdjusting(true);
-                    }}
-                  />
-                ) : null}
               </ChipRow>
+              {media && kit.pick ? (
+                <View style={{ gap: spacing.sm }}>
+                  <ChipRow label={CARD_COPY.mediaRow}>
+                    <Chip
+                      role="button"
+                      testID="card-change-media"
+                      label={CARD_COPY.change}
+                      accessibilityLabel={CARD_COPY.changeLabel}
+                      selected={false}
+                      disabled={busy}
+                      icon="arrow.triangle.2.circlepath"
+                      hint={CARD_COPY.changeHint}
+                      onPress={showMediaMenu}
+                    />
+                    {framed ? (
+                      <Chip
+                        role="button"
+                        testID="card-adjust"
+                        label={CARD_COPY.adjust.action}
+                        selected={false}
+                        disabled={busy || canvasStatus === "failed"}
+                        icon="crop"
+                        hint={CARD_COPY.adjust.actionHint}
+                        onPress={() => {
+                          setFailure(null);
+                          setAdjusting(true);
+                        }}
+                      />
+                    ) : null}
+                  </ChipRow>
+                  {isVideo && videoClip && media.kind === "video" ? (
+                    <Text size="sm" tone="muted" testID="card-export-line">
+                      {cardExportLine(videoClip, media.seconds, CARD_COPY)}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
               <PositionGrid
                 value={position ?? CARD_TEMPLATE_POSITION[template]}
                 onChange={setPosition}
                 disabled={busy}
               />
-              {media?.kind === "video" && isTrimmed(media.seconds) ? (
-                <Text size="sm" tone="muted" testID="card-first-seconds">
-                  {CARD_COPY.firstSeconds(formatClipLength(media.seconds))}
-                </Text>
-              ) : null}
               {kit.pick && !kit.support.video ? (
                 <Text size="sm" tone="muted">
                   {CARD_COPY.needsUpdate}

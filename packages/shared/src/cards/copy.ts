@@ -89,7 +89,11 @@ export const CARD_COPY = {
   videoUnusable: "Couldn't use that video. Try another, or use a photo.",
   videoTooShort: "That video is too short. Choose one at least 1 second long.",
   videoTooLarge: "That video is too large. Choose one under 1 GB.",
-  firstSeconds: (length: string) => `First 30 s of ${length}`,
+  /** R5 (design §19.1, RD-76): what the video file will hold. */
+  exportWhole: (length: string) => `Exports the whole clip · ${length}`,
+  exportRange: (start: string, end: string, source: string) =>
+    `Exports ${start}–${end} of ${source}`,
+  exportLimit: " · Up to 60 s",
   cameraDenied:
     "Overload can't use the camera. You can allow it in Settings, or choose from your library.",
   noCamera:
@@ -126,6 +130,32 @@ export const CARD_COPY = {
       up: "Move up",
       down: "Move down",
     },
+  },
+  /** R5 (design §19.2, RD-77): the media row and Change media. */
+  mediaRow: "Photo or video",
+  change: "Change",
+  changeWeb: "Change…",
+  changeHint: "Changes the photo or video",
+  changeLabel: "Change photo or video",
+  remove: "Remove",
+  removeLabel: "Remove photo or video",
+  /** R5 (design §19.3–§19.4, RD-80, RD-81): trimming a video. */
+  trim: {
+    action: "Trim",
+    actionHint: "Chooses the part of the video the card uses",
+    title: "Trim the video",
+    start: "Start",
+    end: "End",
+    length: "Length",
+    limit: "Up to 60 s",
+    startHandle: "Start of clip",
+    endHandle: "End of clip",
+    handleHint: "Swipe up or down to move it by half a second.",
+    keysHint: "← → move half a second. Page Up and Page Down move 5 seconds.",
+    timeline: "Clip timeline",
+    cancel: "Cancel",
+    reset: "Reset",
+    done: "Done",
   },
   /** R4 (design §18.4, RD-71): the 3 × 3 Position control. */
   position: {

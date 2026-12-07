@@ -26,6 +26,7 @@ import {
   CARD_WIDTH,
   placeCardMedia,
 } from "@overload/shared/cards/render";
+import type { CardClip } from "@overload/shared/cards/video";
 import { Skeleton } from "../ui/Skeleton";
 import { useTheme } from "../ui/ThemeProvider";
 import {
@@ -79,7 +80,8 @@ export type CardVideoPlacement = {
 /** The video layer (R4): one player, one clipped view per page. */
 export type CardVideoLayerProps = {
   uri: string;
-  span: number;
+  /** The range the card uses (R5, RD-75): the layer loops `[start, end)`. */
+  clip: CardClip;
   still: boolean;
   /** Each page's inner box, in stage points. */
   pages: readonly CardPageBox[];
@@ -185,7 +187,7 @@ function StageVideo({
   Layer: VideoLayer;
   live: LiveFraming;
   framed: boolean;
-  video: { uri: string; span: number; width?: number; height?: number };
+  video: { uri: string; clip: CardClip; width?: number; height?: number };
   pages: readonly CardPageBox[];
   still: boolean;
 }) {
@@ -197,7 +199,7 @@ function StageVideo({
   return (
     <Layer
       uri={video.uri}
-      span={video.span}
+      clip={video.clip}
       still={still}
       pages={pages}
       placement={placement}
@@ -225,7 +227,7 @@ export const CardCanvas = forwardRef<
      *  displayed size (RD-61). */
     video?: {
       uri: string;
-      span: number;
+      clip: CardClip;
       width?: number;
       height?: number;
     } | null;

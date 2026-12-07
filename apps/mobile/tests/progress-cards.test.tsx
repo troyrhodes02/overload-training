@@ -149,6 +149,8 @@ const mockVideoLayer: {
   uri: string | null;
   still: boolean | null;
   placement: unknown;
+  /** The range it loops (R5). */
+  clip: { start: number; end: number } | null;
   /** How many pages the one player shows on (R4). */
   pages: number;
   /** How many times a layer mounted (a remount restarts the clip). */
@@ -157,6 +159,7 @@ const mockVideoLayer: {
   uri: null,
   still: null,
   placement: null,
+  clip: null,
   pages: 0,
   mounts: 0,
 };
@@ -168,8 +171,10 @@ jest.mock("../src/cards/CardVideoLayer", () => {
       still: boolean;
       placement?: unknown;
       pages?: unknown[];
+      clip?: { start: number; end: number };
     }) {
       mockVideoLayer.uri = p.uri;
+      mockVideoLayer.clip = p.clip ?? null;
       mockVideoLayer.still = p.still;
       mockVideoLayer.placement = p.placement ?? null;
       mockVideoLayer.pages = p.pages?.length ?? 0;
@@ -1078,14 +1083,14 @@ describe("the card's photo or video (card-media, RD-30, RD-40)", () => {
     ]);
   });
 
-  it("the camera: asks the device first, then permission; photo or video up to 30 s", async () => {
+  it("the camera: asks the device first, then permission; photo or video up to 60 s (R5, RD-78)", async () => {
     mockVideoModule = nativeModule(true);
     cameraPermission.mockResolvedValue({ granted: true });
     camera.mockResolvedValue({ canceled: true, assets: null });
     await expect(pickCardMedia("camera", { video: true })).resolves.toBeNull();
     expect(camera).toHaveBeenCalledWith({
       mediaTypes: ["images", "videos"],
-      videoMaxDuration: 30,
+      videoMaxDuration: 60,
       quality: 1,
       exif: false,
     });
@@ -1365,6 +1370,22 @@ async function chooseMedia(chipName: RegExp | string, label: string) {
       choose(i < 0 ? options.cancelButtonIndex! : i);
     });
   await fireEvent.press(screen.getByRole("radio", { name: chipName }));
+  const options = sheet.mock.calls.at(-1)?.[0].options;
+  sheet.mockRestore();
+  return options;
+}
+
+/** R5 (RD-77): once media is chosen, Change opens the same menu. */
+async function changeMedia(label: string) {
+  const sheet = jest
+    .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+    .mockImplementationOnce((options, choose) => {
+      const i = options.options.indexOf(label);
+      choose(i < 0 ? options.cancelButtonIndex! : i);
+    });
+  await fireEvent.press(
+    screen.getByRole("button", { name: CARD_COPY.changeLabel }),
+  );
   const options = sheet.mock.calls.at(-1)?.[0].options;
   sheet.mockRestore();
   return options;
@@ -1830,10 +1851,8 @@ describe("R1 composer (design §16.3, RD-37, RD-38)", () => {
     expect(sheet).not.toHaveBeenCalled();
     sheet.mockRestore();
     await waitFor(() => expect(drawn().background).toBe("photo"));
-    // Now the chip opens the menu, with Remove.
-    expect(
-      await chooseMedia(CARD_COPY.mediaPhoto, CARD_COPY.mediaMenu.remove),
-    ).toEqual([
+    // R5 (RD-77): the chip only selects it; Change opens the menu, with Remove.
+    expect(await changeMedia(CARD_COPY.mediaMenu.remove)).toEqual([
       CARD_COPY.mediaMenu.camera,
       CARD_COPY.mediaMenu.library,
       CARD_COPY.mediaMenu.remove,
@@ -1933,16 +1952,19 @@ describe("R1 video cards (design §16.7, spec §21.3)", () => {
     );
   }
 
-  it("a picked clip plays under the overlay; a long one uses its first 30 s", async () => {
+  it("a 72 s clip plays under the overlay, uses its first 60 s, and says so (R5)", async () => {
     await openWithVideo({});
     expect((drawnDesign() as { background: string }).background).toBe("video");
     expect(mockVideoLayer.uri).toBe(CLIP.uri);
     expect(mockVideoLayer.still).toBe(false);
+    // The preview loops exactly what the file will hold (RD-76).
+    expect(mockVideoLayer.clip).toEqual({ start: 0, end: 60 });
+    // The chip shows the exported length, not the source's.
     expect(
-      screen.getByRole("radio", { name: CARD_COPY.mediaVideo("1:12") }),
+      screen.getByRole("radio", { name: CARD_COPY.mediaVideo("1:00") }),
     ).toBeTruthy();
-    expect(screen.getByTestId("card-first-seconds")).toHaveTextContent(
-      CARD_COPY.firstSeconds("1:12"),
+    expect(screen.getByTestId("card-export-line")).toHaveTextContent(
+      "Exports 0:00.0–1:00.0 of 1:12 · Up to 60 s",
     );
     expect(screen.getByText(CARD_COPY.exportNoteVideo)).toBeTruthy();
   });
@@ -2067,7 +2089,7 @@ describe("R1 video cards (design §16.7, spec §21.3)", () => {
 
   it("the clip's file is deleted when it is removed", async () => {
     await openWithVideo({});
-    await chooseMedia(CARD_COPY.mediaVideo("1:12"), CARD_COPY.mediaMenu.remove);
+    await changeMedia(CARD_COPY.mediaMenu.remove);
     await waitFor(() => expect(mockFs).toContain(`delete ${CLIP.uri}`));
   });
 });
@@ -2102,6 +2124,8 @@ describe("R1 native wrapper and sharing", () => {
       sourceUri: "file:///cache/clip.mov",
       overlayBase64: "T1ZFUg==",
       fileName: "v.mp4",
+      clip: { start: 0, end: 60 },
+      sourceSeconds: 72,
       onProgress: (f) => progress.push(f),
       signal: new AbortController().signal,
     });
@@ -2110,7 +2134,7 @@ describe("R1 native wrapper and sharing", () => {
       sourceUri: "file:///cache/clip.mov",
       overlayUri: "file:///cache/progress-cards/overlay.png",
       outputUri: "file:///cache/progress-cards/v.mp4",
-      maxSeconds: 30,
+      maxSeconds: 60,
       minSeconds: 1,
     });
     expect(progress).toEqual([0.5, 1]);
@@ -2121,6 +2145,57 @@ describe("R1 native wrapper and sharing", () => {
       "delete file:///cache/progress-cards/overlay.png",
     );
     expect(m.remove).toHaveBeenCalled();
+  });
+
+  it("R5: a 47 s clip exports whole; a range from 0:00 sends no start time (RD-79)", async () => {
+    const m = nativeModule();
+    mockVideoModule = m;
+    await exportCardVideo({
+      sourceUri: "file:///cache/clip.mov",
+      overlayBase64: "T1ZFUg==",
+      fileName: "v.mp4",
+      clip: { start: 0, end: 47 },
+      sourceSeconds: 47,
+      onProgress: () => undefined,
+      signal: new AbortController().signal,
+    });
+    // Runs to the clip's end: a little slack so no last frame is shaved; the
+    // module stops at the real end.
+    expect(m.exportVideo).toHaveBeenLastCalledWith(
+      expect.objectContaining({ maxSeconds: 47.5, minSeconds: 1 }),
+    );
+    expect(m.exportVideo.mock.calls.at(-1)![0]).not.toHaveProperty(
+      "startSeconds",
+    );
+    await exportCardVideo({
+      sourceUri: "file:///cache/clip.mov",
+      overlayBase64: "T1ZFUg==",
+      fileName: "v.mp4",
+      clip: { start: 0, end: 24.5 },
+      sourceSeconds: 47,
+      onProgress: () => undefined,
+      signal: new AbortController().signal,
+    });
+    expect(m.exportVideo).toHaveBeenLastCalledWith(
+      expect.objectContaining({ maxSeconds: 24.5 }),
+    );
+  });
+
+  it("R5: a range that starts later is refused on a build that can't export from a start time", async () => {
+    const m = nativeModule();
+    mockVideoModule = m;
+    await expect(
+      exportCardVideo({
+        sourceUri: "file:///cache/clip.mov",
+        overlayBase64: "T1ZFUg==",
+        fileName: "v.mp4",
+        clip: { start: 10, end: 40 },
+        sourceSeconds: 72,
+        onProgress: () => undefined,
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toBeInstanceOf(CardVideoFailed);
+    expect(m.exportVideo).not.toHaveBeenCalled();
   });
 
   it("cancel asks the module to stop and rejects as cancelled; a failure carries its code", async () => {
@@ -2143,6 +2218,8 @@ describe("R1 native wrapper and sharing", () => {
       sourceUri: "file:///c.mov",
       overlayBase64: "T1ZFUg==",
       fileName: "v.mp4",
+      clip: { start: 0, end: 12 },
+      sourceSeconds: 12,
       onProgress: () => undefined,
       signal: controller.signal,
     });
@@ -2160,6 +2237,8 @@ describe("R1 native wrapper and sharing", () => {
         sourceUri: "file:///c.mov",
         overlayBase64: "T1ZFUg==",
         fileName: "v.mp4",
+        clip: { start: 0, end: 12 },
+        sourceSeconds: 12,
         onProgress: () => undefined,
         signal: new AbortController().signal,
       }),
@@ -2171,6 +2250,8 @@ describe("R1 native wrapper and sharing", () => {
         sourceUri: "file:///c.mov",
         overlayBase64: "T1ZFUg==",
         fileName: "v.mp4",
+        clip: { start: 0, end: 12 },
+        sourceSeconds: 12,
         onProgress: () => undefined,
         signal: new AbortController().signal,
       }),
@@ -2194,6 +2275,8 @@ describe("R1 native wrapper and sharing", () => {
         sourceUri: "file:///c.mov",
         overlayBase64: "T1ZFUg==",
         fileName: "v.mp4",
+        clip: { start: 0, end: 12 },
+        sourceSeconds: 12,
         onProgress: () => undefined,
         signal,
       }),
@@ -2844,10 +2927,7 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
     await waitFor(() => expect(exportVideo).toHaveBeenCalled());
     expect(exportVideo.mock.calls[0]![0]).not.toHaveProperty("framing");
     next = PHOTO;
-    await chooseMedia(
-      CARD_COPY.mediaVideo("0:12"),
-      CARD_COPY.mediaMenu.library,
-    );
+    await changeMedia(CARD_COPY.mediaMenu.library);
     expect(await screen.findByTestId("card-adjust")).toBeTruthy();
   });
 
@@ -2883,7 +2963,7 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
     );
     await waitFor(() => expect(lastFraming()?.flip).toBe(true));
     replaceWith({ ...PHOTO, base64: "T1RIRVI=" });
-    await chooseMedia(CARD_COPY.mediaPhoto, CARD_COPY.mediaMenu.library);
+    await changeMedia(CARD_COPY.mediaMenu.library);
     await waitFor(() =>
       expect(lastFraming()).toEqual({
         mode: "fill",
@@ -2893,7 +2973,7 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
         flip: false,
       }),
     );
-    await chooseMedia(CARD_COPY.mediaPhoto, CARD_COPY.mediaMenu.remove);
+    await changeMedia(CARD_COPY.mediaMenu.remove);
     expect(screen.queryByTestId("card-adjust")).toBeNull();
     await waitFor(() =>
       expect((drawnDesign() as { background: string }).background).toBe("dark"),
@@ -3085,5 +3165,182 @@ describe("R4 Position and live pages (design §18, RD-66 to RD-71)", () => {
     expect(nav).toMatch(
       /name="progress-card"\s+options=\{\{ \.\.\.modalHeader, presentation: "fullScreenModal" \}\}/,
     );
+  });
+});
+
+// ---------------------------------------------------------------- R5
+
+describe("R5 Step 1: 60 s videos, the export line, and Change media (design §19, RD-74 to RD-78)", () => {
+  const CLIP_47 = {
+    kind: "video" as const,
+    uri: "file:///cache/ImagePicker/owner-47.mov",
+    seconds: 47,
+    bytes: 80_000_000,
+    width: 1080,
+    height: 1920,
+  };
+  const PHOTO = {
+    kind: "photo" as const,
+    base64: "UEhPVE8=",
+    width: 2880,
+    height: 3840,
+  };
+  const output = { uri: "file:///cache/progress-cards/out.mp4" };
+  type CardFile = Awaited<ReturnType<CardMediaKit["exportVideo"]>>;
+  const swipeTo = async (page: number) => {
+    const scroll = screen.getByTestId("card-template-scroll");
+    const pageWidth = (scroll.props.style as { width: number }).width;
+    await fireEvent(scroll, "momentumScrollEnd", {
+      nativeEvent: { contentOffset: { x: pageWidth * page, y: 0 } },
+    });
+  };
+
+  it("the owner's 47 s clip: the chip, the line, the preview, and the export all say 0:47", async () => {
+    const exportVideo = jest.fn(
+      async (_o: Parameters<CardMediaKit["exportVideo"]>[0]) =>
+        output as unknown as CardFile,
+    );
+    await openGoalComposer(
+      {},
+      withPicker(async () => CLIP_47, ALL_MEDIA, {
+        exportVideo,
+        shareFile: jest.fn(async () => "shared" as const),
+      }),
+    );
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    expect(
+      await screen.findByRole("radio", { name: CARD_COPY.mediaVideo("0:47") }),
+    ).toBeTruthy();
+    expect(screen.getByTestId("card-export-line")).toHaveTextContent(
+      "Exports the whole clip · 0:47",
+    );
+    expect(mockVideoLayer.clip).toEqual({ start: 0, end: 47 });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: CARD_COPY.shareVideo }),
+      ).not.toBeDisabled(),
+    );
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.shareVideo }),
+    );
+    await waitFor(() => expect(exportVideo).toHaveBeenCalled());
+    expect(exportVideo.mock.calls[0]![0]).toMatchObject({
+      sourceUri: CLIP_47.uri,
+      clip: { start: 0, end: 47 },
+      sourceSeconds: 47,
+    });
+  });
+
+  it("the export line shows only for a video background", async () => {
+    await openGoalComposer(
+      {},
+      withPicker(async () => CLIP_47),
+    );
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    expect(await screen.findByTestId("card-export-line")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("radio", { name: "Dark" }));
+    expect(screen.queryByTestId("card-export-line")).toBeNull();
+  });
+
+  it("Change is a visible button once media is chosen; the chip only selects", async () => {
+    await openGoalComposer(
+      {},
+      withPicker(async () => PHOTO),
+    );
+    expect(
+      screen.queryByRole("button", { name: CARD_COPY.changeLabel }),
+    ).toBeNull();
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    const change = await screen.findByRole("button", {
+      name: CARD_COPY.changeLabel,
+    });
+    expect(change.props.accessibilityHint).toBe(CARD_COPY.changeHint);
+    expect(screen.getByText(CARD_COPY.mediaRow)).toBeTruthy();
+    // Adjust lives in the same row now.
+    expect(screen.getByTestId("card-adjust")).toBeTruthy();
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions");
+    await fireEvent.press(
+      screen.getByRole("radio", { name: CARD_COPY.mediaPhoto }),
+    );
+    expect(sheet).not.toHaveBeenCalled();
+    sheet.mockRestore();
+  });
+
+  it("changing a photo to a video and back keeps the template, details, and position; framing resets", async () => {
+    let next: unknown = PHOTO;
+    await openGoalComposer(
+      {},
+      withPicker(async () => next as never),
+    );
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    await screen.findByRole("button", { name: CARD_COPY.changeLabel });
+    await swipeTo(2);
+    await fireEvent.press(screen.getByRole("radio", { name: "Top right" }));
+    await fireEvent.press(screen.getByRole("switch", { name: "Date" }));
+    await waitFor(() =>
+      expect(drawnDesign()).toMatchObject({
+        background: "photo",
+        position: "top-right",
+      }),
+    );
+    next = CLIP_47;
+    expect(await changeMedia(CARD_COPY.mediaMenu.library)).toEqual([
+      CARD_COPY.mediaMenu.camera,
+      CARD_COPY.mediaMenu.library,
+      CARD_COPY.mediaMenu.remove,
+      CARD_COPY.mediaMenu.cancel,
+    ]);
+    await waitFor(() =>
+      expect(drawnDesign()).toMatchObject({
+        background: "video",
+        position: "top-right",
+      }),
+    );
+    expect(
+      screen.getByTestId("card-template-pager").props.accessibilityLabel,
+    ).toMatch(/Panel/);
+    expect(
+      screen.getByRole("switch", { name: "Date" }).props.accessibilityState,
+    ).toMatchObject({ checked: false });
+    expect(mockVideoLayer.clip).toEqual({ start: 0, end: 47 });
+    // Back to a photo: the video's range is gone with it.
+    next = PHOTO;
+    await changeMedia(CARD_COPY.mediaMenu.library);
+    await waitFor(() =>
+      expect(drawnDesign()).toMatchObject({
+        background: "photo",
+        position: "top-right",
+      }),
+    );
+    expect(screen.queryByTestId("card-export-line")).toBeNull();
+  });
+
+  it("a cancelled or failed change keeps the current media; Remove returns to Dark", async () => {
+    let next: unknown = CLIP_47;
+    await openGoalComposer(
+      {},
+      withPicker(async () => next as never),
+    );
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    await screen.findByTestId("card-export-line");
+    next = null;
+    await changeMedia(CARD_COPY.mediaMenu.library);
+    next = "failed";
+    await changeMedia(CARD_COPY.mediaMenu.library);
+    expect(await screen.findByText(CARD_COPY.videoUnusable)).toBeTruthy();
+    expect(
+      screen.getByRole("radio", { name: CARD_COPY.mediaVideo("0:47") }).props
+        .accessibilityState,
+    ).toMatchObject({ selected: true });
+    await changeMedia(CARD_COPY.mediaMenu.cancel);
+    expect(screen.getByTestId("card-export-line")).toBeTruthy();
+    await changeMedia(CARD_COPY.mediaMenu.remove);
+    await waitFor(() =>
+      expect((drawnDesign() as { background: string }).background).toBe("dark"),
+    );
+    expect(
+      screen.queryByRole("button", { name: CARD_COPY.changeLabel }),
+    ).toBeNull();
+    expect(mockFs).toContain(`delete ${CLIP_47.uri}`);
   });
 });
