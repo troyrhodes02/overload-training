@@ -1,116 +1,147 @@
 ---
 name: overload-mobile-ui
 description: >
-  Design guidance for Overload's native iPhone app (React Native with Expo). Use
-  when writing the Mobile design section of a design doc, when building or
-  reviewing any mobile screen or component, and when the user says "mobile UI",
-  "native screen", "React Native", "Expo", "tab bar", "bottom sheet", "iPhone
-  layout", or "map this to mobile". Maps a web design to native navigation,
-  sheets, pickers, keyboards, haptics, visual hierarchy, and states while keeping
-  Overload's quiet, premium, precise brand. Reads the mobile slice specs for the
-  chosen libraries and does not guess them.
+  Design guidance for Overload's native iPhone app (React Native with Expo) in
+  the approved Overload 2.0 Layered design. Use when writing the Mobile design
+  section of a design doc, when building or reviewing any mobile screen or
+  component, and when the user says "mobile UI", "native screen", "React
+  Native", "Expo", "tab bar", "bottom sheet", "iPhone layout", or "map this to
+  mobile". Maps a web design to native navigation, sheets, pickers, keyboards,
+  haptics, SF Symbols, gestures, visual hierarchy and states, with Reduce
+  Motion and Reduce Transparency alternatives. Reads the mobile slice specs for
+  the chosen libraries and does not guess them.
 ---
 
 # Overload Mobile UI
 
-Overload's iPhone app is a native interface on the same backend as the web product. This skill turns a web design into a native one. It shares the brand, palette, and typography with `overload-ui-design` (the shipped colors in `globals.css`, exposed to native as the shared design tokens in `packages/shared`) — a quiet, precise instrument — and adds the native patterns the web does not have.
+Overload's iPhone app is a native interface on the same backend as the web product. It uses the shared **Layered** design system (`overload-design-system`): the same tokens, type, icons (as SF Symbols) and words as the web, through native mechanics.
 
-**Design identity: premium, minimal, athletic, focused, native.** The app should feel like a polished strength-training product, not a collection of functional placeholders. Borrow the visual hierarchy, typography, spacing, and surface quality of premium mobile apps without copying their branding or adding decorative complexity.
+**Design identity:** premium, layered, athletic, focused, native. A polished strength-training instrument with real depth, not a set of functional placeholders.
 
 ## Before you start
 
-1. Read `docs/planning/mobile-roadmap.md` and the Mobile App slice specs (`spec.md` in the `21b` to `21d` pitch folders, and `21i` for the chart, under `docs/pitches/mvp-5b-mobile-app/`). They record the navigation, styling, data-fetching, chart, and storage choices. Follow them exactly and do not choose libraries here.
-2. Read the feature's `design.md` for the intended behavior, and the web screen it maps from. Parity means equivalent capability, not identical screens.
-3. Read `CLAUDE.md`, especially the mobile app rules and the plan rules.
-4. Inspect existing native screens and shared components before introducing a new layout pattern. Preserve approved brand decisions and maintain consistency across tabs.
+1. **Read `overload-design-system`**, the contract it points to (`docs/pitches/overload-2-0/o2-00-design-governance/design.md`) and the references for your screen (`…/assets/reference/`).
+2. **Read the library decisions:** `docs/planning/mobile-roadmap.md`, the Mobile App slice specs (`docs/pitches/mvp-5b-mobile-app/21b`–`21d`, `21i` for the chart), and the Overload 2.0 A1 spec for the Layered primitives (`react-native-svg`, Geist). Follow them exactly; don't choose libraries here.
+3. **Read the feature's `design.md`** for behaviour and the web screen it maps from. Parity means equivalent capability, not identical screens.
+4. **Read `CLAUDE.md`,** especially the mobile app rules and the plan rules.
+5. **Reuse the shared composition** in `apps/mobile/src/ui` before inventing a pattern.
 
 ## Visual direction
 
-- **Strong hierarchy.** Every primary tab needs an intentional screen header: recognizable title or personalized greeting, useful context, and consistently placed actions. Avoid floating controls, missing page titles, and large unexplained gaps above content.
-- **Purposeful density.** Put meaningful content near the top. Use compact sections, readable cards, and deliberate spacing. Neither crowd the screen nor leave it looking unfinished. One clear primary action per state.
-- **Layered surfaces.** Use the existing tokens to distinguish backgrounds, cards, and interactive elements. Dark mode should have subtle charcoal depth rather than uninterrupted black; light mode should feel clean and comfortable. Do not invent a competing palette.
-- **Typography first.** Workout names, exercise prescriptions, weights, and actions lead. Supporting dates, labels, and explanations are quieter but remain legible. Prefer typography and spacing over decorative borders, oversized icons, or imagery.
-- **Training over decoration.** Show actual workout context, progress, and next actions. No fake statistics, decorative athlete photos, gratuitous gradients, or dashboard widgets without a real function.
-- **Consistent composition.** Reuse established screen headers, section headings, card treatments, empty states, and action placement across Today, History, Plan, Goals, and More. Adapt to each screen's purpose rather than making every tab the same dashboard.
-- **Intentional unfinished states.** A feature deferred to a later pitch still needs a polished, honest screen with a clear explanation and useful handoff. Never invent data or imply unavailable functionality exists.
-- **The shared composition (in `apps/mobile/src/ui`).** A tab's root screen is `TabScreen`, which renders `ScreenHeader` (a small uppercase context line, the title, an optional subtitle) and sets `headerShown: false` on that route. Pushed screens keep the system back header, so two headers never compete. Do not rely on the native large title until it is verified on a device. Cards are `Surface` (card color, token border, `radius.xl`). Status is a `Chip` in words. Section headings use `SectionHeader`. Add a new pattern only when these can't express the screen.
-- **Realistic density.** Judge a screen with realistic content: a full workout, a long exercise name, a week with five rows. Judge it too with the thinnest real state, such as a rest day or one exercise. Neither may look broken or empty.
-- **Blocked states.** When the server blocks an action (a missed day before today's workout), say what is blocking and offer the resolution in place where the backend supports it. Keep the blocked content visible but inert. The `attention` token marks only scheduling problems that need the lifter. It is never decoration or a second accent.
+- **Layered surfaces:**
+  - `canvas`, then `surface` cards with the dark top gradient and `elevation.card`, then `surfaceRaised` rows and inset panels;
+  - in light, white cards on a cool grey canvas;
+  - never uninterrupted black, never a competing palette.
+- **Typography first:**
+  - Geist: 400 body, 500 emphasis, 600 titles;
+  - tabular numbers; uppercase 12-point section labels;
+  - the set editor's weight and reps at the `display` role.
+  - Workout names, prescriptions, weights and actions lead.
+- **Selective glass:**
+  - The tab bar, sheets and header buttons use the system's own materials (`NativeTabs`, native form sheets, native header items).
+  - Custom floating elements (the pinned Log set) use `glassSolid` plus edge. Don't add `expo-blur` (RD-4).
+- **Training over decoration:** real workout context, progress and next actions. No fake stats, athlete photos or decorative gradients.
+- **Strong hierarchy:**
+  - Every tab root has an intentional header: Today's brand row and greeting, or a large in-screen title, with at most two glass capsules on the right.
+  - Pushed screens use the native stack header.
+- **Realistic density:** judge with a full workout, long names and a five-row week, and also the thinnest real state. Neither may look broken.
+- **Intentional unfinished and blocked states:** a polished, honest explanation and a handoff. The `attention` token marks only scheduling problems.
+
+## Navigation
+
+- **Tabs:**
+  - `NativeTabs` with five tabs: Today (`sun.max`), History (`clock.arrow.circlepath`), Plan (`list.bullet.rectangle`), Goals (`target`), You (`person.crop.circle`).
+  - Filled variants show when selected.
+  - The You tab keeps its `more` route segment; its root is the lifter's profile.
+  - A badge on You counts friend requests plus pending shares.
+- **The You header:** "?" opens Help & guides; the gear opens Settings.
+- **Stacks:** one per tab, with the system back gesture. Training resources (Exercises, Gyms, Plan library) live in the Plan stack.
+- **Deep links** resolve into the right tab and stack. Old links into `more/...` keep working.
 
 ## Mapping a web design to native
 
 | Web | Native |
-| --- | --- |
-| Sidebar or top navigation | A bottom tab bar for the few primary areas, with a stack per tab and the system back gesture |
-| Dialog | A bottom sheet for choices and forms, a system alert only for a short confirmation |
-| Select or dropdown | A native picker, or an action sheet for a short list |
+|---|---|
+| Sidebar, or the phone-web tab bar | `NativeTabs`, a stack per tab |
+| Dialog | A native form sheet with detents for choices and forms; a system alert only for a short confirmation |
+| Select or dropdown | A native menu, or an action sheet for a short list |
 | Table | A grouped list with clear row hierarchy |
-| Hover and tooltips | Press states. Nothing may depend on hover |
-| Toast | An inline banner or a haptic, not a floating web toast |
+| Hover and tooltips | Press states. Nothing depends on hover |
+| Toast | An inline banner or a haptic |
 | Popover tour | Native coach marks anchored to real controls |
-| Chart | A native chart with large touch targets and no tiny legends |
+| Chart | SVG chart (`react-native-svg`) with large touch targets |
 | Settings page | A grouped settings list |
+| CSS gradient and shadow | SVG gradient behind the card; native shadow props |
+| Lucide icon | The mapped SF Symbol (design.md §6) |
 
 ## Interaction rules
 
-- **One-handed set entry.** Weight and reps are the largest elements on the logging screen. Use the decimal keypad for weight and the number keypad for reps, move focus forward on submit, keep the primary action within thumb reach, and never let the keyboard cover the field being edited.
-- **Haptics.** A light haptic when a set is logged, and a success haptic when a workout is finished. Nothing decorative.
-- **Targets and gestures.** Touch targets are at least 44 points. Every action is reachable without a hidden gesture. Swipe actions are an addition, not the only way.
-- **Layout.** Respect safe areas and Dynamic Type. Use pull to refresh on lists that can be stale. Support light and dark following the system, with the in-app setting overriding.
-- **Navigation.** Keep screen titles, back actions, settings access, and bottom-tab behavior predictable. Avoid duplicate or isolated navigation controls.
-- **Quiet by default.** No gamification, streaks, confetti, or countdowns. The dashboard greeting is one plain line. The upgrade note for a Pro feature is one dismissible sentence.
+- **One-handed set entry:**
+  - Weight and reps are the largest elements.
+  - The decimal pad is for weight and the number pad for reps, with an accessory bar to move between them.
+  - The current set stays visible above the keyboard, and Log set rides above it.
+  - Steppers are 44-point with the equipment step chip (OD-13); typing always works.
+- **Swipe between exercises:**
+  - a horizontal pan on the card body only, using `react-native-gesture-handler`;
+  - it engages after 24 points horizontal and more than 20° off vertical, and vertical scroll wins;
+  - it never starts on a stepper, field, chip or action;
+  - Previous and Next stay as VoiceOver actions and in All exercises.
+- **Haptics:** the shipped categories, kept (design.md §8.4):
+
+  | Event | Haptic |
+  |---|---|
+  | Set logged | light |
+  | Workout finished, a completed save | success |
+  | A choice changes (paging, chips, segments, chart scrub) | selection |
+  | Destructive confirm, a failed save | warning |
+
+  Nothing decorative.
+- **Targets:** at least 44 points. Every action is reachable without a hidden gesture.
+- **Layout:** respect safe areas and Dynamic Type. Pull to refresh on lists that can be stale. Light and dark follow the system unless the in-app setting overrides.
+- **Quiet by default:** no streaks, confetti or countdowns. The greeting is one line, and the Pro note is one dismissible sentence with no link or price.
+
+## Motion and accessibility settings
+
+- **Animation:** Reanimated (already a dependency since 21d) with the shared motion presets. Anything on the set-entry path is 150 ms or less.
+- **Reduce Motion** (`AccessibilityInfo.isReduceMotionEnabled` / `useReducedMotion`): crossfades, rings at their final value, no shimmer.
+- **Reduce Transparency** (`isReduceTransparencyEnabled`): custom floating elements use `glassSolid`. The system handles its own materials.
+- **VoiceOver:** labels on every control. Rings read "1 of 3 sets logged" and "86 percent of goal". The Spotlight is one button with a full sentence. Reading order follows the layout.
+- **Dynamic Type** to accessibility sizes without clipping. Goal rings grow, and the goal card stacks at accessibility sizes.
 
 ## States every screen needs
 
-Loading (a skeleton shaped like the content), empty (one sentence and one action), error (plain words and a retry), unreachable (the app is online-only, so say it needs a connection and keep what the lifter entered), locked (the quiet Pro note), and the version-gate screen that asks for an update. A failed save must never discard numbers the lifter typed.
+- **Loading:** a skeleton in the content's shape.
+- **Empty:** one sentence and one action.
+- **Error:** plain words and Retry, from `describeLoadError` / `LoadErrorState`.
+- **Unreachable:** the app needs a connection, and what the lifter typed is kept.
+- **Locked (Pro):** the quiet note.
+- **Plan check failed:** fail closed, with Retry.
+- **The version gate.**
 
-**A failed load is never shown as empty, and never as the server's words.** Use the shared load-error description (`describeLoadError` with `LoadErrorState`). It says what failed: no connection, not responding, signed out, or a server older than the app. Developer builds also show the request and status. "Empty" is only for a successful answer with nothing in it.
-
-**Design every state with the same visual care as the populated screen.** Distinguish empty data from failed loading, explain blocked actions, and place recovery controls where users expect them. Do not center a lone placeholder card in an otherwise empty tab unless the layout has an intentional reason.
-
-## Accessibility
-
-VoiceOver labels on every control, sensible reading order, Dynamic Type without clipping, sufficient contrast in both appearances, and respect for Reduce Motion. Visual hierarchy must survive larger text and smaller supported screens.
+A failed load is never empty. A failed save never discards numbers the lifter typed.
 
 ## What to produce
 
-There is no standalone mobile preview file by default. The visual contract for a mobile screen is the **Mobile design** section of the feature's design doc, which lists for each screen: its place in navigation, an ASCII layout, native components and patterns, visual hierarchy, primary action, states, and how it differs from the web screen and why.
+The **Mobile design** section of the design doc lists, for each screen:
+- its place in navigation;
+- an ASCII layout;
+- the native components and the reference it must match;
+- hierarchy, primary action and states;
+- how it differs from the web and why.
 
-For UI-bearing features, also review the design across related screens in both appearances. Where the established workflow requires an owner visual checkpoint, provide the supported preview or review artifact before approval. An ASCII layout alone does not establish visual polish.
-
-Example, the logging card:
-
-```text
-┌────────────────────────────┐
-│ ‹ Push Day 1          2 / 5│
-│ Barbell Bench Press        │
-│ Downtown Gym · 3 × 6–8     │
-│ [Progress]                 │
-│                            │
-│  Set 1   185 lb   8 reps ✓ │
-│  Set 2   185 lb   8 reps ✓ │
-│  Set 3  [ 185 ] [  _ ]     │
-│                            │
-│ ┌──────────┐ ┌───────────┐ │
-│ │  Swap    │ │ Log set   │ │
-│ └──────────┘ └───────────┘ │
-└────────────────────────────┘
- decimal keypad appears here
-```
+UI-bearing Overload 2.0 slices also include iPhone frames in the slice's `preview.tsx` (drawn at 390 × 844), so the owner reviews both clients.
 
 ## Verifying honestly
 
-A run can type-check, lint, and unit test mobile code, but it cannot establish how the screen actually feels on a device. Report visual and interaction checks as unverified until performed.
+A run can type-check, lint and unit test mobile code, build a simulator build, launch it and capture screenshots. On this Mac it can't tap or type in the simulator. Use `overload-visual-review`. Report interaction and device checks as unverified, with the exact owner steps:
+- the build;
+- a fresh disposable account per state;
+- light and dark;
+- Reduce Motion and Reduce Transparency on and off;
+- larger text.
 
-Review screen hierarchy, content density, top spacing, card consistency, keyboard behavior, navigation, loading/empty/error states, and light/dark parity. Test actual workout flows, not just isolated screens. Check both simulator and physical-device requirements from the controlling runbook.
-
-A simulator or device review that the owner signs off on needs this setup, written into the runbook:
-
-- **API origin.** Confirm the API the app is talking to (More → Diagnostics → API) before judging any state. A development build pointed at the wrong server shows failures that aren't in the code.
-- **Fresh test data.** Use a fresh, disposable seeded account for each state under review: pending, in progress, done, missed day, empty. Never reuse a modified QA account, or the owner's own account.
-- **Clean screenshots.** Hide the development-only tools (the Expo tools button: shake, then "Show tools button" off) before capturing anything for visual review.
-- **Both appearances.** Review the actual flows in light and dark, not only static screens.
+Before judging any state, confirm the API origin (You → Settings → Diagnostics). Hide the development tools button before capturing. Use a fresh, disposable seeded account for each state (`npm run dev:test-account`). Never reuse a modified QA account, or the owner's own account.
 
 ## In an unattended run
 
-Decide, do not ask. Record native-pattern choices as Resolved Decisions in the spec. If the slice specs have not chosen a library the screen needs, record that as an open question for the controlling slice. Preserve mandatory owner design approvals and stop at those checkpoints rather than treating autonomous design choices as approved.
+Decide, don't ask. Record native-pattern choices as Resolved Decisions. If the slice specs have not chosen a library a screen needs, record that as an open question for the controlling slice rather than adding one. Preserve owner design approvals: a material deviation from an approved detail is a stop, not a judgement call.

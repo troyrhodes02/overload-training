@@ -28,13 +28,28 @@ State the **client scope**: web only, mobile only, or both. Then, for each layer
 
 | Layer | Question |
 | --- | --- |
-| Shared logic | Which pure rules belong in the shared package (types, validation, e1RM and progression rules, constants, tour and release data) so neither client reimplements them? |
+| Shared logic | Which pure rules belong in the shared package (types, validation, e1RM and progression rules, constants, design tokens, the icon map, tour, help and release data) so neither client reimplements them? |
 | Business logic and data | Which server modules does it use? Never duplicate a rule in a client |
 | Mobile API | Which endpoints does the phone need, and are they retry-safe, versioned, scoped, and capability-checked? |
 | Web UI | Which web screens change? |
 | Mobile UI | Which native screens, designed with `overload-mobile-ui`? |
 
 Plan placement (Free, or a named Pro capability) is a separate decision recorded beside this one. Parity means equivalent user capability, not identical screens.
+
+## Overload 2.0: one design system, one navigation
+
+Since Overload 2.0 (owner-approved 2026-12-07), both clients use the shared Layered design system (`overload-design-system`), the same five destinations in the same order (Today · History · Plan · Goals · You), the same words, and the same icon concepts (Lucide on the web, the mapped SF Symbol on iPhone).
+
+- **Where features live** is one map for every client: `docs/pitches/overload-2-0/phase-3-architecture.md` §4.
+  - Exercises and Gyms are under Plan → Training resources.
+  - Friends and everything shared are under You.
+  - Settings is behind the You gear.
+  - Help is behind the You "?" (and the desktop sidebar).
+  - A feature that moves on one client moves on both, in the same slice.
+- **Phone web matches iPhone:** the same five-tab bar and no menu button. Desktop gets a sidebar with visible sub-pages; tablet widths get an icon rail.
+- **Shared content** renders natively on each client from `packages/shared`: tokens (`design/`), help articles (`help/`), tours (`tour/`) and release notes (`release-notes/`).
+- **Token, font and native-module changes:** say whether the change is OTA-safe (JavaScript only) or needs a new development build (fonts, native modules, `app.config.ts`, mobile `package.json` scripts). Old app versions keep working on the last compatible OTA and a backward-compatible API.
+- **Purchase links:** the iPhone app shows plan and access read-only, with no price, checkout or purchase link, in every design.
 
 ## Checklist
 
@@ -60,6 +75,8 @@ Plan placement (Free, or a named Pro capability) is a separate decision recorded
 | Plan builder | Web only for the beta | Dense forms used rarely. Mobile shows the plan read-only. |
 | Sign-in, sign-up, password-reset request | Both | Signup is open with no invite code. The bot-challenge choice for mobile is made in slice 21d. The reset itself completes on the web through the email link. |
 | Goals | Both | Shared e1RM function, native charts. |
+| Help & Learning Center | Both | One shared catalogue in `packages/shared/src/help`, native and web renderers, deep links per platform. |
+| Profile and friends | Both | `social-access.ts` stays the only cross-account reader; friendship reveals no training. |
 | Live Activity | Mobile only | Built with Expo's widgets support, iOS only. |
 | Apple Watch | Mobile only | iOS only. |
 

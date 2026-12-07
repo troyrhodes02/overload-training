@@ -18,6 +18,13 @@ Overload is used by individual lifters, each with a private account. Two things 
 
 It does not build either mechanism. The Onboarding Tour pitch builds the tour and What's New builds the release notes. This skill extends them, one visible change at a time.
 
+**Overload 2.0 (Phase A5)** replaces the single long tour with **short, task-based, replayable tours** (for example: Your first workout, Fix a logged workout, Plan your week, Share with a friend). It adds a **one-time, dismissible Overload 2.0 invitation** for existing accounts, and a **Help & Learning Center**. Once A5 has merged:
+
+- follow the A5 spec for the tour registry shape;
+- link each tour from its help article;
+- keep help articles current with `overload-help-content` in the same guidance ticket;
+- never show the invitation over an active workout, and never more than once per account per platform.
+
 ## Before you start
 
 1. **Check that the mechanisms exist.** Read `spec.md` in the Onboarding Tour and What's New pitch folders (`docs/pitches/mvp-2-multi-user/11-onboarding-tour/` and `docs/pitches/mvp-2-multi-user/12-whats-new/`). If either feature has not shipped, do nothing for it and say so in your summary. Never build a stand-in.
@@ -38,7 +45,7 @@ Do not add a step for a bug fix, a copy tweak, a performance improvement, a chan
 ## Writing a tour step
 
 - **Anchor to the real control.** The step points at the actual element on the actual screen, using the anchoring mechanism the tour spec defines. Never describe a control the lifter cannot see.
-- **Work on phone and desktop.** On a phone the navigation sits in a sheet, so a step about a navigation item must either open the sheet or anchor to the control that opens it. A step whose anchor does not exist at the current size must be skipped by the mechanism, and you must not rely on that to hide a mistake.
+- **Work on phone and desktop.** Since Overload 2.0, phone web has a bottom tab bar (no navigation sheet), tablet widths an icon rail, and desktop a sidebar. A step about a navigation item anchors to the visible item at each size. A step whose anchor does not exist at the current size must be skipped by the mechanism, and you must not rely on that to hide a mistake.
 - **Copy:** a short title and one or two plain sentences. Say what the control does and why the lifter would use it. Second person, present tense. Use the product's own words (mesocycle, session, deload, baseline). No emoji, no jokes, no marketing, no instructions to "simply" do anything.
 - **Order follows the lifter's journey**, from today's workout outward, not the order the code was written.
 - **Stable ids.** Give each step an id that does not change when the copy does.
@@ -58,7 +65,7 @@ Use the fields and location the What's New spec defines. In general an entry has
 
 Make the change as data in the registry and the release-notes content, through the mechanisms' own files. Do not touch the tour component or the modal to add a step or an entry. If you find you have to, stop: the mechanism is missing something, and that is a finding for the report, not a reason to patch it here.
 
-For a guidance ticket inside a pitch run, keep it to its own small ticket at the end of the pitch. Once the mobile app has the tour and What's New, the steps and release-note entries live in the shared package and render natively on mobile: add each once, and give each step its anchor on each client.
+For a guidance ticket inside a pitch run, keep it to its own small ticket at the end of the pitch. It covers the tour, the release note, and the affected help articles (`overload-help-content`). Once the mobile app has the tour and What's New, the steps and release-note entries live in the shared package and render natively on mobile: add each once, and give each step its anchor on each client.
 
 ## Verifying
 

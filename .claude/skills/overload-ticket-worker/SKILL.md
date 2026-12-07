@@ -188,7 +188,7 @@ Follow existing patterns for server components, server actions, the write module
 Frontend rules:
 
 - Use shadcn/ui and the project theme. Do not introduce Material UI, styled-components, CSS modules, or a second component library.
-- Match the design doc and `overload-ui-design`.
+- Match the design doc, the UI preview, the visual acceptance references, and `overload-design-system` (with `overload-ui-design` on the web, `overload-mobile-ui` on iPhone). Style only with the Layered tokens and primitives; never a literal color or an icon outside the icon map.
 - Include empty, loading, and error states when the design or spec requires them.
 - Keep the logging card fast and one-handed. Never block set entry on a network round trip's visual state, and keep entered numbers on screen when a save fails.
 - Client components are interactive islands only; they call server actions and never hold data access.
@@ -213,11 +213,11 @@ Required categories, every one the repo supports: unit tests, component tests, i
 
 If the repo does not define a command, do not invent success. Report that the command is unavailable.
 
-**Frontend visual verification:** compare against the design doc and the UI preview, checking hierarchy, visible controls, states, and mobile behavior; check a phone-width viewport first, then desktop; check loading, empty, error, and success states; check keyboard navigation and focus behavior in dialogs; check light and dark themes; confirm no competing styling system was introduced.
+**Frontend visual verification:** compare against the design doc and the UI preview, checking hierarchy, visible controls, states, and mobile behavior; check a phone-width viewport first, then desktop; check loading, empty, error, and success states; check keyboard navigation and focus behavior in dialogs; check light and dark themes; confirm no competing styling system was introduced. Run `overload-visual-review`: compare with the named references, add or update screenshot baselines in the same PR, check Reduce Motion and Reduce Transparency, and list what could not be captured.
 
 **Data and security verification:** migrations apply cleanly; the Prisma client is regenerated; every new table has row-level security enabled; logged history is untouched by the change; no tag or e1RM column exists; the Supabase client is not used for application data; no secret appears in a `NEXT_PUBLIC_` variable. For any change touching `LoggedSet` writes, archival, or baseline correction, verify it on staging, against the `overload-dev` Supabase project, with realistic data before it is promoted. Routine development migrations and disposable test data on staging proceed without repeated dry runs.
 
-**Mobile verification:** a run can type-check, lint, and unit test the mobile app, run the API contract and isolation tests, and publish an over-the-air update to the Expo `staging` channel when a staging-only token is configured. It cannot run a simulator or a device, publish to the `production` channel, or build for TestFlight. Report those checks as unverified, never as passed, and list the manual steps for the owner: which build, which screens, which states, in which appearance. See `overload-cross-platform` and `overload-mobile-ui`.
+**Mobile verification:** a run can type-check, lint, and unit test the mobile app, run the API contract and isolation tests, and publish an over-the-air update to the Expo `staging` channel when a staging-only token is configured. It can build a simulator build and capture screenshots of states reachable at launch or by deep link, and create a new staging development build when the program authorizes it (a font, native module, or `app.config.ts` change needs one). It cannot tap in the simulator, use a device, publish to the `production` channel, or build for TestFlight. Report those checks as unverified, never as passed, and list the manual steps for the owner: which build, which screens, which states, in which appearance. See `overload-cross-platform` and `overload-mobile-ui`.
 
 **Do not proceed until green.** Do not commit, push, open a PR, or move the ticket until verification passes. If a check fails: fix straightforward failures, re-run, and if the failure reveals a scope or spec conflict, stop and report it.
 
