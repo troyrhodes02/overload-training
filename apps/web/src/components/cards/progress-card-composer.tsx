@@ -16,6 +16,7 @@ import {
   Download,
   Film,
   ImageIcon,
+  RefreshCw,
   Share,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -59,9 +60,11 @@ import {
   type CardImage,
 } from "@overload/shared/cards/render";
 import {
-  cardVideoSpan,
+  cardExportLine,
+  clipLength,
+  defaultCardClip,
   formatClipLength,
-  isTrimmed,
+  type CardClip,
   type CardRecorderType,
 } from "@overload/shared/cards/video";
 import type { CardSourceDto } from "@overload/shared/contracts/cards";
@@ -318,6 +321,9 @@ export function ProgressCardComposer({
    *  reset with new media, never sent or stored. */
   const [framing, setFraming] = useState<CardFraming>(resetCardFraming);
   const [adjusting, setAdjusting] = useState(false);
+  /** The part of a video the card uses (R5, RD-75): reset with new media,
+   *  never sent or stored. */
+  const [clip, setClip] = useState<CardClip | null>(null);
   /** Where the card's text sits (R4, RD-68): null until picked, so each
    *  template opens at its own default; once picked it holds across
    *  templates and media. Never sent or stored. */
@@ -360,6 +366,7 @@ export function ProgressCardComposer({
     mediaVersion,
     cardFraming ?? null,
     position,
+    clip,
   ]);
   const ready = prepared?.key === designKey ? prepared.file : null;
   const shareReady = status === "share-ready" && ready !== null;
@@ -437,7 +444,14 @@ export function ProgressCardComposer({
     attempt,
   ]);
 
-  // Video: the overlay is redrawn on change; the frames loop the first 30 s.
+  // Video: the overlay is redrawn on change; the frames loop the clip's
+  // range (R5, RD-76), the very range the recording makes.
+  const videoClip =
+    media?.kind === "video"
+      ? (clip ?? defaultCardClip(media.video.seconds))
+      : null;
+  const clipStart = videoClip?.start ?? 0;
+  const clipEnd = videoClip?.end ?? 0;
   useEffect(() => {
     if (!isVideo || !assets || media?.kind !== "video") return;
     const ctx = canvasRef.current?.getContext("2d");
@@ -470,7 +484,7 @@ export function ProgressCardComposer({
         ctx,
         video: media.video.element,
         overlay,
-        span: cardVideoSpan(media.video.seconds),
+        clip: { start: clipStart, end: clipEnd },
         // While recording, the recorder drives the clip; the preview follows.
         follow: recording,
         // Reduce Motion holds the first frame (design §16.9).
@@ -492,6 +506,8 @@ export function ProgressCardComposer({
     cardFraming,
     position,
     attempt,
+    clipStart,
+    clipEnd,
   ]);
 
   // Template tiles: the same renderer at a quarter size.
@@ -580,8 +596,12 @@ export function ProgressCardComposer({
         );
         return;
       }
+      // R5 (RD-77): new media keeps the template, details, and position;
+      // its framing and range start fresh, and any panel closes.
       setMedia({ kind: "video", video: result.video });
       setFraming(resetCardFraming());
+      setClip(defaultCardClip(result.video.seconds));
+      setAdjusting(false);
       setMediaVersion((v) => v + 1);
       setBackground("video");
       return;
@@ -597,10 +617,25 @@ export function ProgressCardComposer({
       }
       setMedia({ kind: "photo", bitmap });
       setFraming(resetCardFraming());
+      setClip(null);
+      setAdjusting(false);
       setMediaVersion((v) => v + 1);
       setBackground("photo");
     } catch {
       if (!stale()) setMediaError(CARD_COPY.photoFailed);
+    }
+  }
+
+  /** R5 (RD-77): Remove drops the media and returns to Dark. */
+  function removeMedia() {
+    pickRef.current += 1; // a pick still loading lands stale
+    setMedia(null);
+    setFraming(resetCardFraming());
+    setClip(null);
+    setAdjusting(false);
+    setMediaError(null);
+    if (background === "photo" || background === "video") {
+      setBackground("dark");
     }
   }
 
@@ -668,6 +703,7 @@ export function ProgressCardComposer({
         video: media.video.element,
         overlay,
         seconds: media.video.seconds,
+        clip: clip ?? defaultCardClip(media.video.seconds),
         type: recorder,
         onProgress: setProgress,
         signal: controller.signal,
@@ -782,7 +818,7 @@ export function ProgressCardComposer({
   const hasAchieved = source.kind === "goal" && source.achieved !== null;
   const mediaLabel =
     media?.kind === "video"
-      ? CARD_COPY.mediaVideo(formatClipLength(media.video.seconds))
+      ? CARD_COPY.mediaVideo(formatClipLength(clipLength(videoClip!)))
       : CARD_COPY.photoChip;
   const backgroundValue =
     background === "photo" || background === "video" ? "media" : background;
@@ -927,10 +963,30 @@ export function ProgressCardComposer({
                 variant="outline"
                 className="h-11"
                 disabled={busy}
+                aria-label={media ? CARD_COPY.changeLabel : undefined}
+                title={media ? CARD_COPY.changeHint : undefined}
                 onClick={() => fileRef.current?.click()}
               >
-                {CARD_COPY.mediaWeb}
+                {media ? (
+                  <>
+                    <RefreshCw aria-hidden className="size-4" />
+                    {CARD_COPY.changeWeb}
+                  </>
+                ) : (
+                  CARD_COPY.mediaWeb
+                )}
               </Button>
+              {media ? (
+                <Button
+                  variant="outline"
+                  className="h-11"
+                  disabled={busy}
+                  aria-label={CARD_COPY.removeLabel}
+                  onClick={removeMedia}
+                >
+                  {CARD_COPY.remove}
+                </Button>
+              ) : null}
               {framed && mediaSize ? (
                 <Button
                   variant="outline"
@@ -967,9 +1023,12 @@ export function ProgressCardComposer({
               data-testid="card-photo-input"
               onChange={(e) => void onMedia(e.target.files?.[0])}
             />
-            {media?.kind === "video" && isTrimmed(media.video.seconds) ? (
-              <p className="text-sm text-muted-foreground">
-                {CARD_COPY.firstSeconds(formatClipLength(media.video.seconds))}
+            {isVideo && media?.kind === "video" && videoClip ? (
+              <p
+                className="text-sm tabular-nums text-muted-foreground"
+                data-testid="card-export-line"
+              >
+                {cardExportLine(videoClip, media.video.seconds, CARD_COPY)}
               </p>
             ) : null}
             {mediaError ? (

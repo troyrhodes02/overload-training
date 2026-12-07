@@ -50,6 +50,8 @@ const mockRecord = jest.fn<Promise<Blob>, [unknown]>(
   async () => new Blob(["v"], { type: "video/mp4" }),
 );
 const mockPreview = jest.fn<() => void, [unknown]>(() => () => {});
+/** The picked clip's length (R5): 8 s unless a test says otherwise. */
+let mockClipSeconds = 8;
 jest.mock("@/components/cards/card-video", () => ({
   CardVideoCancelled: class extends Error {},
   cardRecorderType: () => ({ mime: "video/mp4", extension: "mp4" }),
@@ -60,7 +62,7 @@ jest.mock("@/components/cards/card-video", () => ({
     video: {
       url: "blob:clip",
       element: { videoWidth: 1920, videoHeight: 1080 },
-      seconds: 8,
+      seconds: mockClipSeconds,
       bytes: 1000,
     },
   })),
@@ -119,6 +121,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
+  mockClipSeconds = 8;
   mockDraw.mockClear();
   mockRecord.mockClear();
   mockPreview.mockClear();
@@ -388,5 +391,110 @@ describe("positionForKey", () => {
     expect(positionForKey("Home", 5)).toBe(0);
     expect(positionForKey("End", 5)).toBe(8);
     expect(positionForKey("Enter", 5)).toBeNull();
+  });
+});
+
+describe("the web composer's 60 s videos and Change media (R5 Step 1, design §19, RD-74 to RD-77)", () => {
+  const exportLine = () =>
+    host.querySelector('[data-testid="card-export-line"]')?.textContent ?? null;
+  const video = () => new File(["v"], "lift.mp4", { type: "video/mp4" });
+  const photo = () => new File(["p"], "lift.jpg", { type: "image/jpeg" });
+  const pressed = (name: string) =>
+    button(name).getAttribute("aria-pressed") ??
+    button(name).getAttribute("data-state");
+
+  it("the owner's 47 s clip: the whole clip is previewed, said, and recorded", async () => {
+    mockClipSeconds = 47;
+    await choose(video());
+    expect(exportLine()).toBe("Exports the whole clip · 0:47");
+    expect(mockPreview.mock.calls.at(-1)?.[0]).toMatchObject({
+      clip: { start: 0, end: 47 },
+    });
+    expect(host.textContent).toContain(CARD_COPY.mediaVideo("0:47"));
+    await click(button(CARD_COPY.downloadVideo));
+    expect(mockRecord.mock.calls[0]![0]).toMatchObject({
+      seconds: 47,
+      clip: { start: 0, end: 47 },
+    });
+  });
+
+  it("a 72 s clip: its first 60 s, and the line says so", async () => {
+    mockClipSeconds = 72;
+    await choose(video());
+    expect(exportLine()).toBe("Exports 0:00.0–1:00.0 of 1:12 · Up to 60 s");
+    expect(host.textContent).toContain(CARD_COPY.mediaVideo("1:00"));
+    expect(mockPreview.mock.calls.at(-1)?.[0]).toMatchObject({
+      clip: { start: 0, end: 60 },
+    });
+    await click(button(CARD_COPY.downloadVideo));
+    expect(mockRecord.mock.calls[0]![0]).toMatchObject({
+      seconds: 72,
+      clip: { start: 0, end: 60 },
+    });
+  });
+
+  it("the line shows only for a video background", async () => {
+    await choose(video());
+    expect(exportLine()).not.toBeNull();
+    await click(button("Dark"));
+    expect(exportLine()).toBeNull();
+  });
+
+  it("Change… and Remove appear once media is chosen", async () => {
+    expect(() => button(CARD_COPY.changeWeb)).toThrow();
+    expect(() => button(CARD_COPY.remove)).toThrow();
+    await choose(photo());
+    expect(button(CARD_COPY.changeWeb).getAttribute("aria-label")).toBe(
+      CARD_COPY.changeLabel,
+    );
+    expect(button(CARD_COPY.remove).getAttribute("aria-label")).toBe(
+      CARD_COPY.removeLabel,
+    );
+  });
+
+  it("changing media keeps the template, details, and position; framing and range reset", async () => {
+    const tile = (name: string) =>
+      [...host.querySelectorAll<HTMLElement>('[role="radio"]')].find(
+        (el) => el.textContent?.trim() === name,
+      )!;
+    await choose(photo());
+    await click(tile(CARD_COPY.templates.panel));
+    const topRight = host.querySelector<HTMLElement>(
+      '[role="radiogroup"][aria-labelledby="card-position-label"] [aria-label="Top right"]',
+    )!;
+    await click(topRight);
+    const dateBefore = pressed(CARD_COPY.details.date);
+    await click(button(CARD_COPY.details.date));
+    const dateAfter = pressed(CARD_COPY.details.date);
+    expect(dateAfter).not.toBe(dateBefore);
+    await adjustFitFlip();
+    await click(button(CARD_COPY.adjust.done));
+    mockClipSeconds = 72;
+    await choose(video());
+    mockDraw.mockClear();
+    await click(button(CARD_COPY.downloadVideo));
+    const recorded = mockRecord.mock.calls.at(-1)![0] as Record<
+      string,
+      unknown
+    >;
+    expect(recorded).toMatchObject({
+      clip: { start: 0, end: 60 },
+      framing: { mode: "fill", zoom: 1, x: 0, y: 0, flip: false },
+    });
+    expect(mockDraw.mock.calls.at(-1)![2]).toEqual({
+      template: "panel",
+      background: "video",
+      position: "top-right",
+    });
+    expect(pressed(CARD_COPY.details.date)).toBe(dateAfter);
+  });
+
+  it("Remove drops the media and returns to Dark", async () => {
+    await choose(video());
+    await click(button(CARD_COPY.remove));
+    expect(exportLine()).toBeNull();
+    expect(() => button(CARD_COPY.changeWeb)).toThrow();
+    expect(button(CARD_COPY.mediaWeb)).toBeTruthy();
+    expect(button("Dark").getAttribute("aria-checked")).toBe("true");
   });
 });

@@ -495,6 +495,17 @@ The three endpoints sit in the endpoint registry, so `mobile-api-guards` and the
 | RD-71 | **The Position control.** A 3 × 3 grid of 44-point (iPhone) or 44-pixel (web) cells. Each cell is a radio button named by its place ("Bottom left"). On the web it is a `radiogroup` with a roving tab stop and two-dimensional arrow keys. The current name shows beside the label. It is hidden in Adjust mode. | One compact, familiar control. Each cell is announced by its place, and the arrow keys mirror the grid. | Owner R4 §3; WAI-ARIA radio group |
 | RD-72 | **R4 is JavaScript only.** No Swift, native module, or dependency changes, so the runtime stays `4f0548ab4d9ee727de57f7cd31fbb60741653ad6` and no new build is needed. The staging update is published for that runtime only, after the fingerprint is checked. The iPhone video overlay already carries the position (it is drawn by the shared renderer), and the compositor frames the clip with `placeCardMedia` as before. | An over-the-air update can't add native code, and none is needed. | RD-63; owner R4 §1, §7 |
 | RD-73 | **Verification of exports.** Real browser tests (system Chrome, Playwright) cover two pages. The iPhone's own web-view page: the preview, made of the media layer and the per-template canvases, is compared pixel by pixel with its exported image, across positions and templates. The web recorder: a decoded frame of a recorded video is compared with the preview drawing. The Swift harness composites an overlay drawn by the shared renderer at a non-default position, and checks it on the first and last frames of a real export. The WebKit-on-iPhone behaviour, the gestures, and the swipe stay unverified until the owner checks them. | Exports are checked as real pixels, not just state. What can only run on the phone is reported as unverified. | CLAUDE.md verification honesty; owner R4 §6 |
+| RD-74 | **R5 root cause and the new limit.** The owner's 47-second card stopped early because R1 exported only the first 30 s (RD-29). The exporter received `maxSeconds: 30` from JavaScript and kept exactly 0:00–0:30, with no frozen or black frames: the Swift harness and a 47-second probe confirm it. The composer had shown the source length. R5 raises the limit to **60 s** on both clients. A clip of 60 s or less is used whole, and the 1 s minimum and 1 GB maximum stay. RD-29 is superseded for length only. | 60 s is one Instagram Story segment, and the installed exporter already handles it (the probe exported 47 s whole when given 60). The fault was the mismatch between what the composer said and what the file held, so R5 fixes that too (RD-76). | Owner R5 report and approval (Option A); RD-29 |
+| RD-75 | **Clip model (shared, `cards/video.ts`).** `CardClip = { start, end }` in seconds of the source. `defaultCardClip(seconds)` is `{0, min(seconds, 60)}`. `moveClipEdge(clip, edge, t, seconds)` moves one handle. It quantizes to 0.1 s, except at the source's end, which may be fractional. It stops at the 1 s minimum. Past 60 s it carries the other handle along. `moveClip(clip, delta, seconds)` slides the range inside the source. `clampCardClip` repairs any range, and both clients only ever hold clamped ranges. The clip is composer state: it is never sent or stored, and it resets with new media. | One pure model for both clients and every test: the limits can't drift between the iPhone, the web, and the exporter. | Design §19.1, §19.3; RD-58 |
+| RD-76 | **Honest length.** The media chip reads `Video · m:ss` of the **exported** length. One export line (`cardExportLine`) states the range whenever the background is a video: "Exports the whole clip · 0:47", "Exports 0:00.0–1:00.0 of 1:12 · Up to 60 s" (untrimmed longer source), or "Exports 0:12.4–0:52.4 of 1:12". The preview loops exactly `[start, end)`. `firstSeconds` is removed. | The defect was a true number shown for the wrong thing. Every place a length appears now describes the file the lifter will get. | Owner R5 ("never silently truncate", "clearly display which duration will actually export") |
+| RD-77 | **Change media.** iPhone: with media chosen, a Media row (label "Photo or video") holds **Change**, then **Adjust** (moved from the Background row) and **Trim**. Change opens the action sheet: Take Photo or Video, Choose from Library, Remove Photo or Video, and Cancel. The media chip in the Background row only selects the media; with no media it still opens the add menu. Web: "Photo or video…" adds; with media it becomes **Change…**, and a new **Remove** button sits beside it. A change keeps the template, details, and position. It resets framing (RD-58) and the clip, closes Adjust and Trim, and makes the new media the background. A cancelled or failed pick changes nothing. Remove returns to Dark. | The old route to replace media was a tap on an already-selected chip, which nobody found. One visible control, with the same words on both clients, keeps the composer open and keeps the lifter's other choices. | Owner R5 (Change media); design §19.2 |
+| RD-78 | **Camera at 60 s without a rebuild.** `launchCameraAsync({ videoMaxDuration: 60 })` is an argument that the installed expo-image-picker passes straight to `UIImagePickerController.videoMaximumDuration` (`ImagePickerModule.swift`). Its only limit applies with `allowsEditing`, which cards don't use. It needs no native change and reaches build 1.0.0 (4) over the air. | Verified in the installed module's source, and it matches the export limit, so a recording is never longer than a card can use. | Owner R5 Step 1; expo-image-picker 58 source |
+| RD-79 | **Native start time (Step 2).** `OverloadCardVideo` gains:<br>• `exportVideo({ startSeconds })`: exports `[start, start + min(remaining, maxSeconds))`, with the start clamped to the clip;<br>• `videoThumbnails(uri, times, maxWidth, outputDir)`: JPEG frames written by `AVAssetImageGenerator` with the track's orientation applied, `null` for a frame it can't make;<br>• `supportsClipRange()` → `true`.<br>JavaScript offers Trim only when `supportsClipRange` and `videoThumbnails` exist. `exportCardVideo` sends `startSeconds` and `maxSeconds = end − start` there. On a build without them it refuses a non-default clip (`CardVideoFailed`) rather than export a different range. The Swift change changes the fingerprint, so a new staging development build is required (owner-authorized). Production would need a new store build. | An Expo record ignores unknown fields, so an old binary would silently export from 0:00 if given a start. The flag makes that impossible. Thumbnails come from the same module, so no new library (expo-image) is added. | Owner R5 Step 2; RD-34, RD-64 pattern; CLAUDE.md "no new libraries without flagging" |
+| RD-80 | **iPhone Trim.** The Trim chip opens Trim mode, like Adjust: the chips are replaced by the readout and the timeline, the scroll and the pager are paused, and the footer is Cancel, Reset, Done.<br>**Timeline.** It spans the source, with eight frames. The handles and the range body use React Native's responder system (RD-65): drag a handle, or drag the body to slide.<br>**Preview.** The video layer loops `[start, end)` from the player's `timeUpdate` every 0.1 s. While dragging it pauses on the moving edge.<br>**Limits.** A haptic selection tick marks a limit. VoiceOver adjusts each handle by 0.5 s.<br>**Frames** are made once per video when Trim first opens, and deleted with it. | It mirrors Adjust, which the owner already approved. Frames once per video keep long sources cheap: 8 frames whatever the length. A 0.1 s tick keeps the loop within about 3 frames of the end. | Design §19.3; RD-65 |
+| RD-81 | **Web Trim.**<br>• **Panel.** The Trim button toggles a panel, like the Adjust panel.<br>• **Handles.** They are `role="slider"`: ← and → move 0.5 s, Page Up and Page Down move 5 s, and Home and End go to a limit. Pointer drag on a handle or the range body.<br>• **Frames.** Drawn in the tab from a second, hidden `<video>` on the same object URL, by seeking. They are released with the media.<br>• **Preview.** Loops `[start, end)`.<br>• **Recorder.** Seeks to `start`, records until `currentTime ≥ end`, with progress over `end − start`. | Parity with the iPhone in the same words and rules. Nothing leaves the tab. | Design §19.4; RD-35 |
+| RD-82 | **Privacy (R5).**<br>• Frames exist only in the app cache folder `progress-card-frames/` (iPhone) or in tab memory (web). They are deleted when the media changes or is removed, and when the composer closes; the open sweep removes any left over.<br>• The clip range is never sent or stored. No new permission.<br>• Camera recordings remain the picker's cache copy, deleted as before (RD-40). | Trimming adds derived images of the lifter's video, so they get the same lifetime as the video itself. | RD-36, RD-40; CLAUDE.md personal data |
+| RD-83 | **Verification (R5).**<br>• **Swift harness:** a 47 s source exports 47 s whole; a 72 s source exports 60 s; a start of 10 s on a 72 s source exports 10–70 s, with content seconds checked frame by frame; thumbnails are made at the requested times with the orientation applied.<br>• **Shared unit tests:** the clip model and the export line.<br>• **iPhone tests:** 47 s and 72 s sources, the chip, the export line, Change, the Trim gating and gestures, and the export arguments.<br>• **Web tests:** the same, plus the recorder's start and stop.<br>• **Unverified:** the iPhone preview's loop accuracy, gesture feel, and frame quality need the owner's device checks. | Measured outputs, not only state. What needs a phone is reported as unverified. | RD-73; CLAUDE.md verification honesty |
+| RD-84 | **Delivery (R5).**<br>• **Step 1** is JavaScript only. It is published to the Expo `staging` channel for runtime `4f0548ab…` after the fingerprint check, and reaches the current Overload Dev build.<br>• **Step 2** changes the native module. A new staging development build is made (`eas build --profile development`), then a staging update for its runtime.<br>• **Not done:** no Production merge, OTA, or TestFlight.<br>• **What's New:** the provisional entry is held out of any Production release until a build with trimming ships. | The owner approved two steps on staging only. Older builds stay correct on Step 1 (RD-79). | Owner R5 release boundaries |
 
 ## 18. Open questions
 
@@ -881,3 +892,55 @@ Decisions are RD-65 to RD-73. Design §18 and the preview's R4 screens are the c
 
 **Acceptance (owner, on the iPhone):** see runbook §9.9 (R4-1 to R4-4). Device behaviour stays unverified until the owner checks it.
 
+
+### 21.9 Refinement R5: longer videos, trimming, and Change media (2026-12-06)
+
+The tickets are OVE-324 (investigation and docs), OVE-325 (Step 1), OVE-326 (native), OVE-327 (iPhone Trim), OVE-328 (web Trim), and OVE-329 (review and delivery). The decisions are RD-74 to RD-84. Design §19 and the preview's R5 screens are the contract.
+
+**Shared (`packages/shared/src/cards/`)**
+- **`video.ts`:**
+  - `CARD_VIDEO.maxSeconds = 60`, plus `trimStepSeconds = 0.5` and `trimFrames = 8`;
+  - `CardClip`, `defaultCardClip`, `clampCardClip`, `moveClipEdge`, and `moveClip`;
+  - `clipLength`, `isWholeClip`, `isDefaultCardClip`, `formatClipTime` (`m:ss.s`), and `cardExportLine`;
+  - `cardVideoSpan` stays and now returns at most 60 s. `isTrimmed` is removed.
+- **`copy.ts`:** `CARD_COPY.mediaRow`, `change`, `changeHint`, `remove`, `exportWhole`, `exportRange`, `exportLimit`, and `trim` (`action`, `actionHint`, `start`, `end`, `length`, `limit`, `startHandle`, `endHandle`, `handleHint`, `cancel`, `reset`, and `done`). `firstSeconds` is removed.
+
+**iPhone, Step 1 (JavaScript only)**
+- **`card-media.ts`:** the camera's `videoMaxDuration` is 60. `withDisplaySize` also takes the module's `seconds` when it is finite, so the clip model uses the asset's exact length.
+- **`ProgressCardScreen`:**
+  - `clip` state resets with new media;
+  - the chip label and the export line come from the clip;
+  - the Media row holds Change, Adjust, and Trim;
+  - Change opens the sheet (RD-77);
+  - the media chip only selects the media once it is chosen.
+- **`CardCanvas` and `CardVideoLayer`:** `video.span` is replaced by `video.clip {start, end}` (and an optional `scrub`). The layer loops `[start, end)`, and its still frame is `start`.
+- **`exportCardVideo({ clip })`** sends `maxSeconds = end − start`, and `startSeconds` only when the build supports ranges (RD-79).
+
+**Native, Step 2 (`modules/overload-card-video`)**
+- **`CardVideoComposer.swift`:**
+  - `CardVideoOptions.startSeconds`, and the export range from it;
+  - `cardVideoThumbnails(url, times, maxWidth, outputDir)`.
+- **`OverloadCardVideoModule.swift`:**
+  - the `startSeconds` field;
+  - the `videoThumbnails` and `supportsClipRange` functions.
+- **`index.ts`:** their types.
+- **The harness (`test/main.swift`):** R5 cases (RD-83).
+
+**iPhone, Step 2 (Trim)**
+- **`cardMediaSupport().videoTrim`.**
+- **`cardVideoFrames(uri, seconds)`** writes the frames into `progress-card-frames/`. They are deleted on media change, on close, and by the open sweep.
+- **`TrimTimeline` and `TrimBar`** (`TrimControls.tsx`).
+- **Trim mode in the composer.**
+
+**Web**
+- **Step 1:**
+  - the clip state, the chip, and the export line;
+  - **Change…** and **Remove**;
+  - the preview loops the clip.
+- **Step 2:**
+  - `card-trim.tsx` (`TrimPanel` and `TrimTimeline`, with the frames drawn from a second element);
+  - `recordCardVideo({ clip })` starts at `start` and stops at `end`.
+
+**Tests:** RD-83.
+
+**Acceptance (owner):** runbook §9.11. Device behaviour stays unverified until the owner checks it.
