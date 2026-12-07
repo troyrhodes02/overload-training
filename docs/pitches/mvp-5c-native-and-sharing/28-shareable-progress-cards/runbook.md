@@ -666,6 +666,30 @@ The run verified the native exporter on macOS (the harness) and the web in Chrom
 
 Step 1's staging delivery (PR, commit, and update group) is recorded in §9.11.3.
 
+#### 9.11.3 Staging delivery record (2026-12-07; nothing in Production)
+
+| Step | What | Where |
+| --- | --- | --- |
+| 1 | PR #455, squash `2c2e11e` | `staging` (web deployed by Vercel) |
+| 1 | OTA group `61fe0e04-418a-40ca-a9d2-880df8bc0dae` (iOS update `01a24f02-6bdd-704a-9713-db2d0eb6aa9f`) | Expo `staging` channel, runtime `4f0548ab…`, for Overload Dev **0.1.0 (2)** |
+| 2 | PR #456, squash `3622b66` (with the independent review's fixes, OVE-329) | `staging` (web deployed by Vercel) |
+| 2 | **New Overload Dev build 0.1.0 (3)**, EAS build `826834bb-6c24-4e45-8c61-1698706811c6`, development profile, internal distribution | Install: <https://expo.dev/accounts/wtrhodes/projects/overload/builds/826834bb-6c24-4e45-8c61-1698706811c6> |
+| 2 | OTA group `f694771c-1097-4548-a545-dc5f2fa6d0f3` (iOS update `01a24f29-695a-7e6e-a177-43c33098cd90`) | Expo `staging` channel, runtime `dd7771ba726dc0a7f83a1669244aab4a6fc52f87`, only for 0.1.0 (3) |
+
+What this means on the owner's phone:
+- **0.1.0 (3)** has Step 1 and Trim.
+- **0.1.0 (2)** keeps Step 1 only (OTA `61fe0e04`), with no Trim chip. That is the older-build behaviour of design §19.5.
+- **TestFlight 1.0.0 (4)** (Production, runtime `ce409536`) is unchanged.
+
+No Production merge, Production OTA, TestFlight build, or Production data change was made.
+
+**Before a Production release** (owner approval required):
+- the owner checks in §9.11.1 and §9.11.2 on 0.1.0 (3) and the staging web;
+- a production build, because the runtime changed, so an OTA can't carry Trim to 1.0.0 (4);
+- re-dating the provisional What's New entry `2026-12-06-card-video-trim`, and holding it out of a web-only release.
+
+Workout Corrections & Recovery (#454) is also still on staging only, and both can be released together.
+
 ## 10. Production readiness (assessed 2026-12-06; read-only, nothing released)
 
 ### 10.1 What would reach Production
