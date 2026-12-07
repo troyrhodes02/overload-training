@@ -35,36 +35,6 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
-    // Pitch 28 R5 (OVE-325..328, overload-onboarding), web and iPhone: card
-    // videos up to 60 s, a line that says what will export, Change media,
-    // and Trim. Not significant: a refinement of an existing feature. No tour
-    // step (design §19): Change and Trim sit in the Media row beside Adjust.
-    // PROVISIONAL date: written 2026-12-06 at staging delivery; re-date it
-    // (and its id) to the day it reaches Production, and hold it out of a
-    // web-only release until the iPhone build with Trim ships.
-    id: "2026-12-06-card-video-trim",
-    date: "2026-12-06",
-    title: "Longer card videos, and Trim",
-    body: "A progress card video can now run up to 60 seconds, and the composer says exactly what it will export. Change swaps the photo or video without leaving the card, and Trim chooses which part of a video the card uses.",
-    significant: false,
-    audience: "internal",
-  },
-  {
-    // Workout Corrections & Recovery (OVE-316..320, OVE-322,
-    // overload-onboarding), web and iPhone. Significant: lifters can now fix a
-    // finished workout and correct an exercise that already has sets. No tour
-    // step (spec RD-26): Edit lives on the History record, where corrections
-    // already are. PROVISIONAL date: written 2026-12-06 at staging delivery;
-    // re-date it (and its id) to the day it reaches Production, and hold it
-    // out of a web-only release until the iPhone build with Edit workout ships.
-    id: "2026-12-06-workout-corrections",
-    date: "2026-12-06",
-    title: "Fix a workout after you log it",
-    body: "Open a finished workout in History and tap Edit workout to change an exercise, correct or add sets, or add an exercise to a Wing-It workout; nothing changes until you save, and nothing is deleted. In a workout, Change exercise moves logged sets to the right exercise exactly as logged, Finish always asks first, and an unfinished workout in History offers Resume.",
-    significant: true,
-    audience: "internal",
-  },
-  {
     // Pitch 28 (OVE-298, overload-onboarding): Shareable Progress Cards, on
     // the web and the iPhone. Significant: a new capability lifters will want
     // to know about. Internal, like every pre-launch entry. Worded so no
