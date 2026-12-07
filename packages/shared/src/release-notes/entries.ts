@@ -35,6 +35,33 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    // Workout Corrections & Recovery (OVE-316..320, OVE-322,
+    // overload-onboarding), web and iPhone. Significant: lifters can now fix a
+    // finished workout and correct an exercise that already has sets. No tour
+    // step (spec RD-26): Edit lives on the History record. Released with
+    // TestFlight build 1.0.0 (5), the first build with Edit workout; held out
+    // of the web release (#458) so builds 1.0.0 (1)-(4) never saw it early.
+    id: "2026-12-07-workout-corrections",
+    date: "2026-12-07",
+    title: "Fix a workout after you log it",
+    body: "Open a finished workout in History and tap Edit workout to change an exercise, correct or add sets, or add an exercise to a Wing-It workout; nothing changes until you save, and nothing is deleted. In a workout, Change exercise moves logged sets exactly as logged, Finish always asks first, and History offers Resume for an unfinished workout. Testers can update in TestFlight.",
+    significant: true,
+    audience: "internal",
+  },
+  {
+    // Pitch 28 R5 (OVE-325..328, overload-onboarding), web and iPhone: card
+    // videos up to 60 s, a line that says what will export, Change media,
+    // and Trim. Not significant: a refinement of an existing feature. No tour
+    // step (design §19). Released with TestFlight build 1.0.0 (5), the first
+    // build whose exporter can start a video part-way (Trim).
+    id: "2026-12-07-card-video-trim",
+    date: "2026-12-07",
+    title: "Longer card videos, and Trim",
+    body: "A progress card video can now run up to 60 seconds, and the composer says exactly what it will export. Change swaps the photo or video without leaving the card, and Trim chooses which part of a video the card uses. Testers can update in TestFlight.",
+    significant: false,
+    audience: "internal",
+  },
+  {
     // Pitch 28 (OVE-298, overload-onboarding): Shareable Progress Cards, on
     // the web and the iPhone. Significant: a new capability lifters will want
     // to know about. Internal, like every pre-launch entry. Worded so no
