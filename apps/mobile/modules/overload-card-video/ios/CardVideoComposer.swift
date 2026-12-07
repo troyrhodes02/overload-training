@@ -6,7 +6,8 @@ import ImageIO
 // imports, so the macOS harness in ../test compiles and tests this exact
 // file (`test/run.sh`).
 
-/// Composes a progress-card video: the source video's first `maxSeconds`,
+/// Composes a progress-card video: `maxSeconds` of the source from
+/// `startSeconds` (R5, RD-79; 0 = its first frame),
 /// framed as the lifter chose (R3: Fill or Fit, zoom, position, flip; never
 /// stretched), with the transparent card overlay on top of every frame.
 /// Silent, SDR (Rec. 709), H.264 MP4. Everything happens on the device:
@@ -109,6 +110,8 @@ public struct CardVideoOptions {
   public var fps: Int32 = 30
   public var maxSeconds: Double = 30
   public var minSeconds: Double = 1
+  /// R5 (RD-79): where in the source the card video starts.
+  public var startSeconds: Double = 0
   public var framing = CardFraming()
   public init(source: URL, overlay: URL, output: URL) {
     self.source = source; self.overlay = overlay; self.output = output
@@ -158,9 +161,14 @@ public final class CardVideoComposer {
       throw CardVideoError.noVideoTrack
     }
     let duration = try await asset.load(.duration)
-    let seconds = min(CMTimeGetSeconds(duration), o.maxSeconds)
+    let total = CMTimeGetSeconds(duration)
+    // R5 (RD-79): a range inside the clip. A start past the end, or one
+    // leaving less than the minimum, is refused rather than moved.
+    let start = o.startSeconds.isFinite ? max(0, o.startSeconds) : 0
+    let seconds = min(total - start, o.maxSeconds)
     if !(seconds >= o.minSeconds) { throw CardVideoError.tooShort }
-    let range = CMTimeRange(start: .zero, duration: CMTime(seconds: seconds, preferredTimescale: 600))
+    let range = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600),
+                            duration: CMTime(seconds: seconds, preferredTimescale: 600))
 
     // Video only: card videos are silent (no audio track is copied).
     let composition = AVMutableComposition()
@@ -230,4 +238,41 @@ public final class CardVideoComposer {
       throw CardVideoError.exportFailed(session.error?.localizedDescription ?? "unknown")
     }
   }
+}
+
+/// R5 (RD-79, RD-82): small upright JPEG frames of the clip at `times`, for
+/// the Trim timeline, written into `directory` (the app's cache) as
+/// `<prefix>-<index>.jpg`. Nothing leaves the device; the caller deletes the
+/// folder when the media changes or the composer closes. A time past the end
+/// gives the last frame. Throws when the file has no video.
+public func cardVideoThumbnails(_ url: URL, times: [Double], maxSide: Double, directory: URL,
+                                prefix: String) async throws -> [URL] {
+  let asset = AVURLAsset(url: url)
+  guard try await asset.loadTracks(withMediaType: .video).first != nil else {
+    throw CardVideoError.noVideoTrack
+  }
+  let total = CMTimeGetSeconds(try await asset.load(.duration))
+  let generator = AVAssetImageGenerator(asset: asset)
+  generator.appliesPreferredTrackTransform = true
+  let side = CGFloat(max(16, min(maxSide.isFinite ? maxSide : 160, 512)))
+  generator.maximumSize = CGSize(width: side, height: side)
+  // Near the asked time is enough for a timeline, and much faster.
+  let tolerance = CMTime(seconds: 0.25, preferredTimescale: 600)
+  generator.requestedTimeToleranceBefore = tolerance
+  generator.requestedTimeToleranceAfter = tolerance
+  try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+  var out: [URL] = []
+  for (i, t) in times.enumerated() {
+    let at = min(max(0, t.isFinite ? t : 0), max(0, total - 0.05))
+    let image = try await generator.image(at: CMTime(seconds: at, preferredTimescale: 600)).image
+    let file = directory.appendingPathComponent("\(prefix)-\(i).jpg")
+    try? FileManager.default.removeItem(at: file)
+    guard let dest = CGImageDestinationCreateWithURL(file as CFURL, "public.jpeg" as CFString, 1, nil) else {
+      throw CardVideoError.exportFailed("thumbnail")
+    }
+    CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary)
+    if !CGImageDestinationFinalize(dest) { throw CardVideoError.exportFailed("thumbnail") }
+    out.append(file)
+  }
+  return out
 }

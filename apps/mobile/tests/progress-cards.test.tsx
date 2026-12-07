@@ -54,6 +54,11 @@ import {
   cardMediaSupport,
   exportCardVideo,
 } from "../src/cards/card-video";
+import {
+  clearCardFrames,
+  discardCardFrames,
+  makeCardFrames,
+} from "../src/cards/card-frames";
 import { composerCardSize, progressCardHref } from "../src/cards/card-model";
 import { CARD_CANVAS_TIMING } from "../src/cards/CardCanvas";
 import { focusManager, type QueryClient } from "@tanstack/react-query";
@@ -138,6 +143,9 @@ type MockVideoModule = {
   cameraAvailable: jest.Mock;
   addListener: jest.Mock;
   emit: (progress: number) => void;
+  /** R5: present on a build that exports from a start time. */
+  supportsClipRange?: jest.Mock;
+  videoThumbnails?: jest.Mock;
 };
 let mockVideoModule: MockVideoModule | null = null;
 jest.mock("../modules/overload-card-video", () => ({
@@ -151,6 +159,8 @@ const mockVideoLayer: {
   placement: unknown;
   /** The range it loops (R5). */
   clip: { start: number; end: number } | null;
+  /** The frame a moving Trim handle holds (R5); null plays the range. */
+  scrub: number | null;
   /** How many pages the one player shows on (R4). */
   pages: number;
   /** How many times a layer mounted (a remount restarts the clip). */
@@ -160,6 +170,7 @@ const mockVideoLayer: {
   still: null,
   placement: null,
   clip: null,
+  scrub: null,
   pages: 0,
   mounts: 0,
 };
@@ -172,9 +183,11 @@ jest.mock("../src/cards/CardVideoLayer", () => {
       placement?: unknown;
       pages?: unknown[];
       clip?: { start: number; end: number };
+      scrub?: number | null;
     }) {
       mockVideoLayer.uri = p.uri;
       mockVideoLayer.clip = p.clip ?? null;
+      mockVideoLayer.scrub = p.scrub ?? null;
       mockVideoLayer.still = p.still;
       mockVideoLayer.placement = p.placement ?? null;
       mockVideoLayer.pages = p.pages?.length ?? 0;
@@ -1157,6 +1170,7 @@ describe("the card's photo or video (card-media, RD-30, RD-40)", () => {
       camera: false,
       video: false,
       videoFraming: false,
+      videoTrim: false,
     });
     expect(
       cardMediaSupport({ pickers: () => true, module: () => null }),
@@ -1165,17 +1179,30 @@ describe("the card's photo or video (card-media, RD-30, RD-40)", () => {
       camera: false,
       video: false,
       videoFraming: false,
+      videoTrim: false,
     });
     // The R1 module: camera and video, but no framed export (R3, RD-61).
     expect(
       cardMediaSupport({ pickers: () => true, module: () => ({}) }),
-    ).toEqual({ photo: true, camera: true, video: true, videoFraming: false });
+    ).toEqual({
+      photo: true,
+      camera: true,
+      video: true,
+      videoFraming: false,
+      videoTrim: false,
+    });
     expect(
       cardMediaSupport({
         pickers: () => true,
         module: () => ({ videoInfo: () => undefined }),
       }),
-    ).toEqual({ photo: true, camera: true, video: true, videoFraming: true });
+    ).toEqual({
+      photo: true,
+      camera: true,
+      video: true,
+      videoFraming: true,
+      videoTrim: false,
+    });
     expect(
       loadCardMediaPicker({ photo: false, camera: false, video: false }),
     ).toBeNull();
@@ -3342,5 +3369,444 @@ describe("R5 Step 1: 60 s videos, the export line, and Change media (design §19
       screen.queryByRole("button", { name: CARD_COPY.changeLabel }),
     ).toBeNull();
     expect(mockFs).toContain(`delete ${CLIP_47.uri}`);
+  });
+});
+
+describe("R5 Step 2: Trim (design §19.3, §19.5, RD-79, RD-80, RD-82)", () => {
+  const CLIP_72 = {
+    kind: "video" as const,
+    uri: "file:///cache/ImagePicker/long-72.mov",
+    seconds: 72,
+    bytes: 90_000_000,
+    width: 1080,
+    height: 1920,
+  };
+  const TRIM_MEDIA = { ...ALL_MEDIA, videoTrim: true };
+  const FRAMES = Array.from(
+    { length: 8 },
+    (_, i) => `file:///cache/progress-card-frames/f1/f1-${i}.jpg`,
+  );
+  const output = { uri: "file:///cache/progress-cards/out.mp4" };
+  type CardFile = Awaited<ReturnType<CardMediaKit["exportVideo"]>>;
+  /** 288 points across a 72 s clip: 4 points a second. */
+  const WIDTH = 288;
+
+  function trimModule(): MockVideoModule {
+    return {
+      exportVideo: jest.fn(async () => ({ uri: "x", seconds: 30 })),
+      cancel: jest.fn(),
+      cameraAvailable: jest.fn(async () => true),
+      addListener: jest.fn(() => ({ remove: jest.fn() })),
+      emit: () => undefined,
+      supportsClipRange: jest.fn(() => true),
+      videoThumbnails: jest.fn(async () => FRAMES),
+    };
+  }
+
+  async function openTrim(extra: Partial<CardMediaKit> = {}) {
+    const exportVideo = jest.fn(
+      async (_o: Parameters<CardMediaKit["exportVideo"]>[0]) =>
+        output as unknown as CardFile,
+    );
+    const makeFrames = jest.fn(async () => FRAMES);
+    await openGoalComposer(
+      {},
+      withPicker(async () => CLIP_72, TRIM_MEDIA, {
+        exportVideo,
+        makeFrames,
+        shareFile: jest.fn(async () => "shared" as const),
+        ...extra,
+      }),
+    );
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    await fireEvent.press(await screen.findByTestId("card-trim-chip"));
+    const timeline = await screen.findByTestId("card-trim-timeline");
+    await fireEvent(timeline, "layout", {
+      nativeEvent: { layout: { width: WIDTH, height: 48, x: 0, y: 0 } },
+    });
+    return { exportVideo, makeFrames, timeline };
+  }
+
+  async function drag(
+    timeline: ReturnType<typeof screen.getByTestId>,
+    x: number,
+    dx: number,
+  ) {
+    await fireEvent(timeline, "responderGrant", {
+      nativeEvent: { locationX: x, pageX: 100 + x },
+    });
+    await fireEvent(timeline, "responderMove", {
+      nativeEvent: { locationX: x + dx, pageX: 100 + x + dx },
+    });
+  }
+  const release = (timeline: ReturnType<typeof screen.getByTestId>) =>
+    fireEvent(timeline, "responderRelease", { nativeEvent: {} });
+  const readout = () =>
+    screen.getByTestId("card-trim-readout").props.accessibilityLabel as string;
+
+  it("the build decides: Trim only where the module exports from a start time", () => {
+    const base = { pickers: () => true };
+    expect(
+      cardMediaSupport({
+        ...base,
+        module: () => ({ videoInfo: () => undefined }),
+      }).videoTrim,
+    ).toBe(false);
+    expect(
+      cardMediaSupport({
+        ...base,
+        module: () => ({
+          videoInfo: () => undefined,
+          supportsClipRange: () => true,
+          videoThumbnails: async () => [],
+        }),
+      }).videoTrim,
+    ).toBe(true);
+    for (const supportsClipRange of [
+      () => false,
+      () => "yes",
+      () => {
+        throw new Error("x");
+      },
+    ]) {
+      expect(
+        cardMediaSupport({
+          ...base,
+          module: () => ({
+            videoInfo: () => undefined,
+            supportsClipRange,
+            videoThumbnails: async () => [],
+          }),
+        }).videoTrim,
+      ).toBe(false);
+    }
+  });
+
+  it("an older build shows no Trim and uses the first 60 s (design §19.5)", async () => {
+    await openGoalComposer(
+      {},
+      withPicker(async () => CLIP_72, ALL_MEDIA),
+    );
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    await screen.findByTestId("card-export-line");
+    expect(screen.queryByTestId("card-trim-chip")).toBeNull();
+    expect(screen.getByTestId("card-export-line")).toHaveTextContent(
+      "Exports 0:00.0–1:00.0 of 1:12 · Up to 60 s",
+    );
+  });
+
+  it("no Trim for a photo, or when the video isn't the background", async () => {
+    let next: unknown = {
+      kind: "photo",
+      base64: "UEhPVE8=",
+      width: 10,
+      height: 20,
+    };
+    await openGoalComposer(
+      {},
+      withPicker(async () => next as never, TRIM_MEDIA),
+    );
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    await screen.findByTestId("card-change-media");
+    expect(screen.queryByTestId("card-trim-chip")).toBeNull();
+    next = CLIP_72;
+    await changeMedia(CARD_COPY.mediaMenu.library);
+    expect(await screen.findByTestId("card-trim-chip")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("radio", { name: "Dark" }));
+    expect(screen.queryByTestId("card-trim-chip")).toBeNull();
+  });
+
+  it("Trim mode: the readout, the frames (made once), the bar; Share and the chips are gone", async () => {
+    const { makeFrames } = await openTrim();
+    expect(readout()).toBe("Start 0:00.0, Length 1:00.0, End 1:00.0");
+    expect(makeFrames).toHaveBeenCalledTimes(1);
+    expect(makeFrames).toHaveBeenCalledWith(CLIP_72.uri, 72);
+    expect(screen.getByTestId("card-trim-bar")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: CARD_COPY.shareVideo }),
+    ).toBeNull();
+    expect(screen.queryByTestId("card-change-media")).toBeNull();
+    // The legend is hidden from VoiceOver (the handles say it all).
+    const hidden = { includeHiddenElements: true };
+    expect(screen.getByText("Up to 60 s", hidden)).toBeTruthy();
+    expect(screen.getByText("1:12", hidden)).toBeTruthy();
+    // Done, then Trim again: the frames are not made a second time.
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.trim.done }),
+    );
+    await fireEvent.press(screen.getByTestId("card-trim-chip"));
+    expect(makeFrames).toHaveBeenCalledTimes(1);
+  });
+
+  it("dragging the start handle moves the start, holds the preview on it, then loops the range", async () => {
+    const { timeline } = await openTrim();
+    await drag(timeline, 2, 40); // +10 s
+    expect(readout()).toBe("Start 0:10.0, Length 0:50.0, End 1:00.0");
+    expect(mockVideoLayer.scrub).toBe(10);
+    await release(timeline);
+    expect(mockVideoLayer.scrub).toBeNull();
+    expect(mockVideoLayer.clip).toEqual({ start: 10, end: 60 });
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.trim.done }),
+    );
+    expect(
+      screen.getByRole("radio", { name: CARD_COPY.mediaVideo("0:50") }),
+    ).toBeTruthy();
+  });
+
+  it("dragging inside the range slides it; it stops at the clip's end", async () => {
+    const { timeline } = await openTrim();
+    await drag(timeline, 120, 400); // far past the end
+    await release(timeline);
+    expect(mockVideoLayer.clip).toEqual({ start: 12, end: 72 });
+    expect(haptic.selection).toHaveBeenCalled();
+  });
+
+  it("past 60 s the end carries the start along, with one tick", async () => {
+    const { timeline } = await openTrim();
+    (haptic.selection as jest.Mock).mockClear();
+    await drag(timeline, 240, 40); // end to 70 s
+    await fireEvent(timeline, "responderMove", {
+      nativeEvent: { locationX: 282, pageX: 382 },
+    });
+    await release(timeline);
+    expect(mockVideoLayer.clip).toEqual({ start: 10.5, end: 70.5 });
+    expect(readout()).toBe("Start 0:10.5, Length 1:00.0, End 1:10.5");
+    expect(haptic.selection).toHaveBeenCalledTimes(1);
+  });
+
+  it("at least 1 s: the start stops 1 s before the end", async () => {
+    const { timeline } = await openTrim();
+    await drag(timeline, 2, 1000);
+    await release(timeline);
+    expect(mockVideoLayer.clip).toEqual({ start: 59, end: 60 });
+  });
+
+  it("VoiceOver: each handle is adjustable, half a second a swipe", async () => {
+    await openTrim();
+    const start = screen.getByTestId("card-trim-start");
+    expect(start.props.accessibilityRole).toBe("adjustable");
+    expect(start.props.accessibilityLabel).toBe(CARD_COPY.trim.startHandle);
+    expect(start.props.accessibilityValue).toEqual({ text: "0:00.0" });
+    await fireEvent(start, "accessibilityAction", {
+      nativeEvent: { actionName: "increment" },
+    });
+    expect(readout()).toBe("Start 0:00.5, Length 0:59.5, End 1:00.0");
+    const end = screen.getByTestId("card-trim-end");
+    await fireEvent(end, "accessibilityAction", {
+      nativeEvent: { actionName: "increment" },
+    });
+    expect(readout()).toBe("Start 0:00.5, Length 1:00.0, End 1:00.5");
+    // The start can't go below 0:00.
+    await fireEvent(start, "accessibilityAction", {
+      nativeEvent: { actionName: "decrement" },
+    });
+    await fireEvent(start, "accessibilityAction", {
+      nativeEvent: { actionName: "decrement" },
+    });
+    expect(
+      screen.getByTestId("card-trim-start").props.accessibilityValue,
+    ).toEqual({
+      text: "0:00.0",
+    });
+  });
+
+  it("Cancel restores the range from when Trim opened; Reset returns to the default", async () => {
+    const { timeline } = await openTrim();
+    await drag(timeline, 2, 40);
+    await release(timeline);
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.trim.done }),
+    );
+    await fireEvent.press(screen.getByTestId("card-trim-chip"));
+    const t2 = await screen.findByTestId("card-trim-timeline");
+    await fireEvent(t2, "layout", {
+      nativeEvent: { layout: { width: WIDTH, height: 48, x: 0, y: 0 } },
+    });
+    await drag(t2, 42, 40); // start 10 → 20
+    await release(t2);
+    expect(mockVideoLayer.clip).toEqual({ start: 20, end: 60 });
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.trim.cancelLabel }),
+    );
+    expect(mockVideoLayer.clip).toEqual({ start: 10, end: 60 });
+    expect(screen.getByTestId("card-export-line")).toHaveTextContent(
+      "Exports 0:10.0–1:00.0 of 1:12",
+    );
+    await fireEvent.press(screen.getByTestId("card-trim-chip"));
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.trim.reset }),
+    );
+    expect(mockVideoLayer.clip).toEqual({ start: 0, end: 60 });
+  });
+
+  it("Done keeps the range; Share video exports exactly it", async () => {
+    const { timeline, exportVideo } = await openTrim();
+    await drag(timeline, 120, 48); // slide +12 s → 12–72
+    await release(timeline);
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.trim.done }),
+    );
+    expect(screen.getByTestId("card-export-line")).toHaveTextContent(
+      "Exports 0:12.0–1:12.0 of 1:12",
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: CARD_COPY.shareVideo }),
+      ).not.toBeDisabled(),
+    );
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.shareVideo }),
+    );
+    await waitFor(() => expect(exportVideo).toHaveBeenCalled());
+    expect(exportVideo.mock.calls[0]![0]).toMatchObject({
+      clip: { start: 12, end: 72 },
+      sourceSeconds: 72,
+    });
+  });
+
+  it("new media resets the range and closes Trim; its frames are deleted", async () => {
+    const { timeline } = await openTrim();
+    await drag(timeline, 2, 40);
+    await release(timeline);
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.trim.done }),
+    );
+    mockFs.length = 0;
+    await changeMedia(CARD_COPY.mediaMenu.library);
+    await waitFor(() =>
+      expect(mockVideoLayer.clip).toEqual({ start: 0, end: 60 }),
+    );
+    expect(mockFs).toContain("rmdir file:///cache/progress-card-frames");
+  });
+
+  it("frames that can't be made leave a plain bar; trimming still works", async () => {
+    const { timeline } = await openTrim({
+      makeFrames: jest.fn(async () => null),
+    });
+    await drag(timeline, 2, 40);
+    await release(timeline);
+    expect(readout()).toBe("Start 0:10.0, Length 0:50.0, End 1:00.0");
+  });
+
+  it("the exporter sends the start time only to a build that reads it", async () => {
+    const m = trimModule();
+    mockVideoModule = m;
+    await exportCardVideo({
+      sourceUri: "file:///cache/clip.mov",
+      overlayBase64: "T1ZFUg==",
+      fileName: "v.mp4",
+      clip: { start: 12.4, end: 52.4 },
+      sourceSeconds: 72,
+      onProgress: () => undefined,
+      signal: new AbortController().signal,
+    });
+    expect(m.exportVideo).toHaveBeenLastCalledWith(
+      expect.objectContaining({ startSeconds: 12.4, maxSeconds: 40 }),
+    );
+    // A range from 0:00 makes the very call an older build understands.
+    await exportCardVideo({
+      sourceUri: "file:///cache/clip.mov",
+      overlayBase64: "T1ZFUg==",
+      fileName: "v.mp4",
+      clip: { start: 0, end: 60 },
+      sourceSeconds: 72,
+      onProgress: () => undefined,
+      signal: new AbortController().signal,
+    });
+    expect(m.exportVideo.mock.calls.at(-1)![0]).not.toHaveProperty(
+      "startSeconds",
+    );
+    // supportsClipRange false: refused before the module runs.
+    m.supportsClipRange!.mockReturnValue(false);
+    m.exportVideo.mockClear();
+    await expect(
+      exportCardVideo({
+        sourceUri: "file:///cache/clip.mov",
+        overlayBase64: "T1ZFUg==",
+        fileName: "v.mp4",
+        clip: { start: 5, end: 20 },
+        sourceSeconds: 72,
+        onProgress: () => undefined,
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toBeInstanceOf(CardVideoFailed);
+    expect(m.exportVideo).not.toHaveBeenCalled();
+    mockVideoModule = null;
+  });
+
+  it("frames: eight evenly spaced times, into the cache folder; null when they can't be made", async () => {
+    const m = trimModule();
+    expect(
+      await makeCardFrames("file:///cache/clip.mov", 80, {
+        module: () => m as never,
+      }),
+    ).toEqual(FRAMES);
+    const [uri, times, side, dir, prefix] = m.videoThumbnails!.mock.calls[0]!;
+    expect(uri).toBe("file:///cache/clip.mov");
+    expect(times).toEqual([5, 15, 25, 35, 45, 55, 65, 75]);
+    expect(side).toBe(160);
+    // A folder of its own per clip, named like its files.
+    expect(prefix).toMatch(/^f[0-9a-z]+$/);
+    expect(dir).toBe(`file:///cache/progress-card-frames/${prefix}`);
+    m.videoThumbnails!.mockRejectedValueOnce(new Error("x"));
+    expect(
+      await makeCardFrames("file:///cache/clip.mov", 80, {
+        module: () => m as never,
+      }),
+    ).toBeNull();
+    expect(
+      await makeCardFrames("file:///cache/clip.mov", 80, {
+        module: () => ({}) as never,
+      }),
+    ).toBeNull();
+    expect(
+      await makeCardFrames("file:///cache/clip.mov", 80, {
+        module: () => null,
+      }),
+    ).toBeNull();
+    mockFs.length = 0;
+    clearCardFrames();
+    expect(mockFs).toEqual(["rmdir file:///cache/progress-card-frames"]);
+  });
+
+  it("a late result's frames are deleted on their own, and only inside the frames folder (review)", () => {
+    mockFs.length = 0;
+    discardCardFrames(FRAMES);
+    expect(mockFs).toEqual(["rmdir file:///cache/progress-card-frames/f1"]);
+    mockFs.length = 0;
+    discardCardFrames(null);
+    discardCardFrames([]);
+    discardCardFrames(["file:///cache/progress-card-frames/x.jpg"]);
+    discardCardFrames(["file:///cache/other/f1/f1-0.jpg"]);
+    discardCardFrames(["file:///cache/progress-card-frames/a/b/c.jpg"]);
+    discardCardFrames(["file:///cache/progress-card-frames-x/f1/f1-0.jpg"]);
+    expect(mockFs).toEqual([]);
+  });
+
+  it("frames that finish after the clip changed are deleted, never shown (review, RD-82)", async () => {
+    let finish: (f: string[]) => void = () => undefined;
+    const late = jest.fn(
+      () => new Promise<string[] | null>((r) => (finish = r)),
+    );
+    let pick = CLIP_72;
+    await openGoalComposer(
+      {},
+      withPicker(async () => pick, TRIM_MEDIA, {
+        makeFrames: late,
+        shareFile: jest.fn(async () => "shared" as const),
+      }),
+    );
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    await fireEvent.press(await screen.findByTestId("card-trim-chip"));
+    expect(late).toHaveBeenCalledTimes(1);
+    pick = { ...CLIP_72, uri: "file:///cache/ImagePicker/other.mov" };
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.trim.done }),
+    );
+    await changeMedia(CARD_COPY.mediaMenu.library);
+    mockFs.length = 0;
+    await act(async () => finish(FRAMES));
+    expect(mockFs).toContain("rmdir file:///cache/progress-card-frames/f1");
   });
 });
