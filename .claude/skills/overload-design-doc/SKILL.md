@@ -41,8 +41,8 @@ Before writing a design doc, ensure you have:
 3. **`docs/planning/architecture.md`** — technical ground truth, especially the stack and Open Questions.
 4. **`docs/planning/product-brief.md`** — core job, success definition, non-goals, riskiest assumption.
 5. **`CLAUDE.md`** — repo engineering context and invariants.
-6. **`overload-ui-design`** — brand system, palette, typography, appearance modes.
-7. **The theme in the codebase** — Tailwind config and shadcn/ui theme tokens, once Pitch 1 creates them. Reference them. Do not invent a second styling system.
+6. **`overload-design-system`** — the approved Overload 2.0 Layered system: tokens, type, components, icon map, navigation, motion, accessibility, and the social-surface privacy design rules. Name the visual acceptance references (`docs/pitches/overload-2-0/o2-00-design-governance/assets/reference/`) each screen must match. `overload-ui-design` (web) and `overload-mobile-ui` (iPhone) apply it.
+7. **The theme in the codebase** — the shared tokens in `packages/shared/src/design`, the web's `globals.css` and the native theme. Reference them. Do not invent a second styling system.
 8. **Workflow context** — reference real moments from the PRD journeys: tapping into a bench press card between sets, opening the app after a missed day, fixing a mistyped weight from last Tuesday, seeing a progress tag next to Hack Squat, setting 315 × 1 as a goal.
 
 ## File conventions
@@ -352,7 +352,7 @@ Bullet list of features explicitly not designed in this version. Reference the p
 
 Deferred (a later pitch or version, design nothing for it now but don't preclude it): whatever the roadmap places in later pitches, such as gym location, notifications, the Live Activity, the Watch app, body metrics, and nutrition. Cardio stays type and duration.
 
-Permanent non-goals (never, and not to be relitigated): program or mesocycle generation or any AI coach, social features of any kind, ads, dated goals, a rest timer, progression analysis of cardio, and any admin view of an account's training content.
+Permanent non-goals (never, and not to be relitigated): program or mesocycle generation or any AI coach, a social network (feeds, following, likes, comments, messaging, leaderboards; the shipped sharing, profiles and friends follow `CLAUDE.md` and the privacy rules in `overload-design-system`), ads, dated goals, a rest timer, progression analysis of cardio, and any admin view of an account's training content.
 
 ### 13. User guidance (once the tour and What's New exist)
 
@@ -360,8 +360,9 @@ When the onboarding tour and What's New exist, every design doc for a feature wi
 
 - the tour steps the feature warrants: for each, the control it anchors to, one line of copy, and how it behaves on phone and desktop, or a statement that no step is warranted and why
 - the proposed release-note entry: a title, one or two plain sentences, and whether it is significant enough for the modal
+- once the Help & Learning Center exists (Overload 2.0 A5): the help articles the change adds or makes stale, and the contextual help entry points it needs
 
-See `overload-onboarding` for how these are written and applied. Before the tour exists, omit this section.
+See `overload-onboarding` and `overload-help-content` for how these are written and applied. Before the tour exists, omit this section.
 
 ### 14. Plan placement and client scope
 
@@ -483,7 +484,9 @@ Before finalizing a design doc, verify:
 - Cardio has no tag, chart, or trend, only type and duration.
 - The missed-day prompt offers exactly three choices (log it late, shift, skip), each one tap.
 - The swap picker opens on the planned muscle group, can switch to any group, and explains clearly when the selected group has none.
-- Tailwind with shadcn/ui is the only styling system present.
+- Tailwind with shadcn/ui is the only styling system present, styled only with the Layered tokens.
+- Every screen names the visual acceptance reference it must match (or states that none exists and which design-system patterns it composes).
+- Profile, friend, and sharing screens follow the social-surface privacy rules in `overload-design-system`.
 - The theme toggle appears only in Settings, and every screen works via tokens in light and dark.
 - The primary actions are reachable one-handed on a phone at the base breakpoint.
 - Every list or block has empty, loading, and error states.

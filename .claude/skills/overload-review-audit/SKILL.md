@@ -51,6 +51,7 @@ Product Brief → PRD → Pitch Roadmap → Pitch → Design Doc → Technical S
 - **Expanded pitch**, `pitch.md` in the pitch folder (`docs/pitches/<milestone>/NN-pitch-name/`) — slice-specific problem, scope, boundaries, no-gos, definition of done.
 - **Design doc** — UI/UX behavior, screen states, component expectations. See `overload-design-doc`.
 - **UI preview**, `preview.tsx` in the pitch folder — the visual contract for a UI-bearing pitch. See `overload-ui-design`.
+- **Overload 2.0 design governance** — `overload-design-system`, the contract `docs/pitches/overload-2-0/o2-00-design-governance/design.md`, the binding decisions in `docs/pitches/overload-2-0/README.md`, and the visual acceptance references. A review comment that asks to deviate from an approved design detail (README OD-2) is DISCUSS at most, never IMPLEMENT.
 - **Technical spec** — data shape, server behavior, validation, tests, implementation constraints. See `overload-spec`.
 - **Linear ticket** — the actual unit of work being reviewed.
 
