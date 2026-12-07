@@ -1,0 +1,316 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { icons as lucide, type LucideIcon } from "lucide-react";
+import { icons, type IconConcept } from "@overload/shared/design/icons";
+import { typeScale, type TypeRoleName } from "@overload/shared/design/tokens";
+import { OverloadLockup } from "@/components/brand/overload-lockup";
+import { PlaceholderAvatar, CountBadge } from "@/components/layered/avatar";
+import { LayeredCard, Panel } from "@/components/layered/card";
+import { GlassSurface } from "@/components/layered/glass-bar";
+import { Ring } from "@/components/layered/ring";
+import { SectionLabel } from "@/components/layered/section-label";
+import { Tag } from "@/components/layered/tag";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+/**
+ * The Layered component gallery (Overload 2.0 A1, RD-8): every shared web
+ * primitive in both appearances, for review and for the Playwright screenshot
+ * baselines (apps/web/e2e/visual). Static mock content, no account data, no
+ * network. It does not exist on Production: a Production build prerenders
+ * not-found.
+ */
+export const metadata: Metadata = {
+  title: "Design system · Overload",
+  robots: { index: false, follow: false },
+};
+
+const SWATCHES = [
+  ["canvas", "bg-canvas"],
+  ["surface", "bg-surface"],
+  ["surfaceRaised", "bg-surface-raised"],
+  ["surfaceInset", "bg-surface-inset"],
+  ["surfaceStrong", "bg-surface-strong"],
+  ["accent (primary)", "bg-primary"],
+  ["accentSoft", "bg-accent-soft"],
+  ["progressFill", "bg-progress-fill"],
+  ["deloadFill", "bg-deload-fill"],
+  ["deloadSegment", "bg-deload-segment"],
+  ["destructive", "bg-destructive"],
+  ["glassSolid", "bg-glass-solid"],
+] as const;
+
+const TYPE_SAMPLES: Record<TypeRoleName, string> = {
+  display: "185",
+  title1: "Upper B",
+  title2: "Barbell Bench Press",
+  greeting: "Good evening, Sam.",
+  headline: "Log set 2",
+  body: "Last time: 185 × 8, 185 × 8, 180 × 8",
+  bodyStrong: "Leverage Chest Press",
+  callout: "You hit 8 reps on every set twice in a row.",
+  caption: "3 sets · 6–8 reps",
+  label: "Strength Block 2",
+  tab: "History",
+};
+
+function toPascal(kebab: string): string {
+  return kebab
+    .split("-")
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+    .join("");
+}
+
+function MapIcon({ concept }: { concept: IconConcept }) {
+  const Icon = (lucide as Record<string, LucideIcon>)[
+    toPascal(icons[concept].lucide)
+  ];
+  return Icon ? (
+    <Icon className="size-5" strokeWidth={1.75} aria-hidden />
+  ) : null;
+}
+
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-3">
+      <SectionLabel>{title}</SectionLabel>
+      {children}
+    </section>
+  );
+}
+
+export default function DesignSystemPage() {
+  // Static: decided when the page is built (Vercel sets VERCEL_ENV at build
+  // time). Fails closed: shown only on a Preview build or off Vercel, so a
+  // Production build — or a Vercel build missing its system variables —
+  // prerenders not-found (A1 review).
+  if (!galleryAllowed()) notFound();
+  return (
+    <main className="mx-auto max-w-[1200px] space-y-8 px-4 py-6 sm:px-6 lg:px-8">
+      <header className="flex items-center justify-between gap-4">
+        <OverloadLockup />
+        <span className="text-[13px] text-text-secondary">
+          Layered design system · gallery
+        </span>
+      </header>
+
+      <Section title="Surfaces and status">
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+          {SWATCHES.map(([name, cls]) => (
+            <div key={name} className="space-y-1.5">
+              <div className={`h-12 rounded-control ring-1 ring-edge ${cls}`} />
+              <p className="text-[12px] text-text-secondary">{name}</p>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Type">
+        <LayeredCard className="space-y-2">
+          {(Object.keys(typeScale) as TypeRoleName[]).map((role) => {
+            const r = typeScale[role];
+            return (
+              <div
+                key={role}
+                className="flex items-baseline justify-between gap-4 border-b border-edge pb-2 last:border-0 last:pb-0"
+              >
+                <span
+                  className="min-w-0 truncate tabular-nums"
+                  style={{
+                    fontSize: r.size,
+                    lineHeight: `${r.lineHeight}px`,
+                    fontWeight: r.weight,
+                    letterSpacing: `${r.tracking}em`,
+                    textTransform: "uppercase" in r ? "uppercase" : undefined,
+                  }}
+                >
+                  {TYPE_SAMPLES[role]}
+                </span>
+                <span className="shrink-0 text-[12px] text-text-secondary">
+                  {role} · {r.size}/{r.lineHeight} · {r.weight}
+                </span>
+              </div>
+            );
+          })}
+        </LayeredCard>
+      </Section>
+
+      <div className="grid gap-8 lg:grid-cols-2">
+        <Section title="Buttons">
+          <LayeredCard className="space-y-3">
+            <Button size="xl" className="w-full">
+              <MapIcon concept="start" />
+              Start workout
+            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button>Save</Button>
+              <Button variant="secondary">Edit profile</Button>
+              <Button variant="quiet">
+                <MapIcon concept="swapDay" />
+                Swap day
+              </Button>
+              <Button variant="link">Exercise history</Button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="destructive">Delete account</Button>
+              <Button disabled>Disabled</Button>
+              <Button size="sm" variant="secondary">
+                Small
+              </Button>
+            </div>
+            <Input
+              placeholder="Search exercises"
+              aria-label="Search exercises"
+            />
+          </LayeredCard>
+        </Section>
+
+        <Section title="Tags, avatars, badges">
+          <LayeredCard className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              <Tag tone="progress" icon={<MapIcon concept="progress" />}>
+                Progress
+              </Tag>
+              <Tag tone="deload" icon={<MapIcon concept="deload" />}>
+                Deload
+              </Tag>
+              <Tag tone="deload" icon={<MapIcon concept="holdFlat" />}>
+                Hold — trend flat
+              </Tag>
+              <Tag tone="record" icon={<MapIcon concept="newBestSet" />}>
+                New best set
+              </Tag>
+              <Tag tone="accent">Pro</Tag>
+              <Tag tone="attention">Missed</Tag>
+              <Tag>Proposed</Tag>
+            </div>
+            <div className="flex items-center gap-3">
+              <PlaceholderAvatar size={88} />
+              <PlaceholderAvatar size={40} />
+              <PlaceholderAvatar size={36} />
+              <CountBadge count={3} label="3 new requests" />
+            </div>
+          </LayeredCard>
+        </Section>
+      </div>
+
+      <div className="grid gap-8 lg:grid-cols-2">
+        <Section title="Cards and panels">
+          <LayeredCard hero className="space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0 space-y-1">
+                <p className="flex items-center gap-1.5 text-[13px] text-text-secondary">
+                  <MapIcon concept="gym" />
+                  Northside Strength
+                </p>
+                <p className="text-[28px] leading-[34px] font-semibold tracking-[-0.02em]">
+                  Upper B
+                </p>
+                <p className="text-[13px] text-text-secondary">
+                  4 exercises · about 55 min
+                </p>
+              </div>
+              <Ring
+                value={0}
+                label="0 of 12"
+                ariaLabel="0 of 12 sets logged"
+                size={66}
+              />
+            </div>
+            <Panel current className="space-y-2">
+              <p className="text-xs font-semibold tracking-[0.06em] text-accent-text uppercase">
+                Set 2 · now
+              </p>
+              <div className="flex items-baseline gap-6">
+                <span className="text-[48px] leading-[56px] font-medium tracking-[-0.04em] tabular-nums">
+                  185
+                  <span className="ml-1 text-[13px] text-text-secondary">
+                    lb
+                  </span>
+                </span>
+                <span className="text-[48px] leading-[56px] font-medium tracking-[-0.04em] tabular-nums">
+                  8
+                  <span className="ml-1 text-[13px] text-text-secondary">
+                    reps
+                  </span>
+                </span>
+              </div>
+            </Panel>
+            <Panel className="text-[14px] text-text-secondary">
+              Last time: 185 × 8, 185 × 8, 180 × 8
+            </Panel>
+          </LayeredCard>
+        </Section>
+
+        <Section title="Rings">
+          <LayeredCard className="flex flex-wrap items-center gap-5">
+            <Ring value={1 / 3} label="1 of 3" ariaLabel="1 of 3 sets logged" />
+            {([56, 66, 80, 104] as const).map((size) => (
+              <Ring
+                key={size}
+                value={0.86}
+                label="86%"
+                ariaLabel="86 percent of goal"
+                size={size}
+              />
+            ))}
+          </LayeredCard>
+        </Section>
+      </div>
+
+      <Section title="Glass (floating chrome only)">
+        <div className="rounded-card bg-linear-to-br from-primary/40 via-canvas to-progress-fill p-6">
+          <GlassSurface className="mx-auto flex h-16 max-w-sm items-center justify-around px-3">
+            {(["today", "history", "plan", "goals", "you"] as const).map(
+              (c, i) => (
+                <span
+                  key={c}
+                  className={
+                    i === 0
+                      ? "grid size-11 place-items-center rounded-full bg-accent-soft text-accent-text"
+                      : "grid size-11 place-items-center text-text-secondary"
+                  }
+                >
+                  <MapIcon concept={c} />
+                </span>
+              ),
+            )}
+          </GlassSurface>
+        </div>
+      </Section>
+
+      <Section title="Icon map (Lucide ↔ SF Symbols)">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          {(Object.keys(icons) as IconConcept[]).map((c) => (
+            <div
+              key={c}
+              className="flex items-center gap-3 rounded-control bg-surface-raised px-3 py-2"
+            >
+              <MapIcon concept={c} />
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-medium">{c}</p>
+                <p className="truncate text-[12px] text-text-secondary">
+                  {icons[c].lucide} · {icons[c].sf}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
+    </main>
+  );
+}
+
+/** Preview builds and non-Vercel builds (local, tests) only. */
+function galleryAllowed(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (env.VERCEL_ENV) return env.VERCEL_ENV === "preview";
+  return !env.VERCEL;
+}

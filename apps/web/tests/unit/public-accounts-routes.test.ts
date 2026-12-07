@@ -87,6 +87,9 @@ describe("public paths (PA3 / R9)", () => {
         // Pitch 21c: the mobile API authenticates by bearer token in its own
         // pipeline (mobile-api-proxy.test.ts), never by the cookie redirect.
         "/api/mobile",
+        // Overload 2.0 A1: the static component gallery, not-found on
+        // Production (design-system-gallery.test.ts).
+        "/design-system",
       ].sort(),
     );
   });

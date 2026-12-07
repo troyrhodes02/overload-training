@@ -4,11 +4,11 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
+  Geist_400Regular,
+  Geist_500Medium,
+  Geist_600SemiBold,
   useFonts,
-} from "@expo-google-fonts/inter";
+} from "@expo-google-fonts/geist";
 import { ApiProvider } from "../api/ApiProvider";
 import {
   clearAccountQueries,
@@ -60,9 +60,9 @@ if (__DEV__) {
  */
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
+    Geist_400Regular,
+    Geist_500Medium,
+    Geist_600SemiBold,
   });
   const [queryClient] = useState(createQueryClient);
   useEffect(() => connectQueryManagers(), []);

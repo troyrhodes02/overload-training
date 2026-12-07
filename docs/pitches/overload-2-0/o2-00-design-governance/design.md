@@ -217,16 +217,17 @@ Every screen is built from these. Each is listed with its web primitive (`apps/w
 - **Web:** Lucide, 1.75 stroke at 20 px and 2 at 16 px. Never filled or multicolour.
 - **iPhone:** SF Symbols at regular weight, with filled variants for the selected tab only.
 - **Shared:** the same concept uses the same icon on both. `packages/shared/src/design/icons.ts` holds the map, and a test keeps every usage on the map.
+- **Canonical Lucide names only.** An alias (`history`, `circle-help`, `building-2`) is not in lucide-react's `icons` record. A1 found this, so the map uses the canonical names, and the A1 test refuses an alias.
 
 | Concept | Lucide (web) | SF Symbol (iPhone) |
 |---|---|---|
 | Today | `sun` | `sun.max` / `sun.max.fill` |
-| History | `history` | `clock.arrow.circlepath` |
+| History | `rotate-ccw-clock` | `clock.arrow.circlepath` |
 | Plan | `calendar-range` | `list.bullet.rectangle` / `.fill` |
 | Goals | `target` | `target` |
 | You | `circle-user-round` | `person.crop.circle` / `.fill` |
 | Settings | `settings` | `gearshape` |
-| Help | `circle-help` | `questionmark.circle` |
+| Help | `circle-question-mark` | `questionmark.circle` |
 | Gym | `map-pin` | `mappin` |
 | Start / Resume | `play` | `play.fill` |
 | Swap day | `calendar-sync` | `calendar.badge.clock` |
@@ -249,7 +250,7 @@ Every screen is built from these. Each is listed with its web primitive (`apps/w
 | Privacy / private | `lock` | `lock` |
 | Pro note | `sparkles` | `sparkles` |
 | Exercises | `dumbbell` | `dumbbell` |
-| Gyms | `building-2` | `building.2` |
+| Gyms | `building-complex` | `building.2` |
 | Plan library | `library` | `books.vertical` |
 | Blocks | `layers` | `square.stack.3d.up` |
 | What's New | `sparkles` | `sparkles` |

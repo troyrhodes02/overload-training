@@ -175,7 +175,7 @@ export function TourOverlay({
             stays on top whichever scrim is showing. */}
         <div aria-hidden className="pointer-events-none fixed inset-0 z-50">
           {loading || !rect || viewport.width === 0 ? (
-            <div className="absolute inset-0 bg-black/50" />
+            <div className="absolute inset-0 bg-scrim" />
           ) : (
             <>
               <svg

@@ -13,6 +13,8 @@
     "test:integration": "node --experimental-vm-modules scripts/jest.cjs --config jest.integration.config.js",
     "test:e2e": "playwright test",
     "test:e2e:accounts": "playwright test --config playwright.accounts.config.ts",
+    "test:visual": "playwright test --config playwright.visual.config.ts",
+    "test:visual:update": "playwright test --config playwright.visual.config.ts --update-snapshots=all",
     "verify:client-bundle": "node scripts/check-client-bundle.mjs",
     "cards:renderer": "tsx scripts/cards-renderer/cli.ts",
     "db:seed": "prisma db seed",

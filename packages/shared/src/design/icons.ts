@@ -1,0 +1,76 @@
+/**
+ * The Layered icon map (Overload 2.0 design.md §6): one concept, one icon on
+ * both clients. The web uses the Lucide name (lucide-react, 1.75 stroke at
+ * 20 px, 2 at 16 px); the iPhone uses the SF Symbol, with the filled variant
+ * only for a selected tab. A test checks every Lucide name exists; new UI
+ * picks its icon from here, and a new concept is added here first.
+ */
+
+export type IconSpec = {
+  /** Lucide icon name (kebab-case), for the web. */
+  lucide: string;
+  /** SF Symbol name, for the iPhone. */
+  sf: string;
+  /** The filled SF Symbol for a selected tab, where one is used. */
+  sfSelected?: string;
+};
+
+export const icons = {
+  today: { lucide: "sun", sf: "sun.max", sfSelected: "sun.max.fill" },
+  history: { lucide: "rotate-ccw-clock", sf: "clock.arrow.circlepath" },
+  plan: {
+    lucide: "calendar-range",
+    sf: "list.bullet.rectangle",
+    sfSelected: "list.bullet.rectangle.fill",
+  },
+  goals: { lucide: "target", sf: "target" },
+  you: {
+    lucide: "circle-user-round",
+    sf: "person.crop.circle",
+    sfSelected: "person.crop.circle.fill",
+  },
+  settings: { lucide: "settings", sf: "gearshape" },
+  help: { lucide: "circle-question-mark", sf: "questionmark.circle" },
+  gym: { lucide: "map-pin", sf: "mappin" },
+  start: { lucide: "play", sf: "play.fill" },
+  swapDay: { lucide: "calendar-sync", sf: "calendar.badge.clock" },
+  skipWorkout: { lucide: "skip-forward", sf: "forward.end" },
+  wingIt: { lucide: "zap", sf: "bolt" },
+  swapExercise: { lucide: "arrow-left-right", sf: "arrow.left.arrow.right" },
+  correct: { lucide: "pencil", sf: "pencil" },
+  didntDo: { lucide: "circle-minus", sf: "minus.circle" },
+  addExercise: { lucide: "circle-plus", sf: "plus.circle" },
+  allExercises: { lucide: "list-ordered", sf: "list.number" },
+  logSet: { lucide: "check", sf: "checkmark" },
+  progress: { lucide: "trending-up", sf: "chart.line.uptrend.xyaxis" },
+  deload: { lucide: "trending-down", sf: "chart.line.downtrend.xyaxis" },
+  holdFlat: { lucide: "minus", sf: "minus" },
+  newBestSet: { lucide: "trophy", sf: "trophy" },
+  friends: { lucide: "users", sf: "person.2" },
+  addFriend: { lucide: "user-plus", sf: "person.badge.plus" },
+  sharedInbox: { lucide: "inbox", sf: "tray" },
+  send: { lucide: "send", sf: "paperplane" },
+  private: { lucide: "lock", sf: "lock" },
+  proNote: { lucide: "sparkles", sf: "sparkles" },
+  exercises: { lucide: "dumbbell", sf: "dumbbell" },
+  gyms: { lucide: "building-complex", sf: "building.2" },
+  planLibrary: { lucide: "library", sf: "books.vertical" },
+  blocks: { lucide: "layers", sf: "square.stack.3d.up" },
+  whatsNew: { lucide: "sparkles", sf: "sparkles" },
+  feedback: { lucide: "message-square", sf: "bubble.left" },
+  search: { lucide: "search", sf: "magnifyingglass" },
+  progressCard: { lucide: "image", sf: "photo" },
+  edit: { lucide: "square-pen", sf: "square.and.pencil" },
+  close: { lucide: "x", sf: "xmark" },
+} as const satisfies Record<string, IconSpec>;
+
+export type IconConcept = keyof typeof icons;
+
+/** The five destinations, in order, with their icons (design.md §7). */
+export const destinationIcons = [
+  "today",
+  "history",
+  "plan",
+  "goals",
+  "you",
+] as const satisfies readonly IconConcept[];

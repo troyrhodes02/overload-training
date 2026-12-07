@@ -7,7 +7,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Text } from "./Text";
-import { mix, tint, type Theme } from "./theme";
+import { elevationStyle, mix, tint, type Theme } from "./theme";
 import { useTheme } from "./ThemeProvider";
 
 export type ButtonVariant =
@@ -71,7 +71,11 @@ export function buttonAppearance(
   }
 }
 
-/** One button for the app: primary, secondary, and text variants (design §10). */
+/**
+ * One button for the app: primary, secondary, and text variants, in the
+ * Layered shape (Overload 2.0 design.md §5.1): a pill, the primary at 52 with
+ * its accent glow, the secondary on a raised surface with an edge.
+ */
 export function Button({
   label,
   variant = "primary",
@@ -105,9 +109,15 @@ export function Button({
         return [
           {
             minHeight: height,
-            borderRadius: radius.lg,
+            borderRadius: radius.full,
             backgroundColor: look.background,
-            paddingHorizontal: filled ? 16 : 4,
+            ...(variant === "secondary"
+              ? { borderWidth: 1, borderColor: colors.edgeStrong }
+              : null),
+            ...(variant === "primary" && !isDisabled
+              ? elevationStyle(theme, "glowPrimary")
+              : null),
+            paddingHorizontal: filled ? 20 : 4,
             alignItems: "center",
             justifyContent: "center",
             opacity: look.opacity,
@@ -137,7 +147,7 @@ export function Button({
             />
           ) : null}
           <Text
-            weight="medium"
+            weight={variant === "primary" ? "semibold" : "medium"}
             numberOfLines={numberOfLines}
             ellipsizeMode="tail"
             style={[

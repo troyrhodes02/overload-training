@@ -116,10 +116,10 @@ function loadMark(): Promise<HTMLImageElement | null> {
   });
 }
 
-/** next/font's Inter family, loaded in the three weights the card uses. */
-async function loadInter(): Promise<string | undefined> {
+/** next/font's Geist family (RD-2), loaded in the three weights the card uses. */
+async function loadCardFont(): Promise<string | undefined> {
   const family = getComputedStyle(document.body)
-    .getPropertyValue("--font-inter")
+    .getPropertyValue("--font-geist")
     .trim();
   if (!family || !document.fonts) return family || undefined;
   try {
@@ -388,7 +388,7 @@ export function ProgressCardComposer({
   // Fonts and the mark, once; the share and recorder probes.
   useEffect(() => {
     let live = true;
-    void Promise.all([loadMark(), loadInter()]).then(([mark, family]) => {
+    void Promise.all([loadMark(), loadCardFont()]).then(([mark, family]) => {
       if (!live) return;
       setAssets({ mark, family });
       setWebShare(

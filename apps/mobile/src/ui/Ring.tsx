@@ -1,0 +1,85 @@
+import { View } from "react-native";
+import Svg, { Circle } from "react-native-svg";
+import { Text } from "./Text";
+import { useTheme } from "./ThemeProvider";
+
+/**
+ * The Layered progress ring (Overload 2.0 design.md §5.1): a 4-point
+ * `edgeStrong` track and an accent arc with round caps from 12 o'clock. The
+ * centre shows one line ("1 of 3", "86%"); `accessibilityLabel` says it in
+ * words ("1 of 3 sets logged", "86 percent of goal"). The arc is drawn at its
+ * final value (no animation here), which is also the Reduce Motion behaviour.
+ */
+export function Ring({
+  value,
+  size = 56,
+  label,
+  accessibilityLabel,
+  stroke = 4,
+}: {
+  /** 0–1. */
+  value: number;
+  size?: number;
+  /** The one-line centre text. */
+  label: string;
+  accessibilityLabel: string;
+  stroke?: number;
+}) {
+  const { colors } = useTheme();
+  const r = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * r;
+  const v = Math.min(1, Math.max(0, value));
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(v * 100) }}
+      style={{
+        width: size,
+        height: size,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Svg
+        width={size}
+        height={size}
+        style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}
+      >
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          stroke={colors.edgeStrong}
+          strokeWidth={stroke}
+          fill="none"
+        />
+        {v > 0 ? (
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            stroke={colors.primary}
+            strokeWidth={stroke}
+            strokeLinecap="round"
+            strokeDasharray={`${circumference} ${circumference}`}
+            strokeDashoffset={circumference * (1 - v)}
+            fill="none"
+          />
+        ) : null}
+      </Svg>
+      <Text
+        variant="bodyStrong"
+        numberOfLines={1}
+        adjustsFontSizeToFit={false}
+        style={{
+          fontSize: Math.max(12, Math.round(size * 0.24)),
+          lineHeight: Math.max(16, Math.round(size * 0.3)),
+        }}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
