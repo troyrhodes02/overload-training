@@ -94,6 +94,8 @@ export default async function PlanHomePage() {
         <div className="pt-4">
           <ImportEntry account={account} />
         </div>
+        {/* Overload 2.0 A2: a new account reaches Exercises and Gyms here. */}
+        <TrainingResources />
       </section>
     );
   }

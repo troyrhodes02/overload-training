@@ -90,6 +90,24 @@
 - **Reviewed** on a disposable overload-dev account: Today, Plan, You, Settings and Exercises at 390, 820 and 1440 px, light and dark, plus scrolled-bottom checks of Plan and Goals.
 - **iPhone:** unverified on a device (runbook).
 
+## Independent review
+
+A separate reviewer agent read the diff against `staging`. It found no security or privacy problem: `/you` uses `requireAccount()` and the account's own scoped reads, and Admin stays behind the server allowlist. Its findings and the fixes:
+
+| Finding | Fix |
+|---|---|
+| Blocking: an account with no block never saw Training resources, so a new account could not reach Exercises below lg | Rendered in the empty state too; the test counts both branches |
+| The phone tour card covered the tab bar it pointed at | The card docks at the top when the target is in the lower half; a fixed target is not scrolled |
+| e2e specs still used the menu sheet and `nav-menu` | Rewritten for the tab bar, You → gear → Settings and `nav-tabs` (local-stack e2e, not run here: no Docker) |
+| The hidden tab bar was still read by screen readers | `inert` while hidden |
+| The rail's avatar link had no name | `aria-label` "You: name" and a title |
+| Toasts overlapped the tab bar and raised bars | The phone offset adds `--tabbar-space` |
+| `aria-current` was inconsistent | "page" on the exact page only; "true" on the destination or sub-page that holds it |
+| Keyboard detection: zoom, first check, timing | Height scaled by the zoom, checked on mount, a 160 ms exit and 200 ms return |
+| `/you` missing from the protected-route test | Added |
+
+Accepted as decided: "?" opens `/support` until A5 (A2-3).
+
 ## Open Questions
 
 None.

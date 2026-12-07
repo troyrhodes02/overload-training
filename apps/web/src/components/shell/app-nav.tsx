@@ -124,7 +124,13 @@ export function AppNav({
                         <li key={c.href}>
                           <Link
                             href={c.href}
-                            aria-current={on ? "page" : undefined}
+                            aria-current={
+                              on
+                                ? pathname === c.href
+                                  ? "page"
+                                  : "true"
+                                : undefined
+                            }
                             {...(c.tourAnchor ? tourAnchor(c.tourAnchor) : {})}
                             className={cn(
                               "flex min-h-9 items-center gap-2 rounded-control px-2.5 text-[14px]",
@@ -178,6 +184,8 @@ export function AppNav({
         <div className="flex items-center justify-center gap-2 pt-1 lg:justify-start">
           <Link
             href="/you"
+            aria-label={`You: ${displayName(account)}`}
+            title="You"
             className="flex min-w-0 flex-1 items-center justify-center gap-3 rounded-control p-1 hover:bg-surface-raised lg:justify-start"
           >
             <PlaceholderAvatar size={36} />

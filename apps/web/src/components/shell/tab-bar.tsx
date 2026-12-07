@@ -31,12 +31,17 @@ export function TabBar({ account }: { account: ShellAccount }) {
     <nav
       aria-label="Primary"
       data-tabbar={hidden ? "hidden" : "visible"}
+      // Hidden means gone for assistive tech and the keyboard too.
+      inert={hidden}
       {...tourAnchor("nav-tabs")}
       className={cn(
         "fixed inset-x-3 z-30 md:hidden",
         "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]",
-        "transition-[transform,opacity] duration-200 ease-standard motion-reduce:transition-none",
-        hidden && "pointer-events-none translate-y-[150%] opacity-0",
+        // Design §8: a 160 ms exit and a 200 ms return; none under Reduce Motion.
+        "transition-[transform,opacity] motion-reduce:transition-none",
+        hidden
+          ? "pointer-events-none translate-y-[150%] opacity-0 duration-160 ease-exit"
+          : "duration-200 ease-standard",
       )}
     >
       <ul className="glass layered-float mx-auto flex h-16 max-w-md items-center justify-between rounded-full px-1.5">
@@ -48,8 +53,9 @@ export function TabBar({ account }: { account: ShellAccount }) {
             <li key={d.id} className="flex-1">
               <Link
                 href={d.href}
-                aria-current={active ? "page" : undefined}
-                tabIndex={hidden ? -1 : undefined}
+                aria-current={
+                  active ? (pathname === d.href ? "page" : "true") : undefined
+                }
                 className={cn(
                   "relative mx-auto flex h-13 min-w-11 flex-col items-center justify-center gap-0.5 rounded-full px-2 text-[12px] leading-[14px] font-medium",
                   active
@@ -83,7 +89,10 @@ function useKeyboardOpen(): boolean {
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    const check = () => setOpen(window.innerHeight - vv.height > 150);
+    // Scaled back by the zoom, so pinch-zooming is not mistaken for it.
+    const check = () =>
+      setOpen(window.innerHeight - vv.height * vv.scale > 150);
+    check();
     vv.addEventListener("resize", check);
     return () => vv.removeEventListener("resize", check);
   }, []);

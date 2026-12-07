@@ -180,14 +180,15 @@ for (const [label, viewport] of [
     const p = await newPage(browser, viewport);
     await signIn(p);
     await expect(whatsNewDialog(p)).toHaveCount(0);
-    // OVE-119: What's New is a navigation destination (Account & app),
-    // in the sidebar on desktop and the menu sheet on a phone.
+    // Overload 2.0 A2: in the sidebar on desktop; on a phone, You → the
+    // gear → Settings.
     if (label === "375") {
-      await p.getByRole("button", { name: "Open navigation" }).click();
       await p
-        .getByRole("dialog")
-        .getByRole("link", { name: "What's New" })
+        .getByRole("navigation", { name: "Primary" })
+        .getByRole("link", { name: "You" })
         .click();
+      await p.getByRole("link", { name: "Settings" }).click();
+      await p.getByRole("link", { name: "What's New" }).click();
     } else {
       await p
         .getByRole("navigation", { name: "Primary" })

@@ -139,11 +139,12 @@ describe("the phone tab bar (design.md §2)", () => {
   it("is phone-only, labelled, glass, and marks the current tab", () => {
     expect(bar).toMatch(/md:hidden/);
     expect(bar).toMatch(/aria-label="Primary"/);
-    expect(bar).toMatch(/aria-current=\{active \? "page" : undefined\}/);
+    // "page" on the exact page, "true" anywhere else inside the destination.
+    expect(bar).toMatch(/pathname === d\.href \? "page" : "true"/);
     expect(bar).toMatch(/\bglass\b/);
     expect(bar).toMatch(/env\(safe-area-inset-bottom\)/);
-    // A hidden bar can't be tabbed into.
-    expect(bar).toMatch(/tabIndex=\{hidden \? -1 : undefined\}/);
+    // A hidden bar is gone for the keyboard and assistive tech (inert).
+    expect(bar).toMatch(/inert=\{hidden\}/);
   });
 
   it("pinned bars and the page end sit above it (--tabbar-space)", () => {
@@ -177,6 +178,9 @@ describe("the md+ rail and sidebar (design.md §3–§4)", () => {
   it("Admin only for an allowlisted account", () => {
     expect(nav).toMatch(/isAdmin \? \[ADMIN_LINK\] : \[\]/);
   });
+  it("the rail's avatar link has a name (its text is hidden below lg)", () => {
+    expect(nav).toMatch(/aria-label=\{`You: \$\{displayName\(account\)\}`\}/);
+  });
 });
 
 describe("the pages the old sheet held stay reachable (design.md §1)", () => {
@@ -198,14 +202,19 @@ describe("the pages the old sheet held stay reachable (design.md §1)", () => {
     );
   });
 
-  it("You has the Help and Settings buttons; Plan lists Exercises and Gyms", () => {
+  it("You has Help, Settings, Friends and Shared; Plan lists Exercises and Gyms", () => {
     const you = read("app/(app)/you/page.tsx");
     expect(you).toMatch(/href="\/support"/);
     expect(you).toMatch(/href="\/settings"/);
+    expect(you).toContain('href: "/people"');
+    expect(you).toContain('href: "/shared"');
     const resources = read("components/plan/training-resources.tsx");
     expect(resources).toContain('href: "/exercises"');
     expect(resources).toContain('href: "/gyms"');
-    expect(read("app/(app)/plan/page.tsx")).toMatch(/<TrainingResources \/>/);
+    // Both branches: a new account with no block reaches them too (A2 review).
+    expect(
+      read("app/(app)/plan/page.tsx").match(/<TrainingResources \/>/g),
+    ).toHaveLength(2);
   });
 
   it("the shell renders no menu sheet and no account menu", () => {

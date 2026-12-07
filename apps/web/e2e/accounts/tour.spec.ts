@@ -77,7 +77,7 @@ const DESKTOP = { width: 1280, height: 800 };
 const PHONE_TARGETS = [
   "today-heading",
   "today-day",
-  "nav-menu",
+  "nav-tabs",
   "page-plan",
   "page-history",
   "page-goals",
@@ -153,18 +153,9 @@ async function signIn(p: Page, who: typeof T) {
 }
 
 async function signOut(p: Page) {
-  // OVE-119: Sign out is in the account footer — the sidebar on desktop,
-  // the navigation sheet on a phone.
-  const menu = p.getByRole("button", { name: "Open navigation" });
-  if (await menu.isVisible()) {
-    await menu.click();
-    await p
-      .getByRole("dialog")
-      .getByRole("button", { name: "Sign out" })
-      .click();
-  } else {
-    await p.getByRole("button", { name: "Sign out" }).click();
-  }
+  // Overload 2.0 A2: Sign out is on Settings at every width.
+  await p.goto("/settings");
+  await p.getByRole("button", { name: "Sign out" }).click();
   await expect(p).toHaveURL(/\/login/);
 }
 
@@ -277,12 +268,14 @@ test("first login opens the tour; at 375 it walks every area on its phone target
   await expect(p).toHaveURL(/\/$/);
   // The rail is never a phone target, and nothing is left over the page.
   expect(
-    PHONE_TARGETS.some((a) => a.startsWith("nav-") && a !== "nav-menu"),
+    PHONE_TARGETS.some((a) => a.startsWith("nav-") && a !== "nav-tabs"),
   ).toBe(false);
   await expect(p.getByRole("dialog")).toHaveCount(0);
-  // The page is usable: the phone menu opens and a destination navigates.
-  await p.getByRole("button", { name: "Open navigation" }).click();
-  await p.getByRole("dialog").getByRole("link", { name: "Goals" }).click();
+  // The page is usable: a tab navigates.
+  await p
+    .getByRole("navigation", { name: "Primary" })
+    .getByRole("link", { name: "Goals" })
+    .click();
   await expect(p).toHaveURL(/\/goals$/);
   await expect(
     p.getByRole("heading", { level: 1, name: "Goals" }),
@@ -316,8 +309,8 @@ test("replay at 1280 walks the same tour on desktop targets and Done returns to 
   await playThrough(p, DESKTOP_ROUTES, DESKTOP_TARGETS);
   await expect(p).toHaveURL(/\/settings$/);
   await expect(p.getByRole("button", { name: "Replay tour" })).toBeFocused();
-  // The menu button is never a desktop target, and the replay re-armed nothing.
-  expect(DESKTOP_TARGETS).not.toContain("nav-menu");
+  // The tab bar is never a desktop target, and the replay re-armed nothing.
+  expect(DESKTOP_TARGETS).not.toContain("nav-tabs");
   await p.reload();
   await p.waitForTimeout(2500);
   await expect(tourCard(p)).toHaveCount(0);
