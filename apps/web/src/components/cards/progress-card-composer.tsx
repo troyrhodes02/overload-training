@@ -594,7 +594,9 @@ export function ProgressCardComposer({
     const stale = () => pickRef.current !== pick;
     setMediaError(null);
     if (isVideoFile(file)) {
-      if (!recorder) {
+      // The probe also runs once the fonts load; a pick before then asks
+      // directly, so an early pick is never refused as unusable.
+      if (!(recorder ?? cardRecorderType())) {
         setMediaError(CARD_COPY.videoUnusable);
         return;
       }
@@ -620,6 +622,7 @@ export function ProgressCardComposer({
       setClip(defaultCardClip(result.video.seconds));
       setAdjusting(false);
       closeTrim();
+      dropFrames();
       setMediaVersion((v) => v + 1);
       setBackground("video");
       return;
@@ -638,6 +641,7 @@ export function ProgressCardComposer({
       setClip(null);
       setAdjusting(false);
       closeTrim();
+      dropFrames();
       setMediaVersion((v) => v + 1);
       setBackground("photo");
     } catch {
@@ -667,6 +671,13 @@ export function ProgressCardComposer({
     setScrub(null);
   }
 
+  /** New or removed media: its frames go with it (RD-82, review). */
+  function dropFrames() {
+    framesAbort.current?.abort();
+    framesAbort.current = null;
+    setFrames(null);
+  }
+
   /** R5 (RD-77): Remove drops the media and returns to Dark. */
   function removeMedia() {
     pickRef.current += 1; // a pick still loading lands stale
@@ -675,6 +686,7 @@ export function ProgressCardComposer({
     setClip(null);
     setAdjusting(false);
     closeTrim();
+    dropFrames();
     setMediaError(null);
     if (background === "photo" || background === "video") {
       setBackground("dark");
@@ -788,6 +800,8 @@ export function ProgressCardComposer({
   }
 
   async function download() {
+    // R5 (review): Trim open means the range isn't settled (as on the iPhone).
+    if (inTrim) return;
     const file = await exportFile();
     if (file) save(file);
   }
@@ -810,6 +824,7 @@ export function ProgressCardComposer({
   }
 
   async function share() {
+    if (inTrim) return;
     if (ready) {
       // Called straight from the click, before any await (review #1).
       const file = ready;
@@ -1207,7 +1222,7 @@ export function ProgressCardComposer({
                 {webShare ? (
                   <Button
                     className="h-11 flex-1 md:flex-none"
-                    disabled={busy}
+                    disabled={busy || inTrim}
                     onClick={() => void share()}
                   >
                     <Share aria-hidden className="size-4" />
@@ -1217,7 +1232,7 @@ export function ProgressCardComposer({
                 <Button
                   variant={webShare ? "outline" : "default"}
                   className="h-11 flex-1 md:flex-none"
-                  disabled={busy}
+                  disabled={busy || inTrim}
                   onClick={() => void download()}
                 >
                   <Download aria-hidden className="size-4" />

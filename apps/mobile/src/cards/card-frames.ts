@@ -27,10 +27,11 @@ export async function makeCardFrames(
   const mod = (deps.module ?? cardVideoModule)();
   if (!mod || typeof mod.videoThumbnails !== "function") return null;
   try {
-    const dir = framesDir();
+    // A fresh folder and name per clip, so the image cache never shows a
+    // stale frame, and a late result can be deleted on its own (review).
+    const prefix = `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const dir = new Directory(framesDir(), prefix);
     dir.create({ intermediates: true, idempotent: true });
-    // A fresh name per clip, so the image cache never shows a stale frame.
-    const prefix = `f${Date.now().toString(36)}`;
     const files = await mod.videoThumbnails(
       uri,
       cardTrimFrameTimes(seconds),
@@ -41,6 +42,29 @@ export async function makeCardFrames(
     return Array.isArray(files) && files.length > 0 ? files : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Delete one result's frames: a result that arrived after its clip was
+ * replaced. Only inside the frames folder; quiet.
+ */
+export function discardCardFrames(files: readonly string[] | null): void {
+  const first = files?.[0];
+  if (!first) return;
+  const root = framesDir().uri.replace(/\/$/, "");
+  const folder = first.slice(0, first.lastIndexOf("/"));
+  if (
+    !folder.startsWith(`${root}/`) ||
+    folder.slice(root.length + 1).includes("/")
+  ) {
+    return;
+  }
+  try {
+    const dir = new Directory(folder);
+    if (dir.exists) dir.delete();
+  } catch {
+    // Swept on the next open or close.
   }
 }
 

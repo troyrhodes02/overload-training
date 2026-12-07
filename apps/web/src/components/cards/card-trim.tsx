@@ -63,6 +63,7 @@ export function TrimPanel({
   const pct = (t: number) => `${seconds > 0 ? (t / seconds) * 100 : 0}%`;
 
   function step(edge: "start" | "end", e: KeyboardEvent<HTMLElement>) {
+    if (disabled) return;
     const by =
       e.key === "ArrowRight" || e.key === "ArrowUp"
         ? CARD_VIDEO.trimStepSeconds
@@ -124,8 +125,18 @@ export function TrimPanel({
       aria-label={
         edge === "start" ? CARD_COPY.trim.startHandle : CARD_COPY.trim.endHandle
       }
-      aria-valuemin={0}
-      aria-valuemax={Math.round(seconds * 10) / 10}
+      // The handle's real reach: the start stops 1 s before the end; the end
+      // stops 1 s after the start (each carries the other past 60 s).
+      aria-valuemin={
+        edge === "start"
+          ? 0
+          : Math.min(seconds, clip.start + CARD_VIDEO.minSeconds)
+      }
+      aria-valuemax={
+        edge === "start"
+          ? Math.max(0, clip.end - CARD_VIDEO.minSeconds)
+          : Math.round(seconds * 10) / 10
+      }
       aria-valuenow={clip[edge]}
       aria-valuetext={formatClipTime(clip[edge])}
       aria-describedby="card-trim-keys"
@@ -229,6 +240,7 @@ export function TrimPanel({
           variant="outline"
           className="h-11"
           aria-label={CARD_COPY.trim.cancelLabel}
+          disabled={disabled}
           onClick={onCancel}
         >
           {CARD_COPY.trim.cancel}
@@ -242,7 +254,7 @@ export function TrimPanel({
           <RotateCcw aria-hidden className="size-4" />
           {CARD_COPY.trim.reset}
         </Button>
-        <Button className="h-11" onClick={onDone}>
+        <Button className="h-11" disabled={disabled} onClick={onDone}>
           {CARD_COPY.trim.done}
         </Button>
       </div>

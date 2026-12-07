@@ -35,7 +35,9 @@ export function CardVideoLayer({
 }: CardVideoLayerProps) {
   const player = useVideoPlayer(uri, (p) => {
     p.muted = true;
-    p.loop = true;
+    // R5 (review): the layer loops the range itself. A native loop would
+    // wrap to 0:00 and show footage before the range's start for a moment.
+    p.loop = false;
     p.audioMixingMode = "mixWithOthers";
     p.timeUpdateEventInterval = LOOP_TICK_SECONDS;
   });
@@ -53,15 +55,23 @@ export function CardVideoLayer({
       seek(player, start);
       return;
     }
-    seek(player, start);
-    player.play();
-    // Loop the range the export uses, not the whole clip.
-    const sub = player.addListener("timeUpdate", ({ currentTime }) => {
+    const restart = () => {
+      seek(player, start);
+      player.play();
+    };
+    restart();
+    // Loop the range the export uses, not the whole clip: back to its start
+    // at its end, or when the clip itself ends (a range to the clip's end).
+    const tick = player.addListener("timeUpdate", ({ currentTime }) => {
       if (currentTime >= end || currentTime < start - LOOP_TICK_SECONDS) {
         seek(player, start);
       }
     });
-    return () => sub.remove();
+    const ended = player.addListener("playToEnd", restart);
+    return () => {
+      tick.remove();
+      ended.remove();
+    };
   }, [player, start, end, still, scrub]);
 
   // R4 (RD-67): one player, one view per page, so the clip plays on every

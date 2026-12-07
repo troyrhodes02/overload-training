@@ -30,6 +30,17 @@ private func fileURL(_ uri: String) -> URL? {
   return url
 }
 
+/// R5 (RD-82, review): the Trim frames go only into the app's own cache.
+private func cacheFolder(_ uri: String) -> URL? {
+  guard let url = fileURL(uri),
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else {
+    return nil
+  }
+  let folder = url.standardizedFileURL.resolvingSymlinksInPath().path
+  let root = caches.standardizedFileURL.resolvingSymlinksInPath().path
+  return folder.hasPrefix(root + "/") ? url : nil
+}
+
 private func cardVideoException(_ code: String, _ reason: String) -> Exception {
   Exception(name: "CardVideoException", description: reason, code: code)
 }
@@ -131,7 +142,7 @@ public class OverloadCardVideoModule: Module {
     // R5 (RD-79, RD-82): the Trim timeline's frames, as JPEGs in a cache
     // folder the app names. Local files only.
     AsyncFunction("videoThumbnails") { (uri: String, times: [Double], maxSide: Double, directoryUri: String, prefix: String, promise: Promise) in
-      guard let url = fileURL(uri), let directory = fileURL(directoryUri),
+      guard let url = fileURL(uri), let directory = cacheFolder(directoryUri),
             !prefix.isEmpty, prefix.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }),
             times.count <= 32 else {
         promise.reject(cardVideoException("ERR_CARD_VIDEO_NO_VIDEO", "Card videos are made from files on this iPhone."))

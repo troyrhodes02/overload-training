@@ -54,7 +54,11 @@ import {
   cardMediaSupport,
   exportCardVideo,
 } from "../src/cards/card-video";
-import { clearCardFrames, makeCardFrames } from "../src/cards/card-frames";
+import {
+  clearCardFrames,
+  discardCardFrames,
+  makeCardFrames,
+} from "../src/cards/card-frames";
 import { composerCardSize, progressCardHref } from "../src/cards/card-model";
 import { CARD_CANVAS_TIMING } from "../src/cards/CardCanvas";
 import { focusManager, type QueryClient } from "@tanstack/react-query";
@@ -3380,7 +3384,7 @@ describe("R5 Step 2: Trim (design §19.3, §19.5, RD-79, RD-80, RD-82)", () => {
   const TRIM_MEDIA = { ...ALL_MEDIA, videoTrim: true };
   const FRAMES = Array.from(
     { length: 8 },
-    (_, i) => `file:///cache/progress-card-frames/f1-${i}.jpg`,
+    (_, i) => `file:///cache/progress-card-frames/f1/f1-${i}.jpg`,
   );
   const output = { uri: "file:///cache/progress-cards/out.mp4" };
   type CardFile = Awaited<ReturnType<CardMediaKit["exportVideo"]>>;
@@ -3742,8 +3746,9 @@ describe("R5 Step 2: Trim (design §19.3, §19.5, RD-79, RD-80, RD-82)", () => {
     expect(uri).toBe("file:///cache/clip.mov");
     expect(times).toEqual([5, 15, 25, 35, 45, 55, 65, 75]);
     expect(side).toBe(160);
-    expect(dir).toBe("file:///cache/progress-card-frames");
+    // A folder of its own per clip, named like its files.
     expect(prefix).toMatch(/^f[0-9a-z]+$/);
+    expect(dir).toBe(`file:///cache/progress-card-frames/${prefix}`);
     m.videoThumbnails!.mockRejectedValueOnce(new Error("x"));
     expect(
       await makeCardFrames("file:///cache/clip.mov", 80, {
@@ -3763,5 +3768,45 @@ describe("R5 Step 2: Trim (design §19.3, §19.5, RD-79, RD-80, RD-82)", () => {
     mockFs.length = 0;
     clearCardFrames();
     expect(mockFs).toEqual(["rmdir file:///cache/progress-card-frames"]);
+  });
+
+  it("a late result's frames are deleted on their own, and only inside the frames folder (review)", () => {
+    mockFs.length = 0;
+    discardCardFrames(FRAMES);
+    expect(mockFs).toEqual(["rmdir file:///cache/progress-card-frames/f1"]);
+    mockFs.length = 0;
+    discardCardFrames(null);
+    discardCardFrames([]);
+    discardCardFrames(["file:///cache/progress-card-frames/x.jpg"]);
+    discardCardFrames(["file:///cache/other/f1/f1-0.jpg"]);
+    discardCardFrames(["file:///cache/progress-card-frames/a/b/c.jpg"]);
+    discardCardFrames(["file:///cache/progress-card-frames-x/f1/f1-0.jpg"]);
+    expect(mockFs).toEqual([]);
+  });
+
+  it("frames that finish after the clip changed are deleted, never shown (review, RD-82)", async () => {
+    let finish: (f: string[]) => void = () => undefined;
+    const late = jest.fn(
+      () => new Promise<string[] | null>((r) => (finish = r)),
+    );
+    let pick = CLIP_72;
+    await openGoalComposer(
+      {},
+      withPicker(async () => pick, TRIM_MEDIA, {
+        makeFrames: late,
+        shareFile: jest.fn(async () => "shared" as const),
+      }),
+    );
+    await chooseMedia(CARD_COPY.media, CARD_COPY.mediaMenu.library);
+    await fireEvent.press(await screen.findByTestId("card-trim-chip"));
+    expect(late).toHaveBeenCalledTimes(1);
+    pick = { ...CLIP_72, uri: "file:///cache/ImagePicker/other.mov" };
+    await fireEvent.press(
+      screen.getByRole("button", { name: CARD_COPY.trim.done }),
+    );
+    await changeMedia(CARD_COPY.mediaMenu.library);
+    mockFs.length = 0;
+    await act(async () => finish(FRAMES));
+    expect(mockFs).toContain("rmdir file:///cache/progress-card-frames/f1");
   });
 });

@@ -944,3 +944,42 @@ The tickets are OVE-324 (investigation and docs), OVE-325 (Step 1), OVE-326 (nat
 **Tests:** RD-83.
 
 **Acceptance (owner):** runbook §9.11. Device behaviour stays unverified until the owner checks it.
+
+#### 21.9.1 As built (2026-12-06)
+
+The implementation follows the plan above. Where it refines a name or a detail, this list is the record:
+
+- **Shared (`video.ts`).** Added `cardTrimTargetAt` (what a touch moves: a handle within 22 points, the range inside it, else the nearer end) and `dragCardTrim` (one drag step: the clip, whether a limit stopped or carried it, and the edge time to hold the preview on). Both clients use them, so the gesture rules are one definition. Added `cardTrimFrameTimes` (the middle of each eighth). `isTrimmed` and `firstSeconds` are gone; `cardVideoSpan` is now min(seconds, 60).
+- **The exporter call.** `exportCardVideo` sends `maxSeconds` = the range's length. A range that runs to the clip's end asks for 0.5 s more (capped at 60), so a picker length rounded down never shaves the last frame; the module stops at the real end. It sends `startSeconds` only when the start is after 0:00 **and** `supportsClipRange()` is true; otherwise a later start is refused before the module runs (RD-79). A range from 0:00 makes exactly the call R1–R4 made.
+- **Native.** `videoThumbnails(uri, times, maxSide, directoryUri, prefix)`:
+  - local file URLs only, a folder inside the app's caches directory, at most 32 times, and a prefix of letters, digits, and "-" (no path parts);
+  - JPEG quality 0.7, longest side at most 512 (the app asks for 160), and ±0.25 s seek tolerance;
+  - upright, using the track's transform.
+
+  The capability is `supportsClipRange()` (true) together with `videoThumbnails`. A negative or non-finite `startSeconds` is 0. A start that leaves under 1 s is refused (`ERR_CARD_VIDEO_TOO_SHORT`), never moved.
+- **iPhone.**
+  - The frames module is `card-frames.ts` (`makeCardFrames`, `discardCardFrames`, `clearCardFrames`), injected through `CardMediaKit.makeFrames`. Each clip's frames go in a folder of their own (`progress-card-frames/<name>/`), so the image cache never shows stale ones. Change and Remove also delete them directly, not only the old clip's cleanup. A result that lands after the clip changed deletes its own folder and is never shown.
+  - `TrimControls` holds the readout, timeline, and handles; `TrimBar` holds Cancel, Reset, and Done. Trim's Cancel is spoken "Cancel trim", because the header's Cancel (close the composer) stays available, as it does in Adjust.
+  - While Trim is open, Share is replaced by the bar (as in Adjust) and the template pager is disabled.
+- **Web.**
+  - `card-trim.tsx` holds `TrimPanel` and `makeWebCardFrames`. The frames are JPEG data URLs in memory only; nothing is written.
+  - While a handle moves, the preview is given a 0.05 s range at the edge and held still.
+  - The Position grid is set aside while Trim is open (as in Adjust). Download and Share are disabled until Done or Cancel, as on the iPhone, and the panel's buttons and keys are inert while an export runs, so a file always has the range the line names.
+  - `recordCardVideo`'s `clip` is optional and defaults to `defaultCardClip`, so existing callers are unchanged.
+- **The preview's loop.** Neither client uses the player's own loop, which would wrap to 0:00 and briefly show footage before a later start. The iPhone seeks back to the start on `playToEnd`. The web restarts when the element ends, and keeps the last picture while a seek is in flight.
+- **Independent review (OVE-329).** It found nothing blocking, and its five findings are fixed with tests:
+  - the preview's native loop (both clients);
+  - web export while Trim is open;
+  - web frames kept after a media change;
+  - the iPhone frames folder race;
+  - the thumbnails folder confined to the caches directory.
+
+  One unrelated fix rides along: a video picked before the web page's fonts load is no longer refused as unusable (the recorder check had waited for them since R1).
+- **Tests (RD-83), as run:**
+  - shared: 31 tests in `cards-video.test.ts`;
+  - iPhone: R5 Step 1 (9) and Step 2 (18) in `progress-cards.test.tsx`;
+  - web composer: R5 (6 + 8) in `cards-composer-framing.test.tsx`, and the preview loop in `cards-video-preview.test.ts`;
+  - iPhone preview loop: `card-video-layer.test.tsx`;
+  - Chrome e2e: a range recording, and frames from the right moments;
+  - macOS harness: 47 → 47.0 s, 72 → 60.0 s, ranges by frame color, refusals, cancel mid-range, and thumbnails (order, colour, size, upright);
+  - a real-browser download check on `overload-dev` (runbook §9.11.3).

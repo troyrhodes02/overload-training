@@ -341,7 +341,8 @@ export async function recordCardVideo(options: {
 }
 
 /**
- * The composer's video preview: loops `clip` (R5: `[start, end)`, muted)
+ * The composer's video preview: loops `clip` (R5: `[start, end)`, muted;
+ * the loop is done here, never with the element's own `loop`)
  * and draws every frame with the overlay. While `follow` is set (a
  * recording is running) it only draws: the recorder drives the clip.
  * `still` (Reduce Motion) holds the first frame. Returns a stop function.
@@ -358,15 +359,27 @@ export function startVideoPreview(options: {
   const { ctx, video, overlay, clip, follow, still, framing } = options;
   const { start, end } = clip;
   const raf = { id: 0 };
+  let drawn = false;
   const loop = () => {
-    if (!follow && (video.currentTime >= end || video.currentTime < start)) {
+    // R5 (review): the range loops here, never natively. A native loop
+    // wraps to 0:00, which shows footage before a later start.
+    if (
+      !follow &&
+      (video.ended || video.currentTime >= end || video.currentTime < start)
+    ) {
       video.currentTime = start;
+      if (!still) void video.play().catch(() => undefined);
     }
-    drawVideoFrame(ctx, video, overlay, ctx.canvas, framing);
+    // Mid-seek the element still holds the old frame (maybe outside the
+    // range): keep the last drawn picture until the seek lands.
+    if (!(video.seeking && drawn)) {
+      drawVideoFrame(ctx, video, overlay, ctx.canvas, framing);
+      drawn = true;
+    }
     raf.id = requestAnimationFrame(loop);
   };
   if (!follow) {
-    video.loop = true;
+    video.loop = false;
     video.muted = true;
     // The range's first frame, then (unless Reduce Motion holds it) play.
     if (video.currentTime < start || video.currentTime >= end) {

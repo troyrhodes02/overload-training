@@ -652,4 +652,35 @@ describe("the web composer's Trim (R5 Step 2, design §19.4, RD-81)", () => {
     expect(q("card-trim-panel")).toBeNull();
     expect(host.textContent).toContain("Exports the whole clip · 0:47");
   });
+
+  it("no export while Trim is open: the range isn't settled (review)", async () => {
+    await openTrim();
+    await key(q("card-trim-start")!, "PageUp");
+    const download = button(CARD_COPY.downloadVideo) as HTMLButtonElement;
+    expect(download.disabled).toBe(true);
+    await click(download);
+    expect(mockRecord).not.toHaveBeenCalled();
+    await click(button(CARD_COPY.trim.done));
+    await click(button(CARD_COPY.downloadVideo));
+    expect(mockRecord.mock.calls.at(-1)![0]).toMatchObject({
+      clip: { start: 5, end: 60 },
+    });
+  });
+
+  it("new media drops the old clip's frames, and its late result (review, RD-82)", async () => {
+    let finish: (v: string[]) => void = () => undefined;
+    mockFrames.mockImplementationOnce(
+      () => new Promise<string[]>((r) => (finish = r)),
+    );
+    await openTrim();
+    const signal = mockFrames.mock.calls[0]![2] as AbortSignal;
+    mockClipSeconds = 47;
+    await choose(video());
+    expect(signal.aborted).toBe(true);
+    await act(async () => finish(["data:image/jpeg;base64,OLD"]));
+    await click(q("card-trim-button")!);
+    // Fresh frames for the new clip, never the old one's.
+    expect(mockFrames).toHaveBeenCalledTimes(2);
+    expect(host.innerHTML).not.toContain("OLD");
+  });
 });

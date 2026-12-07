@@ -74,7 +74,11 @@ import {
 import type { CardMedia, CardMediaFrom, CardMediaResult } from "./card-media";
 import { composerCardSize } from "./card-model";
 import { clearCardFiles, shareCardFile, shareCardImage } from "./card-share";
-import { clearCardFrames, makeCardFrames } from "./card-frames";
+import {
+  clearCardFrames,
+  discardCardFrames,
+  makeCardFrames,
+} from "./card-frames";
 import { TrimBar, TrimControls } from "./TrimControls";
 import {
   cardMediaSupport,
@@ -576,6 +580,11 @@ function Composer({
   // The picked clip is the picker's own cache copy: delete it when it is
   // replaced, removed, or the composer closes (RD-40). Cancel any export.
   const videoUri = media?.kind === "video" ? media.uri : null;
+  /** The clip on screen now, for results that land after a change. */
+  const currentVideo = useRef<string | null>(null);
+  useEffect(() => {
+    currentVideo.current = videoUri;
+  }, [videoUri]);
   // Its Trim frames go with it (RD-82).
   useEffect(() => {
     if (!videoUri) return;
@@ -639,13 +648,16 @@ function Composer({
     setTrimFrom(clip ?? defaultCardClip(video.seconds));
     if (frames?.uri !== video.uri) {
       setFrames({ uri: video.uri, files: null });
-      void kit
-        .makeFrames(video.uri, video.seconds)
-        .then((files) =>
-          setFrames((f) =>
-            f?.uri === video.uri ? { uri: video.uri, files } : f,
-          ),
+      void kit.makeFrames(video.uri, video.seconds).then((files) => {
+        // The clip changed while they were made: delete them (RD-82).
+        if (currentVideo.current !== video.uri) {
+          discardCardFrames(files);
+          return;
+        }
+        setFrames((f) =>
+          f?.uri === video.uri ? { uri: video.uri, files } : f,
         );
+      });
     }
   }
 
