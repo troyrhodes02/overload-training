@@ -291,6 +291,21 @@ describe("P1 interactions", () => {
     ).toBeNull();
   });
 
+  it("Training resources opens Exercises and Gyms in the Plan stack (Overload 2.0 A2)", async () => {
+    serve({ "/plan": overview() });
+    await render(
+      <Providers>
+        <PlanScreen />
+      </Providers>,
+    );
+    await screen.findByText("Spring Strength");
+    expect(screen.getByText("Training resources")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: /^Exercises/ }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/plan/exercises");
+    await fireEvent.press(screen.getByRole("button", { name: /^Gyms/ }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/plan/gyms");
+  });
+
   it("two sessions on one day are each a button (review #4)", async () => {
     const b = block();
     b.week.days[1] = {

@@ -10,9 +10,12 @@ import { cn } from "@/lib/utils";
  */
 export function OverloadLockup({
   size = "sm",
+  markOnly = false,
   className,
 }: {
   size?: "sm" | "lg";
+  /** The mark alone (the tablet rail), named for assistive tech. */
+  markOnly?: boolean;
   className?: string;
 }) {
   const px = size === "lg" ? 36 : 22;
@@ -20,20 +23,22 @@ export function OverloadLockup({
     <span className={cn("inline-flex items-center gap-2", className)}>
       <Image
         src="/brand/overload-mark.png"
-        alt=""
+        alt={markOnly ? "Overload" : ""}
         width={px}
         height={px}
         priority
         className="shrink-0"
       />
-      <span
-        className={cn(
-          "font-semibold tracking-tight",
-          size === "lg" ? "text-2xl" : "text-lg",
-        )}
-      >
-        Overload
-      </span>
+      {markOnly ? null : (
+        <span
+          className={cn(
+            "font-semibold tracking-tight",
+            size === "lg" ? "text-2xl" : "text-lg",
+          )}
+        >
+          Overload
+        </span>
+      )}
     </span>
   );
 }

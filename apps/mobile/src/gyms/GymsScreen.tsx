@@ -18,7 +18,7 @@ import { headerActions } from "../ui/stackOptions";
  * records the start sheet offers — with the free-text location under each
  * name (shown only here and on G2), and + to add one.
  */
-export function GymsScreen() {
+export function GymsScreen({ stack = "more" }: { stack?: "more" | "plan" }) {
   const { colors, spacing } = useTheme();
   const query = useGyms();
   const notice = useNotice("gyms");
@@ -57,7 +57,7 @@ export function GymsScreen() {
             title={g.name}
             subtitle={g.address ?? undefined}
             accessory="chevron"
-            onPress={() => router.push(gymHref(g.id))}
+            onPress={() => router.push(gymHref(g.id, stack))}
           />
         ))}
       </GroupedList>

@@ -21,5 +21,6 @@ export function gymArchiveConfirmation(name: string): {
   };
 }
 
-export const gymHref = (gymId: string) =>
-  `/more/gyms/${encodeURIComponent(gymId)}`;
+/** G2 in the stack the list is in (Overload 2.0 A2: Plan; More for deep links). */
+export const gymHref = (gymId: string, stack: "more" | "plan" = "more") =>
+  `/${stack}/gyms/${encodeURIComponent(gymId)}`;

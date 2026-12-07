@@ -16,6 +16,7 @@ import {
 } from "@/lib/plan/queries";
 import { requireAccount } from "@/lib/data/account";
 import { ImportEntry } from "@/components/plan/import-entry";
+import { TrainingResources } from "@/components/plan/training-resources";
 import { PLAN_LIBRARY_COPY } from "@overload/shared/plan/library";
 import { formatPlanDate } from "@overload/shared/plan/calendar";
 
@@ -212,6 +213,11 @@ export default async function PlanHomePage() {
           separate path from building or cloning a mesocycle. */}
       <div className="pt-6 md:pt-10">
         <ImportEntry account={account} />
+      </div>
+
+      {/* Overload 2.0 A2: Exercises and Gyms live here now. */}
+      <div className="pt-6">
+        <TrainingResources />
       </div>
     </section>
   );

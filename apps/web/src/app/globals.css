@@ -352,3 +352,17 @@
       "calt" 1;
   }
 }
+
+/*
+ * Overload 2.0 A2: the room the phone tab bar takes while it shows (design.md
+ * §2). Pinned thumb-reach bars use bottom-(--tabbar-space) and the content
+ * column pads by it, so nothing hides under the floating pill.
+ */
+:root {
+  --tabbar-space: 0px;
+}
+@media (width < 48rem) {
+  :root:has([data-tabbar="visible"]) {
+    --tabbar-space: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+}

@@ -395,7 +395,7 @@ export function SourceIntake({
         )}
       </main>
 
-      <div className="sticky bottom-0 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
+      <div className="sticky bottom-(--tabbar-space) border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-2xl flex-col gap-3 md:flex-row md:items-center md:gap-6">
           {usage && <UsageMeter usage={usage} className="md:flex-1" />}
           <Button

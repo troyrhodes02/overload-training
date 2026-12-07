@@ -7,6 +7,7 @@ import {
 } from "react-native";
 import { useMySocial, useSocialCounts } from "../../../api/social";
 import { privacyLine, SOCIAL_COPY } from "@overload/shared/social/copy";
+import { YOU_COPY } from "@overload/shared/social/you";
 import { router, Stack } from "expo-router";
 import { useMe } from "../../../api/queries";
 import { useSession } from "../../../auth/session";
@@ -15,10 +16,13 @@ import { footerLine } from "../../../diagnostics/build-identity";
 import { diagnosticsAvailable } from "../../../diagnostics/availability";
 import { TourScrollProvider, useTourScroll } from "../../../tour/anchors";
 import { useTour } from "../../../tour/TourProvider";
+import { PlaceholderAvatar } from "../../../ui/Avatar";
+import { Button } from "../../../ui/Button";
 import { GroupedList, ListRow } from "../../../ui/GroupedList";
 import { LoadErrorState } from "../../../ui/LoadErrorState";
 import { SkeletonCard } from "../../../ui/Skeleton";
 import { ScreenHeader } from "../../../ui/ScreenHeader";
+import { Surface } from "../../../ui/Surface";
 import { Symbol } from "../../../ui/Symbol";
 import { Text } from "../../../ui/Text";
 import { useTheme } from "../../../ui/ThemeProvider";
@@ -31,7 +35,7 @@ import { useTheme } from "../../../ui/ThemeProvider";
  * The route stays `more`, so links, the tour, and navigation state hold.
  */
 export default function MoreScreen() {
-  const { colors, radius, spacing } = useTheme();
+  const { colors, spacing } = useTheme();
   // Pitch 27B: pending invitations and incoming requests (counts only).
   const counts = useSocialCounts();
   const social = useMySocial();
@@ -68,63 +72,116 @@ export default function MoreScreen() {
         }
       >
         <TourScrollProvider scroller={tourScroll.scroller}>
-          <ScreenHeader eyebrow="Profile, friends, and settings" title="You" />
+          {/* Overload 2.0 A2 (design.md §5): the title with Help and
+              Settings as round buttons on the right. */}
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: spacing.md,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <ScreenHeader title={YOU_COPY.title} />
+            </View>
+            <HeaderButton
+              symbol="questionmark.circle"
+              label="Help"
+              onPress={() => router.push("/more/help")}
+            />
+            <HeaderButton
+              symbol="gearshape"
+              label="Settings"
+              onPress={() => router.push("/more/settings")}
+            />
+          </View>
           {profile && me.data ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={[
-                social.data?.displayName ??
-                  `${profile.firstName} ${profile.lastName}`,
-                profile.username ? `@${profile.username}` : null,
-                social.data
-                  ? privacyLine(
-                      social.data.discoverable,
-                      social.data.incomingShares,
-                    )
-                  : null,
-                SOCIAL_COPY.profileAndPrivacy,
-              ]
-                .filter(Boolean)
-                .join(", ")}
-              accessibilityHint="Opens your profile and privacy choices"
-              onPress={() => router.push("/more/profile-social")}
-              style={({ pressed }) => ({
-                opacity: pressed ? 0.7 : 1,
-                backgroundColor: colors.card,
-                borderRadius: radius.xl,
-                borderWidth: 1,
-                borderColor: colors.border,
-                padding: spacing.lg,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.sm,
-              })}
-            >
-              <View style={{ flex: 1, gap: spacing.xs }}>
-                <Text size="lg" weight="semibold">
+            <Surface style={{ alignItems: "center", gap: spacing.md }}>
+              <PlaceholderAvatar size={88} />
+              <View style={{ alignItems: "center", gap: spacing.xs }}>
+                <Text
+                  variant="title2"
+                  align="center"
+                  accessibilityRole="header"
+                >
                   {social.data?.displayName ??
-                    `${profile.firstName} ${profile.lastName}`}
+                    (profile.username
+                      ? `@${profile.username}`
+                      : YOU_COPY.noName)}
                 </Text>
-                <Text size="sm" tone="muted">
-                  {profile.username
-                    ? `@${profile.username}`
-                    : SOCIAL_COPY.needUsername}
-                </Text>
-                {social.data ? (
-                  <Text size="sm" tone="muted">
-                    {privacyLine(
-                      social.data.discoverable,
-                      social.data.incomingShares,
-                    )}
-                  </Text>
+                {/* The handle under a display name; with none, the name
+                    above is the handle. */}
+                {profile.username &&
+                (social.data?.displayName ||
+                  social.data?.discoverable === false) ? (
+                  <View
+                    accessible
+                    accessibilityLabel={[
+                      social.data?.displayName ? `@${profile.username}` : null,
+                      social.data && !social.data.discoverable
+                        ? YOU_COPY.hiddenLabel
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 4,
+                    }}
+                  >
+                    {social.data?.displayName ? (
+                      <Text tone="muted">@{profile.username}</Text>
+                    ) : null}
+                    {social.data && !social.data.discoverable ? (
+                      <Symbol
+                        name="lock.fill"
+                        size={12}
+                        color={colors.textSecondary}
+                      />
+                    ) : null}
+                  </View>
                 ) : null}
+                {profile.username ? null : (
+                  <Text size="sm" tone="muted" align="center">
+                    {SOCIAL_COPY.needUsername}
+                  </Text>
+                )}
               </View>
-              <Symbol
-                name="chevron.right"
-                size={14}
-                color={colors.mutedForeground}
-              />
-            </Pressable>
+              {social.data?.bio ? (
+                <Text align="center">{social.data.bio}</Text>
+              ) : null}
+              {social.data ? (
+                <Text size="sm" tone="muted" align="center">
+                  {privacyLine(
+                    social.data.discoverable,
+                    social.data.incomingShares,
+                  )}
+                </Text>
+              ) : null}
+              <View
+                style={{
+                  flexDirection: "row",
+                  gap: spacing.sm,
+                  alignSelf: "stretch",
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Button
+                    label={SOCIAL_COPY.editProfile}
+                    variant="secondary"
+                    onPress={() => router.push("/more/profile-social")}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    label={YOU_COPY.findFriends}
+                    onPress={() => router.push("/more/people")}
+                  />
+                </View>
+              </View>
+            </Surface>
           ) : me.isError ? (
             <LoadErrorState
               error={me.error}
@@ -140,7 +197,7 @@ export default function MoreScreen() {
           {/* Pitch 27C RD-16: people first (27B RD-36: counts, no badge). */}
           <GroupedList header="Friends & sharing">
             <ListRow
-              title={SOCIAL_COPY.friends}
+              title={YOU_COPY.friendsRow}
               value={
                 (counts.data?.incomingRequests ?? 0) > 0
                   ? `${counts.data?.incomingRequests} new`
@@ -158,36 +215,6 @@ export default function MoreScreen() {
               }
               accessory="chevron"
               onPress={() => router.push("/more/shared-with-me")}
-            />
-            <ListRow
-              title={SOCIAL_COPY.findPeople}
-              accessory="chevron"
-              onPress={() => router.push("/more/people")}
-            />
-          </GroupedList>
-
-          <GroupedList header="Training">
-            <ListRow
-              title="Exercises"
-              accessory="chevron"
-              tourAnchor="more-exercises"
-              onPress={() => router.push("/more/exercises")}
-            />
-            <ListRow
-              title="Gyms"
-              accessory="chevron"
-              tourAnchor="more-gyms"
-              onPress={() => router.push("/more/gyms")}
-            />
-          </GroupedList>
-
-          {/* Pitch 27C RD-17: account, plan, appearance, data, deletion. */}
-          <GroupedList>
-            <ListRow
-              title="Settings"
-              subtitle="Account, plan, appearance, and your data"
-              accessory="chevron"
-              onPress={() => router.push("/more/settings")}
             />
           </GroupedList>
 
@@ -224,6 +251,10 @@ export default function MoreScreen() {
             />
           </GroupedList>
 
+          <Text size="sm" tone="muted" align="center">
+            {YOU_COPY.ownerNote}
+          </Text>
+
           <View style={{ gap: spacing.sm, alignItems: "center" }}>
             <Text size="xs" tone="muted" align="center">
               {footerLine({
@@ -253,5 +284,38 @@ export default function MoreScreen() {
         </TourScrollProvider>
       </ScrollView>
     </>
+  );
+}
+
+/** A round header button (Help, Settings): 44 pt, labelled (design.md §5). */
+function HeaderButton({
+  symbol,
+  label,
+  onPress,
+}: {
+  symbol: "questionmark.circle" | "gearshape";
+  label: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={4}
+      style={({ pressed }) => ({
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: pressed ? colors.surfaceInset : colors.surface,
+        borderWidth: 1,
+        borderColor: colors.edgeStrong,
+      })}
+    >
+      <Symbol name={symbol} size={20} color={colors.textSecondary} />
+    </Pressable>
   );
 }

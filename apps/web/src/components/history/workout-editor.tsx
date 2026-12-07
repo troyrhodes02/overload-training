@@ -504,7 +504,7 @@ export function WorkoutEditor({
         ) : null}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-10 flex gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0 md:pt-2 md:backdrop-blur-none">
+      <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 flex gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0 md:pt-2 md:backdrop-blur-none">
         <Button
           variant="outline"
           className="h-11 flex-1"
