@@ -24,7 +24,7 @@ export function LayeredCard({
       {hero ? (
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-x-8 top-0 h-px bg-linear-to-r from-transparent via-accent-text to-transparent opacity-80"
+          className="pointer-events-none absolute inset-x-8 top-0 h-px bg-linear-to-r from-transparent via-top-light to-transparent"
         />
       ) : null}
       {props.children}

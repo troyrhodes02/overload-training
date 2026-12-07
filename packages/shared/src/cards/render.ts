@@ -179,11 +179,11 @@ export type CardAssets = {
   mark?: CardImage | null;
   /** Photo background only; decoded on the device, never uploaded. */
   photo?: CardImage | null;
-  /** A loaded font family (Inter on both clients). */
+  /** A loaded font family (Geist on both clients, Overload 2.0 A1). */
   fontFamily?: string;
 };
 
-const DEFAULT_FAMILY = "Inter, system-ui, sans-serif";
+const DEFAULT_FAMILY = "Geist, system-ui, sans-serif";
 
 /** Spotlight's header tag (R1, RD-51): a fixed label, the same on every card. */
 export const CARD_HIGHLIGHT_TAG = "TRAINING HIGHLIGHT";
@@ -915,7 +915,12 @@ function drawClassic(
   );
 }
 
-/** Inter's figure height as a share of the font size (digits: no descenders). */
+/**
+ * The figure height used to centre digits, as a share of the font size. It
+ * stays at the value the approved Pitch 28 cards were drawn with (Inter's
+ * 0.73); Geist's is 0.71, a difference under 2% that keeps the card goldens
+ * (Overload 2.0 A1-17).
+ */
 const FIGURE_HEIGHT = 0.73;
 
 /**

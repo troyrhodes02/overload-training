@@ -73,7 +73,10 @@ export function Ring({
         variant="bodyStrong"
         numberOfLines={1}
         adjustsFontSizeToFit={false}
-        style={{ fontSize: Math.max(12, Math.round(size * 0.24)) }}
+        style={{
+          fontSize: Math.max(12, Math.round(size * 0.24)),
+          lineHeight: Math.max(16, Math.round(size * 0.3)),
+        }}
       >
         {label}
       </Text>

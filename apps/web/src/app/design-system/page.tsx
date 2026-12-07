@@ -12,7 +12,6 @@ import { SectionLabel } from "@/components/layered/section-label";
 import { Tag } from "@/components/layered/tag";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { isProductionDeployment } from "@/lib/marketing/site";
 
 /**
  * The Layered component gallery (Overload 2.0 A1, RD-8): every shared web
@@ -87,9 +86,11 @@ function Section({
 }
 
 export default function DesignSystemPage() {
-  // Static: decided when the page is built. Vercel sets VERCEL_ENV at build
-  // time, so a Production build prerenders not-found and never the gallery.
-  if (isProductionDeployment()) notFound();
+  // Static: decided when the page is built (Vercel sets VERCEL_ENV at build
+  // time). Fails closed: shown only on a Preview build or off Vercel, so a
+  // Production build — or a Vercel build missing its system variables —
+  // prerenders not-found (A1 review).
+  if (!galleryAllowed()) notFound();
   return (
     <main className="mx-auto max-w-[1200px] space-y-8 px-4 py-6 sm:px-6 lg:px-8">
       <header className="flex items-center justify-between gap-4">
@@ -304,4 +305,12 @@ export default function DesignSystemPage() {
       </Section>
     </main>
   );
+}
+
+/** Preview builds and non-Vercel builds (local, tests) only. */
+function galleryAllowed(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (env.VERCEL_ENV) return env.VERCEL_ENV === "preview";
+  return !env.VERCEL;
 }

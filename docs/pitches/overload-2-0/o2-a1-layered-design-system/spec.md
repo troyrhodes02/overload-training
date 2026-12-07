@@ -15,7 +15,7 @@
 
 | File | Contract |
 |---|---|
-| `tokens.ts` | `ColorTokens` = the 21 shadcn names, mapped onto the Layered values, plus 26 Layered tokens (47 keys per appearance). Also: `radius` (sm 8, md 10, lg 12, xl 16, control 12, panel 16, card 20, sheet 28, full); `space`; `font` (Geist, the legacy sizes); `typeScale` (the 11 roles of contract §3); `controlHeight` (sm 36, md 44, lg 48, xl 52, touchMin 44); `elevation` (card, float, glowPrimary, glowCurrent, as shadow lists per appearance); `chart` (token names). |
+| `tokens.ts` | `ColorTokens` = the 21 shadcn names, mapped onto the Layered values, plus 30 Layered tokens (51 keys per appearance, including `cardRing`, `inputEdge`, `topLight` and `canvasWash`). Also: `radius` (sm 8, md 10, lg 12, xl 16, control 12, panel 16, card 20, sheet 28, full); `space`; `font` (Geist, the legacy sizes); `typeScale` (the 11 roles of contract §3); `controlHeight` (sm 36, md 44, lg 48, xl 52, touchMin 44); `elevation` (card, float, glowPrimary, glowCurrent, as shadow lists per appearance); `chart` (token names). |
 | `splash.ts` (new) | The two splash colours `app.config.ts` reads. **The only design file in the native fingerprint.** |
 | `status-colors.ts` | Unchanged (`attention`). |
 | `motion.ts` (new) | The presets `tap`, `standard`, `emphasis`, `exit` and `ring`; `INPUT_PATH_MAX_MS` = 150; `reducedMotion.crossfadeMs` = 100; the swipe constants; `cssEasing()`. |
@@ -36,7 +36,8 @@
 | `mutedForeground` | `textSecondary` |
 | `accent` (the shadcn hover surface) | `surfaceInset` |
 | `destructiveForeground` | `onDestructive` |
-| `border` and `input` | `edgeStrong` |
+| `border` | `edgeStrong` |
+| `input` | `inputEdge` (3:1 on every surface) |
 | `ring` | `accent` |
 | `progress` and `deload` | the status text colours |
 
@@ -91,11 +92,11 @@ Installed builds on the old runtime keep their last compatible OTA. **No Product
 
 | Test | Proves |
 |---|---|
-| `apps/web/tests/unit/design-tokens.test.ts` | `globals.css` equals the tokens (colours and elevation, all three blocks); 47 keys; the shadcn mapping; splash = canvas; control heights match Button and Input |
+| `apps/web/tests/unit/design-tokens.test.ts` | `globals.css` equals the tokens (colours and elevation, all three blocks); 51 keys; the shadcn mapping; splash = canvas; control heights match Button and Input |
 | `apps/web/tests/unit/layered-design-system.test.ts` | Every text pair is 4.5:1 or more and every meaning part 3:1 or more, in both appearances; the input-path motion limit; the easings in CSS; the glass fallbacks; every icon is a canonical Lucide name; the destination order |
-| `apps/web/tests/unit/design-system-gallery.test.tsx` | Not-found on Production; renders elsewhere; no data imports; noindex |
+| `apps/web/tests/unit/design-system-gallery.test.tsx` | Not-found on Production and on a Vercel build without `VERCEL_ENV`; renders on Preview and locally; no data imports; noindex |
 | `apps/web/tests/unit/public-accounts-routes.test.ts` | `/design-system` is the only new public path |
-| `apps/mobile/tests/layered-primitives.test.tsx` | Card (gradient only in dark), Ring words, type roles, section-label heading, tag pairs, elevation mapping |
+| `apps/mobile/tests/layered-primitives.test.tsx` | Card (gradient only in dark, skipped under a caller's fill; an unpadded card's shadow outside its clip), Ring words, type roles, section-label heading, tag pairs, elevation mapping |
 | `apps/mobile/tests/theme.test.ts`, `button-contrast.test.tsx` | The theme uses the tokens exactly; derived colours; button contrast in every state |
 | `apps/mobile/tests/fingerprint-inputs.test.ts` | Only `splash.ts` and `environment.ts` feed the config; their bytes are pinned |
 | `e2e/visual/design-system.spec.ts` | The gallery baselines; the appearance follows the device |
@@ -114,6 +115,19 @@ Installed builds on the old runtime keep their last compatible OTA. **No Product
 | A1-8 | Inputs are 48 px, and the default button is 44 (the `controlHeight.md` meaning changes from 40 to 44). | Contract §4 |
 | A1-9 | iPhone elevation uses the largest shadow of each token's list, with the negative spread folded into the radius. | A native view casts one shadow |
 | A1-10 | Glass on iPhone stays the system's own material. No `expo-blur`. | RD-4 |
+| A1-11 | Inputs and controls get an `inputEdge` outline: `#808999` (light) and `#707989` (dark), at least 3:1 against `surface`, `surfaceRaised`, `canvas` and `surfaceInset`. The shadcn `input` token maps to it. | Contract §2.4: input outlines are a 3:1 part (independent review finding 2) |
+| A1-12 | `cardRing`, `topLight` and `canvasWash` become tokens with the contract's values. The light card ring is `#0c12201a`. | Contract §2.1 and §2.3 (independent review) |
+| A1-13 | `glass` writes only the standard `backdrop-filter`. | Lightning CSS dropped the standard property when both were written, so Chrome and Firefox drew no blur (independent review finding 1) |
+| A1-14 | An unpadded iPhone card is two views: an outer view that casts the shadow and an inner view that clips. A caller's own fill replaces the dark gradient. | iOS clips a layer's shadow with its content (review findings 3 and 4) |
+| A1-15 | The gallery fails closed: it renders only on a Preview build or off Vercel. | Independent review nit |
+| A1-16 | Disabled buttons use `textSecondary` on `surfaceInset` with no glow, and never opacity. Modal overlays use `scrim`, and the legacy `overlay` constant is removed. | Contract §2.4 and the iPhone theme (review nits) |
+| A1-17 | The card renderer's fallback family is Geist. The figure-height constant stays 0.73, not Geist's 0.71, so the approved Pitch 28 card geometry and its golden hashes are unchanged. | RD-2; review nit; Pitch 28 approved cards |
+
+## Independent review
+
+A reviewer agent that did not write the code reviewed commit `78f69a5`. It found no blocking issue. Every should-fix finding and the nits were fixed (A1-11 to A1-17), except one, recorded here:
+
+- **Shadow cost in long iPhone lists:** shadows and a dark-mode SVG per card. This needs a device check, so it is **unverified** and listed in the runbook.
 
 ## Visual acceptance
 

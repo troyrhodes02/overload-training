@@ -54,7 +54,7 @@ describe("Surface (the Layered card)", () => {
     const style = flat(card.props.style);
     expect(style.borderRadius).toBe(20);
     expect(style.backgroundColor).toBe(colors.dark.surface);
-    expect(style.borderColor).toBe(colors.dark.edgeStrong);
+    expect(style.borderColor).toBe(colors.dark.cardRing);
     expect(style.shadowOpacity).toBeGreaterThan(0);
     // react-native-svg serializes colors as integers; the gradient is there.
     expect(JSON.stringify(screen.toJSON())).toContain("RNSVGLinearGradient");
@@ -70,6 +70,43 @@ describe("Surface (the Layered card)", () => {
     );
     expect(flat(screen.getByTestId("card").props.style).backgroundColor).toBe(
       colors.light.surface,
+    );
+    expect(JSON.stringify(screen.toJSON())).not.toContain(
+      "RNSVGLinearGradient",
+    );
+  });
+});
+
+describe("Surface edge cases (A1 review)", () => {
+  it("unpadded: the outer view casts the shadow, an inner view clips the rows", async () => {
+    await renderIn(
+      "light",
+      <Surface testID="card" padded={false} style={{ marginTop: 8 }}>
+        <Text>Row</Text>
+      </Surface>,
+    );
+    const outer = screen.getByTestId("card");
+    const o = flat(outer.props.style);
+    expect(o.shadowOpacity).toBeGreaterThan(0);
+    expect(o.overflow).toBeUndefined();
+    expect(o.marginTop).toBe(8);
+    const inner = outer.children[0] as unknown as { props: { style: unknown } };
+    const i = flat(inner.props.style);
+    expect(i.overflow).toBe("hidden");
+    expect(i.borderRadius).toBe(20);
+    expect(i.borderColor).toBe(colors.light.cardRing);
+    expect(i.marginTop).toBeUndefined();
+  });
+
+  it("a caller's own fill replaces the dark gradient", async () => {
+    await renderIn(
+      "dark",
+      <Surface testID="card" style={{ backgroundColor: "#1f232b" }}>
+        <Text>Editing</Text>
+      </Surface>,
+    );
+    expect(flat(screen.getByTestId("card").props.style).backgroundColor).toBe(
+      "#1f232b",
     );
     expect(JSON.stringify(screen.toJSON())).not.toContain(
       "RNSVGLinearGradient",

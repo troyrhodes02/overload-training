@@ -55,6 +55,10 @@ export type ColorTokens = {
   surfaceStrong: string;
   edge: string;
   edgeStrong: string;
+  /** The card's 1 px ring (design.md §2.3 elevation.card). */
+  cardRing: string;
+  /** Input and control outlines: 3:1 against every surface (§2.4). */
+  inputEdge: string;
   highlight: string;
   textSecondary: string;
   scrim: string;
@@ -77,6 +81,10 @@ export type ColorTokens = {
   glass: string;
   glassSolid: string;
   glassEdge: string;
+  /** The 1 px line at the top of a hero card (§2.3), its centre colour. */
+  topLight: string;
+  /** The optional radial wash at the top of a tab root (§2.1). */
+  canvasWash: string;
 };
 
 const darkLayered = {
@@ -88,6 +96,8 @@ const darkLayered = {
   surfaceStrong: "#30353f",
   edge: "#ffffff14",
   edgeStrong: "#ffffff21",
+  cardRing: "#ffffff21",
+  inputEdge: "#707989",
   highlight: "#ffffff0f",
   text: "#f2f4f8",
   textSecondary: "#9aa3b2",
@@ -109,6 +119,8 @@ const darkLayered = {
   glass: "#1c1f26b8",
   glassSolid: "#1c1f26",
   glassEdge: "#ffffff1a",
+  topLight: "#a0c3ffcc",
+  canvasWash: "#1a66ff1a",
 } as const;
 
 const lightLayered = {
@@ -120,6 +132,8 @@ const lightLayered = {
   surfaceStrong: "#e1e5ec",
   edge: "#0c122014",
   edgeStrong: "#0c12201f",
+  cardRing: "#0c12201a",
+  inputEdge: "#808999",
   highlight: "#ffffffff",
   text: "#0c1220",
   textSecondary: "#566074",
@@ -141,6 +155,8 @@ const lightLayered = {
   glass: "#ffffffb8",
   glassSolid: "#ffffff",
   glassEdge: "#0c122017",
+  topLight: "#0159fd4d",
+  canvasWash: "#0159fd17",
 } as const;
 
 type Layered = { [K in keyof typeof darkLayered]: string };
@@ -166,7 +182,7 @@ function withShadcnNames(l: Layered, popover: string): ColorTokens {
     destructive,
     destructiveForeground: l.onDestructive,
     border: l.edgeStrong,
-    input: l.edgeStrong,
+    input: l.inputEdge,
     ring: accent,
     progress: l.progressText,
     deload: l.deloadText,
@@ -266,9 +282,6 @@ export const controlHeight = {
   xl: 52,
   touchMin: 44,
 } as const;
-
-/** The scrim behind dialogs and sheets on the web's shadcn/ui primitives. */
-export const overlay = "rgba(0, 0, 0, 0.5)";
 
 /** A shadow as plain values: offset, blur, spread, and a token-free color. */
 export type Shadow = {

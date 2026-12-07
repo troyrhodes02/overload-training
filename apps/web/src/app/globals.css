@@ -54,7 +54,7 @@
   --destructive: #b42318;
   --destructive-foreground: #ffffff;
   --border: #0c12201f;
-  --input: #0c12201f;
+  --input: #808999;
   --ring: #0159fd;
   --progress: #1a7349;
   --deload: #8a5a0b;
@@ -66,6 +66,8 @@
   --surface-strong: #e1e5ec;
   --edge: #0c122014;
   --edge-strong: #0c12201f;
+  --card-ring: #0c12201a;
+  --input-edge: #808999;
   --highlight: #ffffffff;
   --text-secondary: #566074;
   --scrim: #0c122066;
@@ -84,6 +86,8 @@
   --glass: #ffffffb8;
   --glass-solid: #ffffff;
   --glass-edge: #0c122017;
+  --top-light: #0159fd4d;
+  --canvas-wash: #0159fd17;
   --attention: #a15c00;
   --elevation-card: 0px 1px 2px 0px #0c12200d, 0px 16px 32px -22px #0c122057;
   --elevation-float: 0px 12px 30px -18px #0c12204d;
@@ -110,7 +114,7 @@
   --destructive: #e5484d;
   --destructive-foreground: #090a0d;
   --border: #ffffff21;
-  --input: #ffffff21;
+  --input: #707989;
   --ring: #1a66ff;
   --progress: #73d9a6;
   --deload: #f2bf66;
@@ -122,6 +126,8 @@
   --surface-strong: #30353f;
   --edge: #ffffff14;
   --edge-strong: #ffffff21;
+  --card-ring: #ffffff21;
+  --input-edge: #707989;
   --highlight: #ffffff0f;
   --text-secondary: #9aa3b2;
   --scrim: #000000a6;
@@ -140,6 +146,8 @@
   --glass: #1c1f26b8;
   --glass-solid: #1c1f26;
   --glass-edge: #ffffff1a;
+  --top-light: #a0c3ffcc;
+  --canvas-wash: #1a66ff1a;
   --attention: #e0a33a;
   --elevation-card: 0px 22px 44px -24px #000000f2;
   --elevation-float: 0px 16px 36px -18px #00000099;
@@ -168,7 +176,7 @@
     --destructive: #e5484d;
     --destructive-foreground: #090a0d;
     --border: #ffffff21;
-    --input: #ffffff21;
+    --input: #707989;
     --ring: #1a66ff;
     --progress: #73d9a6;
     --deload: #f2bf66;
@@ -180,6 +188,8 @@
     --surface-strong: #30353f;
     --edge: #ffffff14;
     --edge-strong: #ffffff21;
+    --card-ring: #ffffff21;
+    --input-edge: #707989;
     --highlight: #ffffff0f;
     --text-secondary: #9aa3b2;
     --scrim: #000000a6;
@@ -198,6 +208,8 @@
     --glass: #1c1f26b8;
     --glass-solid: #1c1f26;
     --glass-edge: #ffffff1a;
+    --top-light: #a0c3ffcc;
+    --canvas-wash: #1a66ff1a;
     --attention: #e0a33a;
     --elevation-card: 0px 22px 44px -24px #000000f2;
     --elevation-float: 0px 16px 36px -18px #00000099;
@@ -236,6 +248,8 @@
   --color-surface-strong: var(--surface-strong);
   --color-edge: var(--edge);
   --color-edge-strong: var(--edge-strong);
+  --color-card-ring: var(--card-ring);
+  --color-input-edge: var(--input-edge);
   --color-highlight: var(--highlight);
   --color-text-secondary: var(--text-secondary);
   --color-scrim: var(--scrim);
@@ -254,6 +268,8 @@
   --color-glass: var(--glass);
   --color-glass-solid: var(--glass-solid);
   --color-glass-edge: var(--glass-edge);
+  --color-top-light: var(--top-light);
+  --color-canvas-wash: var(--canvas-wash);
   --color-attention: var(--attention);
 
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
@@ -292,7 +308,7 @@
   );
   box-shadow:
     inset 0 1px 0 var(--highlight),
-    0 0 0 1px var(--edge-strong),
+    0 0 0 1px var(--card-ring),
     var(--elevation-card);
 }
 
@@ -311,8 +327,9 @@
 
 @utility glass {
   background-color: var(--glass);
+  /* The standard property only: Lightning CSS adds -webkit-, and writing
+     both made it drop the standard one (A1 review). */
   backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
   @supports not (
     (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
   ) {
@@ -321,7 +338,6 @@
   @media (prefers-reduced-transparency: reduce) {
     background-color: var(--glass-solid);
     backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
 }
 

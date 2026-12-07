@@ -85,4 +85,10 @@ export const UI_PAIRS: readonly (readonly [Key, Key, number])[] = [
   ["primary", "surface", 3],
   ["primary", "surfaceRaised", 3],
   ["accentText", "surfaceRaised", 3],
+  // Input and control outlines (§2.4): against the card, the raised fill
+  // inside them, the canvas and the inset surface.
+  ["inputEdge", "surface", 3],
+  ["inputEdge", "surfaceRaised", 3],
+  ["inputEdge", "canvas", 3],
+  ["inputEdge", "surfaceInset", 3],
 ];

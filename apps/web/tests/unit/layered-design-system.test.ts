@@ -83,6 +83,11 @@ describe("Layered motion (design.md §8)", () => {
     expect(glass).toMatch(/prefers-reduced-transparency: reduce/);
     expect(glass).toMatch(/@supports not/);
     expect(glass).toMatch(/var\(--glass-solid\)/);
+    // The standard property only: written with -webkit- too, the minifier
+    // kept just the prefixed one, so Chrome and Firefox drew no blur.
+    const rule = glass.slice(0, glass.indexOf("@supports"));
+    expect(rule).toMatch(/\bbackdrop-filter: blur/);
+    expect(rule).not.toMatch(/-webkit-backdrop-filter/);
   });
 });
 

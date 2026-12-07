@@ -23,7 +23,8 @@ A1 adds `react-native-svg` and changes the splash colours, so the iPhone needs a
    - light and dark;
    - Larger Text;
    - Reduce Transparency, where the system tab bar turns solid.
-4. Report anything that looks broken.
+4. Scroll long lists (History, an exercise's history, the library) in dark mode and watch for stutter. Shadows and the card gradient are the risk; a run can't measure this.
+5. Report anything that looks broken.
 
 ## 3. No owner action needed for
 

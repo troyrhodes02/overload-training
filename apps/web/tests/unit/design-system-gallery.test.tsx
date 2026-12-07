@@ -14,21 +14,39 @@ jest.mock("next/navigation", () => ({ notFound: () => notFound() }));
 const PAGE = path.join(WEB_SRC, "app", "design-system", "page.tsx");
 
 describe("the design-system gallery", () => {
-  const saved = process.env.VERCEL_ENV;
+  const saved = {
+    VERCEL_ENV: process.env.VERCEL_ENV,
+    VERCEL: process.env.VERCEL,
+  };
+  const setEnv = (vars: { VERCEL_ENV?: string; VERCEL?: string }) => {
+    for (const k of ["VERCEL_ENV", "VERCEL"] as const) {
+      if (vars[k] === undefined) delete process.env[k];
+      else process.env[k] = vars[k];
+    }
+  };
   afterEach(() => {
-    process.env.VERCEL_ENV = saved;
+    setEnv(saved);
     notFound.mockClear();
   });
 
   it("answers not-found on a Production deployment", async () => {
-    process.env.VERCEL_ENV = "production";
+    setEnv({ VERCEL: "1", VERCEL_ENV: "production" });
     const { default: Page } = await import("@/app/design-system/page");
     expect(() => Page()).toThrow("NEXT_NOT_FOUND");
     expect(notFound).toHaveBeenCalledTimes(1);
   });
 
-  it("renders on Preview (staging) and locally", async () => {
-    process.env.VERCEL_ENV = "preview";
+  it("fails closed on a Vercel build without VERCEL_ENV (A1 review)", async () => {
+    setEnv({ VERCEL: "1" });
+    const { default: Page } = await import("@/app/design-system/page");
+    expect(() => Page()).toThrow("NEXT_NOT_FOUND");
+  });
+
+  it.each([
+    ["Preview (staging)", { VERCEL: "1", VERCEL_ENV: "preview" }],
+    ["a local build", {}],
+  ])("renders on %s", async (_name, vars) => {
+    setEnv(vars);
     const { default: Page } = await import("@/app/design-system/page");
     expect(Page()).toBeTruthy();
     expect(notFound).not.toHaveBeenCalled();

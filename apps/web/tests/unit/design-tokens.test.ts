@@ -5,7 +5,6 @@ import {
   colors,
   controlHeight,
   elevation,
-  overlay,
   radius,
   type ColorTokens,
 } from "@overload/shared/design/tokens";
@@ -94,7 +93,7 @@ describe("design tokens match globals.css", () => {
     const keys = (t: ColorTokens) => Object.keys(t).sort();
     expect(keys(colors.light)).toEqual(keys(colors.dark));
     // The 21 shadcn/ui names plus the Overload 2.0 Layered tokens.
-    expect(keys(colors.light)).toHaveLength(47);
+    expect(keys(colors.light)).toHaveLength(51);
     // tokens.ts is a native fingerprint input; later colors live apart (RD-25).
     expect(Object.keys(statusColors.light)).toEqual(
       Object.keys(statusColors.dark),
@@ -154,7 +153,14 @@ describe("design tokens match globals.css", () => {
       expect(c.progress).toBe(c.progressText);
       expect(c.deload).toBe(c.deloadText);
       expect(c.border).toBe(c.edgeStrong);
+      expect(c.input).toBe(c.inputEdge);
+      expect(c.accent).toBe(c.surfaceInset);
+      expect(c.primaryForeground).toBe("#ffffff");
+      expect(c.destructiveForeground).toBe(c.onDestructive);
+      expect(c.foreground).toBe(c.cardForeground);
     }
+    expect(colors.dark.popover).toBe(colors.dark.surfaceRaised);
+    expect(colors.light.popover).toBe(colors.light.surface);
   });
 
   it("browser chrome colors are the background tokens", () => {
@@ -164,7 +170,7 @@ describe("design tokens match globals.css", () => {
     });
   });
 
-  it("control heights and the overlay match the shadcn/ui components", () => {
+  it("control heights and the scrim match the shadcn/ui components", () => {
     const ui = (f: string) =>
       fs.readFileSync(path.join(WEB_SRC, "components", "ui", f), "utf8");
     // Tailwind's spacing unit is 4px: h-9 = 36, h-11 = 44, h-12 = 48, h-13 = 52.
@@ -174,9 +180,10 @@ describe("design tokens match globals.css", () => {
     expect(button).toMatch(new RegExp(`lg: "h-${controlHeight.lg / 4} `));
     expect(button).toMatch(new RegExp(`xl: "h-${controlHeight.xl / 4} `));
     expect(ui("input.tsx")).toMatch(new RegExp(`h-${controlHeight.lg / 4} `));
-    expect(overlay).toBe("rgba(0, 0, 0, 0.5)");
+    // Modal overlays use the Layered scrim token, as on iPhone (A1 review).
     for (const f of ["dialog.tsx", "sheet.tsx", "alert-dialog.tsx"]) {
-      expect(ui(f)).toMatch(/bg-black\/50/);
+      expect(ui(f)).toMatch(/bg-scrim/);
+      expect(ui(f)).not.toMatch(/bg-black/);
     }
   });
 });
