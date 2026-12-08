@@ -78,7 +78,7 @@ These open-ended branches already key on `plannedSets === null`: `logged-sets.ts
 Steps:
 1. Takes the workout lock (`lockWorkoutForUpdate`, OVE-220).
 2. Reads the workout through the scoped client. Another account's id, or a missing one, gives `not_found`.
-3. Refuses a finished workout (`invalid_state_transition`, "This workout is finished. Change it from History.").
+3. Refuses a finished workout (`invalid_state_transition`, "This workout is already finished.", the shipped Wing-It wording; the clients send the lifter to Edit workout).
 4. Planned and Wing-It workouts both go to `addOpenEndedExerciseInTx`. A planned workout passes `added: true`, and the row gets `addedAt: now()`.
 
 `addOpenEndedExerciseInTx` (unchanged rules, generalized):
@@ -171,6 +171,20 @@ As design.md:
 3. **OVE-344:** web and iPhone UI, tags in History and the summary, and guidance.
 
 Each gets an independent review before it merges to `staging`. The staging OTA goes out after PR 3; there is no native change.
+
+## Independent review (PR 2, OVE-343)
+
+No blocking issues. The reviewer applied 9x on a fresh database and probed the trigger and both CHECKs with raw SQL. The full integration suite (134 suites) and the unit suite passed on an exported copy.
+
+| # | Finding | Resolution |
+|---|---|---|
+| 1 | Edit workout's set-by-exercise lookup wasn't ordered, so with two cards of one exercise a set could land on the other card | Ordered by position, like the add (RD-A3b-9); test added |
+| 2 | §8 cases missing: the cap counts added exercises only; a resume moves an added card's gym; another account's custom exercise on a planned workout | Tests added |
+| 3 | The cap message named a Wing-It workout on a planned one; §4's refusal wording differed from the code | "A workout takes up to 30 added exercises." on a planned workout; §4 now quotes the shipped wording |
+| 4 | Stale Wing-It-only comments (mobile API, picker context, Edit workout, the PUT route) | Fixed |
+| 5 | Between PR 2 and PR 3 the web runner shows an added card with the planned layout | PR 3 merges straight after PR 2, and no staging OTA goes out between them |
+
+Not verified: lint and the Next build (run by this PR's own checks), and how installed builds 1.0.0 (3) to (5) show an added card (a device check in the runbook).
 
 ## Resolved Decisions
 

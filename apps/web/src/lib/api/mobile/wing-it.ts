@@ -39,7 +39,8 @@ export async function startWingItFromRequest(
 /**
  * W2 `GET /workouts/{loggedSessionId}/exercise-candidates?muscle=`: the Add
  * exercise picker's list — one muscle group, or every group by default.
- * Another account's workout, or a planned one, is "not found".
+ * Another account's workout is "not found". A planned workout is answered
+ * too (A3b), marked `planned`.
  */
 export async function readAddExerciseCandidates(
   account: Account,
