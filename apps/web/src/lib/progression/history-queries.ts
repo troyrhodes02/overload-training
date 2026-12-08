@@ -229,7 +229,7 @@ async function computeExerciseHistory(
   // section reads it); only rows with a logged set are sessions on this page.
   // Wing-It performances (Pitch 25) are sessions, records, and trend points
   // too, but never feed a call: the engine's rows stay planned (RD-25).
-  const [allRows, wingItRows] = await Promise.all([
+  const [allRows, openEndedRows] = await Promise.all([
     gatherRows(account, exerciseId),
     gatherOpenEndedRows(account, exerciseId),
   ]);
@@ -237,7 +237,7 @@ async function computeExerciseHistory(
     r.perf.workingSets.length + r.extraSets.length > 0;
   const rows: StrengthRow[] = [
     ...allRows.filter(hasSets),
-    ...wingItRows.filter(hasSets),
+    ...openEndedRows.filter(hasSets),
   ];
 
   const scopes = gymVariable ? machineScopes(rows) : [];
@@ -260,9 +260,11 @@ async function computeExerciseHistory(
       ? rows.filter((r) => (r.perf.gymId ?? NO_GYM) === selected.key)
       : rows;
   const historyRows = scopeRows.map(toHistoryRow);
-  // The rows the engine may judge: planned performances in scope.
+  // The rows the engine may judge: performances with a plan, in scope. An
+  // open-ended one (Wing-It, or added to a planned workout) never is (A3b
+  // review #1).
   const plannedScopeRows = scopeRows.filter(
-    (r): r is PerformanceRow => r.wingIt !== true,
+    (r): r is PerformanceRow => r.openEnded !== true,
   );
   // Segments are cut over EVERY gathered row in scope (review of #227),
   // exactly as the card, Today, and the summary cut them — a skipped

@@ -19,6 +19,21 @@ describe("plan-context reads (A3b)", () => {
     }
   });
 
+  it("History judges only rows with a plan: open-ended rows are marked, never picked by workout kind (review #1)", () => {
+    const history = read("lib/progression/history-queries.ts");
+    expect(history).toMatch(/r\.openEnded !== true/);
+    expect(history).not.toMatch(/r\.wingIt !== true/);
+    expect(read("lib/progression/queries.ts")).toMatch(
+      /export async function gatherOpenEndedRows[\s\S]*?openEnded: true/,
+    );
+  });
+
+  it("an open-ended row takes its block's deload week, if it has a block (review #2)", () => {
+    expect(read("lib/progression/queries.ts")).toMatch(
+      /export async function gatherOpenEndedRows[\s\S]*?scheduledDeload = startDate[\s\S]*?isScheduledDeloadWeek/,
+    );
+  });
+
   it("progression rows and the card's history take exercises with a plan; strength rows take the open-ended ones", () => {
     const progression = read("lib/progression/queries.ts");
     expect(

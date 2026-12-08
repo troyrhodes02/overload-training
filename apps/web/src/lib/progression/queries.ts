@@ -265,8 +265,10 @@ export async function gatherRows(
 /**
  * A performance as the strength reads see it (records, trends, Sessions,
  * goals): its strength facts and display context, never a plan range.
- * Every PerformanceRow is one; a Wing-It row (Pitch 25) is one with
- * `wingIt: true` and is never judged by the engine (RD-25).
+ * Every PerformanceRow is one; an open-ended row (a Wing-It workout's, Pitch
+ * 25, or one added to a planned workout, A3b) is one with `openEnded: true`
+ * and is never judged by the engine (RD-25). `wingIt` says which workout it
+ * came from, for display only.
  */
 export type StrengthRow = {
   perf: StrengthPerformance;
@@ -281,13 +283,16 @@ export type StrengthRow = {
   createdAtIso: string;
   finished: boolean;
   wingIt?: boolean;
+  /** No plan snapshot: never judged (A3b review #1). */
+  openEnded?: boolean;
 };
 
 /**
  * Every open-ended performance of the PERFORMED exercise: a Wing-It
  * workout's (Pitch 25), or one added to a planned workout (A3b). All its sets
- * are working sets (no plan, so no extra sets), it is never a scheduled-deload
- * week, and it carries no planned range. Strength reads only.
+ * are working sets (no plan, so no extra sets), it carries no planned range,
+ * and it is a scheduled-deload week only when its planned workout's block
+ * says so. Strength reads only.
  */
 export async function gatherOpenEndedRows(
   account: Account,
@@ -306,11 +311,25 @@ export async function gatherOpenEndedRows(
           scheduledFor: true,
           kind: true,
           session: { select: { name: true } },
+          mesocycle: { select: { startDate: true, deloadEveryWeeks: true } },
         },
       },
     },
   });
   return les.map((le) => {
+    // A Wing-It workout has no block, so never a deload week. An exercise
+    // added to a planned workout (A3b) sits in its block's week like the
+    // rest of that workout (review #2).
+    const dateIso = toIsoDate(le.loggedSession.scheduledFor);
+    const startDate = le.loggedSession.mesocycle?.startDate
+      ? toIsoDate(le.loggedSession.mesocycle.startDate)
+      : null;
+    const scheduledDeload = startDate
+      ? isScheduledDeloadWeek(
+          mesocycleWeekForDate(startDate, dateIso) ?? 1,
+          le.loggedSession.mesocycle?.deloadEveryWeeks ?? 0,
+        )
+      : false;
     const workingSets = le.sets.map((s) => ({
       setNumber: s.setNumber,
       weightLbs: s.weightLbs === null ? null : Number(s.weightLbs),
@@ -320,8 +339,8 @@ export async function gatherOpenEndedRows(
     return {
       perf: {
         loggedExerciseId: le.id,
-        dateIso: toIsoDate(le.loggedSession.scheduledFor),
-        scheduledDeload: false,
+        dateIso,
+        scheduledDeload,
         gymId: le.gymId,
         workingSets,
       },
@@ -336,6 +355,7 @@ export async function gatherOpenEndedRows(
       createdAtIso: le.createdAt.toISOString(),
       finished: le.loggedSession.status === "complete",
       wingIt: le.loggedSession.kind === "wing_it",
+      openEnded: true,
     };
   });
 }
