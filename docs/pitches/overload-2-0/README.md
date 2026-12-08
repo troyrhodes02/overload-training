@@ -46,7 +46,7 @@ Each slice is its own pitch folder with design, preview (if it has UI), spec, ru
 | A1 | Done: merged to `staging` (#463); staging development build 0.1.0 (4) |
 | A2 | Done: merged to `staging` (#464); staging OTA 68ea6b4a |
 | A3 | In progress: A3a Today (#465), A3 workout (#466), device acceptance fixes (#467 to #469, staging OTA 8098159f); A3 Spotlight next |
-| A3b | In progress: plan and reads (OVE-342); migration, writes and API (OVE-343); UI (OVE-344) |
+| A3b | Done on `staging`: plan and reads (#470), migration 9x with writes and API (#472; 9x applied to overload-dev only), UI on web and iPhone (#473); staging OTA 55bb9f51. Owner device checks pending (runbook §2) |
 | A4b, A4c | Specs drafted for owner review (OVE-345, OVE-346); implementation gated on upstream amendments |
 | A4 to D | Not started |
 
