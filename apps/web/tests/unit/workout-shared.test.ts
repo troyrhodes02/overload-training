@@ -1,0 +1,158 @@
+import {
+  readWeight,
+  stepChipLabel,
+  stepReps,
+  stepSuggestionLine,
+  stepWeight,
+  weightSteps,
+} from "@overload/shared/logging/increments";
+import {
+  exerciseRing,
+  exerciseState,
+  exerciseStatusLabel,
+  logSetSpoken,
+  logSetValue,
+  prefillHint,
+  targetLine,
+  upNextDetail,
+  upNextIndex,
+} from "@overload/shared/logging/workout-nav";
+import type { ExerciseCardDto } from "@overload/shared/contracts/logging";
+
+const row = (n: number, saved: boolean, extra = false) => ({
+  setNumber: n,
+  loggedSetId: saved ? `s${n}` : null,
+  weightLbs: saved ? 185 : null,
+  reps: saved ? 8 : null,
+  rir: null,
+  saved,
+  extra,
+});
+
+const card = (over: Partial<ExerciseCardDto> = {}): ExerciseCardDto => ({
+  loggedExerciseId: "le",
+  performedExerciseName: "Bench",
+  plannedExerciseName: "Bench",
+  performedExerciseId: "e",
+  plannedPrimaryMuscle: "chest",
+  swapped: false,
+  performedArchived: false,
+  isGymVariable: false,
+  requiresExternalWeight: true,
+  gymName: null,
+  plannedSets: 3,
+  plannedRepRange: { min: 6, max: 8 },
+  suggestedWeightLbs: 185,
+  workingWeightFromBaseline: false,
+  previousPerformance: null,
+  referencePerformance: null,
+  weightContext: "trusted",
+  skipped: false,
+  sets: [row(1, false), row(2, false), row(3, false)],
+  ...over,
+});
+
+describe("editor steps (OD-13, RD-A3-12)", () => {
+  it("suits the equipment, with a default for an older server", () => {
+    expect(weightSteps("barbell")).toEqual({
+      options: [2.5, 5, 10],
+      suggested: 5,
+    });
+    expect(weightSteps("machine").suggested).toBe(10);
+    expect(weightSteps("plate_loaded").options).toEqual([5, 10, 25]);
+    expect(weightSteps(undefined)).toEqual(weightSteps("barbell"));
+    expect(stepSuggestionLine("barbell")).toBe("Barbell: 5 lb suggested");
+    expect(stepChipLabel(2.5)).toBe("± 2.5 lb");
+  });
+
+  it("steps the weight by one step, never to 0, keeping two decimals", () => {
+    expect(stepWeight("185", 2.5, 1)).toBe(187.5);
+    expect(stepWeight("187.5", 2.5, -1)).toBe(185);
+    expect(stepWeight("0.1", 0.2, 1)).toBe(0.3);
+    expect(stepWeight("5", 5, -1)).toBeNull();
+    expect(stepWeight("", 5, 1)).toBe(5);
+    expect(stepWeight("", 5, -1)).toBeNull();
+    expect(stepWeight("9999", 5, 1)).toBeNull();
+    expect(stepWeight("182,5", 2.5, 1)).toBe(185);
+    expect(readWeight("abc")).toBeNull();
+  });
+
+  it("reps are never offered: + on empty starts where the lifter asked", () => {
+    expect(stepReps("", 1, 6)).toBe(6);
+    expect(stepReps("", -1, 6)).toBeNull();
+    expect(stepReps("8", 1)).toBe(9);
+    expect(stepReps("1", -1)).toBeNull();
+    expect(stepReps("x", 1)).toBeNull();
+  });
+});
+
+describe("workout navigation words (A3 workout design §9)", () => {
+  it("states and the All exercises column", () => {
+    expect(exerciseState(card())).toBe("todo");
+    const part = card({ sets: [row(1, true), row(2, false), row(3, false)] });
+    expect(exerciseState(part)).toBe("in_progress");
+    expect(exerciseStatusLabel(part)).toBe("1 of 3 sets");
+    const done = card({ sets: [row(1, true), row(2, true), row(3, true)] });
+    expect(exerciseStatusLabel(done)).toBe("Done");
+    expect(exerciseStatusLabel(card({ skipped: true }))).toBe("Not done");
+    expect(
+      exerciseStatusLabel(card({ performedArchived: true })),
+    ).toBe("Needs a substitute");
+    expect(
+      exerciseStatusLabel(card({ openEnded: true, sets: [row(1, true)] })),
+    ).toBe("1 set logged");
+  });
+
+  it("the ring counts working sets, not extras, and none for Wing-It", () => {
+    const c = card({
+      sets: [row(1, true), row(2, true), row(3, true), row(4, true, true)],
+    });
+    expect(exerciseRing(c)).toMatchObject({
+      done: 3,
+      of: "of 3",
+      ariaLabel: "3 of 3 sets logged",
+    });
+    expect(exerciseRing(card({ openEnded: true }))).toBeNull();
+    expect(targetLine(card())).toBe("3 × 6–8");
+  });
+
+  it("Up next: the next exercise with sets to log, wrapping, else none", () => {
+    const done = card({ sets: [row(1, true), row(2, true), row(3, true)] });
+    expect(upNextIndex([card(), done, card()], 0)).toBe(2);
+    expect(upNextIndex([card(), done, done], 2)).toBe(0);
+    expect(upNextIndex([done, done], 0)).toBeNull();
+    expect(upNextDetail(card())).toBe("3 × 6–8 · 185 lb last time");
+    expect(upNextDetail(card({ isGymVariable: true }))).toBe(
+      "3 × 6–8 · 185 lb here",
+    );
+    expect(upNextDetail(card({ weightContext: "reference_only" }))).toBe(
+      "3 × 6–8",
+    );
+  });
+
+  it("the editor hint and the Log set words", () => {
+    expect(
+      prefillHint(
+        { weightLbs: 185, source: { kind: "previous_set", setNumber: 1 } },
+        false,
+      ),
+    ).toBe("Pre-filled from set 1");
+    expect(
+      prefillHint(
+        {
+          weightLbs: 185,
+          source: { kind: "working_weight", fromBaseline: false },
+        },
+        false,
+      ),
+    ).toBe("Pre-filled from last time");
+    expect(prefillHint(null, false)).toBeNull();
+    expect(logSetValue(185, "8", true)).toBe("185 × 8");
+    expect(logSetValue(185, "", true)).toBeNull();
+    expect(logSetValue(null, "12", false)).toBe("12 reps");
+    expect(logSetSpoken(2, 185, "8", true)).toBe(
+      "Log set 2, 185 pounds for 8 reps",
+    );
+    expect(logSetSpoken(2, null, "", true)).toBe("Log set 2");
+  });
+});

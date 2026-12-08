@@ -397,6 +397,8 @@ describe("bodyweight reads and history render truthfully", () => {
     const workout = (await getWorkout(account, w.loggedSessionId))!;
     const card = workout.exercises[0];
     expect(card.requiresExternalWeight).toBe(false);
+    // Overload 2.0 A3 workout: the equipment, for the editor's steps only.
+    expect(card.equipmentType).toBe("bodyweight");
     expect(card.suggestedWeightLbs).toBeNull();
     expect(card.sets[0]).toMatchObject({
       setNumber: 1,

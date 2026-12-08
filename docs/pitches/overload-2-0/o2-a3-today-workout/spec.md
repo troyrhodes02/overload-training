@@ -7,7 +7,7 @@
 - the program [contract](../o2-00-design-governance/design.md) §5.2 and §6;
 - the [README](../README.md) decisions OD-2 and OD-6.
 
-**Linear:** milestone "Overload 2.0 — A3 Today & Workout". A3a: OVE-335 (implementation) and OVE-336 (review and staging delivery).
+**Linear:** milestone "Overload 2.0 — A3 Today & Workout". A3a: OVE-335 (implementation) and OVE-336 (review and staging delivery). A3 workout: OVE-337 (implementation) and OVE-338 (review and staging delivery).
 
 **Client scope:** both. **Capability:** Free. Calls stay behind `progression_insights`, unchanged. **Migrations:** none.
 
@@ -77,6 +77,54 @@ They are unit-tested in `apps/web/tests/unit/today-shared.test.ts`.
   - new: `today-a3.test.tsx` (order, block card, deload tag, ring, quiet actions ask first, Goals, Recent, older server);
   - updated: `today`, `today-calls`, `week-schedule`, `deload-week`, `wing-it`.
 
+## A3 workout — the workout screen and the web summary
+
+**Design:** [design.md §9](design.md#9-the-workout-a3-workout-pull-request). **Preview:** `WorkoutPreview` in [preview.tsx](preview.tsx). **References:** `r3c-workout-*`, `r3c-workoutKb-*`, `r3x-logging-*`, `p3t-summary-*`.
+
+**Client scope:** both. **Capability:** Free; calls stay behind `progression_insights` exactly as shipped. **Migrations:** none. **Writes:** none new. Every set, swap, correction, skip, extra set, planned-set change and finish goes through the shipped actions and endpoints, unchanged.
+
+### 6. API and shared contracts (additive, optional)
+
+| Contract | Field | Source |
+|---|---|---|
+| `ExerciseCardDto` | `equipmentType?` | The performed exercise's `equipmentType`, already selected by `getWorkout` (`lib/logging/queries.ts`). Display only: it picks the editor's steps |
+
+An older app ignores it; a new app reading an older server uses the default steps (RD-A3-12).
+
+### 7. Shared logic
+
+- `packages/shared/src/logging/increments.ts`: `weightSteps(equipment)`, `stepSuggestionLine`, `stepChipLabel`, `stepSpoken`, `readWeight`, `stepWeight(text, step, ±1)` (one step, two decimals, never ≤ 0 or above 9,999.99; + on empty starts at one step), `stepReps(text, ±1, start)` (never below 1 or above `LOGGED_REPS_MAX`).
+- `packages/shared/src/logging/workout-nav.ts`: `workingSetsDone`, `exerciseState`, `exerciseStatusLabel`, `exerciseRing`, `targetLine`, `exercisePositionLabel`, `upNextIndex`, `upNextDetail`, `prefillHint`, `logSetValue`, `logSetSpoken`.
+- Unit tests: `apps/web/tests/unit/workout-shared.test.ts`.
+
+### 8. Web
+
+| File | Contract |
+|---|---|
+| `components/logging/workout-runner.tsx` | Header (Back, name, gym · date, Finish), the pager (dots, "EXERCISE n OF N", Previous and Next buttons, All exercises), swipe on the card body (pointer events of type touch or pen, the §8.3 thresholds), ← → keys outside fields, the actions row, Up next, the forward action when the card has nothing to log, the All exercises sheet. The finish confirmation is unchanged; a finish goes to the summary. |
+| `components/logging/exercise-card.tsx` | The Layered card, ring, call panel, Last time, rows, and the inline editor (`SetEditor`): weight and reps fields keep their labels ("Set 2 weight in pounds", "Set 2 reps"), the steppers and `StepChip`, RIR, errors. Log set is the sticky pill at the end of the card's block; Enter in reps still submits. Every draft, check and server call is the shipped one. |
+| `components/logging/exercise-actions.tsx` | Swap, Correct, Didn't do, Add exercise with the RD-A3-15 rules. |
+| `components/logging/all-exercises-sheet.tsx` | Design §9.6. |
+| `app/(app)/log/[loggedSessionId]/summary/page.tsx` | The web summary: `getLoggedWorkoutDetail`, `getSessionProgressionSummary` (gated with `resolveEntitlement`) and `getSessionGoalSummary`, all account-scoped. An in-progress workout redirects to the workout; another account's is not found. |
+
+### 9. iPhone
+
+| File | Contract |
+|---|---|
+| `workout/WorkoutScreen.tsx` | The header subtitle, the pager, the card pager with swipe (`PanResponder` on the card body; RN core, OTA-safe), the actions row, Up next, the pinned Log set bar (keyboard-aware), the All exercises page sheet (`Modal`), VoiceOver Previous and Next actions. |
+| `workout/ExerciseCard.tsx` | The card and the inline editor. `Log set` moves to the screen's pinned bar through a handle the card registers (`onLogSetChange`). Field labels, keypad bars (one per input), drafts and every write are the shipped ones. |
+| `workout/ExerciseActionsRow.tsx`, `workout/AllExercisesSheet.tsx`, `workout/StepChip.tsx` | Design §9.4–§9.6. The step chip opens the native action sheet. |
+| `workout/SummaryScreen.tsx` | The restyled header (§9.8). |
+
+**Fingerprint:** JS only. The change ships by OTA on development build 0.1.0 (4).
+
+### 10. Tests
+
+- **Shared:** `workout-shared.test.ts` (steps per equipment, stepping bounds and decimals, reps start, states, ring, Up next order, hints, Log set words).
+- **Integration:** `equipmentType` on the workout card (`mobile-workout-loop.int.test.ts`).
+- **Web unit:** the card, runner and Wing-It tests updated for the new layout; new cases for the steppers, the step chip, Up next, All exercises, the action rules and the summary's Free/Pro split.
+- **iPhone:** the workout tests updated; new `workout-a3.test.tsx` (editor steppers and chip, pinned Log set, actions rules, Up next, All exercises jump and finish, VoiceOver actions, summary header).
+
 ## Resolved Decisions
 
 | # | Decision | Rationale and authority |
@@ -90,6 +138,15 @@ They are unit-tested in `apps/web/tests/unit/today-shared.test.ts`.
 | RD-A3-7 | iPhone Goals on Today reuse `GET /goals` rather than adding goals to `/today?fields=core`. | No API change, and the cache is shared with the Goals tab; Today's first read stays as fast |
 | RD-A3-8 | Goal-reached cards show on web Today, as before. On iPhone they stay on the Goals tab. | The shipped iPhone acknowledgement flow lives there |
 | RD-A3-9 | In-progress meta reads "N of M exercises logged" (the shipped wording). | Continuity and the shipped tests |
+| RD-A3-10 | Add exercise shows in the actions row on a Wing-It workout. On a planned workout it arrives with A3b, the approved domain change (OD-7), so this pull request writes nothing new. | OD-7 makes planned adding its own pitch with its own write path |
+| RD-A3-11 | Reps are never pre-filled (Faster Logging UX R7 stands). The board's "8" is sample data. + on empty reps starts at the bottom of the planned range (1 with no plan), because the lifter tapped for it. | An unasked reps value could be logged unread; R7 is an approved decision |
+| RD-A3-12 | **Steps (OD-13):** barbell, EZ bar, cable 2.5/5/10 (5); dumbbell 2.5/5/10 (5); kettlebell 5/10 (5); machine 5/10/15/20 (10); plate-loaded 5/10/25 (10); band, balls, foam roller, other 1/2.5/5/10 (5). Unknown equipment (an older server) uses the barbell steps. | Common plate, stack and dumbbell jumps; typing always works |
+| RD-A3-13 | The chosen step lasts while the workout screen is open, per exercise; it is never stored. | No new data for a display preference |
+| RD-A3-14 | The header subtitle is "gym · date", not the start time on the board. | The workout read carries no start time, and adding one is not needed for logging |
+| RD-A3-15 | The four actions keep their positions; one that doesn't apply is disabled with its reason spoken. Swap before the first set (planned); Correct after one; Didn't do before the first set ("Remove" on Wing-It); Add exercise per RD-A3-10. The iPhone More sheet keeps About this exercise and "I meant to do fewer sets". | The shipped server rules (OVE-319, Pitch 21f); a row that never jumps |
+| RD-A3-16 | The RIR chips stay under the steppers. | A shipped optional feature (RIR Logging); the board predates it |
+| RD-A3-17 | Finish on the web goes to a new summary page. The new-best-set card arrives with the Spotlight pull request. | Brief: "a web workout summary"; best-set detection is OD-6 rule 2, built once in the Spotlight slice |
+| RD-A3-18 | Swipe uses React Native's `PanResponder` and web pointer events: no new dependency. | RD-4 (avoid dependencies); OTA-safe |
 
 ## Visual acceptance
 
