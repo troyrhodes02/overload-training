@@ -138,8 +138,8 @@ describe("which actions a card offers", () => {
 });
 
 describe("marking an exercise not done", () => {
-  it("More ▸ Didn't do this exercise sends one request and shows the server's answer", async () => {
-    const sheet = sheetPicks("Didn't do this exercise");
+  it("Didn't do this exercise sends one request and shows the server's answer", async () => {
+    const sheet = sheetPicks("Cancel");
     serve({
       "/workouts/ls-1": view(),
       "/logged-exercises/le-bench/skipped": ({ body }: { body?: unknown }) => ({
@@ -148,19 +148,20 @@ describe("marking an exercise not done", () => {
       }),
     });
     await open();
+    // A3 (RD-A3-15): Swap, Correct and Didn't do are the card's own actions;
+    // More keeps only the details here.
     await fireEvent.press(
       screen.getByRole("button", { name: "More for Barbell Bench Press" }),
     );
     expect(sheet.mock.calls[0]![0]).toMatchObject({
       title: "Barbell Bench Press",
-      options: [
-        "About this exercise",
-        "Swap exercise",
-        "Didn't do this exercise",
-        "Cancel",
-      ],
-      cancelButtonIndex: 3,
+      options: ["About this exercise", "Cancel"],
+      cancelButtonIndex: 1,
     });
+    expect(writes()).toEqual([]);
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Didn't do this exercise" }),
+    );
     expect(
       await screen.findByText(
         "Not done today. It won't count toward progression.",
@@ -195,14 +196,13 @@ describe("marking an exercise not done", () => {
   });
 
   it("a failed request leaves the card as it was and says why", async () => {
-    sheetPicks("Didn't do this exercise");
     serve({
       "/workouts/ls-1": view(),
       "/logged-exercises/le-bench/skipped": new ApiError("network", "offline"),
     });
     await open();
     await fireEvent.press(
-      screen.getByRole("button", { name: "More for Barbell Bench Press" }),
+      screen.getByRole("button", { name: "Didn't do this exercise" }),
     );
     expect(
       await screen.findByText(
@@ -215,7 +215,6 @@ describe("marking an exercise not done", () => {
   });
 
   it("a refusal shows the server's words and re-reads the workout", async () => {
-    sheetPicks("Didn't do this exercise");
     let reads = 0;
     serve({
       "/workouts/ls-1": () => {
@@ -230,7 +229,7 @@ describe("marking an exercise not done", () => {
     });
     await open();
     await fireEvent.press(
-      screen.getByRole("button", { name: "More for Barbell Bench Press" }),
+      screen.getByRole("button", { name: "Didn't do this exercise" }),
     );
     expect(
       await screen.findByText(
@@ -240,7 +239,7 @@ describe("marking an exercise not done", () => {
     await waitFor(() => expect(reads).toBeGreaterThan(1));
   });
 
-  it("with every set saved the sheet says what Change exercise does and offers it (OVE-319)", async () => {
+  it("with every set saved Correct is offered, and Swap and Didn't do say why not (OVE-319, A3)", async () => {
     const sheet = sheetPicks("Cancel");
     serve({
       "/workouts/ls-1": view(
@@ -255,19 +254,38 @@ describe("marking an exercise not done", () => {
       screen.getByRole("button", { name: "More for Barbell Bench Press" }),
     );
     expect(sheet.mock.calls[0]![0]).toMatchObject({
-      message: SETS_LOGGED_MESSAGE,
-      options: ["About this exercise", "Change exercise", "Cancel"],
+      options: ["About this exercise", "Cancel"],
     });
+    const correct = screen.getByRole("button", { name: "Correct exercise" });
+    expect(correct.props.accessibilityState.disabled).toBe(false);
+    const swap = screen.getByRole("button", { name: "Swap exercise" });
+    expect(swap.props.accessibilityState.disabled).toBe(true);
+    expect(swap.props.accessibilityHint).toBe(
+      "Swap is for an exercise with no logged sets. Use Correct.",
+    );
+    const skip = screen.getByRole("button", {
+      name: "Didn't do this exercise",
+    });
+    expect(skip.props.accessibilityState.disabled).toBe(true);
+    expect(skip.props.accessibilityHint).toBe(
+      "This exercise has logged sets, so it counts as done.",
+    );
+    await fireEvent.press(correct);
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^\/workout\/ls-1\/change\?loggedExerciseId=le-bench/,
+      ),
+    );
+    expect(writes()).toEqual([]);
   });
 });
 
 describe("opening the swap picker", () => {
-  it("More ▸ Swap exercise opens the modal for this occurrence", async () => {
-    sheetPicks("Swap exercise");
+  it("Swap exercise opens the modal for this occurrence", async () => {
     serve({ "/workouts/ls-1": view() });
     await open();
     await fireEvent.press(
-      screen.getByRole("button", { name: "More for Barbell Bench Press" }),
+      screen.getByRole("button", { name: "Swap exercise" }),
     );
     await waitFor(() =>
       expect(mockRouter.push).toHaveBeenCalledWith(
@@ -346,12 +364,15 @@ describe("changing the gym", () => {
       options: ["Downtown Gym (current)", "Riverside Fitness", "Cancel"],
     });
     // The server's answer, not a guess: the line and the machine card follow.
-    expect(
-      await screen.findByText(
-        "Exercise 1 of 1 · Saturday, November 14 · Riverside Fitness",
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText("3 × 3–5 · Riverside Fitness")).toBeTruthy();
+    // A3: the gym is in the header's second line (workoutSubtitle) and in
+    // Change gym's hint, which the test can read.
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Change gym" }).props
+          .accessibilityHint,
+      ).toContain("This workout is at Riverside Fitness."),
+    );
+    expect(screen.getByText("Target 3 × 3–5 · Riverside Fitness")).toBeTruthy();
   });
 
   it("Cancel on the sheet sends nothing", async () => {
@@ -396,11 +417,14 @@ describe("changing the gym", () => {
     expect(
       await screen.findByText("The gym is locked once sets are logged."),
     ).toBeTruthy();
-    expect(
-      screen.getByText(
-        "Exercise 1 of 1 · Saturday, November 14 · Downtown Gym",
-      ),
-    ).toBeTruthy();
+    // A3: the gym is in the header's second line (workoutSubtitle) and in
+    // Change gym's hint, which the test can read.
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Change gym" }).props
+          .accessibilityHint,
+      ).toContain("This workout is at Downtown Gym."),
+    );
   });
 });
 

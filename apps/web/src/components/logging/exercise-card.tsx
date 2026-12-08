@@ -1,19 +1,43 @@
 "use client";
 
 import {
-  WING_IT_COPY,
   formatOpenEndedContext,
   openEndedSchemeLine,
 } from "@overload/shared/logging/wing-it";
 import { checkLoggedReps } from "@overload/shared/logging/reps";
 import { checkWeightLbs } from "@overload/shared/logging/weight";
 import { formatRepTarget } from "@overload/shared/plan/rep-target";
-import { useLayoutEffect, useRef, useState, useTransition } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Check, Lock, Plus } from "lucide-react";
+import { Check, Lock, Plus, RotateCcwClock } from "lucide-react";
+import {
+  readWeight,
+  stepReps,
+  stepSpoken,
+  stepWeight,
+} from "@overload/shared/logging/increments";
+import {
+  exerciseRing,
+  logSetSpoken,
+  logSetValue,
+  prefillHint,
+  workoutActions,
+  type WorkoutActionKey,
+} from "@overload/shared/logging/workout-nav";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { LayeredCard, Panel } from "@/components/layered/card";
+import { Ring } from "@/components/layered/ring";
+import { CallTag } from "@/components/progression/call-tag";
+import { ExerciseActions } from "@/components/workout/exercise-actions";
+import { StepChip, StepperPill } from "@/components/workout/set-steppers";
+import { cn } from "@/lib/utils";
 import {
   logSetAction,
   setExerciseSkippedAction,
@@ -35,8 +59,6 @@ import type {
   RecommendationDto,
   SuggestedLoadDto,
 } from "@overload/shared/progression/types";
-import { ProgressTag } from "@/components/progression/progress-tag";
-import { Recommendation } from "@/components/progression/recommendation";
 import { UpgradeNote } from "@/components/billing/upgrade-note";
 
 /**
@@ -87,6 +109,12 @@ export type CardProgression = {
  * on Log set — an untouched choice sends null ("not recorded"), never 0.
  */
 type Draft = { weight: string | null; reps: string; rir: number | null };
+
+/**
+ * Typed values the runner keeps per exercise while the workout is open, so
+ * moving away (swipe, Up next, ← →) and back never loses them. Never stored.
+ */
+export type DraftStore = Map<string, Record<number, Draft>>;
 const EMPTY_DRAFT: Draft = { weight: null, reps: "", rir: null };
 type FieldError = { message: string; field: "weight" | "reps" };
 /** Where focus should go once the next render shows the confirmed set (R13). */
@@ -98,18 +126,29 @@ type FocusIntent =
 export function ExerciseCard({
   exercise,
   gymLocked,
-  swapSlot,
+  links,
+  wingIt = false,
   progression,
   workoutDateIso,
   workoutName = "this workout",
   scheduledDeloadWeek = false,
   focusOnMount = false,
   onPlannedSetsDone,
+  step,
+  onStepChange,
+  upNext,
+  forward,
+  draftStore,
 }: {
   exercise: ExerciseCardDto;
   gymLocked: boolean;
-  /** Swap control is provided by a later ticket (OVE-23); slot in if present. */
-  swapSlot?: React.ReactNode;
+  /**
+   * Where the navigation actions go (A3 workout §9.5): Swap and Correct open
+   * the shipped pickers; Add exercise is set on a Wing-It workout only.
+   */
+  links?: Partial<Record<"swap" | "correct" | "addExercise", string>>;
+  /** The workout is Wing-It: Add exercise joins the actions (RD-A3-10). */
+  wingIt?: boolean;
   /** Derived progression for this occurrence (OVE-28); omitted → no tag/suggestion. */
   progression?: CardProgression;
   /** The workout's date: the "Last time" line adds a year only when it differs. */
@@ -122,15 +161,30 @@ export function ExerciseCard({
   focusOnMount?: boolean;
   /** Called once a confirmed set leaves nothing to log, so the runner can focus Next. */
   onPlannedSetsDone?: () => void;
+  /** The weight step for − and + (RD-A3-12, RD-A3-13); the runner keeps it. */
+  step?: number;
+  onStepChange?: (step: number) => void;
+  /** Up next (design §9.5), rendered under the actions. */
+  upNext?: React.ReactNode;
+  /** What replaces Log set once the card has nothing to log (Next or Finish). */
+  forward?: React.ReactNode;
+  /** Keeps this card's typed values while the lifter is on another card. */
+  draftStore?: DraftStore;
 }) {
   const router = useRouter();
   const needsWeight = exercise.requiresExternalWeight;
-  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const [drafts, setDrafts] = useState<Record<number, Draft>>(
+    () => draftStore?.get(exercise.loggedExerciseId) ?? {},
+  );
+  useEffect(() => {
+    draftStore?.set(exercise.loggedExerciseId, drafts);
+  }, [draftStore, exercise.loggedExerciseId, drafts]);
   const [errors, setErrors] = useState<Record<number, FieldError>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingSet, setPendingSet] = useState<number | null>(null);
   const [extraRow, setExtraRow] = useState<number | null>(null);
   const [skipError, setSkipError] = useState<string | null>(null);
+  const [weightFocused, setWeightFocused] = useState(false);
   const [skipping, startSkip] = useTransition();
   const [, startTransition] = useTransition();
   const weightRef = useRef<HTMLInputElement>(null);
@@ -181,6 +235,8 @@ export function ExerciseCard({
   });
   const showCaption =
     needsWeight && draft.weight === null && guidance.caption !== null;
+  const weightStep = step ?? 5;
+  const repStart = openEnded ? 1 : exercise.plannedRepRange.min;
 
   // Focus only ever follows the lifter's own action (R13): after a confirmed
   // set (once the refreshed record shows it), or after Next/Previous.
@@ -216,65 +272,125 @@ export function ExerciseCard({
     });
   }
 
-  const skipControl = !anySaved ? (
-    <div className="mt-3 space-y-1">
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-11 w-full text-muted-foreground"
-        disabled={skipping}
-        onClick={() => markSkipped(true)}
-      >
-        {openEnded ? WING_IT_COPY.remove : <>Didn&apos;t do this exercise</>}
-      </Button>
-      {skipError ? (
-        <p role="alert" className="text-xs text-destructive">
-          {skipError}
+  // The four actions (design §9.5; RD-A3-15): their order never changes.
+  const actionHrefs: Partial<Record<WorkoutActionKey, string>> = {
+    swap: links?.swap,
+    correct: links?.correct,
+    addExercise: links?.addExercise,
+  };
+  const actions = (
+    <ExerciseActions
+      actions={workoutActions(exercise, { wingIt, inProgress: true })}
+      hrefs={actionHrefs}
+      onDidntDo={() => markSkipped(true)}
+      pending={skipping}
+    />
+  );
+  const skipAlert = skipError ? (
+    <p role="alert" className="text-[13px] text-destructive-text">
+      {skipError}
+    </p>
+  ) : null;
+  const ring = exerciseRing(exercise);
+
+  const header = (
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0 space-y-0.5">
+        <h2
+          ref={headingRef}
+          tabIndex={-1}
+          className={cn(
+            "text-[22px] leading-7 font-semibold tracking-[-0.01em] outline-none",
+            exercise.skipped && "text-text-secondary",
+          )}
+        >
+          {exercise.performedExerciseName}
+        </h2>
+        <p className="text-[15px] text-text-secondary tabular-nums">
+          {openEnded ? (
+            openEndedSchemeLine(exercise.sets.filter((s) => s.saved).length)
+          ) : (
+            <>
+              Target{" "}
+              <span className="font-medium text-foreground">
+                {exercise.plannedSets} ×{" "}
+                {formatRepTarget(
+                  exercise.plannedRepRange.min,
+                  exercise.plannedRepRange.max,
+                )}
+              </span>
+            </>
+          )}
+          {!needsWeight ? " · bodyweight, reps only" : ""}
         </p>
+        {exercise.isGymVariable && exercise.gymName ? (
+          <p className="flex items-center gap-1 text-[13px] text-text-secondary">
+            {exercise.gymName}
+            {gymLocked ? <Lock aria-hidden className="size-3" /> : null}
+          </p>
+        ) : null}
+        {exercise.swapped ? (
+          <p className="text-[13px] text-text-secondary">
+            Swapped from {exercise.plannedExerciseName}
+          </p>
+        ) : null}
+      </div>
+      {ring ? (
+        <Ring
+          value={ring.done / ring.planned}
+          label={ring.value}
+          sublabel={ring.of}
+          ariaLabel={ring.ariaLabel}
+          size={52}
+        />
       ) : null}
     </div>
-  ) : null;
+  );
 
   if (exercise.skipped) {
     return (
-      <div className="rounded-lg border border-border bg-card p-4">
-        <p className="font-medium text-muted-foreground">
-          {exercise.performedExerciseName}
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Not done today. It won&apos;t count toward progression.
-        </p>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="mt-3 h-11"
-          disabled={skipping}
-          onClick={() => markSkipped(false)}
-        >
-          Undo — I&apos;ll log it
-        </Button>
-        {skipError ? (
-          <p role="alert" className="mt-1 text-xs text-destructive">
-            {skipError}
+      <div className="space-y-3">
+        <LayeredCard className="space-y-3 p-4 sm:p-5">
+          {header}
+          <p className="text-[15px] text-text-secondary">
+            Not done today. It won&apos;t count toward progression.
           </p>
-        ) : null}
+          <Button
+            variant="secondary"
+            disabled={skipping}
+            onClick={() => markSkipped(false)}
+          >
+            Undo — I&apos;ll log it
+          </Button>
+          {skipAlert}
+        </LayeredCard>
+        {actions}
+        {forward ? <PinnedBar>{forward}</PinnedBar> : upNext}
       </div>
     );
   }
 
-  if (exercise.performedArchived) {
+  if (exercise.performedArchived && !anySaved) {
     return (
-      <div className="rounded-lg border border-border bg-card p-4">
-        <p className="font-medium">{exercise.performedExerciseName}</p>
-        <p className="mt-1 text-sm text-destructive">
-          Unavailable — choose a substitute
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          This planned exercise was archived. Pick a substitute to complete it.
-          The plan is not changed.
-        </p>
-        {swapSlot ? <div className="mt-4">{swapSlot}</div> : null}
-        {skipControl}
+      <div className="space-y-3">
+        <LayeredCard className="space-y-3 p-4 sm:p-5">
+          {header}
+          <p className="text-[15px] font-medium text-destructive-text">
+            Unavailable — choose a substitute
+          </p>
+          <p className="text-[13px] text-text-secondary">
+            This planned exercise was archived. Pick a substitute to complete
+            it. The plan is not changed.
+          </p>
+          {links?.swap ? (
+            <Button asChild className="w-full">
+              <Link href={links.swap}>Swap exercise</Link>
+            </Button>
+          ) : null}
+          {skipAlert}
+        </LayeredCard>
+        {actions}
+        {forward ? <PinnedBar>{forward}</PinnedBar> : upNext}
       </div>
     );
   }
@@ -345,11 +461,13 @@ export function ExerciseCard({
 
   function confirm(n: number) {
     if (pendingSet !== null) return;
-    const weight = Number(weightValue);
+    // Read as the Log set label reads it (a comma is a decimal point), so
+    // what the button says is what is sent.
+    const weight = readWeight(weightValue) ?? Number.NaN;
     const reps = Number(draft.reps);
     if (needsWeight) {
       // The same rule the server applies (lib/logging/weight.ts, OVE-135).
-      const checked = checkWeightLbs(weightValue ? weight : Number.NaN);
+      const checked = checkWeightLbs(weight);
       if (!checked.ok) {
         fail(n, { message: checked.message, field: "weight" });
         return;
@@ -411,353 +529,484 @@ export function ExerciseCard({
     });
   }
 
+  const saving = active !== null && pendingSet === active;
+  const weightNumber = needsWeight ? readWeight(weightValue) : null;
+  const logValue = logSetValue(weightNumber, draft.reps, needsWeight);
+
   return (
-    <div className="rounded-lg border border-border bg-card p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2
-            ref={headingRef}
-            tabIndex={-1}
-            className="font-medium outline-none"
-          >
-            {exercise.performedExerciseName}
-          </h2>
-          <p className="mt-0.5 text-sm tabular-nums text-muted-foreground">
-            {openEnded ? (
-              openEndedSchemeLine(exercise.sets.filter((s) => s.saved).length)
-            ) : (
-              <>
-                {exercise.plannedSets} ×{" "}
-                {formatRepTarget(
-                  exercise.plannedRepRange.min,
-                  exercise.plannedRepRange.max,
+    <div className="space-y-3">
+      <LayeredCard className="space-y-3 p-4 sm:p-5">
+        {header}
+        {progression?.recommendation ? (
+          <Panel data-call-panel className="space-y-1.5">
+            <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <CallTag tag={progression.tag} />
+              <span
+                className={cn(
+                  "text-[15px] tabular-nums",
+                  progression.recommendation.tone === "strong"
+                    ? "font-semibold"
+                    : "text-text-secondary",
                 )}
-              </>
-            )}
-            {!needsWeight ? " · bodyweight, reps only" : ""}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          {progression?.tag ? <ProgressTag state={progression.tag} /> : null}
-          {exercise.isGymVariable && exercise.gymName ? (
-            <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              {exercise.gymName}
-              {gymLocked ? <Lock className="size-3" /> : null}
-            </span>
-          ) : null}
-        </div>
-      </div>
-      <p className="text-sm tabular-nums text-muted-foreground">
-        {contextLine}
-      </p>
-      {referenceLine ? (
-        <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
-          {referenceLine}
-        </p>
-      ) : null}
-      {exercise.swapped ? (
-        <p className="text-xs text-muted-foreground">
-          Swapped from {exercise.plannedExerciseName}
-        </p>
-      ) : null}
-      <Recommendation recommendation={progression?.recommendation ?? null} />
-      {/* The server's not-enough-history line (Pitch 21g parity, OVE-230:
-          the iPhone card shows it). A statement about the lifter's own data,
-          never a call; kept on Free. */}
-      {!progression?.recommendation &&
-      !progression?.locked &&
-      progression?.insufficientNote ? (
-        <p className="mt-2 text-sm text-muted-foreground">
-          {progression.insufficientNote}
-        </p>
-      ) : null}
-      {progression?.locked ? (
-        <UpgradeNote
-          surface="exercise-card"
-          message="Progress, hold, and deload calls for this lift are part of Pro."
-        />
-      ) : null}
-
-      <div className="mt-4 space-y-1 tabular-nums">
-        {rows.map((s) => {
-          if (s.saved && s.loggedSetId && s.reps !== null) {
-            const suffix = rirSuffix(s.rir);
-            return (
-              <EditSetDialog
-                key={s.setNumber}
-                loggedSetId={s.loggedSetId}
-                setNumber={s.setNumber}
-                exerciseName={exercise.performedExerciseName}
-                requiresExternalWeight={needsWeight}
-                weightLbs={s.weightLbs}
-                reps={s.reps}
-                rir={s.rir}
-                trigger={
-                  <button
-                    type="button"
-                    aria-label={loggedRowLabel(
-                      {
-                        setNumber: s.setNumber,
-                        weightLbs: s.weightLbs,
-                        reps: s.reps,
-                      },
-                      rirSpoken(s.rir),
-                    )}
-                    className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <SetLabel setNumber={s.setNumber} extra={s.extra} />
-                    <span className="flex-1 text-base text-foreground">
-                      {s.weightLbs === null ? (
-                        <>
-                          {s.reps}{" "}
-                          <span className="text-sm text-muted-foreground">
-                            reps
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          {formatWeight(s.weightLbs)}{" "}
-                          <span className="text-sm text-muted-foreground">
-                            lbs
-                          </span>{" "}
-                          × {s.reps}
-                        </>
-                      )}
-                      {suffix ? (
-                        <span className="text-sm text-muted-foreground">
-                          {` ${suffix}`}
-                        </span>
-                      ) : null}
-                    </span>
-                    <Check aria-hidden className="size-4 text-primary" />
-                  </button>
-                }
-              />
-            );
-          }
-
-          if (s.setNumber !== active) {
-            return (
-              <div
-                key={s.setNumber}
-                className="flex min-h-9 items-center gap-3 px-2 text-sm text-muted-foreground"
               >
-                <SetLabel setNumber={s.setNumber} extra={s.extra} />
-                <span aria-hidden>—</span>
-                <span className="sr-only">not logged yet</span>
-              </div>
-            );
-          }
+                {progression.recommendation.action}
+              </span>
+            </p>
+            <p className="text-[13px] text-text-secondary tabular-nums">
+              {progression.recommendation.evidence}
+            </p>
+          </Panel>
+        ) : null}
+        {/* The server's not-enough-history line (Pitch 21g parity, OVE-230:
+            the iPhone card shows it). A statement about the lifter's own data,
+            never a call; kept on Free. */}
+        {!progression?.recommendation &&
+        !progression?.locked &&
+        progression?.insufficientNote ? (
+          <p className="text-[13px] text-text-secondary">
+            {progression.insufficientNote}
+          </p>
+        ) : null}
+        {progression?.locked ? (
+          <UpgradeNote
+            surface="exercise-card"
+            message="Progress, hold, and deload calls for this lift are part of Pro."
+          />
+        ) : null}
+        <p className="flex items-start gap-1.5 text-[13px] text-text-secondary tabular-nums">
+          <RotateCcwClock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          <span>{contextLine}</span>
+        </p>
+        {referenceLine ? (
+          <p className="rounded-lg bg-surface-raised px-3 py-2 text-[13px] text-text-secondary tabular-nums">
+            {referenceLine}
+          </p>
+        ) : null}
 
-          const err = errors[s.setNumber];
-          const saving = pendingSet === s.setNumber;
-          const captionId = `${exercise.loggedExerciseId}-${s.setNumber}-offer`;
-          const errorId = `${exercise.loggedExerciseId}-${s.setNumber}-error`;
-          return (
-            <form
-              key={s.setNumber}
-              noValidate
-              onSubmit={(e) => {
-                e.preventDefault();
-                confirm(s.setNumber);
-              }}
-              className="space-y-1.5 rounded-md border-l-2 border-primary bg-muted/40 p-2"
-            >
-              <p className="text-sm text-muted-foreground">
-                Set {s.setNumber}
-                {s.extra ? " · extra" : ""}
-              </p>
-              <div className="flex items-center gap-2">
-                {needsWeight ? (
-                  <div className="relative min-w-0 flex-1">
-                    <Input
-                      ref={weightRef}
-                      aria-label={`Set ${s.setNumber} weight in pounds`}
-                      aria-describedby={
-                        [showCaption ? captionId : "", err ? errorId : ""]
-                          .filter(Boolean)
-                          .join(" ") || undefined
-                      }
-                      aria-invalid={err?.field === "weight" || undefined}
-                      inputMode="decimal"
-                      enterKeyHint="next"
-                      autoComplete="off"
-                      className="h-12 pr-8 text-lg font-medium tracking-tight aria-disabled:opacity-50 md:text-lg"
-                      value={weightValue}
-                      // Read-only, not disabled, while saving: disabling the
-                      // focused field would blur it and drop the phone
-                      // keyboard (R13; review of #76).
-                      readOnly={saving}
-                      aria-disabled={saving || undefined}
-                      onFocus={(e) => {
-                        // An offered weight is selected, so typing replaces it.
-                        if (draft.weight !== null) return;
-                        const el = e.currentTarget;
-                        el.select();
-                        requestAnimationFrame(() => {
-                          if (document.activeElement === el) el.select();
-                        });
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          repsRef.current?.focus();
-                        }
-                      }}
-                      onChange={(e) =>
-                        setDraft(s.setNumber, { weight: e.target.value })
-                      }
-                    />
-                    <span
-                      aria-hidden
-                      className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-sm text-muted-foreground"
+        <div className="space-y-1 tabular-nums">
+          {rows.map((s) => {
+            if (s.saved && s.loggedSetId && s.reps !== null) {
+              const suffix = rirSuffix(s.rir);
+              return (
+                <EditSetDialog
+                  key={s.setNumber}
+                  loggedSetId={s.loggedSetId}
+                  setNumber={s.setNumber}
+                  exerciseName={exercise.performedExerciseName}
+                  requiresExternalWeight={needsWeight}
+                  weightLbs={s.weightLbs}
+                  reps={s.reps}
+                  rir={s.rir}
+                  trigger={
+                    <button
+                      type="button"
+                      data-no-swipe
+                      aria-label={loggedRowLabel(
+                        {
+                          setNumber: s.setNumber,
+                          weightLbs: s.weightLbs,
+                          reps: s.reps,
+                        },
+                        rirSpoken(s.rir),
+                      )}
+                      className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      lbs
-                    </span>
-                  </div>
-                ) : null}
-                <div
-                  className={
-                    needsWeight
-                      ? "relative w-[5.5rem] shrink-0"
-                      : "relative flex-1"
+                      <SetLabel setNumber={s.setNumber} extra={s.extra} />
+                      <span className="flex-1 text-[17px] text-foreground">
+                        {s.weightLbs === null ? (
+                          <>
+                            {s.reps}{" "}
+                            <span className="text-[13px] text-text-secondary">
+                              reps
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            {formatWeight(s.weightLbs)}{" "}
+                            <span className="text-[13px] text-text-secondary">
+                              lbs
+                            </span>{" "}
+                            × {s.reps}
+                          </>
+                        )}
+                        {suffix ? (
+                          <span className="text-[13px] text-text-secondary">
+                            {` ${suffix}`}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="flex items-center gap-1 text-[15px] text-accent-text">
+                        <Check aria-hidden className="size-4" />
+                        Done
+                      </span>
+                    </button>
                   }
+                />
+              );
+            }
+
+            if (s.setNumber !== active) {
+              const later =
+                offer && needsWeight ? formatWeight(offer.weightLbs) : null;
+              return (
+                <div
+                  key={s.setNumber}
+                  className="flex min-h-11 items-center gap-3 px-2 text-text-secondary"
                 >
-                  <Input
-                    ref={repsRef}
-                    aria-label={`Set ${s.setNumber} reps`}
-                    aria-describedby={err ? errorId : undefined}
-                    aria-invalid={err?.field === "reps" || undefined}
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    enterKeyHint="done"
-                    autoComplete="off"
-                    className="h-12 pr-11 text-lg font-medium tracking-tight aria-disabled:opacity-50 md:text-lg"
-                    value={draft.reps}
-                    readOnly={saving}
-                    aria-disabled={saving || undefined}
-                    onChange={(e) =>
-                      setDraft(s.setNumber, { reps: e.target.value })
-                    }
-                  />
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-sm text-muted-foreground"
-                  >
-                    reps
+                  <SetLabel setNumber={s.setNumber} extra={s.extra} />
+                  <span aria-hidden className="flex-1 text-[17px]">
+                    {later ? (
+                      <>
+                        {later} <span className="text-[13px]">lbs</span> × –
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </span>
+                  <span className="sr-only">not logged yet</span>
+                  <span aria-hidden className="text-[15px]">
+                    Next
                   </span>
                 </div>
-                <Button
-                  type="submit"
-                  size="lg"
-                  className="shrink-0 gap-1.5 px-3 max-[359px]:w-11 max-[359px]:px-0"
-                  aria-label={`Log set ${s.setNumber}`}
-                  disabled={saving}
-                  // Keep focus (and the phone keyboard) in the field (R13).
-                  onPointerDown={(e) => e.preventDefault()}
-                >
-                  {saving ? (
-                    "Saving…"
-                  ) : (
-                    <>
-                      <Check aria-hidden />
-                      {/* Below 360px the check alone carries it (aria-label names it). */}
-                      <span className="max-[359px]:sr-only">Log set</span>
-                    </>
-                  )}
-                </Button>
-              </div>
-              {showCaption ? (
-                <p
-                  id={captionId}
-                  className="pl-0.5 text-xs text-muted-foreground"
-                >
-                  {guidance.caption}
-                </p>
-              ) : null}
-              {guidance.use ? (
-                // The lifter's choice, never automatic: it fills this
-                // unsaved box only (nothing is saved, focus stays put).
-                <Button
-                  type="button"
-                  variant="link"
-                  className="h-11 px-0.5"
-                  onClick={() =>
-                    setDraft(s.setNumber, {
-                      weight: formatWeight(guidance.use!.lbs),
-                    })
-                  }
-                >
-                  {guidance.use.label}
-                </Button>
-              ) : null}
-              <RirPicker
-                label={`Set ${s.setNumber} RIR (reps in reserve, optional)`}
-                value={draft.rir}
-                disabled={saving}
-                onChange={(rir) => setDraft(s.setNumber, { rir })}
-              />
-              {err ? (
-                <p
-                  id={errorId}
-                  role="alert"
-                  className="pl-0.5 text-xs text-destructive"
-                >
-                  {err.message}
-                </p>
-              ) : null}
-            </form>
-          );
-        })}
-      </div>
+              );
+            }
 
-      {notice ? (
-        <p role="alert" className="mt-2 px-2 text-xs text-destructive">
-          {notice}
-        </p>
-      ) : null}
+            const err = errors[s.setNumber];
+            const captionId = `${exercise.loggedExerciseId}-${s.setNumber}-offer`;
+            const errorId = `${exercise.loggedExerciseId}-${s.setNumber}-error`;
+            const hint = weightFocused
+              ? "Type a weight"
+              : needsWeight
+                ? prefillHint(offer, draft.weight !== null)
+                : null;
+            const nextWeight = (dir: 1 | -1) =>
+              stepWeight(weightValue, weightStep, dir);
+            const nextReps = (dir: 1 | -1) =>
+              stepReps(draft.reps, dir, repStart);
+            return (
+              <Panel
+                key={s.setNumber}
+                current
+                data-no-swipe
+                className="my-1 space-y-3 p-3 sm:p-3.5"
+              >
+                <form
+                  noValidate
+                  aria-label={`Set ${s.setNumber}`}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    confirm(s.setNumber);
+                  }}
+                  className="space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[12px] leading-4">
+                    <p className="font-semibold tracking-[0.06em] text-accent-text uppercase">
+                      Set {s.setNumber}
+                      {s.extra ? " · extra" : ""} · Now
+                    </p>
+                    {hint ? (
+                      <p className="text-[13px] text-text-secondary">{hint}</p>
+                    ) : null}
+                  </div>
+                  <div
+                    className={cn(
+                      "grid gap-2 sm:gap-3",
+                      needsWeight
+                        ? "grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"
+                        : "grid-cols-1",
+                    )}
+                  >
+                    {needsWeight ? (
+                      <div className="min-w-0 space-y-2">
+                        <label className="flex items-baseline justify-center gap-1 border-b border-edge-strong pb-1 focus-within:border-primary">
+                          <input
+                            ref={weightRef}
+                            aria-label={`Set ${s.setNumber} weight in pounds`}
+                            aria-describedby={
+                              [showCaption ? captionId : "", err ? errorId : ""]
+                                .filter(Boolean)
+                                .join(" ") || undefined
+                            }
+                            aria-invalid={err?.field === "weight" || undefined}
+                            inputMode="decimal"
+                            enterKeyHint="next"
+                            autoComplete="off"
+                            className="min-w-0 bg-transparent text-center text-[44px] leading-[52px] font-semibold tracking-[-0.02em] tabular-nums outline-none aria-disabled:opacity-50"
+                            // Sized to its digits, so the unit sits beside the
+                            // number (design §9.4).
+                            style={{
+                              width: `${Math.max(2, weightValue.length) + 0.4}ch`,
+                            }}
+                            value={weightValue}
+                            // Read-only, not disabled, while saving: disabling the
+                            // focused field would blur it and drop the phone
+                            // keyboard (R13; review of #76).
+                            readOnly={saving}
+                            aria-disabled={saving || undefined}
+                            onFocus={(e) => {
+                              setWeightFocused(true);
+                              // An offered weight is selected, so typing replaces it.
+                              const el = e.currentTarget;
+                              el.select();
+                              requestAnimationFrame(() => {
+                                if (document.activeElement === el) el.select();
+                              });
+                            }}
+                            onBlur={() => setWeightFocused(false)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                repsRef.current?.focus();
+                              }
+                            }}
+                            onChange={(e) =>
+                              setDraft(s.setNumber, { weight: e.target.value })
+                            }
+                          />
+                          <span
+                            aria-hidden
+                            className="text-[15px] text-text-secondary"
+                          >
+                            lb
+                          </span>
+                        </label>
+                        <StepperPill
+                          decreaseLabel={`Decrease weight by ${stepSpoken(weightStep)}`}
+                          increaseLabel={`Increase weight by ${stepSpoken(weightStep)}`}
+                          canDecrease={nextWeight(-1) !== null}
+                          canIncrease={nextWeight(1) !== null}
+                          disabled={saving}
+                          onDecrease={() => {
+                            const v = nextWeight(-1);
+                            if (v !== null)
+                              setDraft(s.setNumber, {
+                                weight: formatWeight(v),
+                              });
+                          }}
+                          onIncrease={() => {
+                            const v = nextWeight(1);
+                            if (v !== null)
+                              setDraft(s.setNumber, {
+                                weight: formatWeight(v),
+                              });
+                          }}
+                        >
+                          <StepChip
+                            equipment={exercise.equipmentType}
+                            step={weightStep}
+                            onChange={(v) => onStepChange?.(v)}
+                            disabled={saving}
+                          />
+                        </StepperPill>
+                      </div>
+                    ) : null}
+                    <div className="min-w-0 space-y-2">
+                      <label className="flex items-baseline justify-center gap-1 border-b border-edge-strong pb-1 focus-within:border-primary">
+                        <input
+                          ref={repsRef}
+                          aria-label={`Set ${s.setNumber} reps`}
+                          aria-describedby={err ? errorId : undefined}
+                          aria-invalid={err?.field === "reps" || undefined}
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          enterKeyHint="done"
+                          autoComplete="off"
+                          placeholder="–"
+                          className="min-w-0 bg-transparent text-center text-[44px] leading-[52px] font-semibold tracking-[-0.02em] tabular-nums outline-none placeholder:font-normal placeholder:text-text-secondary/60 aria-disabled:opacity-50"
+                          style={{
+                            width: `${Math.max(2, draft.reps.length) + 0.4}ch`,
+                          }}
+                          value={draft.reps}
+                          readOnly={saving}
+                          aria-disabled={saving || undefined}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              confirm(s.setNumber);
+                            }
+                          }}
+                          onChange={(e) =>
+                            setDraft(s.setNumber, { reps: e.target.value })
+                          }
+                        />
+                        <span
+                          aria-hidden
+                          className="text-[15px] text-text-secondary"
+                        >
+                          reps
+                        </span>
+                      </label>
+                      <StepperPill
+                        decreaseLabel="One rep fewer"
+                        increaseLabel="One rep more"
+                        canDecrease={nextReps(-1) !== null}
+                        canIncrease={nextReps(1) !== null}
+                        disabled={saving}
+                        onDecrease={() => {
+                          const v = nextReps(-1);
+                          if (v !== null)
+                            setDraft(s.setNumber, { reps: String(v) });
+                        }}
+                        onIncrease={() => {
+                          const v = nextReps(1);
+                          if (v !== null)
+                            setDraft(s.setNumber, { reps: String(v) });
+                        }}
+                      >
+                        <span className="text-[13px] whitespace-nowrap text-text-secondary">
+                          ± 1 rep
+                        </span>
+                      </StepperPill>
+                    </div>
+                  </div>
+                  {showCaption ? (
+                    <p
+                      id={captionId}
+                      className="text-[13px] text-text-secondary"
+                    >
+                      {guidance.caption}
+                    </p>
+                  ) : null}
+                  {guidance.use ? (
+                    // The lifter's choice, never automatic: it fills this
+                    // unsaved box only (nothing is saved, focus stays put).
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="h-11 px-0.5"
+                      onClick={() =>
+                        setDraft(s.setNumber, {
+                          weight: formatWeight(guidance.use!.lbs),
+                        })
+                      }
+                    >
+                      {guidance.use.label}
+                    </Button>
+                  ) : null}
+                  <RirPicker
+                    label={`Set ${s.setNumber} RIR (reps in reserve, optional)`}
+                    value={draft.rir}
+                    disabled={saving}
+                    onChange={(rir) => setDraft(s.setNumber, { rir })}
+                  />
+                  {err ? (
+                    <p
+                      id={errorId}
+                      role="alert"
+                      className="text-[13px] text-destructive-text"
+                    >
+                      {err.message}
+                    </p>
+                  ) : null}
+                </form>
+              </Panel>
+            );
+          })}
+        </div>
 
-      {/* Open-ended: every row is the next set; there is no extra set. */}
-      {!openEnded && plannedDone && pendingExtra === null ? (
-        <>
-          <p className="ml-2 mt-2 text-sm text-muted-foreground">
-            All {exercise.plannedSets} sets logged.
+        {notice ? (
+          <p role="alert" className="px-2 text-[13px] text-destructive-text">
+            {notice}
           </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mt-3 h-11 w-full"
-            onClick={addExtraSet}
-          >
-            <Plus aria-hidden />
-            Add set
-          </Button>
-        </>
-      ) : null}
+        ) : null}
 
-      {progression?.historyHref ? (
-        <div className="mt-1">
+        {/* Open-ended: every row is the next set; there is no extra set. */}
+        {!openEnded && plannedDone && pendingExtra === null ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-2">
+            <p className="text-[15px] text-text-secondary">
+              All {exercise.plannedSets} sets logged.
+            </p>
+            <Button
+              variant="quiet"
+              size="sm"
+              className="h-11"
+              onClick={addExtraSet}
+            >
+              <Plus aria-hidden />
+              Add set
+            </Button>
+          </div>
+        ) : null}
+
+        {progression?.historyHref ? (
           <Link
             href={progression.historyHref}
-            className="inline-flex min-h-11 items-center text-sm text-primary"
+            className="inline-flex min-h-11 items-center px-2 text-[15px] text-accent-text"
           >
             View history ›
           </Link>
-        </div>
-      ) : null}
+        ) : null}
+        {skipAlert}
+      </LayeredCard>
 
-      {swapSlot ? <div className="mt-3">{swapSlot}</div> : null}
-      {skipControl}
+      {actions}
+      {/* Up next while there is a set to log; after that the forward action
+          (Next: …) names the same exercise, so it isn't said twice. */}
+      {active !== null || !forward ? upNext : null}
+
+      {active !== null ? (
+        <PinnedBar>
+          <Button
+            type="button"
+            size="xl"
+            className="w-full rounded-full"
+            aria-label={
+              saving
+                ? `Saving set ${active}`
+                : logSetSpoken(active, weightNumber, draft.reps, needsWeight)
+            }
+            disabled={saving}
+            // Keep focus (and the phone keyboard) in the field (R13).
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => confirm(active)}
+          >
+            {saving ? (
+              "Saving…"
+            ) : (
+              <>
+                <Check aria-hidden />
+                Log set {active}
+                {logValue ? (
+                  <>
+                    <span
+                      aria-hidden
+                      className="h-5 w-px bg-primary-foreground/40"
+                    />
+                    <span className="tabular-nums">{logValue}</span>
+                  </>
+                ) : null}
+              </>
+            )}
+          </Button>
+        </PinnedBar>
+      ) : forward ? (
+        <PinnedBar>{forward}</PinnedBar>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Log set (or the forward action), pinned at the bottom of the viewport while
+ * the card is on screen (design §9.7). The tab bar is hidden in a workout.
+ */
+function PinnedBar({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      data-no-swipe
+      className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 pt-1"
+    >
+      {children}
     </div>
   );
 }
 
 function SetLabel({ setNumber, extra }: { setNumber: number; extra: boolean }) {
   return (
-    <span className="w-12 shrink-0 text-sm text-muted-foreground">
+    <span className="w-14 shrink-0 text-[15px] text-text-secondary">
       Set {setNumber}
       {extra ? (
-        <span className="block text-[10px] leading-none">extra</span>
+        <span className="block text-[11px] leading-none">extra</span>
       ) : null}
     </span>
   );

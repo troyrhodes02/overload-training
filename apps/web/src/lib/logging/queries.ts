@@ -697,6 +697,7 @@ export async function getWorkout(
         performedArchived: le.exercise.deletedAt !== null,
         isGymVariable: variable,
         requiresExternalWeight: externalLoad,
+        equipmentType: le.exercise.equipmentType,
         gymName: variable ? gymName : null,
         // Open-ended: the rows sent and the logged-reps limit, only so an
         // installed app that predates Wing-It keeps working (spec §8).

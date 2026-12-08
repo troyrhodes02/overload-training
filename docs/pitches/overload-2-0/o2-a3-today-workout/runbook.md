@@ -39,3 +39,60 @@ Check the same order and pieces. Then:
 - **Recent:** tap a row; it opens the workout in History.
 
 This has not been checked on a real device.
+
+## A3 workout — the workout screen and the web summary
+
+### 3. Staging web
+
+Start a planned workout on an account with an active block. Check at phone width and on desktop, in both appearances.
+
+**Header:** Back, the session name, "gym · date", and Finish. Finish asks first, then opens the summary.
+
+**Pager:**
+- the dots and "Exercise 1 of N";
+- All exercises (each exercise's target and state; tap to jump);
+- from tablet width, the ‹ › buttons;
+- ← → move between exercises when the cursor is not in a box;
+- on a phone, swipe the card sideways. A swipe never starts in the set editor.
+
+**Card:**
+- the set ring ("1 of 3");
+- the next-time call (Pro);
+- "Last time";
+- the saved sets (tap one to edit it);
+- the current set ("SET 2 · NOW") and the later sets.
+
+**Editor:**
+- The weight starts from the offer, and the reps box is empty.
+- − and + move the weight by the step. The chip (for example "± 10 lb" on a machine) changes the step and never the value.
+- + on empty reps starts at the bottom of the range.
+- RIR is unchanged.
+
+**Log set:**
+- pinned at the bottom;
+- reads "Log set 2 | 130 × 10";
+- saves exactly that. History shows the same values.
+- After the last planned set, it becomes "Next: …" or "Finish workout".
+
+**Actions:**
+- Swap / Correct / Didn't do (and Add exercise on Wing-It), always in that order.
+- One that doesn't apply is greyed. Hover or the screen reader gives the reason.
+
+**Summary:**
+- the ring;
+- "gym · date · N sets";
+- Next time: the calls on Pro, or one Pro note on Free;
+- goals;
+- Make a progress card, Edit workout, Share, View in History, Done.
+
+### 4. iPhone (staging OTA on the A1 development build 0.1.0 (4))
+
+Check the same pieces. Then:
+- **Swipe:** swipe between exercises, and check that it feels and settles right. With Reduce Motion on, it fades.
+- **VoiceOver:** Previous and Next are actions on the exercise title.
+- **Step chip:** opens the action sheet.
+- **Log set:** the bar stays above the keyboard.
+- **All exercises:** opens as a page sheet.
+- **Summary:** the ring and the meta line.
+
+None of this has been checked on a real device or a simulator.

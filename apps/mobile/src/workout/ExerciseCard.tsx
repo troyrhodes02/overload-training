@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   Alert,
+  Animated,
   InputAccessoryView,
   Keyboard,
   Pressable,
@@ -15,13 +16,26 @@ import type {
   ExerciseCardDto,
   WorkoutDto,
 } from "@overload/shared/contracts/logging";
-import { formatRepTarget } from "@overload/shared/plan/rep-target";
+import { icons } from "@overload/shared/design/icons";
 import { checkLoggedReps } from "@overload/shared/logging/reps";
 import { rirSpoken } from "@overload/shared/logging/rir";
 import { formatWeight } from "@overload/shared/logging/set-entry";
 import { weightGuidance } from "@overload/shared/logging/weight-guidance";
 import { checkWeightLbs } from "@overload/shared/logging/weight";
-import { openEndedSchemeLine } from "@overload/shared/logging/wing-it";
+import {
+  readWeight,
+  stepReps,
+  stepSpoken,
+  stepWeight,
+} from "@overload/shared/logging/increments";
+import {
+  exerciseRing,
+  logSetSpoken,
+  logSetValue,
+  prefillHint,
+  targetLine,
+  type WorkoutActionKey,
+} from "@overload/shared/logging/workout-nav";
 import { ApiError } from "../api/errors";
 import {
   invalidateTraining,
@@ -31,18 +45,23 @@ import {
 } from "../api/training";
 import { Button } from "../ui/Button";
 import { haptic } from "../ui/haptics";
+import { Ring } from "../ui/Ring";
 import { Symbol } from "../ui/Symbol";
 import { Text } from "../ui/Text";
 import { Surface } from "../ui/Surface";
 import { InsightBlock } from "../insights/InsightBlock";
 import type { InsightView } from "./insight-model";
-import { fontFamily, textSize, tint } from "../ui/theme";
+import { elevationStyle, fontFamily, roleStyle, tint } from "../ui/theme";
 import { useTheme } from "../ui/ThemeProvider";
-import { fewerSetsConfirmation, showExerciseActions } from "./exercise-actions";
+import type { CardSwipe } from "./card-swipe";
+import { ExerciseActionsRow } from "./ExerciseActionsRow";
+import { fewerSetsConfirmation, showMoreActions } from "./exercise-actions";
 import { RirPicker } from "./RirPicker";
+import { StepChip } from "./StepChip";
 import { setValueLabel, setValueSpoken } from "./labels";
 import { changeFailureMessage, needsRefresh } from "./messages";
 import {
+  addExerciseHref,
   changeExerciseHref,
   editSetHref,
   exerciseAboutHref,
@@ -77,12 +96,18 @@ export function keypadBarId(
 
 /**
  * The keypad bar's optional left action (Next on weight). The bar never
- * saves a set: Log set lives on the card only (Pitch 25 OVE-274).
+ * saves a set: Log set is its own pinned button (Pitch 25 OVE-274).
  */
 type BarAction = { label: string; onPress: () => void };
 
 /** `rir` null: not chosen, so nothing is sent and none is recorded (never 0). */
 type Draft = { weight: string | null; reps: string; rir: number | null };
+
+/**
+ * Typed values the screen keeps per exercise while the workout is open, so
+ * swiping or jumping away and back never loses them. Never stored.
+ */
+export type DraftStore = Map<string, Record<number, Draft>>;
 const EMPTY: Draft = { weight: null, reps: "", rir: null };
 type FieldError = { field: "weight" | "reps"; message: string };
 
@@ -92,11 +117,31 @@ export function saveFailureMessage(error: ApiError): string {
 }
 
 /**
- * W1's logging card (Pitch 21e design §6, §15). All planned sets together; the
- * lowest unlogged one has inputs. A row turns logged only when the server's
- * 200 puts it in the workout (the cache merge in useLogSet), so a failed save
- * can never look saved. The weight box holds the offer (cardOffer) until the
- * lifter types; reps are never offered. Drafts live only in this component.
+ * What the pinned Log set button shows for the card's current set (Overload
+ * 2.0 A3 workout design §9.7). Null when the card has nothing to log: the
+ * screen then shows its forward action instead.
+ */
+export type LogSetState = {
+  setNumber: number;
+  /** "185 × 8" once the editor holds a readable weight and reps, else null. */
+  value: string | null;
+  /** The value spoken after the label: "185 pounds for 8 reps". */
+  spokenValue: string | null;
+  saving: boolean;
+  disabled: boolean;
+};
+
+/**
+ * W1's logging card (Pitch 21e design §6, §15), in the Overload 2.0 Layered
+ * workout design (A3 workout design §9.3–§9.5): the title, target and set
+ * ring, the call panel, Last time, the set rows with the inline editor for the
+ * current set, and the four actions under the card. A row turns logged only
+ * when the server's 200 puts it in the workout (the cache merge in useLogSet),
+ * so a failed save can never look saved. The weight box holds the offer
+ * (cardOffer) until the lifter types or steps; reps are never offered. Drafts
+ * live only in this component. Log set is the screen's pinned button: the
+ * card reports its state with `onLogSetChange` and puts its save behind
+ * `logSetRef`.
  */
 export function ExerciseCard({
   card,
@@ -107,6 +152,13 @@ export function ExerciseCard({
   onActiveRowLayout,
   onKeyboardDismissed,
   insight,
+  step,
+  onStepChange,
+  onLogSetChange,
+  logSetRef,
+  swipe,
+  navigation,
+  draftStore,
 }: {
   card: ExerciseCardDto;
   workout: WorkoutDto;
@@ -135,13 +187,35 @@ export function ExerciseCard({
      */
     guidance?: { callKind: string; suggestedLbs: number | null } | null;
   };
+  /** The weight step for − and + (RD-A3-13: chosen per exercise, kept by the screen). */
+  step?: number;
+  onStepChange?: (step: number) => void;
+  /** The pinned Log set's state for this card, or null with nothing to log. */
+  onLogSetChange?: (state: LogSetState | null) => void;
+  /** The pinned Log set calls this to save the current set. */
+  logSetRef?: RefObject<(() => void) | null>;
+  /** The card body's swipe (design §9.2). */
+  swipe?: CardSwipe;
+  /** VoiceOver's Previous and Next exercise actions (design §9.2). */
+  navigation?: {
+    previous: (() => void) | null;
+    next: (() => void) | null;
+  };
+  /** Keeps this card's typed values while the lifter is on another card. */
+  draftStore?: DraftStore;
 }) {
   const { colors, radius, spacing } = useTheme();
+  const theme = useTheme();
   const client = useQueryClient();
   const logSet = useLogSet();
   const setSkipped = useSetSkipped();
   const editPlanned = useEditPlannedSets();
-  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const [drafts, setDrafts] = useState<Record<number, Draft>>(
+    () => draftStore?.get(card.loggedExerciseId) ?? {},
+  );
+  useEffect(() => {
+    draftStore?.set(card.loggedExerciseId, drafts);
+  }, [draftStore, card.loggedExerciseId, drafts]);
   /** The extra set the lifter asked for with Add set (Pitch 21f RD-11). */
   const [extraRow, setExtraRow] = useState<number | null>(null);
   /** Add set was just pressed: its new row takes focus once it has inputs. */
@@ -150,6 +224,8 @@ export function ExerciseCard({
   const [changeError, setChangeError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** The weight field has focus: the hint reads "Type a weight". */
+  const [typingWeight, setTypingWeight] = useState(false);
   const weightRef = useRef<TextInputInstance>(null);
   const repsRef = useRef<TextInputInstance>(null);
   /** The set whose confirmed save closes the keyboard (OVE-274). */
@@ -157,6 +233,7 @@ export function ExerciseCard({
 
   const mode = cardMode(card);
   const needsWeight = card.requiresExternalWeight;
+  const weightStep = step ?? 5;
   // Pending only until the server's record holds that set number.
   const pendingExtra =
     extraRow !== null && !card.sets.some((s) => s.setNumber === extraRow)
@@ -199,6 +276,43 @@ export function ExerciseCard({
   /** The exercise itself is changing: nothing else on the card may be sent. */
   const changing = setSkipped.isPending || editPlanned.isPending;
   const context = cardContext(card, workout);
+  const ring = exerciseRing(card);
+  // The first unlogged row after the current one reads "Next".
+  const nextRow =
+    active === null
+      ? null
+      : (rows.find((r) => !r.saved && r.setNumber > active)?.setNumber ?? null);
+
+  // The pinned Log set (design §9.7): what it shows for this card.
+  const weightNow = needsWeight ? readWeight(weightText) : null;
+  const value =
+    active !== null ? logSetValue(weightNow, draft.reps, needsWeight) : null;
+  const spokenValue =
+    active !== null && value
+      ? logSetSpoken(active, weightNow, draft.reps, needsWeight).replace(
+          `Log set ${active}, `,
+          "",
+        )
+      : null;
+  useEffect(() => {
+    onLogSetChange?.(
+      active === null
+        ? null
+        : {
+            setNumber: active,
+            value,
+            spokenValue,
+            saving,
+            disabled: changing,
+          },
+    );
+  }, [onLogSetChange, active, value, spokenValue, saving, changing]);
+  useEffect(
+    () => () => {
+      onLogSetChange?.(null);
+    },
+    [onLogSetChange],
+  );
 
   // After the lifter's own save, once the card SHOWS that set confirmed: the
   // keyboard closes and nothing is focused (Pitch 25 OVE-274). The next set
@@ -287,21 +401,29 @@ export function ExerciseCard({
     }
   }
 
-  /** More: the rare things to do to this exercise (design §6, RD-14). */
+  /** The actions row (design §9.5, RD-A3-15). */
+  function onAction(key: WorkoutActionKey) {
+    if (saving || changing) return;
+    if (key === "swap") openSwap();
+    else if (key === "correct") openChange();
+    // Didn't do, and on a Wing-It exercise with no sets "Remove": the same
+    // "not done" mark (Pitch 25 RD-23 hides a removed Wing-It exercise).
+    else if (key === "didntDo") void markSkipped(true);
+    else if (key === "addExercise") {
+      Keyboard.dismiss();
+      router.push(addExerciseHref(workout.loggedSessionId));
+    }
+  }
+
+  /** More: the rarer things to do to this exercise (RD-A3-15). */
   async function openMore() {
     if (saving || changing) return;
     // Never open a sheet over a half-covered screen.
     Keyboard.dismiss();
-    const action = await showExerciseActions(card, workout);
+    const action = await showMoreActions(card, workout);
     if (action === "details")
       router.push(exerciseAboutHref(card.performedExerciseId));
-    else if (action === "swap") openSwap();
-    else if (action === "change") openChange();
-    else if (action === "skip") await markSkipped(true);
     else if (action === "fewer_sets") askFewerSets();
-    // Pitch 25: a Wing-It exercise with no sets leaves the workout (marked
-    // not done on the server, hidden by every Wing-It read; RD-23).
-    else if (action === "remove") await markSkipped(true);
   }
 
   /**
@@ -412,373 +534,570 @@ export function ExerciseCard({
     }
   }
 
-  const gymLine =
-    card.isGymVariable && card.gymName ? ` · ${card.gymName}` : "";
-  // An open-ended Wing-It card (Pitch 25) has no target: it says what was
-  // logged, never "n × range" (its old fields are only for older builds).
-  const scheme = `${
-    isOpenEnded(card)
-      ? openEndedSchemeLine(card.sets.filter((s) => s.saved).length)
-      : `${card.plannedSets} × ${formatRepTarget(
-          card.plannedRepRange.min,
-          card.plannedRepRange.max,
-        )}`
-  }${needsWeight ? "" : " · bodyweight, reps only"}${gymLine}`;
+  // The pinned Log set saves through the card's own confirm (design §9.7).
+  useEffect(() => {
+    if (!logSetRef) return;
+    logSetRef.current = () => void confirm();
+  });
+
+  /** One tap of − or + on the weight (OD-13): nothing is saved. */
+  function stepWeightBy(n: number, direction: 1 | -1) {
+    const next = stepWeight(weightText, weightStep, direction);
+    if (next === null) return;
+    setDraft(n, { weight: formatWeight(next) });
+    if (fieldError?.field === "weight") setFieldError(null);
+  }
+
+  /** One tap of − or + on the reps; empty starts at the plan's bottom (RD-A3-11). */
+  const repsStart = isOpenEnded(card) ? 1 : card.plannedRepRange.min;
+  function stepRepsBy(n: number, direction: 1 | -1) {
+    const next = stepReps(draft.reps, direction, repsStart);
+    if (next === null) return;
+    setDraft(n, { reps: String(next) });
+    if (fieldError?.field === "reps") setFieldError(null);
+  }
+
+  const offeredRest =
+    needsWeight && offer ? `${formatWeight(offer.weightLbs)} lbs × –` : "—";
+
+  const accessibilityActions = [
+    ...(navigation?.previous
+      ? [{ name: "previous", label: "Previous exercise" }]
+      : []),
+    ...(navigation?.next ? [{ name: "next", label: "Next exercise" }] : []),
+  ];
 
   return (
-    <Surface style={{ gap: spacing.lg }}>
-      <View style={{ flexDirection: "row", gap: spacing.sm }}>
-        <View style={{ flex: 1, gap: spacing.xxs }}>
-          <Text
-            size="2xl"
-            weight="semibold"
-            tone={mode === "not_done" ? "muted" : "default"}
-            accessibilityRole="header"
-            accessibilityHint={`Exercise ${position.index + 1} of ${position.total}`}
-          >
-            {card.performedExerciseName}
-          </Text>
-          <Text tone="muted">{scheme}</Text>
-          {card.swapped ? (
-            <Text size="xs" tone="muted">
-              Swapped from {card.plannedExerciseName}
-            </Text>
-          ) : null}
-        </View>
-        {mode !== "unavailable" ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`More for ${card.performedExerciseName}`}
-            accessibilityState={{ disabled: changing || saving }}
-            disabled={changing || saving}
-            hitSlop={4}
-            onPress={() => void openMore()}
-            style={({ pressed }) => ({
-              width: 44,
-              height: 44,
-              alignItems: "center",
-              justifyContent: "center",
-              opacity: changing || saving ? 0.5 : pressed ? 0.6 : 1,
-            })}
-          >
-            <Symbol
-              name="ellipsis.circle"
-              size={24}
-              color={colors.mutedForeground}
-            />
-          </Pressable>
-        ) : null}
-      </View>
-
-      {changeError ? (
-        <Text
-          size="sm"
-          tone="destructive"
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-        >
-          {changeError}
-        </Text>
-      ) : null}
-
-      {mode === "not_done" ? (
-        <View style={{ gap: spacing.md }}>
-          <Text tone="muted">
-            Not done today. It won&apos;t count toward progression.
-          </Text>
-          <Button
-            label="Undo — I'll log it"
-            variant="secondary"
-            loading={changing}
-            onPress={() => void markSkipped(false)}
-          />
-        </View>
-      ) : mode === "unavailable" ? (
-        <View style={{ gap: spacing.md }}>
-          <View style={{ gap: spacing.xxs }}>
-            <Text tone="destructive" weight="medium">
-              Unavailable — choose a substitute
-            </Text>
-            <Text size="sm" tone="muted">
-              This planned exercise was archived. Pick a substitute to log it.
-              Your plan isn&apos;t changed.
-            </Text>
-          </View>
-          <Button
-            label="Swap exercise"
-            disabled={changing}
-            onPress={openSwap}
-          />
-          <Button
-            label="Didn't do this exercise"
-            variant="text"
-            loading={changing}
-            onPress={() => void markSkipped(true)}
-          />
-        </View>
-      ) : (
-        <>
-          <View style={{ gap: spacing.sm }}>
-            <Text size="sm" tone="muted">
-              {context.line}
-            </Text>
-            {context.reference ? (
-              // Reference-only history (Prescription-Aware RD): its own panel,
-              // never a prefill, so it can't read as this workout's weight.
-              <View
-                style={{
-                  backgroundColor: colors.secondary,
-                  borderRadius: radius.lg,
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.sm,
+    <View style={{ gap: spacing.sm }}>
+      <Animated.View
+        {...swipe?.panHandlers}
+        onTouchEnd={swipe?.onTouchEnd}
+        onTouchCancel={swipe?.onTouchEnd}
+        style={swipe?.style}
+      >
+        <Surface style={{ gap: spacing.md }}>
+          <View style={{ flexDirection: "row", gap: spacing.sm }}>
+            <View style={{ flex: 1, gap: spacing.xxs }}>
+              <Text
+                variant="title2"
+                tone={mode === "not_done" ? "muted" : "default"}
+                accessibilityRole="header"
+                accessibilityHint={`Exercise ${position.index + 1} of ${position.total}`}
+                accessibilityActions={
+                  accessibilityActions.length > 0
+                    ? accessibilityActions
+                    : undefined
+                }
+                onAccessibilityAction={(e) => {
+                  if (e.nativeEvent.actionName === "previous")
+                    navigation?.previous?.();
+                  else if (e.nativeEvent.actionName === "next")
+                    navigation?.next?.();
                 }}
               >
-                <Text
-                  size="sm"
-                  tone="muted"
-                  accessibilityLabel={context.reference.replace(
-                    "For reference:",
-                    "For reference,",
-                  )}
-                >
-                  {context.reference}
+                {card.performedExerciseName}
+              </Text>
+              <Text variant="callout" tone="muted">
+                {`${isOpenEnded(card) ? "" : "Target "}${targetLine(card)}${
+                  needsWeight ? "" : " · bodyweight, reps only"
+                }${card.isGymVariable && card.gymName ? ` · ${card.gymName}` : ""}`}
+              </Text>
+              {card.swapped ? (
+                <Text size="xs" tone="muted">
+                  Swapped from {card.plannedExerciseName}
                 </Text>
-              </View>
+              ) : null}
+            </View>
+            {ring && mode === "log" ? (
+              <Ring
+                value={ring.done / ring.planned}
+                label={ring.value}
+                sublabel={ring.of}
+                accessibilityLabel={ring.ariaLabel}
+                size={52}
+              />
+            ) : null}
+            {mode !== "unavailable" ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`More for ${card.performedExerciseName}`}
+                accessibilityState={{ disabled: changing || saving }}
+                disabled={changing || saving}
+                hitSlop={4}
+                onPress={() => void openMore()}
+                style={({ pressed }) => ({
+                  width: 44,
+                  height: 44,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: changing || saving ? 0.5 : pressed ? 0.6 : 1,
+                })}
+              >
+                <Symbol
+                  name="ellipsis.circle"
+                  size={24}
+                  color={colors.mutedForeground}
+                />
+              </Pressable>
             ) : null}
           </View>
 
-          {insight ? (
-            <InsightBlock
-              view={insight.view}
-              expanded={insight.expanded}
-              onToggle={insight.onToggle}
-              onRetry={insight.onRetry}
-            />
-          ) : null}
-
-          <View style={{ gap: spacing.xs }}>
-            {rows.map((s) =>
-              s.saved ? (
-                <LoggedRow
-                  key={s.setNumber}
-                  set={s}
-                  onPress={
-                    s.loggedSetId
-                      ? () => {
-                          Keyboard.dismiss();
-                          router.push(
-                            editSetHref(
-                              workout.loggedSessionId,
-                              s.loggedSetId as string,
-                              "workout",
-                            ),
-                          );
-                        }
-                      : undefined
-                  }
-                />
-              ) : s.setNumber === active ? (
-                <View
-                  key={s.setNumber}
-                  ref={activeRowRef}
-                  onLayout={onActiveRowLayout}
-                  style={{
-                    gap: spacing.xs,
-                    padding: spacing.sm,
-                    borderRadius: radius.lg,
-                    backgroundColor: colors.secondary,
-                  }}
-                >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: spacing.sm,
-                      flexWrap: "wrap",
-                    }}
-                  >
-                    <View style={{ width: 48 }}>
-                      <Text weight="semibold">Set {s.setNumber}</Text>
-                      {s.extra ? (
-                        <Text size="xs" tone="muted">
-                          extra
-                        </Text>
-                      ) : null}
-                    </View>
-                    {needsWeight ? (
-                      <NumberField
-                        ref={weightRef}
-                        barId={keypadBarId(
-                          card.loggedExerciseId,
-                          s.setNumber,
-                          "weight",
-                        )}
-                        barAction={{
-                          label: "Next",
-                          onPress: () => repsRef.current?.focus(),
-                        }}
-                        value={weightText}
-                        unit="lbs"
-                        keyboardType="decimal-pad"
-                        label={`Set ${s.setNumber} weight in pounds`}
-                        hint={
-                          showCaption
-                            ? (guidance.caption ?? undefined)
-                            : undefined
-                        }
-                        invalid={fieldError?.field === "weight"}
-                        editable={!saving}
-                        onChangeText={(t) => {
-                          setDraft(s.setNumber, { weight: t });
-                          if (fieldError?.field === "weight")
-                            setFieldError(null);
-                        }}
-                      />
-                    ) : null}
-                    <NumberField
-                      ref={repsRef}
-                      barId={keypadBarId(
-                        card.loggedExerciseId,
-                        s.setNumber,
-                        "reps",
-                      )}
-                      value={draft.reps}
-                      unit="reps"
-                      keyboardType="number-pad"
-                      label={`Set ${s.setNumber} reps`}
-                      invalid={fieldError?.field === "reps"}
-                      editable={!saving}
-                      onChangeText={(t) => {
-                        setDraft(s.setNumber, { reps: t });
-                        if (fieldError?.field === "reps") setFieldError(null);
-                      }}
-                    />
-                  </View>
-                  {showCaption ? (
-                    <Text size="xs" tone="muted" style={{ marginLeft: 56 }}>
-                      {guidance.caption}
-                    </Text>
-                  ) : null}
-                  {guidance.use ? (
-                    // The lifter's choice, never automatic: it only fills
-                    // this unsaved box (no save, no focus change).
-                    <View style={{ marginLeft: 48, alignItems: "flex-start" }}>
-                      <Button
-                        label={guidance.use.label}
-                        variant="text"
-                        accessibilityHint="Puts the suggested weight in this set's weight box. Nothing is saved."
-                        onPress={() =>
-                          setDraft(s.setNumber, {
-                            weight: formatWeight(guidance.use!.lbs),
-                          })
-                        }
-                      />
-                    </View>
-                  ) : null}
-                  {/* Optional, inside the row the screen keeps above the
-                      keyboard. It never starts selected and is never carried
-                      from the set before (RD-8). */}
-                  <RirPicker
-                    setNumber={s.setNumber}
-                    value={draft.rir}
-                    disabled={saving}
-                    onChange={(rir) => setDraft(s.setNumber, { rir })}
-                  />
-                  {fieldError ? (
-                    <Text
-                      size="sm"
-                      tone="destructive"
-                      accessibilityRole="alert"
-                      accessibilityLiveRegion="polite"
-                      style={{ marginLeft: 56 }}
-                    >
-                      {fieldError.message}
-                    </Text>
-                  ) : null}
-                  {notice ? (
-                    // In the active row, so it stays above the keyboard with
-                    // the numbers it kept (OVE-213).
-                    <Text
-                      size="sm"
-                      tone="destructive"
-                      accessibilityRole="alert"
-                      accessibilityLiveRegion="polite"
-                      style={{ marginLeft: 56 }}
-                    >
-                      {notice}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : (
-                <View
-                  key={s.setNumber}
-                  accessible
-                  accessibilityLabel={`Set ${s.setNumber}${s.extra ? ", extra" : ""}, not logged yet`}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: spacing.sm,
-                    minHeight: 44,
-                    paddingHorizontal: spacing.sm,
-                  }}
-                >
-                  <Text tone="muted" style={{ width: 48 }}>
-                    Set {s.setNumber}
-                  </Text>
-                  <Text tone="muted">—</Text>
-                </View>
-              ),
-            )}
-          </View>
-
-          {notice && active === null ? (
+          {changeError ? (
             <Text
               size="sm"
               tone="destructive"
               accessibilityRole="alert"
               accessibilityLiveRegion="polite"
             >
-              {notice}
+              {changeError}
             </Text>
           ) : null}
 
-          {active !== null ? (
-            <Button
-              label={saving ? "Saving…" : `Log set ${active}`}
-              accessibilityLabel={
-                saving ? `Saving set ${active}` : `Log set ${active}`
-              }
-              loading={saving}
-              disabled={changing}
-              onPress={() => void confirm()}
-            />
-          ) : (
-            <View style={{ gap: spacing.xs, alignItems: "flex-start" }}>
-              <Text size="sm" tone="muted" accessibilityLiveRegion="polite">
-                All {card.plannedSets} sets logged.
+          {mode === "not_done" ? (
+            <View style={{ gap: spacing.md }}>
+              <Text tone="muted">
+                Not done today. It won&apos;t count toward progression.
               </Text>
-              {nextExtraSetNumber(card) !== null ? (
-                // More than planned is an extra set: recorded and labelled,
-                // and the plan's count keeps its meaning (RD-11).
-                <Button
-                  label="Add set"
-                  variant="text"
-                  disabled={changing}
-                  accessibilityHint="Adds one extra set beyond the plan"
-                  onPress={addExtraSet}
-                />
-              ) : null}
+              <Button
+                label="Undo — I'll log it"
+                variant="secondary"
+                loading={changing}
+                onPress={() => void markSkipped(false)}
+              />
             </View>
+          ) : mode === "unavailable" ? (
+            <View style={{ gap: spacing.xxs }}>
+              <Text tone="destructive" weight="medium">
+                Unavailable — choose a substitute
+              </Text>
+              <Text size="sm" tone="muted">
+                This planned exercise was archived. Swap in a substitute to log
+                it. Your plan isn&apos;t changed.
+              </Text>
+            </View>
+          ) : (
+            <>
+              {insight && insight.view.kind !== "none" ? (
+                <View
+                  style={{
+                    backgroundColor: colors.surfaceRaised,
+                    borderRadius: radius.panel,
+                    borderWidth: 1,
+                    borderColor: colors.edge,
+                    padding: spacing.md,
+                  }}
+                >
+                  <InsightBlock
+                    view={insight.view}
+                    expanded={insight.expanded}
+                    onToggle={insight.onToggle}
+                    onRetry={insight.onRetry}
+                  />
+                </View>
+              ) : null}
+
+              <View style={{ gap: spacing.sm }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: spacing.xs,
+                  }}
+                >
+                  <Symbol
+                    name={icons.history.sf as never}
+                    size={14}
+                    color={colors.mutedForeground}
+                  />
+                  <Text size="sm" tone="muted" style={{ flex: 1 }}>
+                    {context.line}
+                  </Text>
+                </View>
+                {context.reference ? (
+                  // Reference-only history (Prescription-Aware RD): its own
+                  // panel, never a prefill, so it can't read as this
+                  // workout's weight.
+                  <View
+                    style={{
+                      backgroundColor: colors.surfaceRaised,
+                      borderRadius: radius.lg,
+                      paddingHorizontal: spacing.md,
+                      paddingVertical: spacing.sm,
+                    }}
+                  >
+                    <Text
+                      size="sm"
+                      tone="muted"
+                      accessibilityLabel={context.reference.replace(
+                        "For reference:",
+                        "For reference,",
+                      )}
+                    >
+                      {context.reference}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
+              <View style={{ gap: spacing.xs }}>
+                {rows.map((s) =>
+                  s.saved ? (
+                    <LoggedRow
+                      key={s.setNumber}
+                      set={s}
+                      onPress={
+                        s.loggedSetId
+                          ? () => {
+                              Keyboard.dismiss();
+                              router.push(
+                                editSetHref(
+                                  workout.loggedSessionId,
+                                  s.loggedSetId as string,
+                                  "workout",
+                                ),
+                              );
+                            }
+                          : undefined
+                      }
+                    />
+                  ) : s.setNumber === active ? (
+                    <View
+                      key={s.setNumber}
+                      ref={activeRowRef}
+                      testID="set-editor"
+                      onLayout={onActiveRowLayout}
+                      // A touch that starts here never swipes the card
+                      // (design-system §8.3: steppers, chip, fields).
+                      onTouchStart={swipe?.markNoSwipe}
+                      style={{
+                        gap: spacing.sm,
+                        padding: spacing.md,
+                        borderRadius: radius.panel,
+                        borderWidth: 1,
+                        borderColor: colors.accentEdge,
+                        backgroundColor: colors.surfaceRaised,
+                        ...elevationStyle(theme, "glowCurrent"),
+                      }}
+                    >
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: spacing.sm,
+                        }}
+                      >
+                        <Text variant="label" tone="primary">
+                          {`Set ${s.setNumber}${s.extra ? " · extra" : ""} · Now`}
+                        </Text>
+                        {(() => {
+                          const hint =
+                            needsWeight && typingWeight
+                              ? "Type a weight"
+                              : prefillHint(offer, draft.weight !== null);
+                          return hint ? (
+                            <Text
+                              variant="caption"
+                              tone="muted"
+                              numberOfLines={1}
+                              style={{ flexShrink: 1 }}
+                            >
+                              {hint}
+                            </Text>
+                          ) : null;
+                        })()}
+                      </View>
+                      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                        {needsWeight ? (
+                          <View style={{ flex: 1, gap: spacing.sm }}>
+                            <NumberField
+                              ref={weightRef}
+                              barId={keypadBarId(
+                                card.loggedExerciseId,
+                                s.setNumber,
+                                "weight",
+                              )}
+                              barAction={{
+                                label: "Next",
+                                onPress: () => repsRef.current?.focus(),
+                              }}
+                              value={weightText}
+                              unit="lb"
+                              keyboardType="decimal-pad"
+                              label={`Set ${s.setNumber} weight in pounds`}
+                              hint={
+                                showCaption
+                                  ? (guidance.caption ?? undefined)
+                                  : undefined
+                              }
+                              invalid={fieldError?.field === "weight"}
+                              editable={!saving}
+                              onFocusChange={setTypingWeight}
+                              onChangeText={(t) => {
+                                setDraft(s.setNumber, { weight: t });
+                                if (fieldError?.field === "weight")
+                                  setFieldError(null);
+                              }}
+                            />
+                            <Stepper
+                              decrease={{
+                                label: `Decrease weight by ${stepSpoken(weightStep)}`,
+                                disabled:
+                                  saving ||
+                                  stepWeight(weightText, weightStep, -1) ===
+                                    null,
+                                onPress: () => stepWeightBy(s.setNumber, -1),
+                              }}
+                              increase={{
+                                label: `Increase weight by ${stepSpoken(weightStep)}`,
+                                disabled:
+                                  saving ||
+                                  stepWeight(weightText, weightStep, 1) ===
+                                    null,
+                                onPress: () => stepWeightBy(s.setNumber, 1),
+                              }}
+                            >
+                              <StepChip
+                                equipment={card.equipmentType}
+                                step={weightStep}
+                                disabled={saving}
+                                onChange={(next) => onStepChange?.(next)}
+                              />
+                            </Stepper>
+                          </View>
+                        ) : null}
+                        <View style={{ flex: 1, gap: spacing.sm }}>
+                          <NumberField
+                            ref={repsRef}
+                            barId={keypadBarId(
+                              card.loggedExerciseId,
+                              s.setNumber,
+                              "reps",
+                            )}
+                            value={draft.reps}
+                            unit="reps"
+                            keyboardType="number-pad"
+                            label={`Set ${s.setNumber} reps`}
+                            invalid={fieldError?.field === "reps"}
+                            editable={!saving}
+                            onChangeText={(t) => {
+                              setDraft(s.setNumber, { reps: t });
+                              if (fieldError?.field === "reps")
+                                setFieldError(null);
+                            }}
+                          />
+                          <Stepper
+                            decrease={{
+                              label: "One rep fewer",
+                              disabled:
+                                saving ||
+                                stepReps(draft.reps, -1, repsStart) === null,
+                              onPress: () => stepRepsBy(s.setNumber, -1),
+                            }}
+                            increase={{
+                              label: "One rep more",
+                              disabled:
+                                saving ||
+                                stepReps(draft.reps, 1, repsStart) === null,
+                              onPress: () => stepRepsBy(s.setNumber, 1),
+                            }}
+                          >
+                            <Text
+                              size="sm"
+                              tone="muted"
+                              accessibilityElementsHidden
+                              importantForAccessibility="no"
+                            >
+                              ± 1 rep
+                            </Text>
+                          </Stepper>
+                        </View>
+                      </View>
+                      {showCaption ? (
+                        <Text size="xs" tone="muted">
+                          {guidance.caption}
+                        </Text>
+                      ) : null}
+                      {guidance.use ? (
+                        // The lifter's choice, never automatic: it only
+                        // fills this unsaved box (no save, no focus change).
+                        <View style={{ alignItems: "flex-start" }}>
+                          <Button
+                            label={guidance.use.label}
+                            variant="text"
+                            accessibilityHint="Puts the suggested weight in this set's weight box. Nothing is saved."
+                            onPress={() =>
+                              setDraft(s.setNumber, {
+                                weight: formatWeight(guidance.use!.lbs),
+                              })
+                            }
+                          />
+                        </View>
+                      ) : null}
+                      {/* Optional, inside the row the screen keeps above the
+                          keyboard. It never starts selected and is never
+                          carried from the set before (RD-8, RD-A3-16). */}
+                      <RirPicker
+                        setNumber={s.setNumber}
+                        value={draft.rir}
+                        disabled={saving}
+                        onChange={(rir) => setDraft(s.setNumber, { rir })}
+                      />
+                      {fieldError ? (
+                        <Text
+                          size="sm"
+                          tone="destructive"
+                          accessibilityRole="alert"
+                          accessibilityLiveRegion="polite"
+                        >
+                          {fieldError.message}
+                        </Text>
+                      ) : null}
+                      {notice ? (
+                        // In the active row, so it stays above the keyboard
+                        // with the numbers it kept (OVE-213).
+                        <Text
+                          size="sm"
+                          tone="destructive"
+                          accessibilityRole="alert"
+                          accessibilityLiveRegion="polite"
+                        >
+                          {notice}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : (
+                    <View
+                      key={s.setNumber}
+                      accessible
+                      accessibilityLabel={`Set ${s.setNumber}${s.extra ? ", extra" : ""}, not logged yet`}
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: spacing.sm,
+                        minHeight: 44,
+                        paddingHorizontal: spacing.sm,
+                      }}
+                    >
+                      <Text tone="muted" style={{ width: 52 }}>
+                        Set {s.setNumber}
+                      </Text>
+                      <Text tone="muted" style={{ flex: 1 }}>
+                        {offeredRest}
+                      </Text>
+                      {s.setNumber === nextRow ? (
+                        <Text size="sm" tone="muted">
+                          Next
+                        </Text>
+                      ) : null}
+                    </View>
+                  ),
+                )}
+              </View>
+
+              {notice && active === null ? (
+                <Text
+                  size="sm"
+                  tone="destructive"
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                >
+                  {notice}
+                </Text>
+              ) : null}
+
+              {active === null ? (
+                <View style={{ gap: spacing.xs, alignItems: "flex-start" }}>
+                  <Text size="sm" tone="muted" accessibilityLiveRegion="polite">
+                    All {card.plannedSets} sets logged.
+                  </Text>
+                  {nextExtraSetNumber(card) !== null ? (
+                    // More than planned is an extra set: recorded and
+                    // labelled, and the plan's count keeps its meaning (RD-11).
+                    <Button
+                      label="Add set"
+                      variant="text"
+                      disabled={changing}
+                      accessibilityHint="Adds one extra set beyond the plan"
+                      onPress={addExtraSet}
+                    />
+                  ) : null}
+                </View>
+              ) : null}
+            </>
           )}
-        </>
-      )}
-    </Surface>
+        </Surface>
+      </Animated.View>
+      <ExerciseActionsRow
+        card={card}
+        workout={workout}
+        busy={saving || changing}
+        onAction={onAction}
+      />
+    </View>
   );
 }
 
 /**
- * A saved set: plain text from the server's record, tinted only after its
- * 200. Pressing it opens Edit set (Pitch 21f RD-10): a correction of this
+ * − and + around a middle control (the step chip, or "± 1 rep"), each a
+ * 44-point round button that says its step (design §9.4).
+ */
+function Stepper({
+  decrease,
+  increase,
+  children,
+}: {
+  decrease: { label: string; disabled: boolean; onPress: () => void };
+  increase: { label: string; disabled: boolean; onPress: () => void };
+  children: React.ReactNode;
+}) {
+  const { colors, radius, spacing } = useTheme();
+  const button = (b: typeof decrease, symbol: "plus" | "minus") => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={b.label}
+      accessibilityState={{ disabled: b.disabled }}
+      disabled={b.disabled}
+      onPress={b.onPress}
+      style={({ pressed }) => ({
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: pressed ? colors.surfaceInset : "transparent",
+        opacity: b.disabled ? 0.4 : 1,
+      })}
+    >
+      <Symbol
+        name={symbol}
+        size={18}
+        color={colors.foreground}
+        weight="medium"
+      />
+    </Pressable>
+  );
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        borderRadius: radius.full,
+        backgroundColor: colors.surfaceInset,
+        paddingHorizontal: spacing.xxs,
+      }}
+    >
+      {button(decrease, icons.decrease.sf)}
+      <View style={{ flexShrink: 1, alignItems: "center" }}>{children}</View>
+      {button(increase, icons.increase.sf)}
+    </View>
+  );
+}
+
+/**
+ * A saved set: plain text from the server's record, marked Done only after
+ * its 200. Pressing it opens Edit set (Pitch 21f RD-10): a correction of this
  * row's values, never a new set.
  */
 function LoggedRow({
@@ -805,22 +1124,24 @@ function LoggedRow({
         minHeight: 44,
         paddingHorizontal: spacing.sm,
         borderRadius: radius.lg,
-        // A saved set: a quiet primary tint, only after the server's 200.
-        backgroundColor: tint(colors.primary, pressed ? 0.18 : 0.1),
+        backgroundColor: pressed ? tint(colors.primary, 0.1) : "transparent",
       })}
     >
-      <View style={{ width: 48 }}>
-        <Text tone="muted">Set {set.setNumber}</Text>
-      </View>
+      <Text tone="muted" style={{ width: 52 }}>
+        Set {set.setNumber}
+      </Text>
       <Text weight="medium" style={{ flex: 1 }}>
         {setValueLabel(shown)}
       </Text>
       <Symbol
         name="checkmark"
-        size={16}
-        color={colors.primary}
+        size={14}
+        color={colors.primaryText}
         weight="semibold"
       />
+      <Text size="sm" tone="primary">
+        Done
+      </Text>
     </Pressable>
   );
 }
@@ -837,10 +1158,15 @@ type NumberFieldProps = {
   invalid: boolean;
   editable: boolean;
   onChangeText: (t: string) => void;
+  onFocusChange?: (focused: boolean) => void;
   ref?: React.RefObject<TextInputInstance | null>;
 };
 
-/** A large tabular number input with its unit (design §3 set-entry numerals). */
+/**
+ * The editor's number (design §9.4): the `display` numeral with its unit over
+ * an underline, a real text field (tapping selects the value, so typing
+ * replaces it).
+ */
 function NumberField({
   barId,
   barAction,
@@ -852,10 +1178,12 @@ function NumberField({
   invalid,
   editable,
   onChangeText,
+  onFocusChange,
   ref,
 }: NumberFieldProps) {
   const { colors, radius, spacing } = useTheme();
   const [hasFocus, setHasFocus] = useState(false);
+  const display = roleStyle("display");
   return (
     <>
       <Pressable
@@ -863,20 +1191,19 @@ function NumberField({
         accessible={false}
         style={{
           flexDirection: "row",
-          alignItems: "center",
-          minWidth: 112,
-          flexGrow: 1,
-          flexBasis: 112,
-          minHeight: 52,
-          paddingHorizontal: spacing.md,
+          alignItems: "baseline",
+          justifyContent: "center",
+          minHeight: 64,
+          paddingHorizontal: spacing.sm,
           borderRadius: radius.lg,
-          borderWidth: hasFocus || invalid ? 2 : 1,
+          borderWidth: hasFocus || invalid ? 2 : 0,
+          borderBottomWidth: hasFocus || invalid ? 2 : 1,
           borderColor: invalid
             ? colors.destructive
             : hasFocus
               ? colors.ring
-              : colors.input,
-          backgroundColor: colors.card,
+              : colors.inputEdge,
+          backgroundColor: hasFocus ? colors.surface : "transparent",
           gap: spacing.xs,
         }}
       >
@@ -891,14 +1218,24 @@ function NumberField({
           accessibilityLabel={label}
           accessibilityHint={hint}
           accessibilityState={{ disabled: !editable }}
-          onFocus={() => setHasFocus(true)}
-          onBlur={() => setHasFocus(false)}
+          onFocus={() => {
+            setHasFocus(true);
+            onFocusChange?.(true);
+          }}
+          onBlur={() => {
+            setHasFocus(false);
+            onFocusChange?.(false);
+          }}
+          placeholder="–"
           placeholderTextColor={colors.mutedForeground}
           style={{
-            flex: 1,
-            minHeight: 48,
-            ...textSize("xl"),
-            fontFamily: fontFamily.semibold,
+            minWidth: 48,
+            maxWidth: "80%",
+            textAlign: "center",
+            fontSize: display.fontSize,
+            lineHeight: display.lineHeight,
+            letterSpacing: display.letterSpacing,
+            fontFamily: fontFamily.medium,
             fontVariant: ["tabular-nums"],
             color: colors.foreground,
             paddingVertical: 0,
@@ -929,7 +1266,7 @@ function NumberField({
 /**
  * The bar above the keypad (design §8). Done, on the right where the thumb
  * goes to put the keyboard away, only hides it and keeps the draft (OVE-214);
- * it never saves a set — Log set is the card's own button (Pitch 25 OVE-274:
+ * it never saves a set — Log set is its own pinned button (Pitch 25 OVE-274:
  * a "Log set" here was tapped to dismiss and saved by accident). On weight,
  * Next on the left moves to reps.
  */
@@ -956,7 +1293,7 @@ function KeypadBar({ action }: { action?: BarAction }) {
       <Button
         label="Done"
         variant="text"
-        accessibilityHint="Hides the keyboard. Your numbers stay; Log set on the card saves the set."
+        accessibilityHint="Hides the keyboard. Your numbers stay; Log set saves the set."
         onPress={() => Keyboard.dismiss()}
       />
     </View>

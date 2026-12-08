@@ -144,7 +144,8 @@ describe("first set, history exists", () => {
   it("has exactly one row with inputs; later sets are dashes", () => {
     expect(inputs(html)).toHaveLength(2);
     expect(html).not.toContain('aria-label="Set 2 weight in pounds"');
-    expect(html).toMatch(/Set 2<\/span><span aria-hidden="true">—/);
+    // A3 workout §9.3: a later set shows the offered weight, muted, and "Next".
+    expect(html).toMatch(/Set 2<\/span><span aria-hidden="true"[^>]*>185 /);
     expect(html).toContain("not logged yet");
   });
 
@@ -156,10 +157,10 @@ describe("first set, history exists", () => {
     expect(html).toContain('inputMode="numeric"');
     expect(html).toContain('pattern="[0-9]*"');
     expect(html).toContain('enterKeyHint="done"');
-    expect(html).toMatch(
-      /<button[^>]*type="submit"[^>]*aria-label="Log set 1"/,
-    );
-    expect(html).toContain("h-12"); // 48px set fields
+    // A3 workout §9.7: Log set is the pinned pill under the card; Enter in
+    // reps still saves. The fields are the display numerals (§9.4).
+    expect(html).toMatch(/<button[^>]*aria-label="Log set 1"/);
+    expect(html).toContain("text-[44px]");
   });
 });
 
@@ -188,9 +189,11 @@ describe("mid-exercise reuse", () => {
     const chips = html.match(/<button[^>]*role="radio"/g) ?? [];
     const groups = html.match(/role="radiogroup"/g) ?? [];
     const buttons = (html.match(/<button/g) ?? []).length - chips.length;
-    // 2 inputs + Log set + the logged row (Swap/trend/Previous/Next are slots or runner).
+    // 2 inputs + Log set + the logged row, plus the A3 workout editor's four
+    // steppers and step chip (OD-13) and the three soft actions (Swap,
+    // Correct, Didn't do; design §9.5). Previous/Next are the runner's.
     expect(inputs(html)).toHaveLength(2);
-    expect(buttons).toBe(2);
+    expect(buttons).toBe(2 + 5 + 3);
     expect(chips).toHaveLength(5);
     expect(groups).toHaveLength(1);
   });
@@ -316,10 +319,10 @@ describe("the recommendation lines (Smarter & Explainable Progression, Screen 1)
     });
     expect(html).toContain(">Progress<");
     expect(html).toContain(
-      'class="text-sm tabular-nums font-medium text-foreground">Try 190 lb today (+5 lb)<',
+      'class="text-[15px] tabular-nums font-semibold">Try 190 lb today (+5 lb)<',
     );
     expect(html).toContain(
-      'class="text-xs tabular-nums text-muted-foreground">8 reps on every set, 2 sessions running<',
+      'class="text-[13px] text-text-secondary tabular-nums">8 reps on every set, 2 sessions running<',
     );
   });
 
@@ -338,7 +341,7 @@ describe("the recommendation lines (Smarter & Explainable Progression, Screen 1)
       "Top of the range, but at your limit last time (0 RIR)",
     );
     expect(html).toContain(
-      'class="text-sm tabular-nums text-muted-foreground">Stay at 185 lb today<',
+      'class="text-[15px] tabular-nums text-text-secondary">Stay at 185 lb today<',
     );
     expect(html).not.toContain(">Progress<");
     expect(html).not.toContain("Hold — trend flat");
@@ -408,7 +411,7 @@ describe("the recommendation lines (Smarter & Explainable Progression, Screen 1)
       scheduledDeloadWeek: false,
       historyHref: null,
     });
-    expect(html).not.toContain("space-y-0.5");
+    expect(html).not.toContain("data-call-panel");
   });
 });
 

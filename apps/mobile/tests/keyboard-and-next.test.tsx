@@ -9,6 +9,7 @@
  * inputs share an id, and each bar comes after its input in the same row.
  * Whether the keyboard really clears the row is a device check (runbook §3).
  */
+import { goNext, goPrevious } from "./workout-nav";
 import {
   ActionSheetIOS,
   Keyboard,
@@ -305,9 +306,19 @@ describe("keypad bar on every set input", () => {
 });
 
 describe("Next button", () => {
+  // The first card is fully logged, so the pinned bar's forward action is
+  // "Next: <Up next>" (A3 workout design §9.7).
   const twoExercises = workout({
     exercises: [
-      card(),
+      card({
+        sets: rows(3).map((x, i) => ({
+          ...x,
+          loggedSetId: `s${i}`,
+          weightLbs: 255,
+          reps: 5,
+          saved: true,
+        })),
+      }),
       card({
         loggedExerciseId: "le-pull",
         performedExerciseName: LONG,
@@ -316,9 +327,17 @@ describe("Next button", () => {
     ],
   });
 
+  /** It opens on the unfinished card; VoiceOver's Previous goes to the done one. */
+  async function openOnDoneCard() {
+    // `open` waits for the name it is given: the card it opens on.
+    await open(workout({ exercises: [twoExercises.exercises[1]!] }));
+    await goPrevious();
+    await screen.findByRole("header", { name: "Barbell Bench Press" });
+  }
+
   it("keeps a long name on one line, truncated, and VoiceOver reads it whole", async () => {
     serve({ "/workouts/ls-1": view(twoExercises) });
-    await open(twoExercises);
+    await openOnDoneCard();
     const next = screen.getByRole("button", { name: `Next: ${LONG}` });
     const label = within(next).getByText(`Next: ${LONG}`);
     expect(label.props.numberOfLines).toBe(1);
@@ -334,10 +353,24 @@ describe("Next button", () => {
 
   it("still moves to the next exercise", async () => {
     serve({ "/workouts/ls-1": view(twoExercises) });
-    await open(twoExercises);
+    await openOnDoneCard();
     await fireEvent.press(
       screen.getByRole("button", { name: `Next: ${LONG}` }),
     );
+    expect(await screen.findByRole("header", { name: LONG })).toBeTruthy();
+  });
+
+  it("Up next names the next exercise on one line and VoiceOver reads it whole", async () => {
+    const fresh = workout({
+      exercises: [card(), twoExercises.exercises[1]],
+    });
+    serve({ "/workouts/ls-1": view(fresh) });
+    await open(fresh);
+    const up = screen.getByRole("button", {
+      name: new RegExp(`^Up next, ${LONG}, 3 × 3–5`),
+    });
+    expect(within(up).getByText(LONG).props.numberOfLines).toBe(1);
+    await fireEvent.press(up);
     expect(await screen.findByRole("header", { name: LONG })).toBeTruthy();
   });
 });
@@ -484,24 +517,21 @@ describe("inputs keep taking taps across exercises (OVE-214)", () => {
     ],
   });
 
-  const go = async (name: string) =>
-    fireEvent.press(screen.getByRole("button", { name }));
-
   it("Next, Previous, Next, and on: every card's inputs have their bars and nothing over them", async () => {
     serve({ "/workouts/ls-1": view(three) });
     await open(three);
     expectNoPlaceholderTakesTouches();
-    await go("Next: Wide-Grip Lat Pulldown");
+    await goNext();
     await screen.findByRole("header", { name: "Wide-Grip Lat Pulldown" });
     expectNoPlaceholderTakesTouches();
     expect(screen.getByLabelText("Set 1 reps").props.inputAccessoryViewID).toBe(
       keypadBarId("le-pull", 1, "reps"),
     );
-    await go("Previous");
+    await goPrevious();
     await screen.findByRole("header", { name: "Barbell Bench Press" });
     expectNoPlaceholderTakesTouches();
-    await go("Next: Wide-Grip Lat Pulldown");
-    await go("Next: Pull-Up");
+    await goNext();
+    await goNext();
     await screen.findByRole("header", { name: "Pull-Up" });
     expectNoPlaceholderTakesTouches();
     // Typing still reaches the field after all that navigation.
@@ -592,7 +622,7 @@ describe("Done on the keypad bar (OVE-214)", () => {
         { name: "Done" },
       );
       expect(done.props.accessibilityHint).toBe(
-        "Hides the keyboard. Your numbers stay; Log set on the card saves the set.",
+        "Hides the keyboard. Your numbers stay; Log set saves the set.",
       );
       await fireEvent.press(done);
       expect(dismiss).toHaveBeenCalledTimes(1);
@@ -662,9 +692,7 @@ describe("sheets never leave the keypad in a bad state (Pitch 21f)", () => {
     // The fields still take input, here and on the next exercise and back.
     await fireEvent.changeText(screen.getByLabelText("Set 1 reps"), "7");
     expect(screen.getByLabelText("Set 1 reps").props.value).toBe("7");
-    await fireEvent.press(
-      screen.getByRole("button", { name: "Next: Wide-Grip Lat Pulldown" }),
-    );
+    await goNext();
     await screen.findByRole("header", { name: "Wide-Grip Lat Pulldown" });
     expectNoPlaceholderTakesTouches();
     await fireEvent.press(
@@ -674,7 +702,7 @@ describe("sheets never leave the keypad in a bad state (Pitch 21f)", () => {
     expectNoPlaceholderTakesTouches();
     await fireEvent.changeText(screen.getByLabelText("Set 1 reps"), "11");
     expect(screen.getByLabelText("Set 1 reps").props.value).toBe("11");
-    await fireEvent.press(screen.getByRole("button", { name: "Previous" }));
+    await goPrevious();
     await screen.findByRole("header", { name: "Barbell Bench Press" });
     expectNoPlaceholderTakesTouches();
   });
@@ -798,9 +826,7 @@ describe("reps in reserve and corrections keep the keypad working (Pitch 21f)", 
     await fireEvent.press(
       screen.getByLabelText("Set 1, 255 pounds, 5 reps, logged"),
     );
-    await fireEvent.press(
-      screen.getByRole("button", { name: "Next: Wide-Grip Lat Pulldown" }),
-    );
+    await goNext();
     await screen.findByRole("header", { name: "Wide-Grip Lat Pulldown" });
     expectNoPlaceholderTakesTouches();
     expect(screen.getByLabelText("Set 2 reps").props.inputAccessoryViewID).toBe(
@@ -813,12 +839,10 @@ describe("reps in reserve and corrections keep the keypad working (Pitch 21f)", 
     ).toBe(false);
     await fireEvent.changeText(screen.getByLabelText("Set 2 reps"), "11");
     expect(screen.getByLabelText("Set 2 reps").props.value).toBe("11");
-    await fireEvent.press(screen.getByRole("button", { name: "Previous" }));
+    await goPrevious();
     await screen.findByRole("header", { name: "Barbell Bench Press" });
     expectNoPlaceholderTakesTouches();
-    await fireEvent.press(
-      screen.getByRole("button", { name: "Next: Wide-Grip Lat Pulldown" }),
-    );
+    await goNext();
     await screen.findByRole("header", { name: "Wide-Grip Lat Pulldown" });
     expectNoPlaceholderTakesTouches();
     await fireEvent.changeText(

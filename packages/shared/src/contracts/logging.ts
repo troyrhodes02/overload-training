@@ -10,7 +10,7 @@ import type {
   LoggedSessionStatusValue as LoggedSessionStatus,
   ResolvableMissedDayOutcome,
 } from "../enums";
-import type { MuscleGroupValue } from "../exercises/taxonomy";
+import type { EquipmentValue, MuscleGroupValue } from "../exercises/taxonomy";
 import type { CardioOccurrenceDto } from "./cardio";
 
 export type DashboardExercisePreview = {
@@ -85,6 +85,11 @@ export type ExerciseCardDto = {
   isGymVariable: boolean;
   /** False for a pure bodyweight exercise: sets are reps only, no weight input. */
   requiresExternalWeight: boolean;
+  /**
+   * Overload 2.0 A3 workout: the performed exercise's equipment, for the
+   * editor's step sizes only (OD-13). Absent from an older server.
+   */
+  equipmentType?: EquipmentValue;
   gymName: string | null;
   plannedSets: number;
   plannedRepRange: { min: number; max: number };
