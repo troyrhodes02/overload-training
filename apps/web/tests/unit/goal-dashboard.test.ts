@@ -3,11 +3,13 @@ import {
   type DashboardKind,
 } from "@overload/shared/goals/dashboard";
 
-describe("goals never displace the daily training loop (R42, R43)", () => {
+// Overload 2.0 A3 supersedes Goals R42/R43: goals sit under the workout on
+// every state; only an unanswered missed day keeps the screen to itself.
+describe("Today's goals section (Overload 2.0 A3)", () => {
   it.each<[DashboardKind, boolean]>([
     ["missed_day", false],
-    ["pending", false],
-    ["in_progress", false],
+    ["pending", true],
+    ["in_progress", true],
     ["complete", true],
     ["rest", true],
     ["no_plan", true],

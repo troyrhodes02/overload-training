@@ -144,12 +144,29 @@ export async function getThisWeek(
     };
   });
 
+  // Overload 2.0 A3 (the block card): every scheduled-deload week of the
+  // block, and the next one from this week on with its first day.
+  const deloadWeeks = Array.from(
+    { length: active.lengthWeeks },
+    (_, i) => i + 1,
+  ).filter((w) => isScheduledDeloadWeek(w, active.deloadEveryWeeks));
+  const next = deloadWeeks.find((w) => w >= week) ?? null;
+
   return {
     mesocycleId: active.mesocycleId,
     weekNumber: week,
     lengthWeeks: active.lengthWeeks,
     rangeLabel: formatPlanRange(weekStart, weekEnd),
     scheduledDeloadWeek: isScheduledDeloadWeek(week, active.deloadEveryWeeks),
+    blockName: active.name,
+    deloadWeeks,
+    nextDeload:
+      next === null
+        ? null
+        : {
+            week: next,
+            startsOn: addDays(active.startDate, (next - 1) * 7),
+          },
     today,
     days,
     blockedReason,

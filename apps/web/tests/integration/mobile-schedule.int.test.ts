@@ -151,6 +151,12 @@ describe("GET /this-week (S1)", () => {
     expect(on(r.body.week, 0)).toMatchObject({
       isToday: true,
       workout: { sessionName: "Pull", state: "upcoming", adjustable: true },
+    }); // Overload 2.0 A3: the block card's name, deload weeks and next deload.
+    expect(r.body.week).toMatchObject({
+      blockName: "Week Block",
+      weekNumber: 1,
+      deloadWeeks: [4],
+      nextDeload: { week: 4, startsOn: addDays(today(), 21) },
     });
   });
 });

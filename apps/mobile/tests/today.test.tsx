@@ -114,10 +114,13 @@ describe.each(["light", "dark"] as const)(
       );
       expect(await screen.findByText("Good morning, Sam.")).toBeTruthy();
       expect(screen.getByText("Saturday, November 14")).toBeTruthy();
-      expect(screen.getByRole("header", { name: "Today" })).toBeTruthy();
+      // Overload 2.0 A3: the greeting is the screen's header, under the
+      // mark and date row; the card's meta line replaces the week chip.
+      expect(
+        screen.getByRole("header", { name: "Good morning, Sam." }),
+      ).toBeTruthy();
+      expect(screen.getByLabelText("Overload")).toBeTruthy();
       expect(screen.getByText("Push")).toBeTruthy();
-      expect(screen.getByText("Week 3")).toBeTruthy();
-      expect(screen.getByText("Ready")).toBeTruthy();
       expect(screen.getByText("2 exercises")).toBeTruthy();
       expect(screen.getByText("3 × 3–5")).toBeTruthy();
       expect(
@@ -144,7 +147,6 @@ describe.each(["light", "dark"] as const)(
         </Providers>,
       );
       expect(await screen.findByText("1 of 2 exercises logged")).toBeTruthy();
-      expect(screen.getByText("In progress")).toBeTruthy();
       await fireEvent.press(
         screen.getByRole("button", { name: "Resume workout" }),
       );

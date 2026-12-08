@@ -247,7 +247,7 @@ describe("Today's week strip", () => {
         <TodayView />
       </Providers>,
     );
-    await screen.findByText("This week · Week 3 of 5");
+    await screen.findByLabelText("This week · Week 3 of 5");
   }
 
   it("shows seven days with today selected and Today's block under it", async () => {

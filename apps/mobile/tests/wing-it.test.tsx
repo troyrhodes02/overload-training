@@ -147,14 +147,17 @@ describe.each(["light", "dark"] as const)(
       expect(
         screen.getByRole("button", { name: "Start workout" }),
       ).toBeTruthy();
+      // Overload 2.0 A3: Wing-It is the workout card's third quiet action
+      // (visible "Wing-It", spoken in full), not a second card.
       expect(
         screen.getByRole("button", { name: "Start Wing-It workout" }),
       ).toBeTruthy();
+      expect(screen.getByText("Wing-It")).toBeTruthy();
       expect(
-        screen.getByText(
+        screen.queryByText(
           "Train something that isn't in your plan. Today's planned workout stays as it is.",
         ),
-      ).toBeTruthy();
+      ).toBeNull();
     });
 
     it("no plan: Wing-It is the day's training action", async () => {

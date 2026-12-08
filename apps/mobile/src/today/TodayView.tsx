@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useRef, useState } from "react";
+import { Fragment, use, useCallback, useRef, useState } from "react";
 import { Alert, Linking, Pressable, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import type {
@@ -47,13 +47,22 @@ import {
   ChangeFailure,
   DayPreview,
   SwapSheet,
-  TodayChanges,
+  todayQuietActions,
   WeekStrip,
   useWeekChanges,
 } from "./WeekSchedule";
 import { UnfinishedWorkouts } from "./UnfinishedWorkouts";
+import { QuietActions, QuietActionsContext } from "./quiet-actions";
+import { TodayHeader } from "./TodayHeader";
+import { TodayGoals, TodayRecent } from "./TodaySections";
+import { Ring } from "../ui/Ring";
+import {
+  setRing,
+  workoutGymName,
+  workoutMetaLine,
+} from "@overload/shared/today/today";
 import { WingItSection, type WingItPlacement } from "./WingItSection";
-import { WING_IT_NAME } from "@overload/shared/logging/wing-it";
+import { WING_IT_COPY, WING_IT_NAME } from "@overload/shared/logging/wing-it";
 import { useStartWingItWorkout } from "./useStartWingIt";
 import { plannedCalls, TODAY_PRO_NOTE } from "./today-calls";
 import { ProNote } from "../insights/ProNote";
@@ -137,10 +146,9 @@ export function TodayView() {
   const view = today.data;
   return (
     <TabScreen
-      eyebrow={view ? longDateLabel(view.today) : undefined}
       title="Today"
-      tourAnchor="today-header"
-      subtitle={view?.greeting}
+      // Overload 2.0 A3: the mark and date row, then the greeting.
+      header={<TodayHeader greeting={view?.greeting} today={view?.today} />}
       refreshing={today.isRefetching}
       onRefresh={() => {
         void today.refetch();
@@ -220,6 +228,34 @@ function TodayContent({
     ...starter,
     run: (day) => starter.run(day, unfinished, view.today),
   };
+  // Overload 2.0 A3: with a workout to start and nothing Wing-It to show,
+  // Wing-It's start is the workout card's third quiet action instead of a
+  // section (the web's rule).
+  const w = view.wingIt;
+  const planned = wingItPlacement(view.dashboard) === "planned";
+  const wingItQuiet =
+    planned &&
+    view.dashboard.kind !== "missed_day" &&
+    view.dashboard.kind !== "complete" &&
+    !w?.open &&
+    !w?.blockedBy &&
+    (w?.finishedToday ?? []).length === 0 &&
+    // A start that needs a gym or failed shows the section, with its words.
+    (wingItStarter.state.kind === "idle" ||
+      wingItStarter.state.kind === "busy");
+  const quiet = {
+    week: [],
+    wingIt: wingItQuiet
+      ? {
+          key: "wingIt" as const,
+          label: "Wing-It",
+          spoken: WING_IT_COPY.start,
+          hint: "Starts a workout with no plan",
+          disabled: stale || wingItStarter.state.kind === "busy",
+          onPress: () => void wingItStarter.run(view.wingIt),
+        }
+      : null,
+  };
   return (
     <View style={{ gap: spacing.xl }}>
       {stale ? (
@@ -246,22 +282,35 @@ function TodayContent({
         );
         // The week strip only for the account's current day: a week read
         // from before midnight would describe another day.
-        return week && week.today === view.today ? (
-          <WeekSection week={week} starter={checked} onReload={onReloadWeek}>
-            {dashboard}
-          </WeekSection>
-        ) : (
-          dashboard
+        return (
+          <QuietActionsContext value={quiet}>
+            {week && week.today === view.today ? (
+              <WeekSection
+                week={week}
+                starter={checked}
+                onReload={onReloadWeek}
+              >
+                {dashboard}
+              </WeekSection>
+            ) : (
+              dashboard
+            )}
+          </QuietActionsContext>
         );
       })()}
       {/* Pitch 25: on every state, outside the dimmed missed-day block. */}
-      <WingItSection
-        wingIt={view.wingIt}
-        placement={wingItPlacement(view.dashboard)}
-        state={wingItStarter.state}
-        stale={stale}
-        onStart={() => void wingItStarter.run(view.wingIt)}
-      />
+      {wingItQuiet ? null : (
+        <WingItSection
+          wingIt={view.wingIt}
+          placement={wingItPlacement(view.dashboard)}
+          state={wingItStarter.state}
+          stale={stale}
+          onStart={() => void wingItStarter.run(view.wingIt)}
+        />
+      )}
+      {/* Overload 2.0 A3: Goals (not while a missed day waits) and Recent. */}
+      {view.dashboard.kind === "missed_day" ? null : <TodayGoals />}
+      <TodayRecent recent={view.recent} />
     </View>
   );
 }
@@ -399,6 +448,8 @@ function DayActions({
           onPress={() => void starter.run(day)}
         />
       </TourAnchor>
+      {/* Overload 2.0 A3: Swap day · Skip workout · Wing-It, under Start. */}
+      <QuietActions />
     </View>
   );
 }
@@ -422,15 +473,6 @@ function StartNote({ state }: { state: StartState }) {
   return null;
 }
 
-const STATUS: Record<
-  DashboardTodayDto["kind"],
-  { label: string; tone: "primary" | "progress" }
-> = {
-  pending: { label: "Ready", tone: "primary" },
-  in_progress: { label: "In progress", tone: "primary" },
-  complete: { label: "Done", tone: "progress" },
-};
-
 /** The size of a day: "2 exercises", or "1 of 2 exercises logged". */
 export function dayMeta(day: DashboardTodayDto): string {
   const total = day.exercises.length;
@@ -441,9 +483,12 @@ export function dayMeta(day: DashboardTodayDto): string {
 }
 
 /**
- * The day's workout (design §15 T1; Checkpoint A): the week and status, the
- * session, its size, the planned list, then its one action. `waitingOn` shows
- * it held behind a missed day, with no action.
+ * The day's workout (Overload 2.0 A3; design.md §5.2 WorkoutCard,
+ * r3c-today-*, p3t-today-*): the gym line, the session name in `title1`, the
+ * meta line and the set ring; the planned list with each lift's call (the
+ * engine's own words) or its gym-weight line; then the card's action and the
+ * quiet schedule actions (`children`). `waitingOn` shows it held behind a
+ * missed day, with no action.
  */
 export function WorkoutCard({
   day,
@@ -458,36 +503,56 @@ export function WorkoutCard({
   children?: React.ReactNode;
 }) {
   const { colors, spacing } = useTheme();
-  const status = STATUS[day.kind];
-  const week = `Week ${day.week}${day.scheduledDeloadWeek ? " · Deload week" : ""}`;
+  const ring = setRing(day);
+  const gym = workoutGymName(day);
   return (
     <Surface style={{ gap: spacing.lg }}>
-      <View style={{ gap: spacing.md }}>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: spacing.sm,
-          }}
-        >
-          <Eyebrow>{week}</Eyebrow>
-          {waitingOn ? (
-            <Chip label="Waiting" />
-          ) : (
-            <Chip label={status.label} tone={status.tone} />
-          )}
-        </View>
-        <View style={{ gap: spacing.xxs }}>
-          <Text size="2xl" weight="semibold" accessibilityRole="header">
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "flex-start",
+          gap: spacing.md,
+        }}
+      >
+        <View style={{ flex: 1, gap: spacing.xxs }}>
+          {gym ? (
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+            >
+              <Symbol name="mappin" size={14} color={colors.accentText} />
+              <Text
+                variant="body"
+                numberOfLines={1}
+                style={{ color: colors.accentText, flexShrink: 1 }}
+              >
+                {gym}
+              </Text>
+            </View>
+          ) : null}
+          <Text variant="title1" accessibilityRole="header">
             {day.sessionName}
           </Text>
-          <Text size="sm" tone="muted">
+          <Text variant="caption" tone="muted">
             {waitingOn
               ? `${dayMeta(day)} · opens once ${waitingOn} is settled`
-              : dayMeta(day)}
+              : day.kind === "complete"
+                ? dayMeta(day)
+                : workoutMetaLine(day)}
+            {day.scheduledDeloadWeek ? " · Deload week" : ""}
           </Text>
         </View>
+        {waitingOn ? (
+          <Chip label="Waiting" />
+        ) : day.kind === "complete" ? (
+          <Chip label="Done" tone="progress" />
+        ) : ring.planned > 0 ? (
+          <Ring
+            value={ring.done / ring.planned}
+            label={ring.value}
+            sublabel={ring.of}
+            accessibilityLabel={ring.ariaLabel}
+          />
+        ) : null}
       </View>
       {waitingOn ? null : (
         <View>
@@ -496,16 +561,17 @@ export function WorkoutCard({
             const open = call && call.locked === null ? call : null;
             const chip = open ? chipFor(open.tag) : null;
             const load = open ? suggestedLoadLabel(open.suggestion) : null;
-            // The web planned list's rule: a machine's call waits for the
-            // gym; otherwise the load and tag, and the scheme only when
-            // there's no tag (Today page, OVE-28).
-            const right = open?.gymVariable
-              ? "once gym is set"
-              : [load, chip ? null : e.scheme].filter(Boolean).join(" · ");
-            const evidence =
+            const action =
               open?.tag && open.recommendation
-                ? open.recommendation.evidence
+                ? open.recommendation.action
                 : null;
+            // The second line: the call (tag and action), a machine's wait
+            // for the gym, the load to use, or a hold's plain words.
+            const detail = open?.gymVariable
+              ? "Weight set once the gym is chosen"
+              : chip
+                ? null
+                : (load ?? open?.recommendation?.action ?? null);
             return (
               <View
                 key={`${e.exerciseId}-${i}`}
@@ -513,49 +579,79 @@ export function WorkoutCard({
                 accessibilityLabel={[
                   `${e.name}, ${e.scheme}${e.done ? ", logged" : ""}`,
                   chip?.label,
-                  load,
-                  open?.gymVariable ? "call once the gym is set" : null,
-                  evidence,
+                  action,
+                  detail,
                 ]
                   .filter(Boolean)
                   .join(". ")}
                 style={{
                   borderTopWidth: 1,
-                  borderTopColor: colors.border,
-                  paddingVertical: evidence ? spacing.xs : 0,
+                  borderTopColor: colors.edge,
+                  paddingVertical: spacing.sm,
+                  gap: 6,
                 }}
               >
                 <View
                   style={{
                     flexDirection: "row",
-                    alignItems: "center",
+                    alignItems: "baseline",
                     gap: spacing.sm,
-                    minHeight: 44,
-                    flexWrap: "wrap",
                   }}
                 >
                   {e.done ? (
                     <Symbol
                       name="checkmark"
-                      size={14}
-                      color={colors.primary}
+                      size={13}
+                      color={colors.accentText}
                       weight="semibold"
                     />
                   ) : null}
-                  <Text tone={e.done ? "muted" : "default"} style={{ flex: 1 }}>
+                  <Text
+                    variant="bodyStrong"
+                    tone={e.done ? "muted" : "default"}
+                    style={{ flex: 1 }}
+                  >
                     {e.name}
                   </Text>
-                  {right ? (
-                    <Text size="sm" tone="muted">
-                      {right}
-                    </Text>
-                  ) : null}
-                  <ProgressChip chip={chip} />
-                </View>
-                {evidence ? (
-                  <Text size="xs" tone="muted">
-                    {evidence}
+                  <Text variant="caption" tone="muted">
+                    {e.scheme}
                   </Text>
+                </View>
+                {chip ? (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: spacing.sm,
+                    }}
+                  >
+                    <ProgressChip chip={chip} />
+                    {action ? (
+                      <Text variant="bodyStrong" style={{ flexShrink: 1 }}>
+                        {action}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : detail ? (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                    }}
+                  >
+                    {open?.gymVariable ? (
+                      <Symbol
+                        name="mappin"
+                        size={12}
+                        color={colors.textSecondary}
+                      />
+                    ) : null}
+                    <Text variant="caption" tone="muted">
+                      {detail}
+                    </Text>
+                  </View>
                 ) : null}
               </View>
             );
@@ -933,6 +1029,7 @@ function WeekSection({
   children: React.ReactNode;
 }) {
   const { spacing } = useTheme();
+  const quiet = use(QuietActionsContext);
   const [selectedIso, setSelectedIso] = useState(week.today);
   const [note, setNote] = useState<string | null>(null);
   const changes = useWeekChanges({
@@ -969,10 +1066,12 @@ function WeekSection({
         <ChangeFailure failure={changes.failure} onReload={onReload} />
       )}
       {selected.isToday ? (
-        <View style={{ gap: spacing.sm }}>
-          <TodayChanges week={week} changes={changes} />
+        // Overload 2.0 A3: today's swap and skip sit in the workout card.
+        <QuietActionsContext
+          value={{ ...quiet, week: todayQuietActions(week, changes) }}
+        >
           {children}
-        </View>
+        </QuietActionsContext>
       ) : (
         <DayPreview
           week={week}

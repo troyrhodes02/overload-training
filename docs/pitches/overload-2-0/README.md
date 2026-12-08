@@ -42,8 +42,9 @@ Each slice is its own pitch folder with design, preview (if it has UI), spec, ru
 |---|---|
 | 0 | Done: reviewed independently, merged to `staging` |
 | A1 | Done: merged to `staging` (#463); staging development build 0.1.0 (4) |
-| A2 | In review |
-| A3 to D | Not started |
+| A2 | Done: merged to `staging` (#464); staging OTA 68ea6b4a |
+| A3 | In progress: A3a Today in review |
+| A3b to D | Not started |
 
 ## Binding decisions
 

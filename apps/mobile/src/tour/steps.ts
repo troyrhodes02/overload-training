@@ -47,7 +47,7 @@ const PLACEMENT: Record<TourStepId, NativePlacement | null> = {
   today: {
     tab: "today",
     kind: "anchored",
-    targets: [{ anchor: "today-header", label: "the Today screen title" }],
+    targets: [{ anchor: "today-header", label: "the Today greeting" }],
     where: "the Today tab",
   },
   logging: {

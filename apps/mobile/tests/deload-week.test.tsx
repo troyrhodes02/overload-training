@@ -175,7 +175,8 @@ describe("Today (T1)", () => {
   it("a planned day in a deload week shows the banner", async () => {
     await show(day());
     expect(screen.getByText(DELOAD_WEEK_BANNER)).toBeTruthy();
-    expect(screen.getByText("Week 5 · Deload week")).toBeTruthy();
+    // Overload 2.0 A3: the card's meta line says it.
+    expect(screen.getByText(/· Deload week$/)).toBeTruthy();
   });
 
   it("an in-progress day too", async () => {

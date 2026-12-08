@@ -20,6 +20,12 @@ export type DashboardExercisePreview = {
   /** Performed/planned exercise identity, so the dashboard can derive its tag (OVE-28). */
   exerciseId: string;
   isGymVariable: boolean;
+  /**
+   * Overload 2.0 A3: the working sets planned and saved, for the workout
+   * card's set ring. Optional so an older server's answer still type-checks.
+   */
+  plannedSets?: number;
+  setsDone?: number;
 };
 
 export type MissedDayInfo = {
@@ -42,6 +48,11 @@ export type DashboardTodayDto = {
   gymName: string | null;
   exercises: DashboardExercisePreview[];
   setsLogged: number;
+  /**
+   * Overload 2.0 A3: when this session was last finished, and where ("last
+   * trained Mon, Nov 30"), or null if never. Absent from an older server.
+   */
+  lastTrained?: { on: string; gymName: string | null } | null;
   /** Today's cardio (Cardio Logging): independent of the lifting state. */
   cardio: CardioOccurrenceDto[];
 };

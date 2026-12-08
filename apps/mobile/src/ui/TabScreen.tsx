@@ -16,6 +16,7 @@ export function TabScreen({
   refreshing,
   onRefresh,
   tourAnchor,
+  header,
   children,
 }: {
   eyebrow?: string;
@@ -25,6 +26,11 @@ export function TabScreen({
   onRefresh?: () => void;
   /** The tour points at this screen's title (Pitch 21k). */
   tourAnchor?: string;
+  /**
+   * A screen's own header in place of the title block (Overload 2.0 A3:
+   * Today's brand row and greeting). `title` still names the screen.
+   */
+  header?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { colors, spacing } = useTheme();
@@ -52,12 +58,14 @@ export function TabScreen({
       }
     >
       <TourScrollProvider scroller={tour.scroller}>
-        <ScreenHeader
-          eyebrow={eyebrow}
-          title={title}
-          subtitle={subtitle}
-          tourAnchor={tourAnchor}
-        />
+        {header ?? (
+          <ScreenHeader
+            eyebrow={eyebrow}
+            title={title}
+            subtitle={subtitle}
+            tourAnchor={tourAnchor}
+          />
+        )}
         {children}
       </TourScrollProvider>
     </ScrollView>

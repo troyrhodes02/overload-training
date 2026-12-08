@@ -14,14 +14,17 @@ export function Ring({
   value,
   size = 56,
   label,
+  sublabel,
   accessibilityLabel,
   stroke = 4,
 }: {
   /** 0–1. */
   value: number;
   size?: number;
-  /** The one-line centre text. */
+  /** The centre text (one line, or the value over `sublabel`). */
   label: string;
+  /** A second, smaller line ("of 12"): the workout card's set ring. */
+  sublabel?: string;
   accessibilityLabel: string;
   stroke?: number;
 }) {
@@ -69,17 +72,40 @@ export function Ring({
           />
         ) : null}
       </Svg>
-      <Text
-        variant="bodyStrong"
-        numberOfLines={1}
-        adjustsFontSizeToFit={false}
-        style={{
-          fontSize: Math.max(12, Math.round(size * 0.24)),
-          lineHeight: Math.max(16, Math.round(size * 0.3)),
-        }}
-      >
-        {label}
-      </Text>
+      {sublabel ? (
+        <View style={{ alignItems: "center" }}>
+          <Text
+            variant="headline"
+            numberOfLines={1}
+            style={{
+              fontSize: Math.max(15, Math.round(size * 0.3)),
+              lineHeight: Math.max(18, Math.round(size * 0.34)),
+            }}
+          >
+            {label}
+          </Text>
+          <Text
+            variant="caption"
+            tone="muted"
+            numberOfLines={1}
+            style={{ fontSize: 11, lineHeight: 13 }}
+          >
+            {sublabel}
+          </Text>
+        </View>
+      ) : (
+        <Text
+          variant="bodyStrong"
+          numberOfLines={1}
+          adjustsFontSizeToFit={false}
+          style={{
+            fontSize: Math.max(12, Math.round(size * 0.24)),
+            lineHeight: Math.max(16, Math.round(size * 0.3)),
+          }}
+        >
+          {label}
+        </Text>
+      )}
     </View>
   );
 }
