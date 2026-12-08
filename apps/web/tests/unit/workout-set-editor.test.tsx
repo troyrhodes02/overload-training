@@ -101,7 +101,12 @@ describe("the inline set editor", () => {
     expect(input("Set 1 weight in pounds").value).toBe("185");
     expect(input("Set 1 reps").value).toBe("");
     expect(document.body.textContent).toContain("Pre-filled from last time");
-    expect(document.body.textContent).toContain("± 5 lb");
+    // OVE-340: "± 5" and "± 1" on the steppers; the units are spoken.
+    expect(document.body.textContent).toContain("± 5");
+    expect(document.body.textContent).not.toContain("± 5 lb");
+    expect(document.body.textContent).toContain("± 1");
+    expect(document.body.textContent).not.toContain("± 1 rep");
+    expect(q("Weight step, 5 pounds. Change step")).toBeTruthy();
     expect(logButton().getAttribute("aria-label")).toBe("Log set 1");
   });
 

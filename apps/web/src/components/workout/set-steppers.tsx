@@ -74,7 +74,7 @@ export function StepperPill({
 }
 
 /**
- * The step chip (OD-13, RD-A3-12): "± 5 lb ⌄" opens the equipment's steps.
+ * The step chip (OD-13, RD-A3-12): "± 5 ⌄" opens the equipment's steps.
  * Choosing one changes what − and + do; the value in the box never changes.
  * Drawn 36 px tall; its tap area is 44 px.
  */

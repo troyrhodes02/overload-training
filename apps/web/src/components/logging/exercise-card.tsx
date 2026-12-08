@@ -22,6 +22,7 @@ import {
   stepReps,
   stepSpoken,
   stepWeight,
+  REPS_STEP_LABEL,
 } from "@overload/shared/logging/increments";
 import {
   exerciseRing,
@@ -138,6 +139,7 @@ export function ExerciseCard({
   onStepChange,
   upNext,
   forward,
+  end,
   draftStore,
 }: {
   exercise: ExerciseCardDto;
@@ -168,6 +170,8 @@ export function ExerciseCard({
   upNext?: React.ReactNode;
   /** What replaces Log set once the card has nothing to log (Next or Finish). */
   forward?: React.ReactNode;
+  /** The last card's end-of-workout note (OVE-340); always shown. */
+  end?: React.ReactNode;
   /** Keeps this card's typed values while the lifter is on another card. */
   draftStore?: DraftStore;
 }) {
@@ -365,6 +369,7 @@ export function ExerciseCard({
           {skipAlert}
         </LayeredCard>
         {actions}
+        {end}
         {forward ? <PinnedBar>{forward}</PinnedBar> : upNext}
       </div>
     );
@@ -390,6 +395,7 @@ export function ExerciseCard({
           {skipAlert}
         </LayeredCard>
         {actions}
+        {end}
         {forward ? <PinnedBar>{forward}</PinnedBar> : upNext}
       </div>
     );
@@ -854,7 +860,7 @@ export function ExerciseCard({
                         }}
                       >
                         <span className="text-[13px] whitespace-nowrap text-text-secondary">
-                          ± 1 rep
+                          {REPS_STEP_LABEL}
                         </span>
                       </StepperPill>
                     </div>
@@ -943,6 +949,7 @@ export function ExerciseCard({
       {/* Up next while there is a set to log; after that the forward action
           (Next: …) names the same exercise, so it isn't said twice. */}
       {active !== null || !forward ? upNext : null}
+      {end}
 
       {active !== null ? (
         <PinnedBar>

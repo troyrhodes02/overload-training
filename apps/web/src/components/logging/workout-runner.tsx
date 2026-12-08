@@ -14,9 +14,11 @@ import { ChevronLeft, ChevronRight, ListOrdered, Plus } from "lucide-react";
 import { WING_IT_COPY } from "@overload/shared/logging/wing-it";
 import { weightSteps } from "@overload/shared/logging/increments";
 import {
+  endOfWorkout,
   exercisePositionLabel,
   exerciseState,
   upNextDetail,
+  unfinishedExercises,
   upNextIndex,
 } from "@overload/shared/logging/workout-nav";
 import { formatPlanDate } from "@overload/shared/plan/calendar";
@@ -42,7 +44,7 @@ import {
 } from "@/components/logging/exercise-card";
 import { GymPicker, type GymOption } from "@/components/logging/gym-picker";
 import { AllExercisesSheet } from "@/components/workout/all-exercises-sheet";
-import { UpNext } from "@/components/workout/exercise-actions";
+import { EndOfWorkout, UpNext } from "@/components/workout/exercise-actions";
 import { completeWorkoutAction } from "@/app/(app)/log/actions";
 import type { WorkoutDto } from "@/lib/logging/queries";
 import { ScheduledDeloadBanner } from "@/components/progression/scheduled-deload-banner";
@@ -135,18 +137,14 @@ export function WorkoutRunner({
   const index = Math.min(rawIndex, Math.max(0, exercises.length - 1));
   const current = exercises[index];
   const canFinish = exercises.some((e) => e.sets.some((s) => s.saved));
-  const unfinished = exercises
-    .filter((e) => !e.skipped)
-    .map((e) => {
-      const done = e.sets.filter((s) => s.saved && !s.extra).length;
-      // Open-ended: nothing is short of a plan; one with no sets is listed
-      // so the lifter knows it is recorded as not done.
-      const planned = e.openEnded ? (done === 0 ? 1 : done) : e.plannedSets;
-      return { name: e.performedExerciseName, done, planned };
-    })
-    .filter((e) => e.done < e.planned);
+  // The shared rule (OVE-340 review): the confirmation and the end note agree.
+  const unfinished = unfinishedExercises(exercises).map(
+    ({ name, done, planned }) => ({ name, done, planned }),
+  );
   const upNextAt = wingIt ? null : upNextIndex(exercises, index);
   const upNext = upNextAt !== null ? exercises[upNextAt] : null;
+  // OVE-340: once nothing ahead is left, the card says so instead of wrapping.
+  const end = endOfWorkout(exercises, index, wingIt);
 
   const go = useCallback(
     (to: number, focus = true) => {
@@ -458,6 +456,17 @@ export function WorkoutRunner({
                     name={upNext.performedExerciseName}
                     detail={upNextDetail(upNext)}
                     onSelect={() => go(upNextAt)}
+                  />
+                ) : null
+              }
+              end={
+                end ? (
+                  <EndOfWorkout
+                    title={end.title}
+                    message={end.message}
+                    onGoBack={
+                      end.unfinished > 0 ? () => setListOpen(true) : undefined
+                    }
                   />
                 ) : null
               }

@@ -137,3 +137,47 @@ export function UpNext({
     </button>
   );
 }
+
+/**
+ * The last card's end-of-workout note (OVE-340), where Up next would be: the
+ * workout never wraps back to exercise 1. It says what is still to log and
+ * leaves finishing to Finish workout, which still asks first.
+ */
+export function EndOfWorkout({
+  title,
+  message,
+  onGoBack,
+}: {
+  title: string;
+  message: string;
+  onGoBack?: () => void;
+}) {
+  const headingId = useId();
+  return (
+    <section
+      data-no-swipe
+      aria-labelledby={headingId}
+      data-testid="end-of-workout"
+      className="layered-card space-y-3 rounded-card px-4 py-3"
+    >
+      <div>
+        <h3
+          id={headingId}
+          className="text-[12px] leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase"
+        >
+          {title}
+        </h3>
+        <p className="mt-1 text-[15px]">{message}</p>
+      </div>
+      {onGoBack ? (
+        <button
+          type="button"
+          onClick={onGoBack}
+          className="inline-flex min-h-11 items-center gap-1 rounded-full border border-edge-strong bg-surface-raised px-4 text-[15px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Go back to an exercise
+        </button>
+      ) : null}
+    </section>
+  );
+}
