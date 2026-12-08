@@ -30,12 +30,6 @@ export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        // OVE-339: fresh for 30 s. With the default (0) every screen that
-        // mounted a query refetched it, so moving between tabs and screens
-        // sent the same reads again. Writes still invalidate what they
-        // change, which refetches at once whatever this says, and coming
-        // back to the app after 30 s refreshes what is on screen.
-        staleTime: 30_000,
         // The client's one definition of "temporary" (review #6); staging
         // protection is temporary for the session but retrying won't help.
         retry: (count, error) =>

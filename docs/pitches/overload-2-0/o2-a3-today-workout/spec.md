@@ -149,7 +149,7 @@ An older app ignores it; a new app reading an older server uses the default step
 | RD-A3-18 | Swipe uses React Native's `PanResponder` and web pointer events: no new dependency. | RD-4 (avoid dependencies); OTA-safe |
 | RD-A3-19 | The dark card gradient stays, drawn in a layer inset to the card's edges and clipped to its inner radius, in a unit viewBox with no percentage sizes (OVE-339). | The device patch came from percentage sizing, not from the gradient itself; a solid card would drop an approved material (design.md §5.1) without cause |
 | RD-A3-20 | The workout screen has no swipe-back, edge or full-screen; Back is the header's back button (OVE-339). | iOS 26's full-screen swipe-back claims every rightward swipe; the card swipe owns horizontal gestures there, as the summary and Edit workout already do |
-| RD-A3-21 | Pull to refresh shows only the lifter's own pull, never a background refetch; queries are fresh for 30 s by default (OVE-339). | A refresh control turned on from code moves the content, which read as a full-page refresh on every tab switch; writes still invalidate at once |
+| RD-A3-21 | Pull to refresh shows only the lifter's own pull, never a background refetch (`PullRefresh`); no query freshness changes (OVE-339). | A refresh control turned on from code moves the content, which read as a full-page refresh on every tab switch; the independent review showed a longer default freshness would delay Plan Library and social data |
 
 ## Visual acceptance
 
@@ -218,11 +218,21 @@ The owner tested A3 on a physical iPhone (development build 0.1.0 (4), staging) 
 | --- | --- | --- | --- |
 | Dark cards on Today and Plan show a lighter patch with a hard seam | `Surface` gave the gradient's `Svg` `width="100%" height="100%"`. react-native-svg turns those into explicit percentage sizes that override `absoluteFill`'s stretch, and Yoga resolved them against the card's content box. On a padded card (16 pt) the gradient stopped 32 pt short of the right and bottom edges and was anchored top-left. The screenshots measure exactly the content box (327 pt on a 361 pt card); unpadded cards (Recent, This Week) were clean. | RD-A3-19 | OVE-339 |
 | Swiping right in the workout returns to Today | On iOS 26, react-native-screens leaves UIKit's full-screen content swipe-back (`interactiveContentPopGestureRecognizer`) on by default. It claims any rightward pan and cancels React Native's touches, so the card's `PanResponder` never saw the swipe to the previous exercise. Leftward swipes don't trigger it, which is why one direction worked. | RD-A3-20 | OVE-339 |
-| Switching tabs drops the content and floats it back up | Every scroll view bound `RefreshControl` `refreshing` to `query.isRefetching`, which is true for any background refetch (foreground, a stale query mounting, invalidation), and the default `staleTime` was 0. A `refreshing` turned on from code makes UIKit push the content down to show the spinner, then float it back up when the fetch ends. | RD-A3-21: `PullRefresh` (`src/ui/PullRefresh.tsx`) everywhere; a guard test refuses `refreshing={…}` anywhere else | OVE-339 |
+| Switching tabs drops the content and floats it back up | Every scroll view bound `RefreshControl` `refreshing` to `query.isRefetching`, which is true for any background refetch. A tab coming into view refetches its stale query (`useRefetchWhenFocused`), as does returning to the app or an invalidation after a write. A `refreshing` turned on from code makes UIKit push the content down to show the spinner (`RCTPullToRefreshViewComponentView`), then float it back up when the fetch ends. | RD-A3-21: `PullRefresh` (`src/ui/PullRefresh.tsx`) everywhere; a guard test refuses `refreshing={…}` anywhere else | OVE-339 |
 
 Regression coverage: `layered-primitives.test.tsx` (the gradient layer is inset, clipped and never percentage-sized); `device-acceptance.test.tsx` (the pull's spinner, a failed refresh, the guard over every screen, the workout's gesture options).
 
 Not verified on a device or simulator: how the fixes look and feel on the iPhone. This Mac's simulator can't sign in (no tap or type), so the owner checks them (runbook §5).
+
+## Independent review (device acceptance, OVE-339)
+
+A separate reviewer checked each root cause against the library sources (react-native-svg `Svg.tsx`, react-native-screens `RNSScreenStack.mm` and `RNSScreen.mm`, React Native's `ScrollView` and refresh control) and confirmed all three, and confirmed the new tests fail on the old code. Findings:
+
+| Finding | Resolution |
+| --- | --- |
+| A 30 s default `staleTime` (first draft) delayed Plan Library after adding a shared block (that write doesn't invalidate the library) and delayed social data changed by other accounts | Removed; it wasn't needed, because every query behind a tab sets its own freshness, and `PullRefresh` alone fixes the jump |
+| You's pull to refresh refetched only the profile, not the social fields or the friends counts | The pull refetches all three |
+| VoiceOver's two-finger escape on the workout should still go back, but is unverified | Added to runbook §5 |
 
 ## Open Questions
 

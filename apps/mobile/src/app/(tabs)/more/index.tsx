@@ -59,7 +59,15 @@ export default function MoreScreen() {
           paddingBottom: spacing.xxl,
           gap: spacing.xl,
         }}
-        refreshControl={<PullRefresh onRefresh={() => me.refetch()} />}
+        refreshControl={
+          // Everything this tab shows (OVE-339 review): the profile, its
+          // social fields, and the friends counts.
+          <PullRefresh
+            onRefresh={() =>
+              Promise.all([me.refetch(), social.refetch(), counts.refetch()])
+            }
+          />
+        }
       >
         <TourScrollProvider scroller={tourScroll.scroller}>
           {/* Overload 2.0 A2 (design.md §5): the title with Help and
