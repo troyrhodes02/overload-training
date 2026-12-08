@@ -6,9 +6,10 @@ import { requireAccount } from "@/lib/data/account";
 export const metadata = { title: "Add an exercise · Overload" };
 
 /**
- * Pitch 25: add an exercise to a Wing-It workout. Another account's workout,
- * a planned one, or a missing one is not found. The muscle filter is URL
- * state; anything unrecognized lists every group.
+ * Add an exercise to an open workout: Wing-It (Pitch 25), or planned, where
+ * it is added to this workout only (Overload 2.0 A3b). Another account's
+ * workout, a finished one, or a missing one is not found. The muscle filter
+ * is URL state; anything unrecognized lists every group.
  */
 export default async function AddExercisePage({
   params,

@@ -379,6 +379,10 @@ model LoggedExercise {
   /// shows (Pitch 27 RD-20). A layout fact, never a target or plan snapshot:
   /// only on open-ended exercises (CHECK logged_exercises_prepared_sets_check, 9u).
   preparedSets      Int?      @map("prepared_sets")
+  /// Added by the lifter to a PLANNED workout (Overload 2.0 A3b): open-ended,
+  /// no plan snapshot, never on the plan. Immutable once written (9x trigger);
+  /// CHECK logged_exercises_added_shape_check.
+  addedAt           DateTime? @map("added_at") @db.Timestamptz
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 

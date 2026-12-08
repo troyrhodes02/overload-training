@@ -1128,13 +1128,16 @@ async function computeSessionProgressionSummary(
 
   // Exercises not done today get no summary row (a call about a lift the
   // lifter skipped would read as a verdict on today).
-  const performed = ls.loggedExercises.filter((le) => le._count.sets > 0);
+  // An exercise added to the workout (A3b) has no plan, so no call either.
+  const performed = ls.loggedExercises.filter(
+    (le) => le._count.sets > 0 && le.plannedSets !== null,
+  );
   const exercises = await Promise.all(
     performed.map(async (le) => {
       // The UNGATED occurrence: this summary is gated once, as a whole, by
       // gateSessionSummary below (so its `locked` marker sees what it withholds).
       const occ = await computeOccurrenceProgression(account, le.id);
-      // A planned workout keeps its plan (CHECK, migration 9t).
+      // Only exercises with a plan reach here (filtered above).
       const plannedSets = le.plannedSets ?? 0;
       const loggedWorkingSets = le.sets.filter(
         (s) => s.setNumber >= 1 && s.setNumber <= plannedSets,

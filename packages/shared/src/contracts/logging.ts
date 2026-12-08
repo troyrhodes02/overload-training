@@ -141,6 +141,12 @@ export type ExerciseCardDto = {
    */
   openEnded?: boolean;
   /**
+   * Overload 2.0 A3b: the lifter added this open-ended exercise to a planned
+   * workout; it belongs to this workout only, never to the plan. Absent from
+   * an older server: treat as false.
+   */
+  added?: boolean;
+  /**
    * Pitch 27: on an open-ended exercise of a workout prepared from a shared
    * workout's structure, how many set rows it starts with. While the workout
    * is open the server already sends rows up to max(preparedSets, saved + 1),
@@ -280,6 +286,8 @@ export type LoggedWorkoutDetailDto = {
     plannedSets: number;
     /** Pitch 25: a Wing-It exercise — no plan, no "x of y planned sets". */
     openEnded?: boolean;
+    /** Overload 2.0 A3b: added to a planned workout (this workout only). */
+    added?: boolean;
     /**
      * Workout Corrections & Recovery (additive): the performed exercise's
      * muscle group, where Edit workout's picker starts. Absent from an older
@@ -441,6 +449,11 @@ export type AddExerciseCandidateDto = {
  */
 export type AddExerciseContextDto = {
   loggedSessionId: string;
+  /**
+   * A planned workout (Overload 2.0 A3b): the exercise is added to this
+   * workout only, never to the plan. Absent from servers before A3b.
+   */
+  planned?: boolean;
   selectedMuscle: MuscleGroupValue | "all";
   selectedMuscleLabel: string;
   candidates: AddExerciseCandidateDto[];

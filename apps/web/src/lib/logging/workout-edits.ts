@@ -130,12 +130,8 @@ async function applyEdits(
       throw new DomainError("not_found", SET_NOT_HERE);
     }
   }
-  if (adds.length > 0 && ls.kind !== "wing_it") {
-    throw new DomainError(
-      "invalid_state_transition",
-      "Exercises can be added only to a Wing-It workout.",
-    );
-  }
+  // Adds (OVE-320) on a Wing-It workout, and since A3b on a planned one,
+  // where the exercise is added to this workout only, never to the plan.
 
   let changed = false;
 

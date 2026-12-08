@@ -707,6 +707,8 @@ export async function getWorkout(
           ? { min: plan.repMin, max: plan.repMax }
           : { ...LEGACY_OPEN_REP_RANGE },
         openEnded: !plan,
+        // A3b: added to a planned workout, this workout only (9x).
+        added: le.addedAt !== null,
         preparedSets: plan ? null : le.preparedSets,
         skipped: le.skippedAt !== null,
         suggestedWeightLbs: context.suggestedWeightLbs,
@@ -1138,6 +1140,8 @@ export async function getLoggedWorkoutDetail(
       // Open-ended: the sets logged, so no "x of y planned sets" (spec §8).
       plannedSets: le.plannedSets ?? le.sets.length,
       openEnded: le.plannedSets === null,
+      // A3b: added to a planned workout, this workout only (9x).
+      added: le.addedAt !== null,
       // Additive (OVE-320): where Edit workout's picker starts.
       primaryMuscle: le.exercise.primaryMuscle,
       sets: le.sets.map((s) => ({

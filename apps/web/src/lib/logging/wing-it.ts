@@ -54,7 +54,6 @@ import type {
 type Db = AccountTx;
 
 const NOT_FOUND = "That workout doesn't exist.";
-const NOT_WING_IT = "Exercises can be added only to a Wing-It workout.";
 const FINISHED = "This workout is already finished.";
 
 /**
@@ -308,19 +307,23 @@ export async function prepareSharedWorkout(
 }
 
 /**
- * Add an exercise to an open Wing-It workout. Any active exercise the account
- * can see (the shared library or its own custom ones). One card per exercise
- * per workout (RD-22): adding one that is already there answers with it, and
- * one removed earlier comes back (its "not done" mark is cleared). So a retry
- * or a second tap never creates a second card.
+ * Add an exercise to an open workout: a Wing-It workout (Pitch 25), or a
+ * planned one (Overload 2.0 A3b), where it is an ADDED, open-ended exercise
+ * of that logged workout only. The plan (Session, SessionExercise) is never
+ * written. Any active exercise the account can see (the shared library or its
+ * own custom ones). One card per exercise per workout (RD-22): adding one
+ * that is already there answers with it, and an open-ended one removed earlier
+ * comes back. So a retry or a second tap never creates a second card.
  */
-export async function addWingItExercise(
+export async function addExerciseToWorkout(
   account: Account,
   input: { loggedSessionId: string; exerciseId: string },
   tx?: Db,
 ): Promise<AddWingItExerciseResponseDto> {
   if (!tx)
-    return account.db.$transaction((t) => addWingItExercise(account, input, t));
+    return account.db.$transaction((t) =>
+      addExerciseToWorkout(account, input, t),
+    );
 
   await lockWorkoutForUpdate(account, tx, {
     loggedSessionId: input.loggedSessionId,
@@ -332,23 +335,26 @@ export async function addWingItExercise(
       })
     : null;
   if (!ls) throw new DomainError("not_found", NOT_FOUND);
-  if (ls.kind !== "wing_it")
-    throw new DomainError("invalid_state_transition", NOT_WING_IT);
   if (ls.status !== "in_progress")
     throw new DomainError("invalid_state_transition", FINISHED);
   return addOpenEndedExerciseInTx(account, tx, ls, input.exerciseId);
 }
 
+/** The Pitch 25 name, kept for its callers: the same add. */
+export const addWingItExercise = addExerciseToWorkout;
+
 /**
- * The add itself, for a Wing-It workout the caller has locked and checked:
- * the live add above (in progress), and Edit workout (finished; OVE-320).
- * An exercise already shown returns its card; a removed one is restored; a
- * new card takes the next position, at most WING_IT_MAX_EXERCISES shown.
+ * The add itself, for a workout the caller has locked and checked: the live
+ * add above (in progress), and Edit workout (finished; OVE-320, A3b). An
+ * exercise already in the workout returns its card; a removed open-ended one
+ * is restored; a new card takes the next position, at most
+ * WING_IT_MAX_EXERCISES open-ended cards shown. In a planned workout the new
+ * card is marked added (9x) and takes the gym its exercises share.
  */
 export async function addOpenEndedExerciseInTx(
   account: Account,
   tx: Db,
-  ls: { id: string; gymId: string | null },
+  ls: { id: string; kind: "planned" | "wing_it"; gymId: string | null },
   exerciseId: string,
 ): Promise<AddWingItExerciseResponseDto> {
   // Held already by every caller; taken again here (free) so this write can
@@ -375,7 +381,9 @@ export async function addOpenEndedExerciseInTx(
     select: {
       id: true,
       exerciseId: true,
+      gymId: true,
       position: true,
+      plannedSets: true,
       skippedAt: true,
       sets: { select: { id: true }, take: 1 },
     },
@@ -386,7 +394,12 @@ export async function addOpenEndedExerciseInTx(
     existing.find((e) => e.exerciseId === exercise.id && isShownOpenEnded(e)) ??
     existing.find((e) => e.exerciseId === exercise.id);
   if (same) {
-    const hidden = same.skippedAt !== null && same.sets.length === 0;
+    // Only an open-ended card comes back. A planned card the lifter marked
+    // "Didn't do" is answered as it is: undoing that is the card's own action.
+    const hidden =
+      same.plannedSets === null &&
+      same.skippedAt !== null &&
+      same.sets.length === 0;
     if (hidden) {
       await tx.loggedExercise.update({
         where: { id: same.id },
@@ -401,12 +414,24 @@ export async function addOpenEndedExerciseInTx(
   }
   // Only the cards the workout shows count: a removed one (marked not done,
   // nothing saved) can come back but takes no place (review #3).
+  // Planned cards never count: the cap is on open-ended ones (A3b).
   if (
-    existing.filter((e) => isShownOpenEnded(e)).length >= WING_IT_MAX_EXERCISES
+    existing.filter((e) => e.plannedSets === null && isShownOpenEnded(e))
+      .length >= WING_IT_MAX_EXERCISES
   ) {
     throw new DomainError(
       "validation_error",
       `A Wing-It workout holds up to ${WING_IT_MAX_EXERCISES} exercises.`,
+    );
+  }
+  const planned = ls.kind === "planned";
+  // A planned workout keeps its gym on its exercises, all the same one
+  // (changeGym moves them together); a Wing-It workout holds it itself.
+  const gymId = planned ? (existing[0]?.gymId ?? null) : ls.gymId;
+  if (planned && !gymId) {
+    throw new DomainError(
+      "invalid_state_transition",
+      "Choose a gym for this workout first.",
     );
   }
   const position = existing.reduce((m, e) => Math.max(m, e.position), -1) + 1;
@@ -417,11 +442,13 @@ export async function addOpenEndedExerciseInTx(
       exerciseId: exercise.id,
       // No plan: the chosen exercise is what was intended (RD-19).
       plannedExerciseId: exercise.id,
-      gymId: ls.gymId,
+      gymId,
       position,
       plannedSets: null,
       targetRepMin: null,
       targetRepMax: null,
+      // Added to a planned workout (A3b, 9x): this logged workout only.
+      addedAt: planned ? new Date() : null,
     },
     select: { id: true },
   });
@@ -439,8 +466,8 @@ export async function getAddExerciseContext(
   loggedSessionId: string,
   muscle?: string | null,
   /**
-   * "edit" (OVE-320): Edit workout's Add exercise, for a FINISHED Wing-It
-   * workout. Without it only an open Wing-It workout has a list.
+   * "edit" (OVE-320, A3b): Edit workout's Add exercise, for a FINISHED
+   * workout. Without it only an open workout has a list.
    */
   purpose?: "edit" | null,
 ): Promise<AddExerciseContextDto | null> {
@@ -454,16 +481,18 @@ export async function getAddExerciseContext(
       loggedExercises: {
         select: {
           exerciseId: true,
+          plannedSets: true,
           skippedAt: true,
           sets: { select: { id: true }, take: 1 },
         },
       },
     },
   });
-  // Only an open Wing-It workout takes exercises in the workout (review #2);
-  // a finished one takes them only through Edit workout (OVE-320).
+  // Only an open workout takes exercises in the workout (review #2); a
+  // finished one takes them only through Edit workout (OVE-320). Planned
+  // workouts too since A3b.
   const wanted = purpose === "edit" ? "complete" : "in_progress";
-  if (!ls || ls.kind !== "wing_it" || ls.status !== wanted) return null;
+  if (!ls || ls.status !== wanted) return null;
   const selected = isMuscleGroup(muscle) ? muscle : "all";
   const [rows, favorites] = await Promise.all([
     account.db.exercise.findMany({
@@ -481,13 +510,16 @@ export async function getAddExerciseContext(
     }),
     favoriteExerciseIds(account),
   ]);
+  // A planned card is in the workout even when marked "Didn't do"; an
+  // open-ended one removed with no sets isn't.
   const inWorkout = new Set(
     ls.loggedExercises
-      .filter((e) => isShownOpenEnded(e))
+      .filter((e) => e.plannedSets !== null || isShownOpenEnded(e))
       .map((e) => e.exerciseId),
   );
   return {
     loggedSessionId: ls.id,
+    planned: ls.kind === "planned",
     selectedMuscle: selected,
     selectedMuscleLabel:
       selected === "all" ? WING_IT_COPY.allMuscles : muscleGroupLabel(selected),

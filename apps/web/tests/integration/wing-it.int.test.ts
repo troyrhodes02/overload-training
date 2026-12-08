@@ -467,7 +467,7 @@ describe("Wing-It workouts: exercises and sets", () => {
     }
   });
 
-  it("refuses an archived exercise, another account's custom exercise, a planned workout, and a finished one", async () => {
+  it("refuses an archived exercise, another account's custom exercise, and a finished workout (a planned one takes it since A3b)", async () => {
     const a = await createTestAccount();
     const b = await createTestAccount();
     const { g, loggedSessionId } = await open(a);
@@ -488,12 +488,21 @@ describe("Wing-It workouts: exercises and sets", () => {
       scheduledFor: TODAY,
       gymId: g.id,
     });
+    // Overload 2.0 A3b: the planned exercise is already there, so the add
+    // answers with its card and creates nothing (planned-add-exercise suite).
+    const plannedCard = await db().loggedExercise.findFirstOrThrow({
+      where: { loggedSessionId: planned.loggedSessionId },
+    });
     await expect(
       addWingItExercise(a, {
         loggedSessionId: planned.loggedSessionId,
         exerciseId: bench.id,
       }),
-    ).rejects.toMatchObject({ code: "invalid_state_transition" });
+    ).resolves.toEqual({
+      loggedExerciseId: plannedCard.id,
+      exerciseId: bench.id,
+      added: false,
+    });
 
     const le = await addWingItExercise(a, {
       loggedSessionId,
