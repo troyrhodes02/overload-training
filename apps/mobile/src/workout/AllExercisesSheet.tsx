@@ -22,7 +22,6 @@ export function AllExercisesSheet({
   visible,
   exercises,
   index,
-  wingIt,
   finishable,
   onClose,
   onJump,
@@ -32,7 +31,6 @@ export function AllExercisesSheet({
   visible: boolean;
   exercises: WorkoutDto["exercises"];
   index: number;
-  wingIt: boolean;
   finishable: boolean;
   onClose: () => void;
   onJump: (index: number) => void;
@@ -125,13 +123,12 @@ export function AllExercisesSheet({
               );
             })}
           </Surface>
-          {wingIt ? (
-            <Button
-              label={WING_IT_COPY.addExercise}
-              variant="secondary"
-              onPress={onAdd}
-            />
-          ) : null}
+          {/* Every workout (A3b): on a planned one, this workout only. */}
+          <Button
+            label={WING_IT_COPY.addExercise}
+            variant="secondary"
+            onPress={onAdd}
+          />
           <Button
             label="Finish workout"
             disabled={!finishable}

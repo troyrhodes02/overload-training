@@ -192,6 +192,35 @@ describe("Edit workout (OVE-320)", () => {
     ).toBeTruthy();
   });
 
+  it("History tags an exercise added to a planned workout, read once (A3b)", async () => {
+    const base = detail().detail;
+    serve({
+      "/history/ls-1": detail({
+        exercises: [
+          ...base.exercises,
+          {
+            ...base.exercises[0]!,
+            loggedExerciseId: "le-curl",
+            exerciseId: "ex-curl",
+            performedName: "Hammer Curl",
+            plannedName: "Hammer Curl",
+            openEnded: true,
+            added: true,
+          },
+        ],
+      }),
+    });
+    await render(
+      <Providers>
+        <LoggedWorkoutScreen loggedSessionId="ls-1" inProgress={false} />
+      </Providers>,
+    );
+    await screen.findByText("Hammer Curl");
+    const tags = screen.getAllByTestId("added-tag");
+    expect(tags).toHaveLength(1);
+    expect(tags[0]!.props.accessibilityLabel).toBe("Added to this workout");
+  });
+
   it("a record without `finished` (an older server) offers no Edit", async () => {
     serve({ "/history/ls-1": detail({ finished: undefined }) });
     await render(
@@ -404,8 +433,14 @@ describe("Edit workout (OVE-320)", () => {
     expect(screen.queryByLabelText("Set 3 reps")).toBeNull();
   });
 
-  it("only a Wing-It workout offers Add exercise", async () => {
+  it("a Wing-It workout offers Add exercise", async () => {
     serve({ "/history/ls-1": detail({ kind: "wing_it" }) });
+    await openEditor();
+    expect(screen.getByRole("button", { name: "Add exercise" })).toBeTruthy();
+  });
+
+  it("a finished planned workout offers Add exercise too (A3b)", async () => {
+    serve({ "/history/ls-1": detail({ kind: "planned" }) });
     await openEditor();
     expect(screen.getByRole("button", { name: "Add exercise" })).toBeTruthy();
   });

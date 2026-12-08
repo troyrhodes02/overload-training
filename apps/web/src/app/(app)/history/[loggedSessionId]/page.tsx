@@ -11,6 +11,7 @@ import { requireAccount } from "@/lib/data/account";
 import { rirSuffix } from "@overload/shared/logging/rir";
 import { historyBackHref } from "@/components/history/calendar-links";
 import { WorkoutShareMenu } from "@/components/sharing/workout-share-menu";
+import { AddedTag } from "@/components/workout/added-tag";
 
 export const metadata = { title: "Workout · Overload" };
 
@@ -24,6 +25,7 @@ function exerciseQualifier(ex: {
   plannedName: string;
   archived: boolean;
 }): string {
+  // An added exercise (A3b) is open-ended too; its tag sits above the name.
   const plan = ex.openEnded
     ? null
     : ex.swapped
@@ -109,6 +111,8 @@ export default async function LoggedWorkoutPage({
           !ex.openEnded && ex.sets.length > 0 && workingSets < ex.plannedSets;
         return (
           <div key={i} className="rounded-lg border border-border bg-card p-4">
+            {/* A3b (design §5): added to this workout only. */}
+            {ex.added ? <AddedTag className="mb-1" /> : null}
             <p className="text-sm font-medium">
               {/* The exercise's history (Exercise History & PR Intelligence R4). */}
               <Link

@@ -47,6 +47,7 @@ import { ExerciseChoiceList, type ExerciseChoice } from "./ExerciseChoiceList";
 import { changeFailureMessage } from "./messages";
 import { RirPicker } from "./RirPicker";
 import { muscleChips } from "./SwapScreen";
+import { AddedTag } from "./AddedTag";
 
 let keySeq = 0;
 const newKey = () => `draft-${++keySeq}`;
@@ -157,7 +158,6 @@ function Editor({
   const invalid = errors.some((rows) => rows.some((e) => e !== null));
   const dirty = edits.length > 0;
   const canSave = dirty && !invalid && !save.isPending;
-  const wingIt = detail.kind === "wing_it";
 
   const update = (k: string, fn: (ex: DraftExercise) => DraftExercise) =>
     setDraft((d) => d.map((ex) => (ex.key === k ? fn(ex) : ex)));
@@ -230,6 +230,8 @@ function Editor({
           plannedSets: null,
           notDone: false,
           archived: false,
+          // A3b: on a planned workout it's added to this workout only.
+          added: detail.kind === "planned",
           sets: [
             {
               key: newKey(),
@@ -413,13 +415,12 @@ function Editor({
               onRemoveSet={(setKey) => removeSet(ex.key, setKey)}
             />
           ))}
-          {wingIt ? (
-            <Button
-              label={EDIT_COPY.addExercise}
-              variant="secondary"
-              onPress={() => setPicker({ mode: "add" })}
-            />
-          ) : null}
+          {/* Every workout (A3b): on a planned one, this workout only. */}
+          <Button
+            label={EDIT_COPY.addExercise}
+            variant="secondary"
+            onPress={() => setPicker({ mode: "add" })}
+          />
           <Text size="xs" tone="muted" align="center">
             {EDIT_COPY.footerNote}
           </Text>
@@ -482,6 +483,8 @@ function ExerciseSection({
         }}
       >
         <View style={{ flex: 1, gap: 2 }}>
+          {/* A3b (design §5): added to this workout only. */}
+          {ex.added ? <AddedTag /> : null}
           <Text weight="semibold" accessibilityRole="header">
             {[
               ex.name,

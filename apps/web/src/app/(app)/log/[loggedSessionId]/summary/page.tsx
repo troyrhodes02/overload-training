@@ -16,6 +16,7 @@ import { UpgradeNote } from "@/components/billing/upgrade-note";
 import { Button } from "@/components/ui/button";
 import { WorkoutShareMenu } from "@/components/sharing/workout-share-menu";
 import { cn } from "@/lib/utils";
+import { AddedTag } from "@/components/workout/added-tag";
 
 export const metadata = { title: "Workout complete · Overload" };
 
@@ -112,6 +113,8 @@ export default async function WorkoutSummaryPage({
           <LayeredCard className="divide-y divide-edge p-0">
             {rows.map(({ exercise: e, call }) => (
               <div key={e.loggedExerciseId} className="space-y-1 px-4 py-3">
+                {/* A3b (design §5): added to this workout only. */}
+                {e.added ? <AddedTag /> : null}
                 <p className="text-[15px] font-medium">
                   <Link
                     href={e.historyHref}

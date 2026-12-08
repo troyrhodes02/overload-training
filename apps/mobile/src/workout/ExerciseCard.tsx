@@ -50,6 +50,7 @@ import { Ring } from "../ui/Ring";
 import { Symbol } from "../ui/Symbol";
 import { Text } from "../ui/Text";
 import { Surface } from "../ui/Surface";
+import { AddedTag } from "./AddedTag";
 import { InsightBlock } from "../insights/InsightBlock";
 import type { InsightView } from "./insight-model";
 import { elevationStyle, fontFamily, roleStyle, tint } from "../ui/theme";
@@ -579,6 +580,8 @@ export function ExerciseCard({
         <Surface style={{ gap: spacing.md }}>
           <View style={{ flexDirection: "row", gap: spacing.sm }}>
             <View style={{ flex: 1, gap: spacing.xxs }}>
+              {/* A3b (design §3): above the name, this workout only. */}
+              {card.added ? <AddedTag /> : null}
               <Text
                 variant="title2"
                 tone={mode === "not_done" ? "muted" : "default"}

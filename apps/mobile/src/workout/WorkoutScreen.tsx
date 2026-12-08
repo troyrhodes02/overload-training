@@ -57,7 +57,10 @@ import {
   unfinishedExercises,
   visibleExercises,
 } from "./card-model";
-import { WING_IT_COPY } from "@overload/shared/logging/wing-it";
+import {
+  ADDED_EXERCISE_COPY,
+  WING_IT_COPY,
+} from "@overload/shared/logging/wing-it";
 import { AllExercisesSheet } from "./AllExercisesSheet";
 import { useCardSwipe } from "./card-swipe";
 import {
@@ -339,6 +342,13 @@ export function WorkoutScreen({
     setGymNote(null);
     try {
       const { gyms } = await fetchGyms();
+      // No gym yet (a planned workout started before 9x): one gym is the
+      // choice, with nothing to ask.
+      if (!workout.gymName && gyms.length === 1) {
+        await changeGym.mutateAsync({ loggedSessionId, gymId: gyms[0]!.id });
+        void haptic.light();
+        return;
+      }
       if (gyms.length <= 1) {
         setGymNote({
           tone: "info",
@@ -450,15 +460,21 @@ export function WorkoutScreen({
                 }}
               />
             ) : null}
-            {!workout.gymLocked && workout.gymName ? (
+            {!workout.gymLocked && (workout.gymName || !wingIt) ? (
               // Before the first set only: after it the server locks the
-              // gym, and the gym stays in the header.
+              // gym, and the gym stays in the header. A planned workout
+              // started before 9x with no exercises has no gym yet; choosing
+              // one lets it take an added exercise (RD-A3b-10).
               <View style={{ alignItems: "flex-start" }}>
                 <Button
-                  label="Change gym"
+                  label={workout.gymName ? "Change gym" : "Choose gym"}
                   variant="text"
                   loading={changeGym.isPending}
-                  accessibilityHint={`This workout is at ${workout.gymName}. You can change it until the first set is logged.`}
+                  accessibilityHint={
+                    workout.gymName
+                      ? `This workout is at ${workout.gymName}. You can change it until the first set is logged.`
+                      : "This workout has no gym yet. Choose one before adding an exercise."
+                  }
                   onPress={() => void chooseGym()}
                 />
               </View>
@@ -511,9 +527,21 @@ export function WorkoutScreen({
                 }}
               />
             ) : (
+              // A3b: a planned session with no exercises takes one for this
+              // workout only (RD-A3b-10 keeps its gym on the workout).
               <StateView
+                icon="plus.circle"
                 title="No exercises in this workout."
-                message="Add exercises to the session on the web."
+                message={ADDED_EXERCISE_COPY.pickerNote}
+                action={
+                  workout.status === "in_progress"
+                    ? {
+                        label: WING_IT_COPY.addExercise,
+                        onPress: () =>
+                          router.push(addExerciseHref(loggedSessionId)),
+                      }
+                    : undefined
+                }
               />
             )}
             {upNext !== null ? (
@@ -594,7 +622,6 @@ export function WorkoutScreen({
         visible={allOpen}
         exercises={exercises}
         index={i}
-        wingIt={wingIt}
         finishable={finishable && !complete.isPending}
         onClose={() => setAllOpen(false)}
         onJump={(to) => {

@@ -183,6 +183,53 @@ describe("the web workout summary", () => {
     expect(text).toContain("3 sets");
   });
 
+  it("an added exercise keeps its place, tagged, with no call (A3b)", async () => {
+    const base = detail();
+    mockDetail.mockResolvedValue(
+      detail({
+        exercises: [
+          base.exercises[0]!,
+          {
+            ...base.exercises[0]!,
+            loggedExerciseId: "le-2",
+            exerciseId: "ex-2",
+            performedName: "Hammer Curl",
+            plannedName: "Hammer Curl",
+            openEnded: true,
+            added: true,
+            sets: [set(1)],
+          },
+        ],
+      }),
+    );
+    const s = summary(false);
+    mockSummary.mockResolvedValue({
+      ...s,
+      exercises: [
+        ...s.exercises,
+        {
+          performedExerciseId: "ex-2",
+          performedExerciseName: "Hammer Curl",
+          tag: null,
+          rirEffect: null,
+          suggestion: null,
+          historyHref: null,
+          recommendation: null,
+          plannedSets: 1,
+          loggedWorkingSets: 1,
+          openEnded: true,
+        },
+      ],
+    });
+    const text = await render();
+    expect(text).toContain(call!.action);
+    expect(text).toContain("Hammer Curl");
+    expect(document.querySelectorAll('[data-testid="added-tag"]')).toHaveLength(
+      1,
+    );
+    expect(text).toContain("Added to this workout");
+  });
+
   it("an open workout is continued, not summarized; another account's is not found", async () => {
     mockDetail.mockResolvedValue(detail({ finished: false }));
     await expect(render()).rejects.toThrow("REDIRECT /log/ls-1");

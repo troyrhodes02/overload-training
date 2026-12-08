@@ -19,7 +19,7 @@ export type DraftSet = DraftValues & {
 };
 export type DraftExercise = {
   key: string;
-  /** Null for an exercise added in this draft (Wing-It only). */
+  /** Null for an exercise added in this draft. */
   loggedExerciseId: string | null;
   exerciseId: string;
   /** What it was when the page loaded; null for an added one. */
@@ -35,6 +35,11 @@ export type DraftExercise = {
   plannedSets: number | null;
   notDone: boolean;
   archived: boolean;
+  /**
+   * Overload 2.0 A3b: added to a planned workout (this workout only), either
+   * earlier or in this draft. Never on a Wing-It workout's exercise.
+   */
+  added?: boolean;
   sets: DraftSet[];
 };
 
@@ -67,6 +72,7 @@ export function initialDraft(detail: LoggedWorkoutDetailDto): DraftExercise[] {
     plannedSets: ex.openEnded ? null : ex.plannedSets,
     notDone: ex.skipped,
     archived: ex.archived,
+    added: ex.added === true,
     sets: ex.sets.map((s) => {
       const values = {
         weight: s.weightLbs === null ? "" : String(s.weightLbs),

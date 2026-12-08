@@ -11,6 +11,7 @@ import {
   type MuscleGroupValue,
 } from "@overload/shared/exercises/taxonomy";
 import {
+  ADDED_EXERCISE_COPY,
   WING_IT_COPY,
   filterAddCandidates,
 } from "@overload/shared/logging/wing-it";
@@ -40,7 +41,8 @@ export const ADD_CHIPS: readonly (MuscleGroupValue | null)[] = [
 ];
 
 /**
- * Add an exercise to a Wing-It workout (Pitch 25 design §6.8, §15). Lists
+ * Add an exercise to a workout: a Wing-It one, or since A3b a planned one,
+ * for that workout only (Pitch 25 design §6.8, §15). Lists
  * every active exercise the account can see, all groups by default, with a
  * search; favorites first. Choosing one the workout already has opens its card
  * and adds nothing (the server's natural key, RD-22). The picker closes only
@@ -133,6 +135,9 @@ export function AddExerciseScreen({
 
   const intro = (
     <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+      {context.planned ? (
+        <Text tone="muted">{ADDED_EXERCISE_COPY.pickerNote}</Text>
+      ) : null}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}

@@ -291,13 +291,18 @@ describe("the pinned Log set bar (design §9.7)", () => {
 });
 
 describe("the actions row (RD-A3-15)", () => {
-  it("before a set: Swap and Didn't do apply, Correct says why not, no Add exercise", async () => {
+  it("before a set: Swap and Didn't do apply, Correct says why not, Add exercise (A3b)", async () => {
     serve({ "/workouts/ls-1": view() });
     await open();
     const row = within(screen.getByTestId("exercise-actions"));
     expect(
       row.getAllByRole("button").map((b) => b.props.accessibilityLabel),
-    ).toEqual(["Swap exercise", "Correct exercise", "Didn't do this exercise"]);
+    ).toEqual([
+      "Swap exercise",
+      "Correct exercise",
+      "Didn't do this exercise",
+      "Add exercise",
+    ]);
     expect(row.getByText("Didn't do")).toBeTruthy();
     const correct = row.getByRole("button", { name: "Correct exercise" });
     expect(correct.props.accessibilityState.disabled).toBe(true);

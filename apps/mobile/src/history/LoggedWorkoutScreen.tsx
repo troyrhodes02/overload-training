@@ -26,6 +26,7 @@ import { CARD_COPY } from "@overload/shared/cards/copy";
 import { progressCardHref } from "../cards/card-model";
 import { IconButton } from "../ui/IconButton";
 import { headerActions } from "../ui/stackOptions";
+import { AddedTag } from "../workout/AddedTag";
 
 /** The section header: the performed name, and what changed about it. */
 export function exerciseHeader(
@@ -243,6 +244,8 @@ export function LoggedWorkoutScreen({
               const short = shortOfPlan(e);
               return (
                 <View key={e.loggedExerciseId} style={{ gap: spacing.sm }}>
+                  {/* A3b (design §5): added to this workout only. */}
+                  {e.added ? <AddedTag /> : null}
                   <GroupedList header={exerciseHeader(e)}>
                     {e.sets.length === 0 ? (
                       <ListRow title="Not done" />

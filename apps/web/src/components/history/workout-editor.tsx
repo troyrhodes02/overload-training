@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, PencilLine, Plus, Star } from "lucide-react";
+import { ChevronLeft, CirclePlus, PencilLine, Plus, Star } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -60,6 +60,7 @@ export {
   buildEdits,
   initialDraft,
 } from "@overload/shared/logging/workout-draft";
+import { AddedTag } from "@/components/workout/added-tag";
 
 /**
  * Edit workout (Workout Corrections & Recovery, OVE-320, design §6.6): a
@@ -91,7 +92,6 @@ export function WorkoutEditor({
   >(null);
   const [pending, startTransition] = useTransition();
   const leaving = useRef(false);
-  const wingIt = detail.kind === "wing_it";
   const backHref = `/history/${detail.loggedSessionId}`;
 
   const edits = useMemo(() => buildEdits(draft), [draft]);
@@ -185,6 +185,8 @@ export function WorkoutEditor({
           plannedSets: null,
           notDone: false,
           archived: false,
+          // A3b: on a planned workout it's added to this workout only.
+          added: detail.kind === "planned",
           sets: [
             {
               key: newKey(),
@@ -321,6 +323,8 @@ export function WorkoutEditor({
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
+                  {/* A3b (design §5): added to this workout only. */}
+                  {ex.added ? <AddedTag className="mb-1" /> : null}
                   <p className="text-sm font-medium">
                     {ex.name}
                     {ex.archived ? (
@@ -329,6 +333,7 @@ export function WorkoutEditor({
                         · archived
                       </span>
                     ) : null}
+
                     {ex.notDone && !draftsOnNotDone ? (
                       <span className="font-normal text-muted-foreground">
                         {` · ${EDIT_COPY.notDone}`}
@@ -493,15 +498,14 @@ export function WorkoutEditor({
           );
         })}
 
-        {wingIt ? (
-          <Button
-            variant="outline"
-            className="h-11 w-full"
-            onClick={() => setPicker({ mode: "add" })}
-          >
-            <Plus aria-hidden className="size-4" /> {EDIT_COPY.addExercise}
-          </Button>
-        ) : null}
+        {/* Every workout (A3b): on a planned one, this workout only. */}
+        <Button
+          variant="outline"
+          className="h-11 w-full"
+          onClick={() => setPicker({ mode: "add" })}
+        >
+          <CirclePlus aria-hidden className="size-4" /> {EDIT_COPY.addExercise}
+        </Button>
       </div>
 
       <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 flex gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0 md:pt-2 md:backdrop-blur-none">

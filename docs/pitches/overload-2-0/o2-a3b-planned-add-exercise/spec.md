@@ -186,6 +186,21 @@ No blocking issues. The reviewer applied 9x on a fresh database and probed the t
 
 Not verified: lint and the Next build (run by this PR's own checks), and how installed builds 1.0.0 (3) to (5) show an added card (a device check in the runbook).
 
+## Independent review (PR 3, OVE-344)
+
+| # | Finding | Resolution |
+|---|---|---|
+| 1 | Web Edit workout read the tag twice | One `AddedTag` per client (visible word hidden from screen readers, "Added to this workout" spoken once), used on the card, the summary, History and Edit workout |
+| 2 | The tag sat under the name, not above it (design §3) | Moved above the name on both clients |
+| 3 | The cap message says "A Wing-It workout" on a planned workout | Fixed in PR 2 (`wing-it.ts`) |
+| 4 | An empty planned workout started before 9x has no gym and no way to choose one | Choose gym shows on a planned workout with no gym; on iPhone one gym is chosen without asking |
+| 5 | Web empty states used `Plus`, not the mapped `CirclePlus` | Fixed |
+| 6 | History and the summary showed "added" as text | The tag, per design §5 |
+| 7 | Stale Wing-It-only comments; an unused sheet prop | Fixed |
+| — | Test gaps | Picker note, Edit workout and summary tags, the iPhone History tag, Remove on an added card |
+
+Not verified by the review: rendering and VoiceOver on a device, a web screen reader, and the staging browser flow.
+
 ## Resolved Decisions
 
 | # | Decision | Rationale and authority |

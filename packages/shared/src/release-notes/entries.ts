@@ -35,6 +35,20 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    // Overload 2.0 A3b (OVE-342..344, overload-onboarding), web and iPhone:
+    // Add exercise on a planned workout, for that workout only. Not
+    // significant: it extends the Wing-It add to planned workouts. No tour
+    // step: Add exercise sits in the action row the workout already shows.
+    // PROVISIONAL date: written 2026-12-08 at staging delivery; re-date it
+    // (and its id) to the day it reaches Production with Overload 2.0.
+    id: "2026-12-08-add-exercise-any-workout",
+    date: "2026-12-08",
+    title: "Add an exercise to any workout",
+    body: "Add exercise now works in planned workouts too. The exercise is added to that workout only, tagged Added, and your plan stays the same. Its sets count in its history and records.",
+    significant: false,
+    audience: "internal",
+  },
+  {
     // Pitch 28 R5 (OVE-325..328, overload-onboarding), web and iPhone: card
     // videos up to 60 s, a line that says what will export, Change media,
     // and Trim. Not significant: a refinement of an existing feature. No tour

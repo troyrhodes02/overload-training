@@ -43,6 +43,6 @@ export function exerciseAboutHref(exerciseId: string): string {
   return `/exercise/${encodeURIComponent(exerciseId)}`;
 }
 
-/** The Add exercise picker over a Wing-It workout (Pitch 25). */
+/** The Add exercise picker over a workout (Pitch 25; planned too, A3b). */
 export const addExerciseHref = (loggedSessionId: string) =>
   `/workout/${encodeURIComponent(loggedSessionId)}/add` as const;
