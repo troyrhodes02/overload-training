@@ -64,7 +64,7 @@ Start a planned workout on an account with an active block. Check at phone width
 
 **Editor:**
 - The weight starts from the offer, and the reps box is empty.
-- − and + move the weight by the step. The chip (for example "± 10 lb" on a machine) changes the step and never the value.
+- − and + move the weight by the step. The chip (for example "± 10" on a machine) changes the step and never the value.
 - + on empty reps starts at the bottom of the range.
 - RIR is unchanged.
 

@@ -152,15 +152,19 @@ export function EndOfWorkout({
   message: string;
   onGoBack?: () => void;
 }) {
+  const headingId = useId();
   return (
     <section
       data-no-swipe
-      aria-label={title}
+      aria-labelledby={headingId}
       data-testid="end-of-workout"
       className="layered-card space-y-3 rounded-card px-4 py-3"
     >
       <div>
-        <h3 className="text-[12px] leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase">
+        <h3
+          id={headingId}
+          className="text-[12px] leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase"
+        >
           {title}
         </h3>
         <p className="mt-1 text-[15px]">{message}</p>

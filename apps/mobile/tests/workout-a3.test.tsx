@@ -347,7 +347,7 @@ describe("moving between exercises (design §9.2, §9.6)", () => {
     expect(within(end).getByText("End of workout")).toBeTruthy();
     expect(
       within(end).getByText(
-        "2 exercises still have sets to log: Barbell Bench Press and Seated Cable Row. You can go back from All exercises, or finish now.",
+        "1 other exercise still has sets to log: Barbell Bench Press. Go back from All exercises, or finish when you're ready.",
       ),
     ).toBeTruthy();
     await fireEvent.press(

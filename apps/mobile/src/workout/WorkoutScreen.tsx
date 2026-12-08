@@ -516,7 +516,7 @@ export function WorkoutScreen({
                 message="Add exercises to the session on the web."
               />
             )}
-            {upNext !== null && upNext !== i ? (
+            {upNext !== null ? (
               <UpNext card={exercises[upNext]} onPress={() => go(upNext)} />
             ) : null}
             {end ? (
@@ -524,7 +524,13 @@ export function WorkoutScreen({
                 title={end.title}
                 message={end.message}
                 onAllExercises={
-                  end.unfinished > 0 ? () => setAllOpen(true) : undefined
+                  end.unfinished > 0
+                    ? () => {
+                        // As the Pager's All exercises: the keyboard first.
+                        Keyboard.dismiss();
+                        setAllOpen(true);
+                      }
+                    : undefined
                 }
               />
             ) : null}
@@ -743,7 +749,7 @@ function UpNext({
 }
 
 /**
- * The last card's end-of-workout note (OVE-340), where Up next would be: it
+ * The end-of-workout note (OVE-340), where Up next would be: it
  * never wraps back to exercise 1, says what is still to log, and leaves
  * finishing to the pinned Finish workout (with its confirmation).
  */
@@ -759,7 +765,7 @@ function EndOfWorkout({
   const { spacing } = useTheme();
   return (
     <Surface testID="end-of-workout" style={{ gap: spacing.sm }}>
-      <View accessible accessibilityRole="summary" style={{ gap: 2 }}>
+      <View accessible style={{ gap: 2 }}>
         <Text variant="label" tone="muted">
           {title}
         </Text>

@@ -20,6 +20,7 @@ import {
   summaryHeader,
   upNextIndex,
   endOfWorkout,
+  unfinishedExercises,
   workoutActions,
 } from "@overload/shared/logging/workout-nav";
 import type { ExerciseCardDto } from "@overload/shared/contracts/logging";
@@ -126,12 +127,12 @@ describe("workout navigation words (A3 workout design §9)", () => {
     expect(targetLine(card())).toBe("3 × 6–8");
   });
 
-  it("the last card ends the workout and says what is still to log (OVE-340)", () => {
+  it("once nothing ahead is left, the note names only the other exercises to log (OVE-340)", () => {
     const done = card({ sets: [row(1, true), row(2, true), row(3, true)] });
     const named = (n: string, over = {}) =>
       card({ performedExerciseName: n, ...over });
-    // Not the last card, or a Wing-It workout: no note.
-    expect(endOfWorkout([card(), done], 0, false)).toBeNull();
+    // Something ahead still to log, or a Wing-It workout: no note.
+    expect(endOfWorkout([card(), card()], 0, false)).toBeNull();
     expect(endOfWorkout([card(), done], 1, true)).toBeNull();
     expect(endOfWorkout([], 0, false)).toBeNull();
     expect(endOfWorkout([done, done], 1, false)).toEqual({
@@ -139,8 +140,16 @@ describe("workout navigation words (A3 workout design §9)", () => {
       message: "Everything is logged. Finish when you're ready.",
       unfinished: 0,
     });
+    // The card on screen isn't listed (review #1): a one-exercise workout,
+    // or the last card reached in order, has nothing to go back to.
+    expect(endOfWorkout([card()], 0, false)).toEqual({
+      title: "End of workout",
+      message: "This is the last one to log. Finish when you're done.",
+      unfinished: 0,
+    });
+    expect(endOfWorkout([done, named("Row")], 1, false)?.unfinished).toBe(0);
     expect(endOfWorkout([named("Squat"), done], 1, false)?.message).toBe(
-      "1 exercise still has sets to log: Squat. You can go back from All exercises, or finish now.",
+      "1 other exercise still has sets to log: Squat. Go back from All exercises, or finish when you're ready.",
     );
     expect(
       endOfWorkout(
@@ -151,14 +160,45 @@ describe("workout navigation words (A3 workout design §9)", () => {
     ).toEqual({
       title: "End of workout",
       message:
-        "3 exercises still have sets to log: Squat, Lunge and Calf Raise. You can go back from All exercises, or finish now.",
-      unfinished: 3,
+        "2 other exercises still have sets to log: Squat and Lunge. Go back from All exercises, or finish when you're ready.",
+      unfinished: 2,
+    });
+    // A middle card whose later exercises are done (review #2): the forward
+    // action is Finish, so the note says what is still open earlier.
+    expect(
+      endOfWorkout([named("Squat"), named("Lunge"), done], 1, false),
+    ).toMatchObject({
+      message:
+        "1 other exercise still has sets to log: Squat. Go back from All exercises, or finish when you're ready.",
+      unfinished: 1,
     });
     // An exercise marked not done isn't "still to log".
     expect(
       endOfWorkout([named("Squat", { skipped: true }), done], 1, false)
         ?.unfinished,
     ).toBe(0);
+  });
+
+  it("the note and the finish confirmation count the same exercises (OVE-340 review #3)", () => {
+    // Archived with no sets: the confirmation lists it, so the note does too.
+    const archived = card({
+      performedExerciseName: "Pec Deck",
+      performedArchived: true,
+    });
+    const done = card({ sets: [row(1, true), row(2, true), row(3, true)] });
+    expect(unfinishedExercises([archived, done]).map((e) => e.name)).toEqual([
+      "Pec Deck",
+    ]);
+    expect(endOfWorkout([archived, done], 1, false)?.unfinished).toBe(1);
+    // Open-ended: one set saved is enough; none is listed.
+    const open = (n: number) =>
+      card({
+        openEnded: true,
+        sets: Array.from({ length: n }, (_, i) => row(i + 1, true)),
+      });
+    expect(unfinishedExercises([open(1), open(0)]).map((e) => e.index)).toEqual(
+      [1],
+    );
   });
 
   it("Up next: the next exercise after this one with sets to log, never wrapping (OVE-340)", () => {

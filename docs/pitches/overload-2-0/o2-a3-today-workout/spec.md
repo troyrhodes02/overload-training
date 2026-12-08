@@ -150,7 +150,7 @@ An older app ignores it; a new app reading an older server uses the default step
 | RD-A3-19 | The dark card gradient stays, drawn in a layer inset to the card's edges and clipped to its inner radius, in a unit viewBox with no percentage sizes (OVE-339). | The device patch came from percentage sizing, not from the gradient itself; a solid card would drop an approved material (design.md §5.1) without cause |
 | RD-A3-20 | The workout screen has no swipe-back, edge or full-screen; Back is the header's back button (OVE-339). | iOS 26's full-screen swipe-back claims every rightward swipe; the card swipe owns horizontal gestures there, as the summary and Edit workout already do |
 | RD-A3-21 | Pull to refresh shows only the lifter's own pull, never a background refetch (`PullRefresh`); no query freshness changes (OVE-339). | A refresh control turned on from code moves the content, which read as a full-page refresh on every tab switch; the independent review showed a longer default freshness would delay Plan Library and social data |
-| RD-A3-22 | Up next looks only ahead and never wraps; the last card of a planned workout shows an end-of-workout note with what is still to log and a way back through All exercises. Reaching the end never finishes the workout (OVE-340). | Owner's device acceptance; Finish keeps its OVE-318 confirmation |
+| RD-A3-22 | Up next looks only ahead and never wraps. Once nothing ahead is left to log (on the last card, or on an earlier one whose later exercises are done), an end-of-workout note takes its place. It names the other exercises still to log, counted by the finish confirmation's own rule (shared `unfinishedExercises`), and offers a way back through All exercises. Reaching the end never finishes the workout (OVE-340). | Owner's device acceptance; the independent review (the note and the confirmation must agree); Finish keeps its OVE-318 confirmation |
 | RD-A3-23 | The step chip and the reps stepper show numbers only ("± 5", "± 1"); their spoken names keep the units ("Weight step, 5 pounds", "One rep more") (OVE-340). | Owner's device acceptance: the fields already name the units, and "± 5 lb ⌄" truncated on the phone |
 
 ## Visual acceptance
@@ -238,6 +238,18 @@ A separate reviewer checked each root cause against the library sources (react-n
 | A 30 s default `staleTime` (first draft) delayed Plan Library after adding a shared block (that write doesn't invalidate the library) and delayed social data changed by other accounts | Removed; it wasn't needed, because every query behind a tab sets its own freshness, and `PullRefresh` alone fixes the jump |
 | You's pull to refresh refetched only the profile, not the social fields or the friends counts | The pull refetches all three |
 | VoiceOver's two-finger escape on the workout should still go back, but is unverified | Added to runbook §5 |
+
+## Independent review (OVE-340)
+
+A separate reviewer confirmed that nothing new logs a set or finishes the workout, and that every new test fails on the old code. Findings:
+
+| Finding | Resolution |
+| --- | --- |
+| The note listed the card on screen, so a lifter reaching the last exercise in order was offered a way back to it | Only the other exercises are named. The card on screen reads "This is the last one to log." |
+| A middle card whose later exercises were done switched to Finish workout with no explanation | The note shows whenever nothing ahead is left, not only on the last card |
+| The note and the finish confirmation counted unfinished exercises differently (archived and open-ended exercises) | One shared rule, `unfinishedExercises`, used by both clients' confirmations and the note |
+| The web note's name was announced twice; on iPhone the button left the keyboard up; the iPhone group used the `summary` role | Labelled by its heading; the keyboard is dismissed first; a plain grouped element |
+| Comments and the runbook still showed "± 5 lb" | Updated |
 
 ## Open Questions
 

@@ -267,7 +267,7 @@ describe("the end of the workout (OVE-340)", () => {
     expect(document.body.textContent).toContain("Exercise 2 of 2");
     expect(document.body.textContent).not.toContain("Up next");
     expect(end()?.textContent).toContain(
-      "2 exercises still have sets to log: Squat and Leg Curl.",
+      "1 other exercise still has sets to log: Squat.",
     );
     const back = [...end()!.querySelectorAll("button")].find(
       (b) => b.textContent === "Go back to an exercise",
