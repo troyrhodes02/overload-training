@@ -444,17 +444,6 @@ export async function addOpenEndedExerciseInTx(
       "Choose a gym for this workout first.",
     );
   }
-  const planned = ls.kind === "planned";
-  // A planned workout's exercises share its gym (changeGym moves them
-  // together); since 9x the workout row holds it too, which is all an empty
-  // planned session has (RD-A3b-10). A Wing-It workout holds it itself.
-  const gymId = planned ? (existing[0]?.gymId ?? ls.gymId) : ls.gymId;
-  if (planned && !gymId) {
-    throw new DomainError(
-      "invalid_state_transition",
-      "Choose a gym for this workout first.",
-    );
-  }
   const position = existing.reduce((m, e) => Math.max(m, e.position), -1) + 1;
   const created = await tx.loggedExercise.create({
     data: {
