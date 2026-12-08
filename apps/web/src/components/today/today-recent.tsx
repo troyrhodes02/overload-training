@@ -13,8 +13,8 @@ import { recentSetsLabel } from "@overload/shared/today/today";
 export function TodayRecent({ recent }: { recent: RecentWorkoutDto[] }) {
   if (recent.length === 0) return null;
   return (
-    <section aria-labelledby="today-recent" className="space-y-3">
-      <div id="today-recent">
+    <section aria-label="Recent" className="space-y-3">
+      <div>
         <SectionLabel action={{ label: "History", href: "/history" }}>
           Recent
         </SectionLabel>

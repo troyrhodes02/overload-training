@@ -35,6 +35,8 @@ export function TodayHeader({
       >
         <Image
           source={MARK}
+          accessible
+          accessibilityRole="image"
           accessibilityLabel="Overload"
           style={{ width: 22, height: 22 }}
           resizeMode="contain"

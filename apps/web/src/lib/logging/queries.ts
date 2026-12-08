@@ -171,8 +171,10 @@ async function loggedPreview(
       done: plan ? valid >= plan.plannedSets : valid > 0,
       exerciseId: le.exercise.id,
       isGymVariable: isGymVariable(le.exercise),
-      // Open-ended (Wing-It): what was done is the plan.
-      plannedSets: plan ? plan.plannedSets : valid,
+      // Open-ended (Wing-It): what was done is the plan. A lift marked
+      // "didn't do" counts only what was logged, so the ring can still fill
+      // (A3 review).
+      plannedSets: plan && !le.skippedAt ? plan.plannedSets : valid,
       setsDone: valid,
     };
   });
@@ -305,7 +307,8 @@ export async function listRecentWorkouts(
         orderBy: { position: "asc" },
         select: {
           gym: { select: { name: true } },
-          _count: { select: { sets: true } },
+          plannedSets: true,
+          sets: { select: { setNumber: true } },
         },
       },
     },
@@ -318,7 +321,11 @@ export async function listRecentWorkouts(
       ls.loggedExercises.find((le) => le.gym)?.gym?.name ??
       null,
     performedOn: toIsoDate(ls.performedOn),
-    sets: ls.loggedExercises.reduce((n, le) => n + le._count.sets, 0),
+    // Working sets, as the complete card counts them (A3 review).
+    sets: ls.loggedExercises.reduce(
+      (n, le) => n + workingSetCount(le.sets, le.plannedSets),
+      0,
+    ),
   }));
 }
 

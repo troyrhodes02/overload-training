@@ -73,13 +73,15 @@ export function WorkoutCard({
   return (
     <LayeredCard
       hero
-      // Phone: title and ring, the list, Start, the actions. Desktop
+      // Rows space by their own top margins, so an absent banner or note
+      // leaves no gap (A3 review). Phone: title and ring, the list, Start,
+      // the actions. Desktop
       // (p3w-dToday-*): ring, title and Start in one row, the list as
       // columns, the actions as outlined pills with their note.
-      className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-4 [grid-template-areas:'banner_banner'_'title_ring'_'list_list'_'note_note'_'start_start'] md:p-6 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:[grid-template-areas:'banner_banner_banner'_'ring_title_start'_'list_list_list'_'note_note_note'_'actions_actions_actions']"
+      className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0 [grid-template-areas:'banner_banner'_'title_ring'_'list_list'_'note_note'_'start_start'] md:p-6 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:[grid-template-areas:'banner_banner_banner'_'ring_title_start'_'list_list_list'_'note_note_note'_'actions_actions_actions']"
     >
       {day.scheduledDeloadWeek ? (
-        <div className="[grid-area:banner]">
+        <div className="mb-4 [grid-area:banner]">
           <ScheduledDeloadBanner />
         </div>
       ) : null}
@@ -112,7 +114,7 @@ export function WorkoutCard({
         </div>
       ) : null}
 
-      <div className="[grid-area:list]">
+      <div className="mt-4 [grid-area:list]">
         <div
           aria-hidden
           className="hidden border-t border-edge py-2 text-[13px] text-text-secondary lg:grid lg:grid-cols-[minmax(0,1.2fr)_6rem_minmax(0,1.6fr)] lg:gap-4"
@@ -185,7 +187,7 @@ export function WorkoutCard({
       </div>
 
       {progression.some((p) => p.locked) ? (
-        <div className="[grid-area:note]">
+        <div className="mt-4 [grid-area:note]">
           <UpgradeNote
             surface="today-plan"
             message="Progress, hold, and deload calls, with the weight to try, are part of Pro."
@@ -193,7 +195,7 @@ export function WorkoutCard({
         </div>
       ) : null}
 
-      <div className="space-y-2 [grid-area:start] lg:self-center">
+      <div className="mt-4 space-y-2 [grid-area:start] lg:mt-0 lg:self-center">
         <Button
           asChild
           size="xl"
@@ -209,7 +211,7 @@ export function WorkoutCard({
           <TodayScheduleActions wingItHref={wingItHref} />
         </div>
       </div>
-      <div className="hidden [grid-area:actions] lg:block">
+      <div className="mt-4 hidden [grid-area:actions] lg:block">
         <TodayScheduleActions wingItHref={wingItHref} pills />
       </div>
     </LayeredCard>

@@ -97,6 +97,32 @@ They are unit-tested in `apps/web/tests/unit/today-shared.test.ts`.
 - **Reviewed** on a disposable overload-dev account at 390, 820 and 1440 px, in light and dark.
 - **iPhone:** unverified on a device (runbook).
 
+## Independent review (A3a)
+
+A separate reviewer agent read the A3a diff. It found no blocking, security, or privacy problem:
+- the new reads use `account.db`;
+- Free gets no call on either client (`gatePlanned` on the server, and `locked` on iPhone);
+- every new field is optional in both directions.
+
+Its findings and the fixes:
+
+| Finding | Fix |
+|---|---|
+| Should fix: a lift marked "didn't do" kept its planned sets, so the ring never filled | A skipped lift's `plannedSets` is what was logged; integration test added |
+| Recent counted every saved set, and the complete card counted working sets | Recent counts working sets (`workingSetCount`) |
+| Empty grid rows (no banner, no note) still took their gap | Rows are spaced by their own margins |
+| The iPhone said "Deload week" three times; the web never put it in the meta line | One wording on both clients: the banner and the block card tag |
+| Section names included the link text ("Goals All goals") | `aria-label` "Goals" and "Recent" |
+| The web Wing-It quiet link was announced as "Wing-It" | Spoken "Start Wing-It workout", as on iPhone |
+| An empty side landmark on a missed day with no Recent | The aside renders only with content |
+| VoiceOver could skip the iPhone mark | `accessible` with the image role |
+| `TodayChanges` was unused; the iPhone's All goals had no count | Removed; the count is shown when more than three goals |
+
+Accepted as decided:
+- "last trained" follows this block's session only (spec §1);
+- `splitGreeting` splits at the first sentence end, so a name with periods colours part of the name;
+- goal completions reconcile on a full Today read in more states, as they already did on rest and complete days. This is idempotent.
+
 ## Open Questions
 
 None.

@@ -203,6 +203,9 @@ export default async function TodayPage() {
   // the workout on every state but a missed day; on desktop they form the
   // right column (p3w-dToday-*).
   const showGoals = dashboardShowsGoals(dash.kind);
+  // No empty landmark when there is nothing to show (A3 review).
+  const hasSide =
+    (showGoals && view.goals !== null) || (view.recent ?? []).length > 0;
   const side = (
     <>
       {showGoals && view.goals ? <TodayGoals goals={view.goals} /> : null}
@@ -217,9 +220,11 @@ export default async function TodayPage() {
       className="mx-auto w-full max-w-screen-sm space-y-6 lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6 lg:space-y-0 xl:grid-cols-[minmax(0,1fr)_24rem]"
     >
       <section className="space-y-6">{main}</section>
-      <aside aria-label="Goals and recent workouts" className="space-y-6">
-        {side}
-      </aside>
+      {hasSide ? (
+        <aside aria-label="Goals and recent workouts" className="space-y-6">
+          {side}
+        </aside>
+      ) : null}
     </div>
   );
 

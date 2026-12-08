@@ -32,7 +32,10 @@ export function TodayGoals() {
     <View style={{ gap: spacing.sm }}>
       <SectionLabel
         action={{
-          label: "All goals",
+          label:
+            active.length > TODAY_GOAL_LIMIT
+              ? `All goals (${active.length})`
+              : "All goals",
           onPress: () => router.navigate("/goals"),
         }}
       >

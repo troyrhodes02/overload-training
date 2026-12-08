@@ -538,7 +538,6 @@ export function WorkoutCard({
               : day.kind === "complete"
                 ? dayMeta(day)
                 : workoutMetaLine(day)}
-            {day.scheduledDeloadWeek ? " · Deload week" : ""}
           </Text>
         </View>
         {waitingOn ? (

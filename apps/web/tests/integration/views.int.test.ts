@@ -40,7 +40,10 @@ import {
   editLoggedSetAndReconcile,
   logSetAndReconcile,
 } from "@/lib/logging/workflows";
-import { startOrResumeWorkout } from "@/lib/logging/sessions";
+import {
+  setExerciseSkipped,
+  startOrResumeWorkout,
+} from "@/lib/logging/sessions";
 import { addDays } from "@overload/shared/plan/calendar";
 import { createTestAccount } from "./support/accounts";
 import { getTestPrisma } from "./support/db";
@@ -242,6 +245,33 @@ describe("getTodayView", () => {
     ]);
     // The core fields carry Recent too (the iPhone's first read).
     expect((await getTodayView(a, { core: true })).recent).toEqual(view.recent);
+  });
+
+  it("Overload 2.0 A3 review: a lift marked didn't-do counts only its logged sets, so the ring can fill", async () => {
+    const a = await createTestAccount();
+    const plan = await planWithHistory(a, "A");
+    const { loggedSessionId } = await startOrResumeWorkout(a, {
+      sessionId: plan.session.id,
+      scheduledFor: today(),
+      gymId: plan.gym.id,
+    });
+    const les = await getTestPrisma().loggedExercise.findMany({
+      where: { loggedSessionId },
+      orderBy: { position: "asc" },
+    });
+    const [first, ...rest] = les;
+    await logEverything(a, rest, 135, 5);
+    await setExerciseSkipped(a, { loggedExerciseId: first.id, skipped: true });
+    const dash = (await getTodayView(a)).dashboard;
+    expect(dash.kind).toBe("in_progress");
+    if (dash.kind !== "in_progress") return;
+    const planned = dash.exercises.reduce(
+      (n, e) => n + (e.plannedSets ?? 0),
+      0,
+    );
+    const done = dash.exercises.reduce((n, e) => n + (e.setsDone ?? 0), 0);
+    expect(dash.exercises[0]).toMatchObject({ plannedSets: 0, setsDone: 0 });
+    expect(done).toBe(planned);
   });
 
   it("a Free account gets every planned call locked with its Pro fields withheld", async () => {

@@ -14,8 +14,8 @@ import { GoalReachedCard } from "@/components/goals/goal-reached-card";
 export function TodayGoals({ goals }: { goals: TodayGoalsDto }) {
   const { reached, active, activeTotal } = goals;
   return (
-    <section aria-labelledby="today-goals" className="space-y-3">
-      <div id="today-goals">
+    <section aria-label="Goals" className="space-y-3">
+      <div>
         <SectionLabel
           action={{
             label:

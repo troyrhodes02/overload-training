@@ -51,7 +51,7 @@ A block with no active week (no active block) shows no card, as before.
 
 **Gym line:** the map pin and the gym in accent text. It shows the workout's gym, or else the gym where this session was last trained. It is omitted when neither is known.
 
-**Session name and meta:** the session name in `title1`. The meta line is "4 exercises · last trained Mon, Nov 30". In progress it reads "1 of 4 exercises logged", and done reads "4 of 4 exercises logged". In a deload week it adds "· Deload week".
+**Session name and meta:** the session name in `title1`. The meta line is "4 exercises · last trained Mon, Nov 30". In progress it reads "1 of 4 exercises logged", and done reads "4 of 4 exercises logged". A deload week is shown by the deload banner and the block card's tag, not in this line.
 
 **Set ring:** the done count over "of 12" (`Ring` with a sublabel). It is spoken as "4 of 12 sets logged". When done, a Done chip replaces it.
 

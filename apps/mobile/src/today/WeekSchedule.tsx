@@ -447,44 +447,6 @@ export function todayQuietActions(
   ];
 }
 
-/** Today's own workout: Swap day and Skip workout, above Today's block. */
-export function TodayChanges({
-  week,
-  changes,
-}: {
-  week: ThisWeekDto;
-  changes: WeekChanges;
-}) {
-  const { spacing } = useTheme();
-  const day = week.days.find((d) => d.isToday);
-  const w = day?.workout;
-  if (!day || !w || !dayActions(week, day).swap) return null;
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        justifyContent: "flex-end",
-        gap: spacing.xs,
-      }}
-    >
-      <Button
-        label="Swap day"
-        variant="text"
-        disabled={changes.pending}
-        accessibilityHint={`Trade today's ${w.sessionName} with another day this week`}
-        onPress={() => changes.openSwap(day, w)}
-      />
-      <Button
-        label="Skip workout"
-        variant="text"
-        disabled={changes.pending}
-        accessibilityHint={`Marks today's ${w.sessionName} skipped`}
-        onPress={() => changes.askSkip(day, w)}
-      />
-    </View>
-  );
-}
-
 /** Another day of the week: what sits on it, and what can change (chore §3). */
 export function DayPreview({
   week,

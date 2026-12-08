@@ -107,7 +107,11 @@ export function TodayScheduleActions({
         </>
       ) : null}
       {wingItHref ? (
-        <Link href={wingItHref} className={item}>
+        <Link
+          href={wingItHref}
+          className={item}
+          aria-label="Start Wing-It workout"
+        >
           <Zap aria-hidden strokeWidth={1.75} /> Wing-It
         </Link>
       ) : null}
