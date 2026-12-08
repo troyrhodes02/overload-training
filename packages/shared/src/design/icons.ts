@@ -53,7 +53,7 @@ export const icons = {
   sharedInbox: { lucide: "inbox", sf: "tray" },
   send: { lucide: "send", sf: "paperplane" },
   /** Share a block, a workout or a card (the system share symbol). */
-  share: { lucide: "share", sf: "square.and.arrow.up" },
+  share: { lucide: "share-2", sf: "square.and.arrow.up" },
   private: { lucide: "lock", sf: "lock" },
   proNote: { lucide: "sparkles", sf: "sparkles" },
   exercises: { lucide: "dumbbell", sf: "dumbbell" },

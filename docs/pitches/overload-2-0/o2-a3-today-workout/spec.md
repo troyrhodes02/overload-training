@@ -150,6 +150,7 @@ An older app ignores it; a new app reading an older server uses the default step
 | RD-A3-19 | The dark card gradient stays, drawn in a layer inset to the card's edges and clipped to its inner radius, in a unit viewBox with no percentage sizes (OVE-339). | The device patch came from percentage sizing, not from the gradient itself; a solid card would drop an approved material (design.md §5.1) without cause |
 | RD-A3-20 | The workout screen has no swipe-back, edge or full-screen; Back is the header's back button (OVE-339). | iOS 26's full-screen swipe-back claims every rightward swipe; the card swipe owns horizontal gestures there, as the summary and Edit workout already do |
 | RD-A3-21 | Pull to refresh shows only the lifter's own pull, never a background refetch (`PullRefresh`); no query freshness changes (OVE-339). | A refresh control turned on from code moves the content, which read as a full-page refresh on every tab switch; the independent review showed a longer default freshness would delay Plan Library and social data |
+| RD-A3-24 | Plan reads, on both clients: the heading, the active block card (with Share block inside it), This week, Sessions, Training resources, then the Plan Library. On the web the top half reads the phone's plan overview (`getPlanOverview`), so both clients show the same dated week and states; the Library keeps its drafts, archived blocks, New mesocycle, Clone previous and Import (OVE-341). | Owner's device acceptance; one overview read keeps the clients from disagreeing |
 
 ## Visual acceptance
 
@@ -220,7 +221,9 @@ The owner tested A3 on a physical iPhone (development build 0.1.0 (4), staging) 
 | Swiping right in the workout returns to Today | On iOS 26, react-native-screens leaves UIKit's full-screen content swipe-back (`interactiveContentPopGestureRecognizer`) on by default. It claims any rightward pan and cancels React Native's touches, so the card's `PanResponder` never saw the swipe to the previous exercise. Leftward swipes don't trigger it, which is why one direction worked. | RD-A3-20 | OVE-339 |
 | Switching tabs drops the content and floats it back up | Every scroll view bound `RefreshControl` `refreshing` to `query.isRefetching`, which is true for any background refetch. A tab coming into view refetches its stale query (`useRefetchWhenFocused`), as does returning to the app or an invalidation after a write. A `refreshing` turned on from code makes UIKit push the content down to show the spinner (`RCTPullToRefreshViewComponentView`), then float it back up when the fetch ends. | RD-A3-21: `PullRefresh` (`src/ui/PullRefresh.tsx`) everywhere; a guard test refuses `refreshing={…}` anywhere else | OVE-339 |
 
-Regression coverage: `layered-primitives.test.tsx` (the gradient layer is inset, clipped and never percentage-sized); `device-acceptance.test.tsx` (the pull's spinner, a failed refresh, the guard over every screen, the workout's gesture options).
+| Plan's order buried This week under a full-width Share block button, with the Plan Library first | The 27C Plan Library row came first, and Share block was its own row | RD-A3-24: block card (Share inside, iPhone and web), This week, Sessions, Training resources, Plan Library | OVE-341 |
+
+Regression coverage: `layered-primitives.test.tsx` (the gradient layer is inset, clipped and never percentage-sized); `device-acceptance.test.tsx` (the pull's spinner, a failed refresh, the guard over every screen, the workout's gesture options); `plan.test.tsx` and `plan-hierarchy.test.tsx` (Plan's order and Share in the block card on each client).
 
 Not verified on a device or simulator: how the fixes look and feel on the iPhone. This Mac's simulator can't sign in (no tap or type), so the owner checks them (runbook §5).
 
