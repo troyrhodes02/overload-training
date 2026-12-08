@@ -22,6 +22,7 @@ This is the approved visual and interaction contract for Overload 2.0 on the web
 7. **One system, two platforms.** Same tokens, names, icons and words. Each platform uses its own native mechanics: UIKit tab bar, sheets and haptics on iPhone; a sidebar and keyboard on desktop.
 
 **Not this:**
+
 - a generic dark fitness dashboard;
 - neon, loud gradients or glow everywhere;
 - mascots, confetti, streaks or badges for gamification;
@@ -36,52 +37,52 @@ Semantic names are shared by both clients. Hex values with an alpha suffix (`#RR
 
 ### 2.1 Surfaces and text
 
-| Token | Dark | Light | Use |
-|---|---|---|---|
-| `canvas` | `#090a0d` | `#eef1f6` | Screen background |
-| `canvasWash` | radial blue at 10% from the top | radial blue at 9% from the top | Optional top wash on tab roots |
-| `surface` | `#14171d` | `#ffffff` | Cards |
-| `surfaceTop` | `#20242d` | `#ffffff` | Top stop of a card's vertical gradient (dark only; light cards are flat white) |
-| `surfaceRaised` | `#1f232b` | `#f4f6fa` | Rows, inset panels, inputs, segmented track, day cells |
-| `surfaceInset` | `#272c35` | `#eceff4` | Pressed state, skeletons, a raised element on surfaceRaised |
-| `surfaceStrong` | `#30353f` | `#e1e5ec` | Strong separators, the selected segment in light |
-| `edge` | `#ffffff14` | `#0c122014` | Hairline borders and dividers |
-| `edgeStrong` | `#ffffff21` | `#0c12201f` | Card outline, inset panel outline |
-| `highlight` | `#ffffff0f` | `#ffffffff` | Top inner highlight of a card |
-| `text` | `#f2f4f8` | `#0c1220` | Primary text and numbers |
-| `textSecondary` | `#9aa3b2` | `#566074` | Secondary text, labels, inactive tab |
-| `scrim` | `#000000a6` | `#0c122066` | Behind sheets and dialogs |
+| Token           | Dark                            | Light                          | Use                                                                            |
+| --------------- | ------------------------------- | ------------------------------ | ------------------------------------------------------------------------------ |
+| `canvas`        | `#090a0d`                       | `#eef1f6`                      | Screen background                                                              |
+| `canvasWash`    | radial blue at 10% from the top | radial blue at 9% from the top | Optional top wash on tab roots                                                 |
+| `surface`       | `#14171d`                       | `#ffffff`                      | Cards                                                                          |
+| `surfaceTop`    | `#20242d`                       | `#ffffff`                      | Top stop of a card's vertical gradient (dark only; light cards are flat white) |
+| `surfaceRaised` | `#1f232b`                       | `#f4f6fa`                      | Rows, inset panels, inputs, segmented track, day cells                         |
+| `surfaceInset`  | `#272c35`                       | `#eceff4`                      | Pressed state, skeletons, a raised element on surfaceRaised                    |
+| `surfaceStrong` | `#30353f`                       | `#e1e5ec`                      | Strong separators, the selected segment in light                               |
+| `edge`          | `#ffffff14`                     | `#0c122014`                    | Hairline borders and dividers                                                  |
+| `edgeStrong`    | `#ffffff21`                     | `#0c12201f`                    | Card outline, inset panel outline                                              |
+| `highlight`     | `#ffffff0f`                     | `#ffffffff`                    | Top inner highlight of a card                                                  |
+| `text`          | `#f2f4f8`                       | `#0c1220`                      | Primary text and numbers                                                       |
+| `textSecondary` | `#9aa3b2`                       | `#566074`                      | Secondary text, labels, inactive tab                                           |
+| `scrim`         | `#000000a6`                     | `#0c122066`                    | Behind sheets and dialogs                                                      |
 
 ### 2.2 Accent and status
 
-| Token | Dark | Light | Use |
-|---|---|---|---|
-| `accent` | `#1a66ff` | `#0159fd` | Primary button fill, today cell, the current-week segment, chart line, ring arc |
-| `onAccent` | `#ffffff` | `#ffffff` | Text on accent (4.79:1 dark, 5.46:1 light) |
-| `accentText` | `#6a9bff` | `#0050e0` | Links, text buttons, selected labels |
-| `accentSoft` | `#1a66ff29` | `#0159fd14` | Selected backgrounds, the current set |
-| `accentEdge` | `#6a9bff8c` | `#0159fd80` | Outline of the current set and of the focused field |
-| `progressText` / `progressFill` | `#73d9a6` / `#173226` | `#1a7349` / `#e3f3ea` | Progress tag, positive change |
-| `deloadText` / `deloadFill` | `#f2bf66` / `#3a2c10` | `#8a5a0b` / `#fcf1da` | Deload tag, Hold — trend flat, falling trend |
-| `deloadSegment` | `#d99a2b` | `#d99a2b` | The deload-week segment in the block card |
-| `recordText` / `recordFill` | `#6a9bff` / `#1a66ff29` | `#0050e0` / `#0159fd14` | New best set tag (blue, never gold) |
-| `destructive` | `#e5484d` | `#b42318` | Destructive fills and icons |
-| `onDestructive` | `#090a0d` | `#ffffff` | Text on a destructive fill (dark 5.06:1; white on dark `destructive` is only 3.9:1) |
-| `destructiveText` | `#f07478` | `#b42318` | Destructive text and text buttons (dark `destructive` is only 4.0:1 on `surfaceRaised`) |
-| `attention` | `#e0a33a` | `#a15c00` | Scheduling problems only (missed day) |
+| Token                           | Dark                    | Light                   | Use                                                                                     |
+| ------------------------------- | ----------------------- | ----------------------- | --------------------------------------------------------------------------------------- |
+| `accent`                        | `#1a66ff`               | `#0159fd`               | Primary button fill, today cell, the current-week segment, chart line, ring arc         |
+| `onAccent`                      | `#ffffff`               | `#ffffff`               | Text on accent (4.79:1 dark, 5.46:1 light)                                              |
+| `accentText`                    | `#6a9bff`               | `#0050e0`               | Links, text buttons, selected labels                                                    |
+| `accentSoft`                    | `#1a66ff29`             | `#0159fd14`             | Selected backgrounds, the current set                                                   |
+| `accentEdge`                    | `#6a9bff8c`             | `#0159fd80`             | Outline of the current set and of the focused field                                     |
+| `progressText` / `progressFill` | `#73d9a6` / `#173226`   | `#1a7349` / `#e3f3ea`   | Progress tag, positive change                                                           |
+| `deloadText` / `deloadFill`     | `#f2bf66` / `#3a2c10`   | `#8a5a0b` / `#fcf1da`   | Deload tag, Hold — trend flat, falling trend                                            |
+| `deloadSegment`                 | `#d99a2b`               | `#d99a2b`               | The deload-week segment in the block card                                               |
+| `recordText` / `recordFill`     | `#6a9bff` / `#1a66ff29` | `#0050e0` / `#0159fd14` | New best set tag (blue, never gold)                                                     |
+| `destructive`                   | `#e5484d`               | `#b42318`               | Destructive fills and icons                                                             |
+| `onDestructive`                 | `#090a0d`               | `#ffffff`               | Text on a destructive fill (dark 5.06:1; white on dark `destructive` is only 3.9:1)     |
+| `destructiveText`               | `#f07478`               | `#b42318`               | Destructive text and text buttons (dark `destructive` is only 4.0:1 on `surfaceRaised`) |
+| `attention`                     | `#e0a33a`               | `#a15c00`               | Scheduling problems only (missed day)                                                   |
 
 ### 2.3 Materials and elevation
 
-| Token | Dark | Light |
-|---|---|---|
-| `glass` | `#1c1f26b8`, blur 24, saturate 180% | `#ffffffb8`, blur 24, saturate 180% |
-| `glassSolid` (Reduce Transparency) | `#1c1f26` | `#ffffff` |
-| `glassEdge` | `#ffffff1a` | `#0c122017` |
-| `elevation.card` | inner highlight, 1 px `edgeStrong` ring, `0 22 44 -24 #000000f2` | 1 px ring `#0c12201a`, `0 1 2 #0c12200d`, `0 16 32 -22 #0c122057` |
-| `elevation.float` (tab bar, sheet, Log set) | 1 px glass edge, `0 16 36 -18 #00000099` | 1 px glass edge, `0 12 30 -18 #0c12204d` |
-| `glow.primary` (primary button only) | `0 12 28 -12 accent@85%` | `0 10 22 -12 accent@60%` |
-| `glow.current` (today cell, current set) | `0 10 22 -10 accent@95%` | `0 8 18 -10 accent@70%` |
-| `topLight` | 1 px gradient line at the top of hero cards (`#a0c3ffcc` centre) | `#0159fd4d` centre |
+| Token                                       | Dark                                                             | Light                                                             |
+| ------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `glass`                                     | `#1c1f26b8`, blur 24, saturate 180%                              | `#ffffffb8`, blur 24, saturate 180%                               |
+| `glassSolid` (Reduce Transparency)          | `#1c1f26`                                                        | `#ffffff`                                                         |
+| `glassEdge`                                 | `#ffffff1a`                                                      | `#0c122017`                                                       |
+| `elevation.card`                            | inner highlight, 1 px `edgeStrong` ring, `0 22 44 -24 #000000f2` | 1 px ring `#0c12201a`, `0 1 2 #0c12200d`, `0 16 32 -22 #0c122057` |
+| `elevation.float` (tab bar, sheet, Log set) | 1 px glass edge, `0 16 36 -18 #00000099`                         | 1 px glass edge, `0 12 30 -18 #0c12204d`                          |
+| `glow.primary` (primary button only)        | `0 12 28 -12 accent@85%`                                         | `0 10 22 -12 accent@60%`                                          |
+| `glow.current` (today cell, current set)    | `0 10 22 -10 accent@95%`                                         | `0 8 18 -10 accent@70%`                                           |
+| `topLight`                                  | 1 px gradient line at the top of hero cards (`#a0c3ffcc` centre) | `#0159fd4d` centre                                                |
 
 - **On iPhone,** shadows map to `shadowColor`/`shadowOpacity`/`shadowRadius`/`shadowOffset`.
 - **Card gradients** are drawn with `react-native-svg` (RD-4).
@@ -107,19 +108,19 @@ Semantic names are shared by both clients. Hex values with an alpha suffix (`#RR
 - **Numbers:** every number is tabular (`tabular-nums` / `fontVariant: ['tabular-nums']`).
 - **Weights:** 400, 500 and 600 only. Titles use 600 on both platforms; the boards' 550 is matched by 600 on iPhone, where 550 does not exist, and the web uses 600 too for parity.
 
-| Role | Size / line | Weight | Tracking | Use |
-|---|---|---|---|---|
-| `display` | 48/56 | 500 | −0.04em | Set-entry numerals (weight, reps), the Spotlight value |
-| `title1` | 28/34 | 600 | −0.02em | Session name on Today, screen titles on tab roots |
-| `title2` | 22/28 | 600 | −0.02em | Exercise name on the logging card, profile name |
-| `greeting` | 22/30 | 400 | −0.02em | Today greeting: first clause `text`, second clause `textSecondary` |
-| `headline` | 17/22 | 600 | −0.01em | Primary button, sheet titles |
-| `body` | 15/21 | 400 | −0.005em | Default text |
-| `bodyStrong` | 15/21 | 500 | −0.01em | Exercise names in lists, row titles |
-| `callout` | 14/20 | 400 | 0 | Evidence lines, notes |
-| `caption` | 13/18 | 400 | 0 | Secondary rows, meta lines |
-| `label` | 12/16 | 600 | +0.06em, uppercase | Section labels ("STRENGTH BLOCK 2", "UP NEXT", "GOALS", "PROGRESS") |
-| `tab` | 12/14 | 500 | 0 | Tab and rail labels (iPhone uses the system tab label) |
+| Role         | Size / line | Weight | Tracking           | Use                                                                 |
+| ------------ | ----------- | ------ | ------------------ | ------------------------------------------------------------------- |
+| `display`    | 48/56       | 500    | −0.04em            | Set-entry numerals (weight, reps), the Spotlight value              |
+| `title1`     | 28/34       | 600    | −0.02em            | Session name on Today, screen titles on tab roots                   |
+| `title2`     | 22/28       | 600    | −0.02em            | Exercise name on the logging card, profile name                     |
+| `greeting`   | 22/30       | 400    | −0.02em            | Today greeting: first clause `text`, second clause `textSecondary`  |
+| `headline`   | 17/22       | 600    | −0.01em            | Primary button, sheet titles                                        |
+| `body`       | 15/21       | 400    | −0.005em           | Default text                                                        |
+| `bodyStrong` | 15/21       | 500    | −0.01em            | Exercise names in lists, row titles                                 |
+| `callout`    | 14/20       | 400    | 0                  | Evidence lines, notes                                               |
+| `caption`    | 13/18       | 400    | 0                  | Secondary rows, meta lines                                          |
+| `label`      | 12/16       | 600    | +0.06em, uppercase | Section labels ("STRENGTH BLOCK 2", "UP NEXT", "GOALS", "PROGRESS") |
+| `tab`        | 12/14       | 500    | 0                  | Tab and rail labels (iPhone uses the system tab label)              |
 
 - **Workout numbers:**
   - Weights and reps in the editor use `display` with a `caption` unit ("lb", "reps").
@@ -138,24 +139,26 @@ Semantic names are shared by both clients. Hex values with an alpha suffix (`#RR
   - Card padding 14 to 16; gap between cards 10 to 12.
 - **Radii:**
 
-  | Element | Radius |
-  |---|---|
-  | `card` | 20 |
-  | `panel` (inset panels, the current set) | 16 |
-  | `control` (inputs, steppers, day cells) | 12 |
-  | `button` (pill buttons) | full |
-  | `sheet` | 28 (iPhone sheets use the system shape) |
-  | `chip` and tag | full |
+  | Element                                 | Radius                                  |
+  | --------------------------------------- | --------------------------------------- |
+  | `card`                                  | 20                                      |
+  | `panel` (inset panels, the current set) | 16                                      |
+  | `control` (inputs, steppers, day cells) | 12                                      |
+  | `button` (pill buttons)                 | full                                    |
+  | `sheet`                                 | 28 (iPhone sheets use the system shape) |
+  | `chip` and tag                          | full                                    |
+
 - **Heights:**
 
-  | Element | Height |
-  |---|---|
-  | Primary button | 52 (desktop 48) |
-  | Secondary or quiet button | 44 |
-  | Text buttons | at least 44 tap area |
-  | Inputs | 48 |
-  | Rows | at least 52 |
-  | Tab bar | 64 (iPhone: system) |
+  | Element                   | Height               |
+  | ------------------------- | -------------------- |
+  | Primary button            | 52 (desktop 48)      |
+  | Secondary or quiet button | 44                   |
+  | Text buttons              | at least 44 tap area |
+  | Inputs                    | 48                   |
+  | Rows                      | at least 52          |
+  | Tab bar                   | 64 (iPhone: system)  |
+
 - **Touch targets:** at least 44×44 pt on iPhone and 44×44 CSS px on touch web, including steppers, day cells and the "?" buttons.
 - **Desktop canvas:**
   - content up to 1200 px wide, with a 248 px sidebar;
@@ -168,42 +171,42 @@ Every screen is built from these. Each is listed with its web primitive (`apps/w
 
 ### 5.1 Foundations
 
-| Component | Contract |
-|---|---|
-| `Card` | `surface` with the dark top gradient, radius 20, `elevation.card`. An optional `topLight` line marks the hero card on Today and the Spotlight. |
-| `Panel` | Inset `surfaceRaised`, radius 16, 1 px inner `edgeStrong`, inner highlight. Used for the recommendation panel, the current set and the next-time panel. |
-| `Row` / `GroupedList` | Rows ≥ 52 px: leading icon tile (36 px, radius 10, `surfaceRaised`), title (`bodyStrong`), subtitle (`caption`), trailing value, badge or chevron. Hairline `edge` dividers inset to the text. |
-| `SectionLabel` | `label` role, `textSecondary`, optional trailing text link in `accentText` (sentence case, 13.5 px). |
-| `Button` | Variants: `primary` (accent fill, `onAccent`, `glow.primary`, pill), `secondary` (`surfaceRaised` with 1 px `edgeStrong`), `quiet` (no fill, `text`, icon + label; for Swap day, Skip workout, Wing-It), `text` (`accentText`), `destructive`. Sizes: lg 52, md 44, sm 36 (sm only with a 44 hit area). |
-| `IconButton` / header capsule | 40 px circle; glass on floating chrome, `surfaceRaised` elsewhere; 44 hit area. |
-| `Chip` / `Tag` | Height 24 to 26, radius full, 13 px semibold. Progress, Deload, Hold — trend flat, New best set, Proposed, Pro, and neutral. Hold with no qualifier shows no tag. |
-| `SegmentedControl` | Track `surfaceRaised`, selected segment `surface` (light) or `surfaceStrong` (dark) with `elevation.card`; 36 px; text `bodyStrong` 14. |
-| `Sheet` | iPhone: native form sheet with grabber and detents. Web: bottom sheet under 768 px, centred dialog above. Title `headline`, close "×" capsule, content on `canvas`. |
-| `Skeleton` | `surfaceInset` blocks in the final content's shape. A gentle shimmer is allowed; with Reduce Motion it is static. |
-| `Banner` / `Note` | `surfaceRaised` with 1 px `edge`, leading icon, `callout` text. The Pro note uses the same with a lock or sparkles icon. |
-| `EmptyState` / `ErrorState` | One sentence, one action, inside the screen's normal layout. Errors use plain words and Retry. A failed load is never shown as empty. |
-| `Avatar` | Neutral placeholder: a person glyph in a `surfaceRaised` circle with a 1 px `edgeStrong` ring. Sizes 36, 40, 88 (profile) and 112 (desktop profile). No photos (OD-9). |
-| `Badge` | 18 px accent circle, `onAccent` 11 px semibold, on tabs and rows. |
-| `Ring` | SVG circle: track `edgeStrong` 4 px, arc `accent` with round caps, start at 12 o'clock. The centre shows "0 of 12" (workout) or "86%" (goal, one line). Size per §3. |
-| `Sparkline` / `TrendChart` | Accent line 2 px, area gradient from accent at 20% to 0, a last-point dot with a halo. Status-tinted variants: amber for flat or falling. Axes `caption` in `textSecondary`, grid `edge`. Recharts on the web, SVG on iPhone. |
+| Component                     | Contract                                                                                                                                                                                                                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Card`                        | `surface` with the dark top gradient, radius 20, `elevation.card`. An optional `topLight` line marks the hero card on Today and the Spotlight.                                                                                                                                                          |
+| `Panel`                       | Inset `surfaceRaised`, radius 16, 1 px inner `edgeStrong`, inner highlight. Used for the recommendation panel, the current set and the next-time panel.                                                                                                                                                 |
+| `Row` / `GroupedList`         | Rows ≥ 52 px: leading icon tile (36 px, radius 10, `surfaceRaised`), title (`bodyStrong`), subtitle (`caption`), trailing value, badge or chevron. Hairline `edge` dividers inset to the text.                                                                                                          |
+| `SectionLabel`                | `label` role, `textSecondary`, optional trailing text link in `accentText` (sentence case, 13.5 px).                                                                                                                                                                                                    |
+| `Button`                      | Variants: `primary` (accent fill, `onAccent`, `glow.primary`, pill), `secondary` (`surfaceRaised` with 1 px `edgeStrong`), `quiet` (no fill, `text`, icon + label; for Swap day, Skip workout, Wing-It), `text` (`accentText`), `destructive`. Sizes: lg 52, md 44, sm 36 (sm only with a 44 hit area). |
+| `IconButton` / header capsule | 40 px circle; glass on floating chrome, `surfaceRaised` elsewhere; 44 hit area.                                                                                                                                                                                                                         |
+| `Chip` / `Tag`                | Height 24 to 26, radius full, 13 px semibold. Progress, Deload, Hold — trend flat, New best set, Proposed, Pro, and neutral. Hold with no qualifier shows no tag.                                                                                                                                       |
+| `SegmentedControl`            | Track `surfaceRaised`, selected segment `surface` (light) or `surfaceStrong` (dark) with `elevation.card`; 36 px; text `bodyStrong` 14.                                                                                                                                                                 |
+| `Sheet`                       | iPhone: native form sheet with grabber and detents. Web: bottom sheet under 768 px, centred dialog above. Title `headline`, close "×" capsule, content on `canvas`.                                                                                                                                     |
+| `Skeleton`                    | `surfaceInset` blocks in the final content's shape. A gentle shimmer is allowed; with Reduce Motion it is static.                                                                                                                                                                                       |
+| `Banner` / `Note`             | `surfaceRaised` with 1 px `edge`, leading icon, `callout` text. The Pro note uses the same with a lock or sparkles icon.                                                                                                                                                                                |
+| `EmptyState` / `ErrorState`   | One sentence, one action, inside the screen's normal layout. Errors use plain words and Retry. A failed load is never shown as empty.                                                                                                                                                                   |
+| `Avatar`                      | Neutral placeholder: a person glyph in a `surfaceRaised` circle with a 1 px `edgeStrong` ring. Sizes 36, 40, 88 (profile) and 112 (desktop profile). No photos (OD-9).                                                                                                                                  |
+| `Badge`                       | 18 px accent circle, `onAccent` 11 px semibold, on tabs and rows.                                                                                                                                                                                                                                       |
+| `Ring`                        | SVG circle: track `edgeStrong` 4 px, arc `accent` with round caps, start at 12 o'clock. The centre shows "0 of 12" (workout) or "86%" (goal, one line). Size per §3.                                                                                                                                    |
+| `Sparkline` / `TrendChart`    | Accent line 2 px, area gradient from accent at 20% to 0, a last-point dot with a halo. Status-tinted variants: amber for flat or falling. Axes `caption` in `textSecondary`, grid `edge`. Recharts on the web, SVG on iPhone.                                                                           |
 
 ### 5.2 Training components
 
-| Component | Contract (see references) |
-|---|---|
-| `BlockCard` (`r3x-calendar-*`, `r3c-today-*`) | **One card** directly under the greeting, in the Round 1 Soft Glass structure. It contains: the block name (label role) with "Week 4 of 6" in `accentText`; seven day cells (weekday, date, planned label), today a solid `accent` cell with `glow.current`; a dashed divider; week segments (past `accent` at 55%, current `accent`, future `surfaceInset`, the deload week `deloadSegment`); and the Deload tag with the deload week's date. It is the only place the block appears on Today. On desktop the day cells are raised tiles. |
-| `WorkoutCard` (hero) | Gym line (map-pin + gym), `title1` session name, meta line, `Ring` with sets "0 of 12", the exercise list (name `bodyStrong`, target `caption`, call or gym-weight line), primary Start or Resume, then the quiet schedule actions row (Swap day · Skip workout · Wing-It) directly under the Start button, as in `r3c-today-*` and `p3t-today-*` (this supersedes architecture §3.2's "above the tab bar"); they change this week only. Rest-day and in-progress variants. |
-| `CallLine` | Status tag + action text ("Try 185 lb today (+5 lb)") + evidence line in `callout`. The words come from the engine's shipped wording only. |
-| `ExerciseCard` (`r3c-workout-*`) | Title `title2`, target line, `Ring` "1 of 3", recommendation `Panel` with "?" (contextual help), "Last time" line, set rows, and **the inline editor for the current set**. The current set is a `Panel` with `accentEdge` outline and `glow.current`, a "SET 2 · NOW" label, a "Pre-filled from set 1" hint, and weight and reps in `display`, each with − / step chip / + below. There is no bottom dock. |
-| `StepChip` | Shows the step ("± 5 lb") and opens a picker of equipment-appropriate steps (OD-13). Steppers are 44 px. Typing always works. |
-| `ExerciseActions` | Four soft floating actions under the card: Swap (arrow-left-right), **Correct (pencil)**, Didn't do (circle-minus), Add exercise (circle-plus). Icon over `caption` label, 52 px tall, no fill until pressed. |
-| `UpNext` | A `Card` row under the actions: "UP NEXT" label, the next exercise name, its target and gym weight, and a chevron. Tapping goes to that exercise. |
-| `LogSetBar` | Pinned at the bottom (iPhone above the home indicator, and above the keyboard while typing; web sticky on phone, inline in the card's column on desktop): primary button "✓ Log set 2 \| 185 × 8". |
-| `WorkoutPager` | Header with Back, the session name and the time, and Finish. A row of exercise dots ("EXERCISE 1 OF 4") and "All exercises". Horizontal swipe on the card body only (§8.3). |
-| `AllExercisesSheet` | A numbered list with set counts and status, tap to jump, Add exercise, Finish workout. |
-| `Spotlight` | `Card` with `topLight`: a "PROGRESS SPOTLIGHT" label and the source ("In today's workout"), the lift name, the value in `display` (e1RM for Pro, best set for Free), a change pill, a sparkline, the call line, and "Exercise history ›". The whole card is one link. States: progress, hold or flat, falling, new best set, not enough history, Free. **Free (`p3e-freeToday-*`):** the server chooses the lift by OD-6 rules 2 and 4 only (rules 1 and 3 depend on the Pro call, so using them would reveal a Pro result), and the card shows the lift, its best set and one quiet locked line. It has no change pill, no sparkline, no e1RM and no call line. |
-| `GoalCard` | `Ring` with the one-line % and its label, value and current e1RM. A reached goal is a calm full-width card. |
-| `ProfileHeader` (`p3s-me-*`) | Avatar 88, three counts (Workouts, Friends, Goals reached), display name, `@username` with a lock when private, bio, then Edit profile and Find friends. |
+| Component                                     | Contract (see references)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BlockCard` (`r3x-calendar-*`, `r3c-today-*`) | **One card** directly under the greeting, in the Round 1 Soft Glass structure. It contains: the block name (label role) with "Week 4 of 6" in `accentText`; seven day cells (weekday, date, planned label), today a solid `accent` cell with `glow.current`; a dashed divider; week segments (past `accent` at 55%, current `accent`, future `surfaceInset`, the deload week `deloadSegment`); and the Deload tag with the deload week's date. It is the only place the block appears on Today. On desktop the day cells are raised tiles.                                                                                                                       |
+| `WorkoutCard` (hero)                          | Gym line (map-pin + gym), `title1` session name, meta line, `Ring` with sets "0 of 12", the exercise list (name `bodyStrong`, target `caption`, call or gym-weight line), primary Start or Resume, then the quiet schedule actions row (Swap day · Skip workout · Wing-It) directly under the Start button, as in `r3c-today-*` and `p3t-today-*` (this supersedes architecture §3.2's "above the tab bar"); they change this week only. Rest-day and in-progress variants.                                                                                                                                                                                      |
+| `CallLine`                                    | Status tag + action text ("Try 185 lb today (+5 lb)") + evidence line in `callout`. The words come from the engine's shipped wording only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `ExerciseCard` (`r3c-workout-*`)              | Title `title2`, target line, `Ring` "1 of 3", recommendation `Panel` with "?" (contextual help), "Last time" line, set rows, and **the inline editor for the current set**. The current set is a `Panel` with `accentEdge` outline and `glow.current`, a "SET 2 · NOW" label, a "Pre-filled from set 1" hint, and weight and reps in `display`, each with − / step chip / + below. There is no bottom dock.                                                                                                                                                                                                                                                      |
+| `StepChip`                                    | Shows the step ("± 5 lb") and opens a picker of equipment-appropriate steps (OD-13). Steppers are 44 px. Typing always works.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `ExerciseActions`                             | Four soft floating actions under the card: Swap (arrow-left-right), **Correct (pencil)**, Didn't do (circle-minus), Add exercise (circle-plus). Icon over `caption` label, 52 px tall, no fill until pressed.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `UpNext`                                      | A `Card` row under the actions: "UP NEXT" label, the next exercise name, its target and gym weight, and a chevron. Tapping goes to that exercise.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `LogSetBar`                                   | Pinned at the bottom (iPhone above the home indicator, and above the keyboard while typing; web sticky on phone, inline in the card's column on desktop): primary button "✓ Log set 2 \| 185 × 8".                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `WorkoutPager`                                | Header with Back, the session name and the time, and Finish. A row of exercise dots ("EXERCISE 1 OF 4") and "All exercises". Horizontal swipe on the card body only (§8.3).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `AllExercisesSheet`                           | A numbered list with set counts and status, tap to jump, Add exercise, Finish workout.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `Spotlight`                                   | `Card` with `topLight`: a "PROGRESS SPOTLIGHT" label and the source ("In today's workout"), the lift name, the value in `display` (e1RM for Pro, best set for Free), a change pill, a sparkline, the call line, and "Exercise history ›". The whole card is one link. States: progress, hold or flat, falling, new best set, not enough history, Free. **Free (`p3e-freeToday-*`):** the server chooses the lift by OD-6 rules 2 and 4 only (rules 1 and 3 depend on the Pro call, so using them would reveal a Pro result), and the card shows the lift, its best set and one quiet locked line. It has no change pill, no sparkline, no e1RM and no call line. |
+| `GoalCard`                                    | `Ring` with the one-line % and its label, value and current e1RM. A reached goal is a calm full-width card.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `ProfileHeader` (`p3s-me-*`)                  | Avatar 88, three counts (Workouts, Friends, Goals reached), display name, `@username` with a lock when private, bio, then Edit profile and Find friends.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 ### 5.3 Page templates
 
@@ -219,46 +222,47 @@ Every screen is built from these. Each is listed with its web primitive (`apps/w
 - **Shared:** the same concept uses the same icon on both. `packages/shared/src/design/icons.ts` holds the map, and a test keeps every usage on the map.
 - **Canonical Lucide names only.** An alias (`history`, `circle-help`, `building-2`) is not in lucide-react's `icons` record. A1 found this, so the map uses the canonical names, and the A1 test refuses an alias.
 
-| Concept | Lucide (web) | SF Symbol (iPhone) |
-|---|---|---|
-| Today | `sun` | `sun.max` / `sun.max.fill` |
-| History | `rotate-ccw-clock` | `clock.arrow.circlepath` |
-| Plan | `calendar-range` | `list.bullet.rectangle` / `.fill` |
-| Goals | `target` | `target` |
-| You | `circle-user-round` | `person.crop.circle` / `.fill` |
-| Settings | `settings` | `gearshape` |
-| Help | `circle-question-mark` | `questionmark.circle` |
-| Gym | `map-pin` | `mappin` |
-| Start / Resume | `play` | `play.fill` |
-| Swap day | `calendar-sync` | `calendar.badge.clock` |
-| Skip workout | `skip-forward` | `forward.end` |
-| Wing-It | `zap` | `bolt` |
-| Swap exercise | `arrow-left-right` | `arrow.left.arrow.right` |
-| **Correct** | `pencil` | `pencil` |
-| Didn't do | `circle-minus` | `minus.circle` |
-| Add exercise | `circle-plus` | `plus.circle` |
-| All exercises | `list-ordered` | `list.number` |
-| Log set / done | `check` | `checkmark` |
-| Progress tag | `trending-up` | `chart.line.uptrend.xyaxis` |
-| Deload tag / falling | `trending-down` | `chart.line.downtrend.xyaxis` |
-| Hold — trend flat | `minus` | `minus` |
-| New best set | `trophy` | `trophy` |
-| Friends | `users` | `person.2` |
-| Add friend | `user-plus` | `person.badge.plus` |
-| Shared inbox | `inbox` | `tray` |
-| Send / share | `send` | `paperplane` |
-| Privacy / private | `lock` | `lock` |
-| Pro note | `sparkles` | `sparkles` |
-| Exercises | `dumbbell` | `dumbbell` |
-| Gyms | `building-complex` | `building.2` |
-| Plan library | `library` | `books.vertical` |
-| Blocks | `layers` | `square.stack.3d.up` |
-| What's New | `sparkles` | `sparkles` |
-| Feedback | `message-square` | `bubble.left` |
-| Search | `search` | `magnifyingglass` |
-| Progress card | `image` | `photo` |
-| Edit | `square-pen` | `square.and.pencil` |
-| Close | `x` | `xmark` |
+| Concept                                       | Lucide (web)           | SF Symbol (iPhone)                |
+| --------------------------------------------- | ---------------------- | --------------------------------- |
+| Today                                         | `sun`                  | `sun.max` / `sun.max.fill`        |
+| History                                       | `rotate-ccw-clock`     | `clock.arrow.circlepath`          |
+| Plan                                          | `calendar-range`       | `list.bullet.rectangle` / `.fill` |
+| Goals                                         | `target`               | `target`                          |
+| You                                           | `circle-user-round`    | `person.crop.circle` / `.fill`    |
+| Settings                                      | `settings`             | `gearshape`                       |
+| Help                                          | `circle-question-mark` | `questionmark.circle`             |
+| Gym                                           | `map-pin`              | `mappin`                          |
+| Start / Resume                                | `play`                 | `play.fill`                       |
+| Swap day                                      | `calendar-sync`        | `calendar.badge.clock`            |
+| Skip workout                                  | `skip-forward`         | `forward.end`                     |
+| Wing-It                                       | `zap`                  | `bolt`                            |
+| Swap exercise                                 | `arrow-left-right`     | `arrow.left.arrow.right`          |
+| **Correct**                                   | `pencil`               | `pencil`                          |
+| Didn't do                                     | `circle-minus`         | `minus.circle`                    |
+| Add exercise                                  | `circle-plus`          | `plus.circle`                     |
+| All exercises                                 | `list-ordered`         | `list.number`                     |
+| Log set / done                                | `check`                | `checkmark`                       |
+| Progress tag                                  | `trending-up`          | `chart.line.uptrend.xyaxis`       |
+| Deload tag / falling                          | `trending-down`        | `chart.line.downtrend.xyaxis`     |
+| Hold — trend flat                             | `minus`                | `minus`                           |
+| New best set                                  | `trophy`               | `trophy`                          |
+| Friends                                       | `users`                | `person.2`                        |
+| Add friend                                    | `user-plus`            | `person.badge.plus`               |
+| Shared inbox                                  | `inbox`                | `tray`                            |
+| Send (to a friend)                            | `send`                 | `paperplane`                      |
+| Share (a block or workout, outward; RD-A3-25) | `share-2`              | `square.and.arrow.up`             |
+| Privacy / private                             | `lock`                 | `lock`                            |
+| Pro note                                      | `sparkles`             | `sparkles`                        |
+| Exercises                                     | `dumbbell`             | `dumbbell`                        |
+| Gyms                                          | `building-complex`     | `building.2`                      |
+| Plan library                                  | `library`              | `books.vertical`                  |
+| Blocks                                        | `layers`               | `square.stack.3d.up`              |
+| What's New                                    | `sparkles`             | `sparkles`                        |
+| Feedback                                      | `message-square`       | `bubble.left`                     |
+| Search                                        | `search`               | `magnifyingglass`                 |
+| Progress card                                 | `image`                | `photo`                           |
+| Edit                                          | `square-pen`           | `square.and.pencil`               |
+| Close                                         | `x`                    | `xmark`                           |
 
 ## 7. Navigation conventions
 
@@ -276,13 +280,13 @@ Every screen is built from these. Each is listed with its web primitive (`apps/w
 
 ### 8.1 Presets (shared, `packages/shared/src/design/motion.ts`)
 
-| Preset | Duration | Easing | Use |
-|---|---|---|---|
-| `tap` | 120 ms | ease-out | Press states, scale 0.98 at most. The only preset allowed on an input path (set entry, steppers, Log set): anything there stays at 150 ms or less |
-| `standard` | 200 ms | (0.2, 0, 0, 1) | Panel expand, tab change, segment |
-| `emphasis` | 280 ms | (0.2, 0, 0, 1) | Sheet in, page swipe settle |
-| `exit` | 160 ms | (0.4, 0, 1, 1) | Dismiss |
-| `ring` | 400 ms | (0.2, 0, 0, 1) | Ring arc growth after a logged set |
+| Preset     | Duration | Easing         | Use                                                                                                                                               |
+| ---------- | -------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tap`      | 120 ms   | ease-out       | Press states, scale 0.98 at most. The only preset allowed on an input path (set entry, steppers, Log set): anything there stays at 150 ms or less |
+| `standard` | 200 ms   | (0.2, 0, 0, 1) | Panel expand, tab change, segment                                                                                                                 |
+| `emphasis` | 280 ms   | (0.2, 0, 0, 1) | Sheet in, page swipe settle                                                                                                                       |
+| `exit`     | 160 ms   | (0.4, 0, 1, 1) | Dismiss                                                                                                                                           |
+| `ring`     | 400 ms   | (0.2, 0, 0, 1) | Ring arc growth after a logged set                                                                                                                |
 
 - No animation blocks input. Motion on input paths is 150 ms or less (architecture §14.1).
 - Number changes in the editor are instant.
@@ -290,11 +294,11 @@ Every screen is built from these. Each is listed with its web primitive (`apps/w
 
 ### 8.2 Reduce Motion and Reduce Transparency
 
-| Setting | Behaviour |
-|---|---|
-| Reduce Motion | Transitions become 0 to 100 ms crossfades. Swipe paging still follows the finger but settles with a fade. Rings appear at their final value. The shimmer stops. |
-| Reduce Transparency (iPhone) / `prefers-reduced-transparency` (web) | `glass` becomes `glassSolid`, and blur is off. Elevation stays. |
-| Increase Contrast | Edges use `edgeStrong` at double opacity, and `textSecondary` moves 10% toward `text`. |
+| Setting                                                             | Behaviour                                                                                                                                                       |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reduce Motion                                                       | Transitions become 0 to 100 ms crossfades. Swipe paging still follows the finger but settles with a fade. Rings appear at their final value. The shimmer stops. |
+| Reduce Transparency (iPhone) / `prefers-reduced-transparency` (web) | `glass` becomes `glassSolid`, and blur is off. Elevation stays.                                                                                                 |
+| Increase Contrast                                                   | Edges use `edgeStrong` at double opacity, and `textSecondary` moves 10% toward `text`.                                                                          |
 
 ### 8.3 Gestures
 
@@ -305,12 +309,12 @@ Every screen is built from these. Each is listed with its web primitive (`apps/w
 
 ### 8.4 Haptics (iPhone)
 
-| Event | Haptic |
-|---|---|
-| Set logged | light impact |
-| Workout finished, and a save that completes (the shipped `success` uses) | success notification |
-| A choice changes: paging snap, chips, segmented controls, chart scrubbing (the shipped `selection` uses) | selection |
-| Destructive confirm, and a failed save (the shipped `warning` uses) | warning |
+| Event                                                                                                    | Haptic               |
+| -------------------------------------------------------------------------------------------------------- | -------------------- |
+| Set logged                                                                                               | light impact         |
+| Workout finished, and a save that completes (the shipped `success` uses)                                 | success notification |
+| A choice changes: paging snap, chips, segmented controls, chart scrubbing (the shipped `selection` uses) | selection            |
+| Destructive confirm, and a failed save (the shipped `warning` uses)                                      | warning              |
 
 These are the shipped categories (21e–21j), kept as they are. Decorative haptics are not added.
 
@@ -335,17 +339,17 @@ These are the shipped categories (21e–21j), kept as they are. Decorative hapti
 
 ## 10. Platform adaptations
 
-| Area | Web | iPhone |
-|---|---|---|
-| Tab bar | Custom glass bar under 768 px | System `NativeTabs` |
-| Header buttons | Custom capsules | Native stack header items |
-| Sheets | Radix dialog as a bottom sheet / centred dialog | Native form sheet with detents |
-| Pickers | Radix select / popover | Native menu or action sheet |
-| Number entry | `inputmode="decimal"` / `numeric` | Decimal / number pad with an accessory bar |
-| Haptics | None | §8.4 |
-| Charts | Recharts | SVG (`react-native-svg`) |
-| Card gradient | CSS linear-gradient | SVG gradient behind the card |
-| Glass | `backdrop-filter`, with `@supports` and reduced-transparency fallbacks | System materials; custom floating elements use `glassSolid` plus edge |
+| Area           | Web                                                                    | iPhone                                                                |
+| -------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Tab bar        | Custom glass bar under 768 px                                          | System `NativeTabs`                                                   |
+| Header buttons | Custom capsules                                                        | Native stack header items                                             |
+| Sheets         | Radix dialog as a bottom sheet / centred dialog                        | Native form sheet with detents                                        |
+| Pickers        | Radix select / popover                                                 | Native menu or action sheet                                           |
+| Number entry   | `inputmode="decimal"` / `numeric`                                      | Decimal / number pad with an accessory bar                            |
+| Haptics        | None                                                                   | §8.4                                                                  |
+| Charts         | Recharts                                                               | SVG (`react-native-svg`)                                              |
+| Card gradient  | CSS linear-gradient                                                    | SVG gradient behind the card                                          |
+| Glass          | `backdrop-filter`, with `@supports` and reduced-transparency fallbacks | System materials; custom floating elements use `glassSolid` plus edge |
 
 ## 11. Visual regression and screenshot comparison
 

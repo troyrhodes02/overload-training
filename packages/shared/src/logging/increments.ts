@@ -65,10 +65,17 @@ export function formatStep(step: number): string {
   return String(step);
 }
 
-/** "± 5 lb" on the chip. */
+/**
+ * "± 5" on the chip (OVE-340): the field beside it already names the unit,
+ * so the chip shows the number only. Its spoken name keeps the unit
+ * (`stepSpoken`: "Weight step, 5 pounds").
+ */
 export function stepChipLabel(step: number): string {
-  return `± ${formatStep(step)} lb`;
+  return `± ${formatStep(step)}`;
 }
+
+/** The reps stepper's middle label: always one rep, unit in the field. */
+export const REPS_STEP_LABEL = "± 1";
 
 /** Spoken by the chip and the steppers: "5 pounds". */
 export function stepSpoken(step: number): string {

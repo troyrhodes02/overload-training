@@ -1,11 +1,8 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { PlanBlockDto, PlanDayDto } from "@overload/shared/contracts/plan";
-import {
-  dayName,
-  formatPlanDate,
-  formatPlanRange,
-} from "@overload/shared/plan/calendar";
+import { dayName, formatPlanRange } from "@overload/shared/plan/calendar";
+import { cadenceLine, positionLine } from "@overload/shared/plan/block-lines";
 import {
   CARDIO_STATE_LABEL,
   HISTORY_STATE_LABEL,
@@ -32,16 +29,20 @@ const STATE_TONE: Record<keyof typeof HISTORY_STATE_LABEL, TagTone> = {
   shifted: "neutral",
 };
 
-function positionLine(block: PlanBlockDto): string {
-  const p = block.position;
-  if (p.kind === "upcoming") return `Starts ${formatPlanDate(p.startsOn)}`;
-  if (p.kind === "ended") return `Ended ${formatPlanDate(p.endedOn)}`;
-  const base = `Week ${p.week} of ${block.summary.lengthWeeks}`;
-  return p.scheduledDeloadWeek ? `${base} · Deload week` : base;
-}
-
 const sessionHref = (mesocycleId: string, sessionId: string) =>
   `/plan/${mesocycleId}/sessions/${sessionId}`;
+
+const WEEKDAY = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+  timeZone: "UTC",
+});
+
+/** The date column from the ISO date (never the display label): "SUN", "6". */
+function dateColumn(iso: string): { weekday: string; day: string } {
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return { weekday: "", day: iso };
+  return { weekday: WEEKDAY.format(d), day: String(d.getUTCDate()) };
+}
 
 /** The active block: what it is, where today sits in it, and Share. */
 export function ActiveBlockCard({
@@ -75,10 +76,15 @@ export function ActiveBlockCard({
         <p className="text-[15px] font-medium">{positionLine(block)}</p>
       ) : null}
       <p className="text-[15px] text-text-secondary tabular-nums">
-        Deload every {active.deloadEveryWeeks} weeks · {active.splitLabel} ·{" "}
-        {active.sessionCount}{" "}
+        {active.lengthWeeks} {active.lengthWeeks === 1 ? "week" : "weeks"} ·{" "}
+        {active.splitLabel} · {active.sessionCount}{" "}
         {active.sessionCount === 1 ? "session" : "sessions"}
       </p>
+      {block ? (
+        <p className="text-[15px] text-text-secondary tabular-nums">
+          {cadenceLine(block)}
+        </p>
+      ) : null}
       {active.issueCount > 0 ? (
         <p className="text-[15px] text-text-secondary">
           {active.issueCount}{" "}
@@ -98,6 +104,7 @@ export function ActiveBlockCard({
         <ShareWorkoutButton
           source={{ kind: "block", mesocycleId: active.id }}
           title={active.name}
+          buttonClassName="h-11"
         />
       </div>
     </LayeredCard>
@@ -111,7 +118,7 @@ function DayRow({
   day: PlanDayDto;
   mesocycleId: string;
 }) {
-  const [weekday, date] = day.dayLabel.split(", ");
+  const { weekday, day: date } = dateColumn(day.dateIso);
   const rest = day.sessions.length === 0;
   return (
     <li className="flex min-h-14 items-start gap-3 px-4 py-2.5">
@@ -126,14 +133,18 @@ function DayRow({
           {weekday}
         </p>
         <p className="text-[17px] leading-6 font-semibold tabular-nums">
-          {date?.split(" ")[1] ?? date}
+          {date}
         </p>
         {day.isToday ? (
           <p className="text-[12px] leading-4 font-medium">Today</p>
         ) : null}
       </div>
-      <div className="min-w-0 flex-1 space-y-1 pt-0.5">
-        {rest ? <p className="text-[15px] text-text-secondary">Rest</p> : null}
+      <div className="min-w-0 flex-1">
+        {rest ? (
+          <p className="flex min-h-11 items-center text-[15px] text-text-secondary">
+            Rest
+          </p>
+        ) : null}
         {day.sessions.map((s, i) => (
           <p
             key={`${s.sessionId}-${i}`}
@@ -141,7 +152,7 @@ function DayRow({
           >
             <Link
               href={sessionHref(mesocycleId, s.sessionId)}
-              className="text-[15px] font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="inline-flex min-h-11 items-center text-[15px] font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               {s.sessionName}
             </Link>
@@ -174,7 +185,7 @@ export function PlanThisWeek({ block }: { block: PlanBlockDto }) {
           id="plan-this-week"
           className="text-xs leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase"
         >
-          {w.isCurrentWeek ? "This week" : `Week ${w.weekNumber}`}
+          {w.isCurrentWeek ? "This week" : "Week"}
         </h2>
         <p className="text-[13px] text-text-secondary tabular-nums">
           {w.scheduledDeloadWeek

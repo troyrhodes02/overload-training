@@ -21,6 +21,7 @@ import { icons } from "@overload/shared/design/icons";
 import { formatPlanDate } from "@overload/shared/plan/calendar";
 import { weightSteps } from "@overload/shared/logging/increments";
 import {
+  endOfWorkout,
   exercisePositionLabel,
   exerciseState,
   upNextDetail,
@@ -306,6 +307,7 @@ export function WorkoutScreen({
       : null;
   const finishable = canFinish(workout);
   const upNext = wingIt ? null : upNextIndex(exercises, i);
+  const end = endOfWorkout(exercises, i, wingIt);
   const forward = forwardAction(exercises, i, wingIt);
 
   async function finish() {
@@ -514,8 +516,23 @@ export function WorkoutScreen({
                 message="Add exercises to the session on the web."
               />
             )}
-            {upNext !== null && upNext !== i ? (
+            {upNext !== null ? (
               <UpNext card={exercises[upNext]} onPress={() => go(upNext)} />
+            ) : null}
+            {end ? (
+              <EndOfWorkout
+                title={end.title}
+                message={end.message}
+                onAllExercises={
+                  end.unfinished > 0
+                    ? () => {
+                        // As the Pager's All exercises: the keyboard first.
+                        Keyboard.dismiss();
+                        setAllOpen(true);
+                      }
+                    : undefined
+                }
+              />
             ) : null}
             {finishError ? <Banner message={finishError} /> : null}
           </View>
@@ -728,6 +745,42 @@ function UpNext({
         <Symbol name="chevron.right" size={14} color={colors.mutedForeground} />
       </Surface>
     </Pressable>
+  );
+}
+
+/**
+ * The end-of-workout note (OVE-340), where Up next would be: it
+ * never wraps back to exercise 1, says what is still to log, and leaves
+ * finishing to the pinned Finish workout (with its confirmation).
+ */
+function EndOfWorkout({
+  title,
+  message,
+  onAllExercises,
+}: {
+  title: string;
+  message: string;
+  onAllExercises?: () => void;
+}) {
+  const { spacing } = useTheme();
+  return (
+    <Surface testID="end-of-workout" style={{ gap: spacing.sm }}>
+      <View accessible style={{ gap: 2 }}>
+        <Text variant="label" tone="muted">
+          {title}
+        </Text>
+        <Text>{message}</Text>
+      </View>
+      {onAllExercises ? (
+        <Button
+          label="Go back to an exercise"
+          variant="secondary"
+          size="md"
+          accessibilityHint="Opens All exercises"
+          onPress={onAllExercises}
+        />
+      ) : null}
+    </Surface>
   );
 }
 

@@ -105,9 +105,11 @@ function waiting(card: Card): boolean {
 }
 
 /**
- * Up next: the first exercise after this one that still has sets to log,
- * else the first such one before it, else none (everything is logged or
- * marked). A Wing-It workout has no plan to follow, so it has no Up next.
+ * Up next: the first exercise after this one that still has sets to log, or
+ * none. It never wraps back to the start (OVE-340): at the end of the
+ * workout the last card says so instead (`endOfWorkout`), and earlier
+ * exercises stay one tap away in All exercises and Previous. A Wing-It
+ * workout has no plan to follow, so it has no Up next.
  */
 export function upNextIndex(
   exercises: readonly Card[],
@@ -115,8 +117,73 @@ export function upNextIndex(
 ): number | null {
   for (let i = index + 1; i < exercises.length; i++)
     if (waiting(exercises[i])) return i;
-  for (let i = 0; i < index; i++) if (waiting(exercises[i])) return i;
   return null;
+}
+
+const listNames = (names: string[]): string =>
+  names.length <= 1
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+
+/**
+ * The finish confirmation's list (OVE-318), shared by both clients and the
+ * end-of-workout note so they always agree (OVE-340 review): every exercise
+ * not marked not done with fewer saved working sets than planned. An
+ * open-ended exercise is short of nothing; one with no sets is listed so the
+ * lifter knows it will be recorded as not done.
+ */
+export function unfinishedExercises(
+  exercises: readonly Pick<
+    Card,
+    "sets" | "plannedSets" | "skipped" | "openEnded" | "performedExerciseName"
+  >[],
+): { index: number; name: string; done: number; planned: number }[] {
+  return exercises
+    .map((e, index) => ({ e, index }))
+    .filter(({ e }) => !e.skipped)
+    .map(({ e, index }) => {
+      const done = workingSetsDone(e);
+      const planned = e.openEnded === true ? Math.max(done, 1) : e.plannedSets;
+      return { index, name: e.performedExerciseName, done, planned };
+    })
+    .filter((e) => e.done < e.planned);
+}
+
+/**
+ * The end-of-workout note (OVE-340), in place of Up next once nothing ahead
+ * is left to log: on the last card, or on an earlier one whose later
+ * exercises are all done (the forward action is then Finish, and the note
+ * says why). It names only the other exercises still to log, in the finish
+ * confirmation's words, and never finishes the workout: Finish keeps its
+ * confirmation. None on a Wing-It workout (its next step is Add exercise or
+ * Finish).
+ */
+export function endOfWorkout(
+  exercises: readonly Card[],
+  index: number,
+  wingIt: boolean,
+): { title: string; message: string; unfinished: number } | null {
+  if (wingIt || exercises.length === 0) return null;
+  if (upNextIndex(exercises, index) !== null) return null;
+  const unfinished = unfinishedExercises(exercises);
+  const others = unfinished.filter((e) => e.index !== index).map((e) => e.name);
+  const title = "End of workout";
+  if (others.length > 0) {
+    const n = others.length;
+    return {
+      title,
+      message: `${plural(n, "other exercise still has", "other exercises still have")} sets to log: ${listNames(others)}. Go back from All exercises, or finish when you're ready.`,
+      unfinished: n,
+    };
+  }
+  return {
+    title,
+    message:
+      unfinished.length > 0
+        ? "This is the last one to log. Finish when you're done."
+        : "Everything is logged. Finish when you're ready.",
+    unfinished: 0,
+  };
 }
 
 /**

@@ -27,6 +27,7 @@ import {
   stepReps,
   stepSpoken,
   stepWeight,
+  REPS_STEP_LABEL,
 } from "@overload/shared/logging/increments";
 import {
   exerciseRing,
@@ -908,7 +909,7 @@ export function ExerciseCard({
                               accessibilityElementsHidden
                               importantForAccessibility="no"
                             >
-                              ± 1 rep
+                              {REPS_STEP_LABEL}
                             </Text>
                           </Stepper>
                         </View>
@@ -1039,7 +1040,7 @@ export function ExerciseCard({
 }
 
 /**
- * − and + around a middle control (the step chip, or "± 1 rep"), each a
+ * − and + around a middle control (the step chip, or "± 1"), each a
  * 44-point round button that says its step (design §9.4).
  */
 function Stepper({

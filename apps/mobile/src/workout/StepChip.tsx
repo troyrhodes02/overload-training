@@ -27,7 +27,7 @@ export function stepSheetOptions(
 }
 
 /**
- * The step chip between − and + (Overload 2.0 OD-13, design §9.4): "± 5 lb".
+ * The step chip between − and + (Overload 2.0 OD-13, design §9.4): "± 5" (RD-A3-23).
  * It opens the native action sheet with the equipment's steps; choosing one
  * changes what − and + do, never the value in the box. Typing always works.
  */

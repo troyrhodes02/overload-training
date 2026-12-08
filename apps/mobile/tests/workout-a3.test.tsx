@@ -339,10 +339,48 @@ describe("moving between exercises (design §9.2, §9.6)", () => {
       await screen.findByRole("header", { name: "Seated Cable Row" }),
     ).toBeTruthy();
     expect(screen.getByText("Exercise 2 of 2")).toBeTruthy();
-    // Nothing after it to log but the bench: Up next points back there.
+    // OVE-340: the last card never wraps back to exercise 1. It says the
+    // workout ends here and what is still to log, and All exercises goes
+    // back; it never finishes on its own.
+    expect(screen.queryByRole("button", { name: /^Up next/ })).toBeNull();
+    const end = screen.getByTestId("end-of-workout");
+    expect(within(end).getByText("End of workout")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: /^Up next, Barbell Bench Press/ }),
+      within(end).getByText(
+        "1 other exercise still has sets to log: Barbell Bench Press. Go back from All exercises, or finish when you're ready.",
+      ),
     ).toBeTruthy();
+    await fireEvent.press(
+      within(end).getByRole("button", { name: "Go back to an exercise" }),
+    );
+    expect(
+      await screen.findByRole("button", {
+        name: "1. Barbell Bench Press, 3 × 3–5, 0 of 3 sets",
+      }),
+    ).toBeTruthy();
+    expect(writes()).toEqual([]);
+  });
+
+  it("the last card with everything logged says so, and Finish is the next action", async () => {
+    serve({
+      "/workouts/ls-1": view(
+        workout({
+          exercises: [
+            card({ sets: savedRows(3) }),
+            { ...ROW, sets: savedRows(3, 140, 10) },
+          ],
+        }),
+      ),
+    });
+    // Everything logged: it opens on the last card.
+    await open("Seated Cable Row");
+    const end = screen.getByTestId("end-of-workout");
+    expect(
+      within(end).getByText("Everything is logged. Finish when you're ready."),
+    ).toBeTruthy();
+    expect(within(end).queryByRole("button")).toBeNull();
+    expect(barButton().props.accessibilityLabel).toBe("Finish workout");
+    expect(writes()).toEqual([]);
   });
 
   it("VoiceOver's Previous and Next are on the card title, only where they go somewhere", async () => {

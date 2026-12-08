@@ -235,6 +235,68 @@ describe("moving and adding (A3 workout design §9.2, §9.5)", () => {
   });
 });
 
+describe("the end of the workout (OVE-340)", () => {
+  const planned = (over: Partial<ExerciseCardDto> = {}) =>
+    card({ openEnded: false, plannedSets: 1, ...over });
+  const end = () =>
+    document.querySelector(
+      '[data-testid="end-of-workout"]',
+    ) as HTMLElement | null;
+
+  it("the last card says what is left, never wraps to exercise 1, and goes back from All exercises", async () => {
+    render(
+      workout({
+        kind: "planned",
+        exercises: [
+          planned({ performedExerciseName: "Squat", sets: [] }),
+          planned({
+            loggedExerciseId: "le-2",
+            performedExerciseName: "Leg Curl",
+            sets: [],
+          }),
+        ],
+      }),
+    );
+    expect(document.body.textContent).toContain("Exercise 1 of 2");
+    expect(end()).toBeNull();
+    await act(async () =>
+      (
+        document.querySelector('[aria-label="Next exercise"]') as HTMLElement
+      ).click(),
+    );
+    expect(document.body.textContent).toContain("Exercise 2 of 2");
+    expect(document.body.textContent).not.toContain("Up next");
+    expect(end()?.textContent).toContain(
+      "1 other exercise still has sets to log: Squat.",
+    );
+    const back = [...end()!.querySelectorAll("button")].find(
+      (b) => b.textContent === "Go back to an exercise",
+    )!;
+    await act(async () => back.click());
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(mockComplete).not.toHaveBeenCalled();
+  });
+
+  it("everything logged: the note says so, and the forward action is Finish workout", () => {
+    render(
+      workout({
+        kind: "planned",
+        exercises: [
+          planned(),
+          planned({ loggedExerciseId: "le-2", performedExerciseName: "Row" }),
+        ],
+      }),
+    );
+    expect(end()?.textContent).toContain(
+      "Everything is logged. Finish when you're ready.",
+    );
+    expect(end()?.querySelector("button")).toBeNull();
+    expect(byText("Finish workout")).toBeDefined();
+    expect(byText("Next:")).toBeUndefined();
+    expect(mockComplete).not.toHaveBeenCalled();
+  });
+});
+
 describe("review fixes (A3 workout independent review)", () => {
   const label = (l: string) =>
     document.querySelector(`[aria-label="${l}"]`) as HTMLElement | null;

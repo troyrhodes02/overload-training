@@ -75,12 +75,18 @@ function MesocycleRow({ m, meta }: { m: MesocycleSummaryDto; meta: string }) {
 
 export default async function PlanHomePage() {
   const account = await requireAccount();
-  const [home, canClone, overview] = await Promise.all([
+  const [home, canClone] = await Promise.all([
     listMesocyclesForHome(account),
     hasCloneSource(account),
-    getPlanOverview(account),
   ]);
-  const block = overview.block;
+  // The week and sessions (OVE-341) only with an active block, and only when
+  // the overview names the same block: an activation in another tab between
+  // the two reads must never mix two blocks on one card.
+  const overview = home.active ? await getPlanOverview(account) : null;
+  const block =
+    overview?.block && overview.block.summary.id === home.active?.id
+      ? overview.block
+      : null;
   const { active, drafts, previous } = home;
   const nothing = !active && drafts.length === 0 && previous.length === 0;
 

@@ -153,6 +153,102 @@ describe("Plan hierarchy on the web (OVE-341)", () => {
     ]);
   });
 
+  it("before the block starts: the start date, the phone's cadence words, and a plain Week heading (review #4, #6)", () => {
+    const upcoming = {
+      ...BLOCK,
+      position: { kind: "upcoming", startsOn: "2026-12-14" },
+      week: { ...BLOCK.week, isCurrentWeek: false, weekNumber: 1 },
+    } as unknown as PlanBlockDto;
+    act(() =>
+      root.render(<ActiveBlockCard active={ACTIVE} block={upcoming} />),
+    );
+    expect(host.textContent).toContain("Starts Mon, Dec 14");
+    expect(host.textContent).toContain("5 weeks · Custom · 4 sessions");
+    expect(host.textContent).toContain("Deload every 5 weeks · week 5");
+    act(() => root.render(<PlanThisWeek block={upcoming} />));
+    expect(host.querySelector("h2")?.textContent).toBe("Week");
+  });
+
+  it("an active block without its overview still shows the card and Share", () => {
+    act(() => root.render(<ActiveBlockCard active={ACTIVE} block={null} />));
+    expect(host.textContent).toContain("Upper/Lower — 4 Days");
+    expect(host.querySelector("[data-share-block]")).not.toBeNull();
+    expect(host.textContent).not.toContain("Week 2 of 5");
+  });
+
+  it("two sessions on a shifted day and planned cardio each get their own line; the column comes from the ISO date", () => {
+    const shifted = {
+      ...BLOCK,
+      week: {
+        ...BLOCK.week,
+        days: [
+          {
+            dateIso: "2026-12-08",
+            dayLabel: "Tue, Dec 8",
+            isToday: false,
+            sessions: [
+              {
+                sessionId: "s-ua",
+                sessionName: "Upper A",
+                state: "complete",
+                loggedSessionId: "l1",
+              },
+              {
+                sessionId: "s-la",
+                sessionName: "Lower A",
+                state: "shifted",
+                loggedSessionId: null,
+              },
+            ],
+            cardio: [
+              {
+                scheduledFor: "2026-12-08",
+                state: "upcoming",
+                planned: { type: "Incline Walk", durationMin: 20 },
+              },
+            ],
+          },
+        ],
+      },
+    } as unknown as PlanBlockDto;
+    act(() => root.render(<PlanThisWeek block={shifted} />));
+    const links = [...host.querySelectorAll("a")];
+    expect(links.map((a) => a.textContent)).toEqual(["Upper A", "Lower A"]);
+    // 44 px targets (review #1).
+    for (const a of links) expect(a.className).toContain("min-h-11");
+    expect(host.textContent).toContain("Cardio · Incline Walk · 20 minUpcoming");
+    expect(host.textContent).toContain("Shifted");
+    expect(host.textContent).toMatch(/Tue\s*8/);
+  });
+
+  it("sessions not on the schedule follow the scheduled ones; none at all renders nothing", () => {
+    const withUnscheduled = {
+      ...BLOCK,
+      unscheduled: [session("s-x", "Arms")],
+    } as unknown as PlanBlockDto;
+    act(() => root.render(<PlanSessions block={withUnscheduled} />));
+    const rows = [...host.querySelectorAll("a")].map((a) => a.textContent);
+    expect(rows[rows.length - 1]).toBe("Arms · not on the schedule4 exercises");
+    const empty = {
+      ...BLOCK,
+      template: [null, null, null, null, null, null, null],
+      unscheduled: [],
+    } as unknown as PlanBlockDto;
+    act(() => root.render(<PlanSessions block={empty} />));
+    expect(host.innerHTML).toBe("");
+  });
+
+  it("the page reads the overview only with an active block, and only for that block (review #2)", () => {
+    const page = fs.readFileSync(
+      path.join(process.cwd(), "src/app/(app)/plan/page.tsx"),
+      "utf8",
+    );
+    expect(page).toMatch(
+      /home\.active \? await getPlanOverview\(account\) : null/,
+    );
+    expect(page).toMatch(/overview\.block\.summary\.id === home\.active\?\.id/);
+  });
+
   it("the page reads block, This week, Sessions, Training resources, then Plan Library", () => {
     const page = fs.readFileSync(
       path.join(process.cwd(), "src/app/(app)/plan/page.tsx"),

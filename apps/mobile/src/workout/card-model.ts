@@ -10,6 +10,7 @@ import type {
   LoggedWorkoutDetailDto,
   WorkoutDto,
 } from "@overload/shared/contracts/logging";
+import { unfinishedExercises as sharedUnfinished } from "@overload/shared/logging/workout-nav";
 
 /**
  * The logging card's model (Pitch 21e spec §7, RD-8). No I/O and no training
@@ -197,22 +198,15 @@ export function canFinish(workout: WorkoutDto): boolean {
 }
 
 /**
- * The finish confirmation's list, computed exactly as the web runner does:
- * exercises not marked not done with fewer saved planned sets than planned.
+ * The finish confirmation's list: the shared rule (OVE-340 review), which the
+ * web runner and the end-of-workout note use too.
  */
 export function unfinishedExercises(
   workout: WorkoutDto,
 ): { name: string; done: number; planned: number }[] {
-  return workout.exercises
-    .filter((e) => !e.skipped)
-    .map((e) => {
-      const done = e.sets.filter((s) => s.saved && !s.extra).length;
-      // Open-ended: nothing is "short of the plan"; one with no sets is
-      // listed so the lifter knows it is recorded as not done.
-      const planned = isOpenEnded(e) ? (done === 0 ? 1 : done) : e.plannedSets;
-      return { name: e.performedExerciseName, done, planned };
-    })
-    .filter((e) => e.done < e.planned);
+  return sharedUnfinished(
+    workout.exercises.map((e) => ({ ...e, openEnded: isOpenEnded(e) })),
+  ).map(({ name, done, planned }) => ({ name, done, planned }));
 }
 
 /** The basic summary's counts (RD-14): exercises with a set, and sets. */
