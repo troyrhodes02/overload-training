@@ -47,7 +47,7 @@ import { ExerciseChoiceList, type ExerciseChoice } from "./ExerciseChoiceList";
 import { changeFailureMessage } from "./messages";
 import { RirPicker } from "./RirPicker";
 import { muscleChips } from "./SwapScreen";
-import { ADDED_EXERCISE_COPY } from "@overload/shared/logging/wing-it";
+import { AddedTag } from "./AddedTag";
 
 let keySeq = 0;
 const newKey = () => `draft-${++keySeq}`;
@@ -483,12 +483,12 @@ function ExerciseSection({
         }}
       >
         <View style={{ flex: 1, gap: 2 }}>
+          {/* A3b (design §5): added to this workout only. */}
+          {ex.added ? <AddedTag /> : null}
           <Text weight="semibold" accessibilityRole="header">
             {[
               ex.name,
               ex.archived ? "archived" : null,
-              // A3b: added to this planned workout only.
-              ex.added ? ADDED_EXERCISE_COPY.tag.toLowerCase() : null,
               ex.notDone && !draftsOnNotDone ? EDIT_COPY.notDone : null,
               ex.loggedExerciseId === null ? EDIT_COPY.newSet : null,
             ]

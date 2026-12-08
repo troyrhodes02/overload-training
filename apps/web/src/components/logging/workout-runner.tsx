@@ -10,7 +10,12 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, ListOrdered, Plus } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  CirclePlus,
+  ListOrdered,
+} from "lucide-react";
 import {
   ADDED_EXERCISE_COPY,
   WING_IT_COPY,
@@ -312,7 +317,9 @@ export function WorkoutRunner({
         </Button>
       </header>
 
-      {!workout.gymLocked && workout.gymName ? (
+      {/* A planned workout started before 9x with no exercises has no gym
+          yet; choosing one lets it take an added exercise (RD-A3b-10). */}
+      {!workout.gymLocked && (workout.gymName || !wingIt) ? (
         <div className="flex justify-center">
           <Button
             variant="quiet"
@@ -320,7 +327,7 @@ export function WorkoutRunner({
             className="h-11"
             onClick={() => setChangingGym((v) => !v)}
           >
-            Change gym
+            {workout.gymName ? "Change gym" : "Choose gym"}
           </Button>
         </div>
       ) : null}
@@ -486,7 +493,7 @@ export function WorkoutRunner({
           </p>
           <Button asChild className="mt-4">
             <Link href={addHref}>
-              <Plus aria-hidden /> {WING_IT_COPY.addExercise}
+              <CirclePlus aria-hidden /> {WING_IT_COPY.addExercise}
             </Link>
           </Button>
         </div>
@@ -500,7 +507,7 @@ export function WorkoutRunner({
           </p>
           <Button asChild className="mt-4">
             <Link href={addHref}>
-              <Plus aria-hidden /> {WING_IT_COPY.addExercise}
+              <CirclePlus aria-hidden /> {WING_IT_COPY.addExercise}
             </Link>
           </Button>
         </div>

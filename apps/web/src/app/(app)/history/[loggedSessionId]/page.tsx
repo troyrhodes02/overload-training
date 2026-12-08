@@ -11,6 +11,7 @@ import { requireAccount } from "@/lib/data/account";
 import { rirSuffix } from "@overload/shared/logging/rir";
 import { historyBackHref } from "@/components/history/calendar-links";
 import { WorkoutShareMenu } from "@/components/sharing/workout-share-menu";
+import { AddedTag } from "@/components/workout/added-tag";
 
 export const metadata = { title: "Workout · Overload" };
 
@@ -20,19 +21,16 @@ export const metadata = { title: "Workout · Overload" };
  */
 function exerciseQualifier(ex: {
   openEnded?: boolean;
-  added?: boolean;
   swapped: boolean;
   plannedName: string;
   archived: boolean;
 }): string {
-  // A3b: added to this planned workout only, never to the plan.
-  const plan = ex.added
-    ? "(added)"
-    : ex.openEnded
-      ? null
-      : ex.swapped
-        ? `(swapped from ${ex.plannedName})`
-        : "(as planned)";
+  // An added exercise (A3b) is open-ended too; its tag sits above the name.
+  const plan = ex.openEnded
+    ? null
+    : ex.swapped
+      ? `(swapped from ${ex.plannedName})`
+      : "(as planned)";
   return [plan, ex.archived ? "· archived" : null].filter(Boolean).join(" ");
 }
 
@@ -113,6 +111,8 @@ export default async function LoggedWorkoutPage({
           !ex.openEnded && ex.sets.length > 0 && workingSets < ex.plannedSets;
         return (
           <div key={i} className="rounded-lg border border-border bg-card p-4">
+            {/* A3b (design §5): added to this workout only. */}
+            {ex.added ? <AddedTag className="mb-1" /> : null}
             <p className="text-sm font-medium">
               {/* The exercise's history (Exercise History & PR Intelligence R4). */}
               <Link

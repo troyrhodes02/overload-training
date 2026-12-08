@@ -1,11 +1,10 @@
 "use client";
 
 import {
-  ADDED_EXERCISE_COPY,
   formatOpenEndedContext,
   openEndedSchemeLine,
 } from "@overload/shared/logging/wing-it";
-import { Tag } from "@/components/layered/tag";
+import { AddedTag } from "@/components/workout/added-tag";
 import { checkLoggedReps } from "@overload/shared/logging/reps";
 import { checkWeightLbs } from "@overload/shared/logging/weight";
 import { formatRepTarget } from "@overload/shared/plan/rep-target";
@@ -148,7 +147,7 @@ export function ExerciseCard({
   gymLocked: boolean;
   /**
    * Where the navigation actions go (A3 workout §9.5): Swap and Correct open
-   * the shipped pickers; Add exercise is set on a Wing-It workout only.
+   * the shipped pickers; Add exercise opens the picker (every workout, A3b).
    */
   links?: Partial<Record<"swap" | "correct" | "addExercise", string>>;
   /** The workout is Wing-It: Add exercise joins the actions (RD-A3-10). */
@@ -302,6 +301,8 @@ export function ExerciseCard({
   const header = (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0 space-y-0.5">
+        {/* A3b (design §3): above the name, this workout only. */}
+        {exercise.added ? <AddedTag className="mb-1" /> : null}
         <h2
           ref={headingRef}
           tabIndex={-1}
@@ -338,15 +339,6 @@ export function ExerciseCard({
         {exercise.swapped ? (
           <p className="text-[13px] text-text-secondary">
             Swapped from {exercise.plannedExerciseName}
-          </p>
-        ) : null}
-        {exercise.added ? (
-          // A3b: added to this planned workout only, never to the plan.
-          <p data-testid="added-tag">
-            <span aria-hidden="true">
-              <Tag>{ADDED_EXERCISE_COPY.tag}</Tag>
-            </span>
-            <span className="sr-only">{ADDED_EXERCISE_COPY.spoken}</span>
           </p>
         ) : null}
       </div>

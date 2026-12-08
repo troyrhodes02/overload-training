@@ -16,7 +16,6 @@ import type {
   ExerciseCardDto,
   WorkoutDto,
 } from "@overload/shared/contracts/logging";
-import { ADDED_EXERCISE_COPY } from "@overload/shared/logging/wing-it";
 import { icons } from "@overload/shared/design/icons";
 import { checkLoggedReps } from "@overload/shared/logging/reps";
 import { rirSpoken } from "@overload/shared/logging/rir";
@@ -50,7 +49,8 @@ import { haptic } from "../ui/haptics";
 import { Ring } from "../ui/Ring";
 import { Symbol } from "../ui/Symbol";
 import { Text } from "../ui/Text";
-import { Chip, Surface } from "../ui/Surface";
+import { Surface } from "../ui/Surface";
+import { AddedTag } from "./AddedTag";
 import { InsightBlock } from "../insights/InsightBlock";
 import type { InsightView } from "./insight-model";
 import { elevationStyle, fontFamily, roleStyle, tint } from "../ui/theme";
@@ -580,6 +580,8 @@ export function ExerciseCard({
         <Surface style={{ gap: spacing.md }}>
           <View style={{ flexDirection: "row", gap: spacing.sm }}>
             <View style={{ flex: 1, gap: spacing.xxs }}>
+              {/* A3b (design §3): above the name, this workout only. */}
+              {card.added ? <AddedTag /> : null}
               <Text
                 variant="title2"
                 tone={mode === "not_done" ? "muted" : "default"}
@@ -608,17 +610,6 @@ export function ExerciseCard({
                 <Text size="xs" tone="muted">
                   Swapped from {card.plannedExerciseName}
                 </Text>
-              ) : null}
-              {card.added ? (
-                // A3b: added to this planned workout only, never to the plan.
-                <View
-                  testID="added-tag"
-                  accessible
-                  accessibilityLabel={ADDED_EXERCISE_COPY.spoken}
-                  style={{ alignSelf: "flex-start" }}
-                >
-                  <Chip label={ADDED_EXERCISE_COPY.tag} tone="muted" />
-                </View>
               ) : null}
             </View>
             {ring && mode === "log" ? (

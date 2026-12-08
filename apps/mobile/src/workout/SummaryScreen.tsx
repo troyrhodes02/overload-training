@@ -35,6 +35,7 @@ import {
   summaryRows,
   type SummaryRow,
 } from "./summary-model";
+import { AddedTag } from "./AddedTag";
 
 /**
  * S1 Summary (Pitch 21g design §6, §15; spec RD-10): what was saved, exactly
@@ -223,6 +224,8 @@ function ExerciseRow({
       }}
     >
       <View style={{ gap: spacing.xs }}>
+        {/* A3b (design §5): added to this workout only. */}
+        {e.added ? <AddedTag /> : null}
         <Text weight="semibold">{exerciseHeader(e)}</Text>
         {row.call ? <ProgressChip chip={row.call.chip} /> : null}
       </View>

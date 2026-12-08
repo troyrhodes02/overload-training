@@ -366,8 +366,33 @@ describe("Edit workout (OVE-320)", () => {
   });
 
   it("every workout offers Add exercise; on a planned one it's tagged added (A3b)", () => {
-    render();
+    const base = detail();
+    render(
+      detail({
+        exercises: [
+          base.exercises[0]!,
+          {
+            ...base.exercises[0]!,
+            loggedExerciseId: "le-curl",
+            exerciseId: "ex-curl",
+            performedName: "Hammer Curl",
+            plannedName: "Hammer Curl",
+            openEnded: true,
+            added: true,
+          },
+        ],
+      }),
+    );
     expect(button("Add exercise")).toBeDefined();
+    const tags = [...host.querySelectorAll('[data-testid="added-tag"]')];
+    expect(tags).toHaveLength(1);
+    // Read once: the visible word is hidden from a screen reader.
+    expect(tags[0]!.querySelector('[aria-hidden="true"]')?.textContent).toBe(
+      "Added",
+    );
+    expect(tags[0]!.querySelector(".sr-only")?.textContent).toBe(
+      "Added to this workout",
+    );
     act(() => root.unmount());
     root = createRoot(host);
     render(detail({ kind: "wing_it" }));

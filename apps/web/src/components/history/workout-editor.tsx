@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, PencilLine, Plus, Star } from "lucide-react";
+import { ChevronLeft, CirclePlus, PencilLine, Plus, Star } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -60,7 +60,7 @@ export {
   buildEdits,
   initialDraft,
 } from "@overload/shared/logging/workout-draft";
-import { ADDED_EXERCISE_COPY } from "@overload/shared/logging/wing-it";
+import { AddedTag } from "@/components/workout/added-tag";
 
 /**
  * Edit workout (Workout Corrections & Recovery, OVE-320, design §6.6): a
@@ -323,6 +323,8 @@ export function WorkoutEditor({
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
+                  {/* A3b (design §5): added to this workout only. */}
+                  {ex.added ? <AddedTag className="mb-1" /> : null}
                   <p className="text-sm font-medium">
                     {ex.name}
                     {ex.archived ? (
@@ -331,15 +333,7 @@ export function WorkoutEditor({
                         · archived
                       </span>
                     ) : null}
-                    {ex.added ? (
-                      <span className="font-normal text-muted-foreground">
-                        {" "}
-                        · {ADDED_EXERCISE_COPY.tag.toLowerCase()}
-                        <span className="sr-only">
-                          , {ADDED_EXERCISE_COPY.spoken.toLowerCase()}
-                        </span>
-                      </span>
-                    ) : null}
+
                     {ex.notDone && !draftsOnNotDone ? (
                       <span className="font-normal text-muted-foreground">
                         {` · ${EDIT_COPY.notDone}`}
@@ -510,7 +504,7 @@ export function WorkoutEditor({
           className="h-11 w-full"
           onClick={() => setPicker({ mode: "add" })}
         >
-          <Plus aria-hidden className="size-4" /> {EDIT_COPY.addExercise}
+          <CirclePlus aria-hidden className="size-4" /> {EDIT_COPY.addExercise}
         </Button>
       </div>
 

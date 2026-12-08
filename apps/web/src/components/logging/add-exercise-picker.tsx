@@ -30,7 +30,8 @@ import { cn } from "@/lib/utils";
 const ALL = "all";
 
 /**
- * Add an exercise to a Wing-It workout (Pitch 25 design §6.8; preview.tsx
+ * Add an exercise to a workout: a Wing-It one, or since A3b a planned one,
+ * for that workout only (Pitch 25 design §6.8; preview.tsx
  * "picker"). The swap picker's layout: a muscle-group filter whose first
  * option, and default, is every group (URL state `?muscle=`, so the server
  * lists the group), a search over the listed exercises, favorites first.

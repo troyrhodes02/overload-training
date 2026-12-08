@@ -268,8 +268,9 @@ export type WorkoutAction = {
  * The four soft actions under the card (OD-2, RD-A3-10, RD-A3-15), in their
  * fixed order, from the server's facts about the card only. The server still
  * decides every write; this keeps an action it would refuse disabled, with its
- * reason, so the row never jumps. Add exercise is listed only for a Wing-It
- * workout until A3b brings it to planned workouts.
+ * reason, so the row never jumps. Add exercise is listed on every workout
+ * since A3b (on a planned one, for that workout only). `wingIt` is kept in
+ * the signature for callers; no action depends on it now.
  */
 export function workoutActions(
   card: Pick<Card, "sets" | "skipped" | "openEnded">,

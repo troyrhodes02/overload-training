@@ -765,6 +765,13 @@ describe("the workout's actions (OVE-275, moved by A3)", () => {
       screen.getByTestId("exercise-action-swap").props.accessibilityState
         .disabled,
     ).toBe(true);
+    // Remove is the same "not done" mark as Didn't do (the server hides it).
+    await fireEvent.press(screen.getByTestId("exercise-action-didntDo"));
+    expect(
+      mockApi.request.mock.calls.some((c) =>
+        String(c[0]).includes("/logged-exercises/le-add/skipped"),
+      ),
+    ).toBe(true);
     ui.unmount();
 
     current = view(workout({ exercises: [] }));

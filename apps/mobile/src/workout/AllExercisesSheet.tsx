@@ -22,7 +22,6 @@ export function AllExercisesSheet({
   visible,
   exercises,
   index,
-  wingIt,
   finishable,
   onClose,
   onJump,
@@ -32,7 +31,6 @@ export function AllExercisesSheet({
   visible: boolean;
   exercises: WorkoutDto["exercises"];
   index: number;
-  wingIt: boolean;
   finishable: boolean;
   onClose: () => void;
   onJump: (index: number) => void;

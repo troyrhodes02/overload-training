@@ -198,6 +198,19 @@ describe("the Add exercise picker", () => {
     expect(names).toEqual(["Cable Fly"]);
   });
 
+  it("on a planned workout it says the exercise is for this workout only (A3b)", () => {
+    act(() => root.render(<AddExercisePicker context={context} />));
+    expect(host.textContent).not.toContain("Your plan stays the same.");
+    act(() =>
+      root.render(
+        <AddExercisePicker context={{ ...context, planned: true }} />,
+      ),
+    );
+    expect(host.textContent).toContain(
+      "Added to this workout only. Your plan stays the same.",
+    );
+  });
+
   it("choosing adds once and opens that card", async () => {
     mockAdd.mockResolvedValue({
       ok: true,
