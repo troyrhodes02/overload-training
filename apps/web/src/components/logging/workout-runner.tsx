@@ -14,6 +14,7 @@ import { ChevronLeft, ChevronRight, ListOrdered, Plus } from "lucide-react";
 import { WING_IT_COPY } from "@overload/shared/logging/wing-it";
 import { weightSteps } from "@overload/shared/logging/increments";
 import {
+  endOfWorkout,
   exercisePositionLabel,
   exerciseState,
   upNextDetail,
@@ -42,7 +43,7 @@ import {
 } from "@/components/logging/exercise-card";
 import { GymPicker, type GymOption } from "@/components/logging/gym-picker";
 import { AllExercisesSheet } from "@/components/workout/all-exercises-sheet";
-import { UpNext } from "@/components/workout/exercise-actions";
+import { EndOfWorkout, UpNext } from "@/components/workout/exercise-actions";
 import { completeWorkoutAction } from "@/app/(app)/log/actions";
 import type { WorkoutDto } from "@/lib/logging/queries";
 import { ScheduledDeloadBanner } from "@/components/progression/scheduled-deload-banner";
@@ -147,6 +148,8 @@ export function WorkoutRunner({
     .filter((e) => e.done < e.planned);
   const upNextAt = wingIt ? null : upNextIndex(exercises, index);
   const upNext = upNextAt !== null ? exercises[upNextAt] : null;
+  // OVE-340: the last card ends the workout instead of wrapping to the start.
+  const end = endOfWorkout(exercises, index, wingIt);
 
   const go = useCallback(
     (to: number, focus = true) => {
@@ -458,6 +461,17 @@ export function WorkoutRunner({
                     name={upNext.performedExerciseName}
                     detail={upNextDetail(upNext)}
                     onSelect={() => go(upNextAt)}
+                  />
+                ) : null
+              }
+              end={
+                end ? (
+                  <EndOfWorkout
+                    title={end.title}
+                    message={end.message}
+                    onGoBack={
+                      end.unfinished > 0 ? () => setListOpen(true) : undefined
+                    }
                   />
                 ) : null
               }

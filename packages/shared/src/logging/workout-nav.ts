@@ -105,9 +105,11 @@ function waiting(card: Card): boolean {
 }
 
 /**
- * Up next: the first exercise after this one that still has sets to log,
- * else the first such one before it, else none (everything is logged or
- * marked). A Wing-It workout has no plan to follow, so it has no Up next.
+ * Up next: the first exercise after this one that still has sets to log, or
+ * none. It never wraps back to the start (OVE-340): at the end of the
+ * workout the last card says so instead (`endOfWorkout`), and earlier
+ * exercises stay one tap away in All exercises and Previous. A Wing-It
+ * workout has no plan to follow, so it has no Up next.
  */
 export function upNextIndex(
   exercises: readonly Card[],
@@ -115,8 +117,40 @@ export function upNextIndex(
 ): number | null {
   for (let i = index + 1; i < exercises.length; i++)
     if (waiting(exercises[i])) return i;
-  for (let i = 0; i < index; i++) if (waiting(exercises[i])) return i;
   return null;
+}
+
+const listNames = (names: string[]): string =>
+  names.length <= 1
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+
+/**
+ * The last card's end-of-workout note (OVE-340), in place of Up next: it
+ * says whether anything is still to log, and where. It never finishes the
+ * workout: Finish keeps its confirmation. None before the last card, and
+ * none on a Wing-It workout (its next step is Add exercise or Finish).
+ */
+export function endOfWorkout(
+  exercises: readonly Card[],
+  index: number,
+  wingIt: boolean,
+): { title: string; message: string; unfinished: number } | null {
+  if (wingIt || exercises.length === 0 || index !== exercises.length - 1)
+    return null;
+  const left = exercises.filter(waiting).map((e) => e.performedExerciseName);
+  if (left.length === 0)
+    return {
+      title: "End of workout",
+      message: "Everything is logged. Finish when you're ready.",
+      unfinished: 0,
+    };
+  const n = left.length;
+  return {
+    title: "End of workout",
+    message: `${plural(n, "exercise still has", "exercises still have")} sets to log: ${listNames(left)}. You can go back from All exercises, or finish now.`,
+    unfinished: n,
+  };
 }
 
 /**

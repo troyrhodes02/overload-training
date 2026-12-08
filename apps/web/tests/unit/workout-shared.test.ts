@@ -1,7 +1,9 @@
 import {
   readWeight,
+  REPS_STEP_LABEL,
   stepChipLabel,
   stepReps,
+  stepSpoken,
   stepSuggestionLine,
   stepWeight,
   weightSteps,
@@ -17,6 +19,7 @@ import {
   upNextDetail,
   summaryHeader,
   upNextIndex,
+  endOfWorkout,
   workoutActions,
 } from "@overload/shared/logging/workout-nav";
 import type { ExerciseCardDto } from "@overload/shared/contracts/logging";
@@ -64,7 +67,12 @@ describe("editor steps (OD-13, RD-A3-12)", () => {
     expect(weightSteps("plate_loaded").options).toEqual([5, 10, 25]);
     expect(weightSteps(undefined)).toEqual(weightSteps("barbell"));
     expect(stepSuggestionLine("barbell")).toBe("Barbell: 5 lb suggested");
-    expect(stepChipLabel(2.5)).toBe("± 2.5 lb");
+    // OVE-340: the chip shows the number; the field names the unit.
+    expect(stepChipLabel(2.5)).toBe("± 2.5");
+    expect(stepChipLabel(5)).toBe("± 5");
+    expect(stepChipLabel(10)).toBe("± 10");
+    expect(stepSpoken(5)).toBe("5 pounds");
+    expect(REPS_STEP_LABEL).toBe("± 1");
   });
 
   it("steps the weight by one step, never to 0, keeping two decimals", () => {
@@ -118,10 +126,47 @@ describe("workout navigation words (A3 workout design §9)", () => {
     expect(targetLine(card())).toBe("3 × 6–8");
   });
 
-  it("Up next: the next exercise with sets to log, wrapping, else none", () => {
+  it("the last card ends the workout and says what is still to log (OVE-340)", () => {
+    const done = card({ sets: [row(1, true), row(2, true), row(3, true)] });
+    const named = (n: string, over = {}) =>
+      card({ performedExerciseName: n, ...over });
+    // Not the last card, or a Wing-It workout: no note.
+    expect(endOfWorkout([card(), done], 0, false)).toBeNull();
+    expect(endOfWorkout([card(), done], 1, true)).toBeNull();
+    expect(endOfWorkout([], 0, false)).toBeNull();
+    expect(endOfWorkout([done, done], 1, false)).toEqual({
+      title: "End of workout",
+      message: "Everything is logged. Finish when you're ready.",
+      unfinished: 0,
+    });
+    expect(endOfWorkout([named("Squat"), done], 1, false)?.message).toBe(
+      "1 exercise still has sets to log: Squat. You can go back from All exercises, or finish now.",
+    );
+    expect(
+      endOfWorkout(
+        [named("Squat"), named("Lunge"), named("Calf Raise")],
+        2,
+        false,
+      ),
+    ).toEqual({
+      title: "End of workout",
+      message:
+        "3 exercises still have sets to log: Squat, Lunge and Calf Raise. You can go back from All exercises, or finish now.",
+      unfinished: 3,
+    });
+    // An exercise marked not done isn't "still to log".
+    expect(
+      endOfWorkout([named("Squat", { skipped: true }), done], 1, false)
+        ?.unfinished,
+    ).toBe(0);
+  });
+
+  it("Up next: the next exercise after this one with sets to log, never wrapping (OVE-340)", () => {
     const done = card({ sets: [row(1, true), row(2, true), row(3, true)] });
     expect(upNextIndex([card(), done, card()], 0)).toBe(2);
-    expect(upNextIndex([card(), done, done], 2)).toBe(0);
+    // The last card never points back to exercise 1.
+    expect(upNextIndex([card(), done, card()], 2)).toBeNull();
+    expect(upNextIndex([card(), done, done], 1)).toBeNull();
     expect(upNextIndex([done, done], 0)).toBeNull();
     expect(upNextDetail(card())).toBe("3 × 6–8 · 185 lb last time");
     expect(upNextDetail(card({ isGymVariable: true }))).toBe(
