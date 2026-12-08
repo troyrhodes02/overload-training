@@ -62,7 +62,7 @@ export function AppShell({
           {/* Phones only: the compact mark (the rail and sidebar carry it at md+).
               Today draws its own brand row (Overload 2.0 A3), so the mark
               shows once there. */}
-          <header className="flex h-12 items-center px-4 md:hidden [:root:has([data-brand-row])_&]:hidden">
+          <header className="flex h-12 items-center px-4 md:hidden [:root:has([data-brand-row])_&]:hidden [:root:has([data-own-header])_&]:hidden">
             <OverloadLockup size="sm" />
           </header>
 

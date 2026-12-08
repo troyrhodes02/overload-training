@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { MapPin, Play, TrendingDown, TrendingUp, Minus } from "lucide-react";
+import { MapPin, Play } from "lucide-react";
 import type { DashboardTodayDto } from "@overload/shared/contracts/logging";
 import type { PlannedProgressionDto } from "@/lib/progression/queries";
 import { LayeredCard } from "@/components/layered/card";
 import { Ring } from "@/components/layered/ring";
-import { Tag } from "@/components/layered/tag";
+import { CallTag } from "@/components/progression/call-tag";
 import { Button } from "@/components/ui/button";
 import { SuggestedLoad } from "@/components/progression/suggested-load";
 import { UpgradeNote } from "@/components/billing/upgrade-note";
@@ -16,31 +16,7 @@ import {
   workoutGymName,
   workoutMetaLine,
 } from "@overload/shared/today/today";
-import type { ProgressionTag } from "@overload/shared/progression/types";
 import { cn } from "@/lib/utils";
-
-/** The engine's call as a Layered tag (icons from the shared map). */
-function CallTag({ tag }: { tag: ProgressionTag | null }) {
-  if (tag === "progress")
-    return (
-      <Tag tone="progress" icon={<TrendingUp aria-hidden strokeWidth={2} />}>
-        Progress
-      </Tag>
-    );
-  if (tag === "deload")
-    return (
-      <Tag tone="deload" icon={<TrendingDown aria-hidden strokeWidth={2} />}>
-        Deload
-      </Tag>
-    );
-  if (tag === "stalled")
-    return (
-      <Tag tone="deload" icon={<Minus aria-hidden strokeWidth={2} />}>
-        Hold — trend flat
-      </Tag>
-    );
-  return null;
-}
 
 /**
  * Today's workout card (Overload 2.0 A3; design.md §5.2 WorkoutCard,

@@ -5,7 +5,6 @@
  * and going back returns to that screen. This also pins the route names the
  * navigator registers against the files that exist.
  */
-import { ActionSheetIOS } from "react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Stack, router } from "expo-router";
@@ -226,17 +225,16 @@ describe("modals over the workout", () => {
   });
 
   it("Swap opens for the exercise that asked, and back changes nothing", async () => {
-    jest
-      .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
-      .mockImplementation((options, callback) =>
-        callback(options.options.indexOf("Swap exercise")),
-      );
     await open(`/workout/${ID}`);
+    // Up next goes to the second exercise; Swap is its own action (A3).
     await fireEvent.press(
-      await screen.findByRole("button", { name: "Next: Seated Cable Rows" }),
+      await screen.findByRole("button", {
+        name: /^Up next, Seated Cable Rows/,
+      }),
     );
+    await screen.findByRole("header", { name: "Seated Cable Rows" });
     await fireEvent.press(
-      await screen.findByRole("button", { name: "More for Seated Cable Rows" }),
+      screen.getByRole("button", { name: "Swap exercise" }),
     );
     expect(
       await screen.findByText("Instead of Seated Cable Rows"),

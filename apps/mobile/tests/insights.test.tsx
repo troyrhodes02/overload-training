@@ -5,6 +5,7 @@
  * in-flight read never shows an older call. A Free account's card shows the
  * quiet Pro note with no link.
  */
+import { goNext, goPrevious } from "./workout-nav";
 import { Keyboard } from "react-native";
 import {
   act,
@@ -220,12 +221,12 @@ describe("a Pro account's card", () => {
     await fireEvent.press(
       await screen.findByLabelText("Progress: Try 260 lb today (+5 lb)."),
     );
-    await fireEvent.press(screen.getByText("Next: Seated Cable Row"));
+    await goNext();
     await screen.findByText("Seated Cable Row");
     expect(
       screen.queryByText("5 reps on every set, 2 sessions running"),
     ).toBeNull();
-    await fireEvent.press(screen.getByText("Previous"));
+    await goPrevious();
     expect(
       await screen.findByText("5 reps on every set, 2 sessions running"),
     ).toBeTruthy();
@@ -394,7 +395,7 @@ describe("a Free account's card", () => {
       ),
     );
     expect(screen.queryByTestId("pro-note")).toBeNull();
-    await fireEvent.press(screen.getByText("Next: Seated Cable Row"));
+    await goNext();
     await screen.findByText("Seated Cable Row");
     expect(screen.queryByTestId("pro-note")).toBeNull();
   });

@@ -1,0 +1,192 @@
+/**
+ * @jest-environment jsdom
+ */
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import type { LoggedWorkoutDetailDto } from "@overload/shared/contracts/logging";
+import type { SessionProgressionSummaryDto } from "@overload/shared/contracts/progression";
+import { buildRecommendation } from "@overload/shared/progression/recommendation";
+
+/**
+ * Overload 2.0 A3 workout (design §9.8, RD-A3-17): the web summary. The
+ * header counts from the record; Pro sees each lift's next-time call; a Free
+ * account (the gated summary arrives locked, with no calls) sees the one
+ * note and no call; an open workout is continued, not summarized.
+ */
+const mockDetail = jest.fn<Promise<LoggedWorkoutDetailDto | null>, []>();
+const mockSummary = jest.fn<Promise<SessionProgressionSummaryDto | null>, []>();
+const mockRedirect = jest.fn((to: string) => {
+  throw new Error(`REDIRECT ${to}`);
+});
+jest.mock("@/lib/data/account", () => ({
+  requireAccount: async () => ({ userId: "u-1" }),
+}));
+jest.mock("@/lib/logging/queries", () => ({
+  getLoggedWorkoutDetail: () => mockDetail(),
+}));
+jest.mock("@/lib/progression/queries", () => ({
+  getSessionProgressionSummary: () => mockSummary(),
+}));
+jest.mock("@/lib/goals/queries", () => ({
+  getSessionGoalSummary: async () => [
+    {
+      goalId: "g-1",
+      exerciseName: "Barbell Bench Press",
+      targetLabel: "225 × 5",
+      kind: "progress",
+      percentBefore: 82,
+      percentAfter: 85,
+    },
+  ],
+}));
+jest.mock("@/lib/entitlements/resolve", () => ({
+  resolveRequestEntitlement: async () => ({}),
+}));
+jest.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new Error("NOT_FOUND");
+  },
+  redirect: (to: string) => mockRedirect(to),
+  useRouter: () => ({ refresh: jest.fn(), push: jest.fn() }),
+}));
+jest.mock("@/components/sharing/workout-share-menu", () => ({
+  WorkoutShareMenu: () => <span>share-menu</span>,
+}));
+jest.mock("@/components/billing/upgrade-note", () => ({
+  UpgradeNote: ({ message }: { message: string }) => <p>{message}</p>,
+}));
+jest.mock("next/link", () => {
+  const { createElement } = jest.requireActual<typeof import("react")>("react");
+  return {
+    __esModule: true,
+    default: ({
+      href,
+      children,
+      ...rest
+    }: { href: string; children: React.ReactNode } & Record<string, unknown>) =>
+      createElement("a", { href, ...rest }, children),
+  };
+});
+
+import WorkoutSummaryPage from "@/app/(app)/log/[loggedSessionId]/summary/page";
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+const set = (n: number) => ({
+  loggedSetId: `s-${n}`,
+  setNumber: n,
+  weightLbs: 185,
+  reps: 8,
+  rir: null,
+  extra: false,
+});
+
+const detail = (over: Partial<LoggedWorkoutDetailDto> = {}) =>
+  ({
+    loggedSessionId: "ls-1",
+    kind: "planned",
+    finished: true,
+    sessionName: "Upper B",
+    dateIso: "2026-12-10",
+    dateLabel: "Thu, Dec 10",
+    gymName: "Northside",
+    exercises: [
+      {
+        loggedExerciseId: "le-1",
+        exerciseId: "ex-1",
+        historyHref: "/exercises/ex-1",
+        performedName: "Barbell Bench Press",
+        plannedName: "Barbell Bench Press",
+        swapped: false,
+        archived: false,
+        skipped: false,
+        requiresExternalWeight: true,
+        plannedSets: 3,
+        sets: [set(1), set(2), set(3)],
+      },
+    ],
+    ...over,
+  }) as LoggedWorkoutDetailDto;
+
+const call = buildRecommendation({
+  scheduledDeload: false,
+  state: "progress",
+  rirEffect: null,
+  evidence: { kind: "progress", sessions: 2, repMax: 8 },
+  externalLoad: true,
+  workingWeightLbs: 185,
+  progressLoadLbs: 190,
+  gymName: null,
+  latestIsLastTime: true,
+  referenceIso: "2026-12-10",
+  when: "next",
+});
+
+const summary = (locked: boolean): SessionProgressionSummaryDto => ({
+  loggedSessionId: "ls-1",
+  scheduledDeloadWeek: false,
+  locked: locked ? "progression_insights" : null,
+  exercises: locked
+    ? []
+    : [
+        {
+          performedExerciseId: "ex-1",
+          performedExerciseName: "Barbell Bench Press",
+          tag: "progress",
+          rirEffect: null,
+          suggestion: null,
+          historyHref: null,
+          recommendation: call,
+          plannedSets: 3,
+          loggedWorkingSets: 3,
+        },
+      ],
+});
+
+async function render() {
+  const host = document.createElement("div");
+  document.body.replaceChildren(host);
+  const ui = await WorkoutSummaryPage({
+    params: Promise.resolve({ loggedSessionId: "ls-1" }),
+  });
+  await act(async () => createRoot(host).render(ui));
+  return host.textContent ?? "";
+}
+
+describe("the web workout summary", () => {
+  it("Pro: the header from the record, each lift's call, goals and actions", async () => {
+    mockDetail.mockResolvedValue(detail());
+    mockSummary.mockResolvedValue(summary(false));
+    const text = await render();
+    expect(text).toContain("Upper B complete");
+    expect(text).toContain("Northside · Thu, Dec 10 · 3 sets");
+    expect(
+      document.querySelector('[aria-label="3 of 3 sets logged"]'),
+    ).not.toBeNull();
+    expect(text).toContain("Progress");
+    expect(text).toContain(call!.action);
+    expect(text).toContain("82% → 85%");
+    expect(text).toContain("Make a progress card");
+    expect(text).toContain("Edit workout");
+  });
+
+  it("Free: the one note and no call", async () => {
+    mockDetail.mockResolvedValue(detail());
+    mockSummary.mockResolvedValue(summary(true));
+    const text = await render();
+    expect(text).toContain(
+      "What to do next time on each lift, and why, is part of Pro.",
+    );
+    expect(text).not.toContain(call!.action);
+    expect(text).toContain("3 sets");
+  });
+
+  it("an open workout is continued, not summarized; another account's is not found", async () => {
+    mockDetail.mockResolvedValue(detail({ finished: false }));
+    await expect(render()).rejects.toThrow("REDIRECT /log/ls-1");
+    mockDetail.mockResolvedValue(null);
+    await expect(render()).rejects.toThrow("NOT_FOUND");
+  });
+});

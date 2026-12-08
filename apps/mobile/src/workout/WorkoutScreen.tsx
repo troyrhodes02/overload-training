@@ -8,12 +8,24 @@ import {
 import {
   Alert,
   Keyboard,
+  KeyboardAvoidingView,
+  Pressable,
   ScrollView,
   View,
   type ScrollViewInstance,
 } from "react-native";
 import { Stack, router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { WorkoutDto } from "@overload/shared/contracts/logging";
+import { icons } from "@overload/shared/design/icons";
+import { formatPlanDate } from "@overload/shared/plan/calendar";
+import { weightSteps } from "@overload/shared/logging/increments";
+import {
+  exercisePositionLabel,
+  exerciseState,
+  upNextDetail,
+  upNextIndex,
+} from "@overload/shared/logging/workout-nav";
 import { ApiError } from "../api/errors";
 import {
   useChangeGym,
@@ -24,29 +36,30 @@ import {
   useWorkout,
   useWorkoutInsights,
 } from "../api/training";
-import { longDateLabel } from "../today/date";
 import { pickGymFromSheet } from "../today/useStartWorkout";
 import { DeloadWeekBanner } from "../insights/DeloadWeekBanner";
+import { useReduceMotion } from "../tour/TourOverlay";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
 import { haptic } from "../ui/haptics";
 import { SkeletonCard } from "../ui/Skeleton";
 import { LoadErrorState } from "../ui/LoadErrorState";
 import { StateView } from "../ui/StateView";
+import { Surface } from "../ui/Surface";
+import { Symbol } from "../ui/Symbol";
 import { Text } from "../ui/Text";
-import { tint } from "../ui/theme";
 import { useTheme } from "../ui/ThemeProvider";
 import {
   canFinish,
-  cardActiveSet,
-  cardMode,
   initialExerciseIndex,
   isWingIt,
   unfinishedExercises,
   visibleExercises,
 } from "./card-model";
 import { WING_IT_COPY } from "@overload/shared/logging/wing-it";
-import { ExerciseCard } from "./ExerciseCard";
+import { AllExercisesSheet } from "./AllExercisesSheet";
+import { useCardSwipe } from "./card-swipe";
+import { ExerciseCard, type LogSetState } from "./ExerciseCard";
 import { callForCard, insightFor } from "./insight-model";
 import { useKeepAboveKeyboard } from "./keep-above-keyboard";
 import { changeFailureMessage } from "./messages";
@@ -93,10 +106,44 @@ export function finishFailureMessage(error: unknown): string {
 }
 
 /**
- * W1 Workout (Pitch 21e design §6, §15; RD-7, RD-13): one exercise card at a
- * time with Previous / Next, opening on the first unfinished exercise. Finish
- * runs the server's completion rule; the alert first lists what is
- * unfinished, exactly as the web runner does.
+ * The header's second line (design §9.1): the gym and the date ("Downtown
+ * Gym · Sat, Nov 14"), with "a past day" when logging an earlier date. The
+ * workout read carries no start time, so the date stands in (RD-A3-14).
+ */
+export function workoutSubtitle(
+  workout: Pick<WorkoutDto, "gymName" | "scheduledFor" | "isHistoricalDate">,
+): string {
+  const date = workout.isHistoricalDate
+    ? `${formatPlanDate(workout.scheduledFor)} · a past day`
+    : formatPlanDate(workout.scheduledFor);
+  return [workout.gymName, date].filter(Boolean).join(" · ");
+}
+
+/** The pinned bar's forward action once the card has nothing to log (§9.7). */
+export function forwardAction(
+  exercises: WorkoutDto["exercises"],
+  index: number,
+  wingIt: boolean,
+): { kind: "next"; index: number; label: string } | { kind: "finish" } {
+  const n = wingIt ? null : upNextIndex(exercises, index);
+  if (n !== null) {
+    return {
+      kind: "next",
+      index: n,
+      label: `Next: ${exercises[n].performedExerciseName}`,
+    };
+  }
+  return { kind: "finish" };
+}
+
+/**
+ * W1 Workout (Pitch 21e design §6, §15; RD-7, RD-13), in the Overload 2.0
+ * Layered workout design (A3 workout design §9): the header with Finish, the
+ * pager ("Exercise n of N", dots, All exercises), one exercise card at a time
+ * (swipe on the card body; Previous and Next as VoiceOver actions), Up next,
+ * and Log set pinned at the bottom. It opens on the first unfinished
+ * exercise. Finish runs the server's completion rule; the alert first lists
+ * what is unfinished, exactly as the web runner does.
  */
 export function WorkoutScreen({
   loggedSessionId,
@@ -104,6 +151,8 @@ export function WorkoutScreen({
   loggedSessionId: string;
 }) {
   const { colors, spacing } = useTheme();
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
   const query = useWorkout(loggedSessionId);
   const complete = useCompleteWorkout();
   const [index, setIndex] = useState<number | null>(null);
@@ -117,13 +166,22 @@ export function WorkoutScreen({
   const choosingGym = useRef(false);
   const scroll = useRef<ScrollViewInstance>(null);
   const finishing = useRef(false);
-  // The active set stays above the keyboard and its keypad bar (OVE-213).
+  /** The weight step each exercise uses this time (RD-A3-13; never stored). */
+  const [steps, setSteps] = useState<Record<string, number>>({});
+  /** The current card's Log set (design §9.7), reported by the card. */
+  const [logState, setLogState] = useState<LogSetState | null>(null);
+  const logSetRef = useRef<(() => void) | null>(null);
+  const [allOpen, setAllOpen] = useState(false);
+  /** The pinned bar's height, so the active set stays above it too. */
+  const [barHeight, setBarHeight] = useState(0);
+  // The active set stays above the keyboard and its keypad bar (OVE-213),
+  // and above the pinned Log set.
   const {
     row: activeRowRef,
     content: contentRef,
     reveal: revealActiveRow,
     forget: forgetKeyboard,
-  } = useKeepAboveKeyboard(scroll, spacing.md);
+  } = useKeepAboveKeyboard(scroll, spacing.md + barHeight);
 
   const workout = query.data?.workout;
   // The cards' calls (Pitch 21g RD-1, RD-2): a separate read of the gated
@@ -135,7 +193,7 @@ export function WorkoutScreen({
     insights,
     TRAINING_KEYS.workoutInsights(loggedSessionId),
   );
-  /** Which cards show their evidence, by occurrence; kept across Next/Previous. */
+  /** Which cards show their evidence, by occurrence; kept across cards. */
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   // Open on the first unfinished card once, when the workout first loads
   // (state adjusted during render, so there is no auto-advance afterwards).
@@ -168,6 +226,25 @@ export function WorkoutScreen({
     () => scroll.current?.scrollTo({ y: 0, animated: false }),
     [],
   );
+
+  const exercises = workout ? visibleExercises(workout) : [];
+  const i = Math.min(index ?? 0, Math.max(0, exercises.length - 1));
+  const go = useCallback(
+    (to: number) => {
+      setIndex(Math.min(exercises.length - 1, Math.max(0, to)));
+      scrollTop();
+    },
+    [exercises.length, scrollTop],
+  );
+  const swipe = useCardSwipe({
+    canPrevious: i > 0,
+    canNext: i < exercises.length - 1,
+    go: (direction) => {
+      void haptic.selection();
+      go(i + direction);
+    },
+    reduceMotion,
+  });
 
   if (!workout) {
     return (
@@ -208,8 +285,6 @@ export function WorkoutScreen({
   }
 
   const wingIt = isWingIt(workout);
-  const exercises = visibleExercises(workout);
-  const i = Math.min(index ?? 0, Math.max(0, exercises.length - 1));
   const current = exercises[i];
   // The current card's call, only while it is shown as current (OVE-229).
   const currentCall = current
@@ -223,17 +298,9 @@ export function WorkoutScreen({
           suggestedLbs: currentCall.suggestion?.lbs ?? null,
         }
       : null;
-  const isLast = i >= exercises.length - 1;
-  const next = exercises[i + 1];
   const finishable = canFinish(workout);
-  const currentDone =
-    current !== undefined &&
-    (cardMode(current) !== "log" || cardActiveSet(current) === null);
-
-  function go(to: number) {
-    setIndex(Math.min(exercises.length - 1, Math.max(0, to)));
-    scrollTop();
-  }
+  const upNext = wingIt ? null : upNextIndex(exercises, i);
+  const forward = forwardAction(exercises, i, wingIt);
 
   async function finish() {
     // A synchronous guard: a second tap before the re-render sends nothing.
@@ -271,12 +338,12 @@ export function WorkoutScreen({
         });
         return;
       }
-      const index = await pickGymFromSheet(
+      const picked = await pickGymFromSheet(
         gyms.map((g) =>
           g.name === workout.gymName ? `${g.name} (current)` : g.name,
         ),
       );
-      const gym = index === null ? null : gyms[index];
+      const gym = picked === null ? null : gyms[picked];
       if (!gym) return;
       await changeGym.mutateAsync({ loggedSessionId, gymId: gym.id });
       void haptic.light();
@@ -302,20 +369,27 @@ export function WorkoutScreen({
     ]);
   }
 
-  const dateLine = [
-    workout.isHistoricalDate
-      ? `${longDateLabel(workout.scheduledFor)} · a past day`
-      : longDateLabel(workout.scheduledFor),
-    workout.gymName,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const subtitle = workoutSubtitle(workout);
+  const stepFor = (card: WorkoutDto["exercises"][number]) =>
+    steps[card.loggedExerciseId] ?? weightSteps(card.equipmentType).suggested;
 
   return (
     <>
       <Stack.Screen
         options={{
           title: workout.sessionName,
+          headerTitle: () => (
+            <View style={{ alignItems: "center" }}>
+              <Text variant="headline" numberOfLines={1}>
+                {workout.sessionName}
+              </Text>
+              {subtitle ? (
+                <Text variant="caption" tone="muted" numberOfLines={1}>
+                  {subtitle}
+                </Text>
+              ) : null}
+            </View>
+          ),
           ...headerActions({
             right: (
               <Button
@@ -328,199 +402,317 @@ export function WorkoutScreen({
           }),
         }}
       />
-      <ScrollView
-        ref={scroll}
-        contentInsetAdjustmentBehavior="automatic"
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        style={{ backgroundColor: colors.background }}
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={{ flex: 1, backgroundColor: colors.background }}
       >
-        {/* Measured to find the scroll offset (OVE-213). */}
-        <View ref={contentRef} style={{ padding: spacing.lg, gap: spacing.md }}>
-          {/* The server says this workout's date is in a scheduled-deload
-              week (Pitch 21g RD-11); every plan sees it. */}
-          {workout.scheduledDeloadWeek ? <DeloadWeekBanner /> : null}
-          <ExerciseProgress
-            exercises={exercises}
-            index={i}
-            line={
-              exercises.length > 0
-                ? `Exercise ${i + 1} of ${exercises.length} · ${dateLine}`
-                : dateLine
-            }
-          />
-          {!workout.gymLocked && workout.gymName ? (
-            // Before the first set only: after it the server locks the gym,
-            // and the gym stays in the line above.
-            <View style={{ alignItems: "flex-start" }}>
-              <Button
-                label="Change gym"
-                variant="text"
-                loading={changeGym.isPending}
-                accessibilityHint={`This workout is at ${workout.gymName}. You can change it until the first set is logged.`}
-                onPress={() => void chooseGym()}
+        <ScrollView
+          ref={scroll}
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          style={{ flex: 1, backgroundColor: colors.background }}
+        >
+          {/* Measured to find the scroll offset (OVE-213). */}
+          <View
+            ref={contentRef}
+            style={{ padding: spacing.lg, gap: spacing.md }}
+          >
+            {/* The server says this workout's date is in a scheduled-deload
+                week (Pitch 21g RD-11); every plan sees it. */}
+            {workout.scheduledDeloadWeek ? <DeloadWeekBanner /> : null}
+            {exercises.length > 0 ? (
+              <Pager
+                exercises={exercises}
+                index={i}
+                onAll={() => {
+                  Keyboard.dismiss();
+                  setAllOpen(true);
+                }}
               />
-            </View>
-          ) : null}
-          {gymNote ? (
-            <Banner tone={gymNote.tone} message={gymNote.message} />
-          ) : null}
-          {current ? (
-            <ExerciseCard
-              // Keyed by occurrence, so a draft never leaks to another card.
-              key={current.loggedExerciseId}
-              card={current}
-              workout={workout}
-              position={{ index: i, total: exercises.length }}
-              activeRowRef={activeRowRef}
-              onActiveRowLayout={revealActiveRow}
-              onKeyboardDismissed={forgetKeyboard}
-              insight={{
-                view: currentView ?? { kind: "none" },
-                guidance: currentGuidance,
-                expanded: expanded[current.loggedExerciseId] === true,
-                onToggle: () =>
-                  setExpanded((e) => ({
-                    ...e,
-                    [current.loggedExerciseId]: !e[current.loggedExerciseId],
-                  })),
-                onRetry: () => void insights.refetch(),
-              }}
-            />
-          ) : wingIt ? (
-            <StateView
-              icon="plus.circle"
-              title={WING_IT_COPY.emptyTitle}
-              message={WING_IT_COPY.emptyMessage}
-              action={{
-                label: WING_IT_COPY.addExercise,
-                onPress: () => router.push(addExerciseHref(loggedSessionId)),
-              }}
-            />
-          ) : (
-            <StateView
-              title="No exercises in this workout."
-              message="Add exercises to the session on the web."
-            />
-          )}
-          {finishError ? <Banner message={finishError} /> : null}
-          {(() => {
-            const previous = (
-              <Button
-                label="Previous"
-                variant="secondary"
-                disabled={i === 0}
-                onPress={() => go(i - 1)}
-                style={{ minWidth: 104 }}
-              />
-            );
-            // The one forward action: the next exercise, or — on the last
-            // card — Finish workout, the workout's terminal action.
-            const forward =
-              !isLast && next ? (
+            ) : null}
+            {!workout.gymLocked && workout.gymName ? (
+              // Before the first set only: after it the server locks the
+              // gym, and the gym stays in the header.
+              <View style={{ alignItems: "flex-start" }}>
                 <Button
-                  // One line at any length or text size: the name truncates
-                  // and VoiceOver still reads it whole (OVE-213).
-                  label={`Next: ${next.performedExerciseName}`}
-                  numberOfLines={1}
-                  variant={currentDone ? "primary" : "secondary"}
-                  onPress={() => go(i + 1)}
-                  style={{ flex: 1 }}
+                  label="Change gym"
+                  variant="text"
+                  loading={changeGym.isPending}
+                  accessibilityHint={`This workout is at ${workout.gymName}. You can change it until the first set is logged.`}
+                  onPress={() => void chooseGym()}
                 />
-              ) : (
-                <Button
-                  label="Finish workout"
-                  disabled={!finishable}
-                  loading={complete.isPending}
-                  onPress={requestFinish}
-                  style={{ flex: 1 }}
-                />
-              );
-            // A Wing-It workout (Pitch 25, OVE-275): Previous and Add
-            // exercise side by side, then the forward action alone on the
-            // bottom row, so Finish workout is the last thing on the screen.
-            if (wingIt && exercises.length > 0) {
-              return (
-                <>
-                  <View style={{ flexDirection: "row", gap: spacing.sm }}>
-                    {previous}
-                    <Button
-                      label={WING_IT_COPY.addExercise}
-                      variant="secondary"
-                      onPress={() =>
-                        router.push(addExerciseHref(loggedSessionId))
-                      }
-                      style={{ flex: 1 }}
-                    />
-                  </View>
-                  <View style={{ flexDirection: "row" }}>{forward}</View>
-                </>
-              );
-            }
-            // A planned workout (and an empty Wing-It one, whose card has
-            // its own Add exercise): Previous beside the forward action.
-            return (
-              <View style={{ flexDirection: "row", gap: spacing.sm }}>
-                {previous}
-                {forward}
               </View>
-            );
-          })()}
-        </View>
-      </ScrollView>
+            ) : null}
+            {gymNote ? (
+              <Banner tone={gymNote.tone} message={gymNote.message} />
+            ) : null}
+            {current ? (
+              <ExerciseCard
+                // Keyed by occurrence, so a draft never leaks to another card.
+                key={current.loggedExerciseId}
+                card={current}
+                workout={workout}
+                position={{ index: i, total: exercises.length }}
+                activeRowRef={activeRowRef}
+                onActiveRowLayout={revealActiveRow}
+                onKeyboardDismissed={forgetKeyboard}
+                step={stepFor(current)}
+                onStepChange={(step) =>
+                  setSteps((s) => ({ ...s, [current.loggedExerciseId]: step }))
+                }
+                onLogSetChange={setLogState}
+                logSetRef={logSetRef}
+                swipe={swipe}
+                navigation={{
+                  previous: i > 0 ? () => go(i - 1) : null,
+                  next: i < exercises.length - 1 ? () => go(i + 1) : null,
+                }}
+                insight={{
+                  view: currentView ?? { kind: "none" },
+                  guidance: currentGuidance,
+                  expanded: expanded[current.loggedExerciseId] === true,
+                  onToggle: () =>
+                    setExpanded((e) => ({
+                      ...e,
+                      [current.loggedExerciseId]: !e[current.loggedExerciseId],
+                    })),
+                  onRetry: () => void insights.refetch(),
+                }}
+              />
+            ) : wingIt ? (
+              <StateView
+                icon="plus.circle"
+                title={WING_IT_COPY.emptyTitle}
+                message={WING_IT_COPY.emptyMessage}
+                action={{
+                  label: WING_IT_COPY.addExercise,
+                  onPress: () => router.push(addExerciseHref(loggedSessionId)),
+                }}
+              />
+            ) : (
+              <StateView
+                title="No exercises in this workout."
+                message="Add exercises to the session on the web."
+              />
+            )}
+            {upNext !== null && upNext !== i ? (
+              <UpNext card={exercises[upNext]} onPress={() => go(upNext)} />
+            ) : null}
+            {finishError ? <Banner message={finishError} /> : null}
+          </View>
+        </ScrollView>
+        {current ? (
+          <View
+            testID="log-set-bar"
+            onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
+            style={{
+              paddingHorizontal: spacing.lg,
+              paddingTop: spacing.sm,
+              paddingBottom: Math.max(insets.bottom, spacing.md),
+              backgroundColor: colors.background,
+            }}
+          >
+            {logState ? (
+              <Button
+                label={
+                  logState.saving
+                    ? "Saving…"
+                    : logState.value
+                      ? `Log set ${logState.setNumber}  |  ${logState.value}`
+                      : `Log set ${logState.setNumber}`
+                }
+                accessibilityLabel={
+                  logState.saving
+                    ? `Saving set ${logState.setNumber}`
+                    : `Log set ${logState.setNumber}`
+                }
+                accessibilityValue={
+                  logState.spokenValue && !logState.saving
+                    ? { text: logState.spokenValue }
+                    : undefined
+                }
+                loading={logState.saving}
+                disabled={logState.disabled}
+                onPress={() => logSetRef.current?.()}
+              />
+            ) : forward.kind === "next" ? (
+              <Button
+                // One line at any length or text size: the name truncates
+                // and VoiceOver still reads it whole (OVE-213).
+                label={forward.label}
+                numberOfLines={1}
+                onPress={() => go(forward.index)}
+              />
+            ) : (
+              <Button
+                label="Finish workout"
+                disabled={!finishable}
+                loading={complete.isPending}
+                onPress={requestFinish}
+              />
+            )}
+          </View>
+        ) : null}
+      </KeyboardAvoidingView>
+      <AllExercisesSheet
+        visible={allOpen}
+        exercises={exercises}
+        index={i}
+        wingIt={wingIt}
+        finishable={finishable && !complete.isPending}
+        onClose={() => setAllOpen(false)}
+        onJump={(to) => {
+          setAllOpen(false);
+          go(to);
+        }}
+        onAdd={() => {
+          setAllOpen(false);
+          router.push(addExerciseHref(loggedSessionId));
+        }}
+        onFinish={() => {
+          setAllOpen(false);
+          requestFinish();
+        }}
+      />
     </>
   );
 }
 
 /**
- * Where the lifter is in the workout (Checkpoint A, RD-24): one segment per
- * exercise, filled once it has nothing left to log or while it's the open
- * card, then "Exercise n of N · date · gym". The words carry the meaning; the
- * segments are decoration for sighted users.
+ * Where the lifter is (design §9.2): one dot per exercise (the current one a
+ * wider accent pill, finished ones accent) — decoration, hidden from
+ * VoiceOver — then "Exercise n of N", and All exercises on the right.
  */
-function ExerciseProgress({
+function Pager({
   exercises,
   index,
-  line,
+  onAll,
 }: {
   exercises: WorkoutDto["exercises"];
   index: number;
-  line: string;
+  onAll: () => void;
 }) {
   const { colors, spacing } = useTheme();
   return (
-    <View style={{ gap: spacing.sm }}>
-      {exercises.length > 1 ? (
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={{ flexDirection: "row", gap: spacing.xs }}
-        >
-          {exercises.map((e, n) => {
-            const finished = cardMode(e) !== "log" || cardActiveSet(e) === null;
-            return (
-              <View
-                key={e.loggedExerciseId}
-                style={{
-                  flex: 1,
-                  height: 4,
-                  borderRadius: 2,
-                  backgroundColor: finished
-                    ? colors.primary
-                    : n === index
-                      ? tint(colors.primary, 0.45)
-                      : colors.border,
-                }}
-              />
-            );
-          })}
-        </View>
-      ) : null}
-      <Text size="sm" tone="muted">
-        {line}
-      </Text>
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: spacing.sm,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: spacing.sm,
+          flexShrink: 1,
+        }}
+      >
+        {exercises.length > 1 ? (
+          <View
+            testID="exercise-dots"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+          >
+            {exercises.map((e, n) => {
+              const finished = exerciseState(e) === "done";
+              return (
+                <View
+                  key={e.loggedExerciseId}
+                  style={{
+                    width: n === index ? 18 : 6,
+                    height: 6,
+                    borderRadius: 3,
+                    backgroundColor:
+                      n === index || finished
+                        ? colors.primary
+                        : colors.edgeStrong,
+                  }}
+                />
+              );
+            })}
+          </View>
+        ) : null}
+        <Text variant="label" tone="muted" numberOfLines={1}>
+          {exercisePositionLabel(index, exercises.length)}
+        </Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="All exercises"
+        hitSlop={8}
+        onPress={onAll}
+        style={({ pressed }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          gap: spacing.xs,
+          minHeight: 44,
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        <Symbol
+          name={icons.allExercises.sf as never}
+          size={16}
+          color={colors.foreground}
+        />
+        <Text variant="callout">All exercises</Text>
+      </Pressable>
     </View>
+  );
+}
+
+/**
+ * Up next (design §9.5): the next exercise with sets still to log, its target
+ * and trusted weight, and a chevron. Tapping goes to it.
+ */
+function UpNext({
+  card,
+  onPress,
+}: {
+  card: WorkoutDto["exercises"][number];
+  onPress: () => void;
+}) {
+  const { colors, spacing } = useTheme();
+  const detail = upNextDetail(card);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Up next, ${card.performedExerciseName}, ${detail}`}
+      accessibilityHint="Opens this exercise"
+      onPress={onPress}
+      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+    >
+      <Surface
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: spacing.md,
+          paddingVertical: spacing.md,
+        }}
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="label" tone="muted">
+            Up next
+          </Text>
+          <Text variant="bodyStrong" numberOfLines={1}>
+            {card.performedExerciseName}
+          </Text>
+        </View>
+        <Text
+          variant="caption"
+          tone="muted"
+          numberOfLines={2}
+          style={{ flexShrink: 1, textAlign: "right" }}
+        >
+          {detail}
+        </Text>
+        <Symbol name="chevron.right" size={14} color={colors.mutedForeground} />
+      </Surface>
+    </Pressable>
   );
 }
 

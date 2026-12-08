@@ -130,7 +130,8 @@ No step's title or body changes, so this slice has no "Tour steps changed" table
 - **Moving between exercises:**
   - **Swipe** the card body horizontally (design-system §8.3: more than 24 px, more than 20° off vertical, release past 35% or with velocity; vertical scroll wins; never on steppers, the step chip, fields or the actions row). Reduce Motion: the page change is a crossfade.
   - **Up next** (§9.5) and **All exercises** (§9.6).
-  - **Previous / Next:** VoiceOver actions on the card on iPhone ("Previous exercise", "Next exercise"); on the web, Previous and Next buttons beside the pager at every width, and ← → while focus is not in a field.
+  - **Previous / Next:** VoiceOver actions on the card on iPhone ("Previous exercise", "Next exercise"); on the web, Previous and Next buttons beside the pager from tablet width up (a phone's row has no room beside "EXERCISE 1 OF 4" and All exercises; phones keep swipe, Up next and All exercises), and ← → while focus is not in a field.
+- **The phone-web app header** hides in a workout, which has its own header.
 - Moving never auto-advances after a set (Faster Logging UX R16, kept).
 
 ### 9.3 Exercise card

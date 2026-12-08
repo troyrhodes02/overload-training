@@ -42,6 +42,8 @@ export const icons = {
   addExercise: { lucide: "circle-plus", sf: "plus.circle" },
   allExercises: { lucide: "list-ordered", sf: "list.number" },
   logSet: { lucide: "check", sf: "checkmark" },
+  increase: { lucide: "plus", sf: "plus" },
+  decrease: { lucide: "minus", sf: "minus" },
   progress: { lucide: "trending-up", sf: "chart.line.uptrend.xyaxis" },
   deload: { lucide: "trending-down", sf: "chart.line.downtrend.xyaxis" },
   holdFlat: { lucide: "minus", sf: "minus" },

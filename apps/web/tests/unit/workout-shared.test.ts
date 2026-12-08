@@ -15,7 +15,9 @@ import {
   prefillHint,
   targetLine,
   upNextDetail,
+  summaryHeader,
   upNextIndex,
+  workoutActions,
 } from "@overload/shared/logging/workout-nav";
 import type { ExerciseCardDto } from "@overload/shared/contracts/logging";
 
@@ -95,9 +97,9 @@ describe("workout navigation words (A3 workout design §9)", () => {
     const done = card({ sets: [row(1, true), row(2, true), row(3, true)] });
     expect(exerciseStatusLabel(done)).toBe("Done");
     expect(exerciseStatusLabel(card({ skipped: true }))).toBe("Not done");
-    expect(
-      exerciseStatusLabel(card({ performedArchived: true })),
-    ).toBe("Needs a substitute");
+    expect(exerciseStatusLabel(card({ performedArchived: true }))).toBe(
+      "Needs a substitute",
+    );
     expect(
       exerciseStatusLabel(card({ openEnded: true, sets: [row(1, true)] })),
     ).toBe("1 set logged");
@@ -154,5 +156,86 @@ describe("workout navigation words (A3 workout design §9)", () => {
       "Log set 2, 185 pounds for 8 reps",
     );
     expect(logSetSpoken(2, null, "", true)).toBe("Log set 2");
+  });
+});
+
+describe("the four actions (RD-A3-10, RD-A3-15)", () => {
+  const live = { wingIt: false, inProgress: true };
+  const state = (a: ReturnType<typeof workoutActions>) =>
+    a.map((x) => `${x.key}:${x.enabled ? "on" : "off"}`);
+
+  it("before the first set: Swap and Didn't do; after one: Correct", () => {
+    expect(state(workoutActions(card(), live))).toEqual([
+      "swap:on",
+      "correct:off",
+      "didntDo:on",
+    ]);
+    const logged = card({ sets: [row(1, true), row(2, false)] });
+    const a = workoutActions(logged, live);
+    expect(state(a)).toEqual(["swap:off", "correct:on", "didntDo:off"]);
+    expect(a[0].reason).toMatch(/Use Correct/);
+  });
+
+  it("Wing-It: no swap, Remove, and Add exercise", () => {
+    const a = workoutActions(card({ openEnded: true, sets: [row(1, false)] }), {
+      wingIt: true,
+      inProgress: true,
+    });
+    expect(state(a)).toEqual([
+      "swap:off",
+      "correct:off",
+      "didntDo:on",
+      "addExercise:on",
+    ]);
+    expect(a[2].label).toBe("Remove");
+  });
+
+  it("a marked exercise can still be swapped; a finished workout offers nothing", () => {
+    expect(state(workoutActions(card({ skipped: true }), live))).toEqual([
+      "swap:on",
+      "correct:off",
+      "didntDo:off",
+    ]);
+    expect(
+      workoutActions(card(), { wingIt: false, inProgress: false }).every(
+        (x) => !x.enabled,
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("the summary header (design §9.8)", () => {
+  it("counts working sets over the planned sets of exercises done", () => {
+    const h = summaryHeader({
+      sessionName: "Upper B",
+      dateLabel: "Thu, Dec 10",
+      gymName: "Northside",
+      exercises: [
+        {
+          plannedSets: 3,
+          skipped: false,
+          sets: [
+            { extra: false },
+            { extra: false },
+            { extra: false },
+            { extra: true },
+          ],
+        },
+        { plannedSets: 3, skipped: true, sets: [] },
+        {
+          plannedSets: 2,
+          openEnded: true,
+          skipped: false,
+          sets: [{ extra: false }, { extra: false }],
+        },
+      ],
+    });
+    expect(h.title).toBe("Upper B complete");
+    expect(h.meta).toBe("Northside · Thu, Dec 10 · 6 sets");
+    expect(h.ring).toMatchObject({
+      done: 5,
+      planned: 5,
+      ariaLabel: "5 of 5 sets logged",
+    });
   });
 });

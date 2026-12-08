@@ -15,16 +15,15 @@ import {
 import { DeloadWeekBanner } from "../insights/DeloadWeekBanner";
 import { ProNote } from "../insights/ProNote";
 import { ProgressChip } from "../insights/ProgressChip";
-import { longDateLabel } from "../today/date";
 import { Button } from "../ui/Button";
 import { SectionHeader } from "../ui/ScreenHeader";
 import { Skeleton, SkeletonCard } from "../ui/Skeleton";
 import { LoadErrorState } from "../ui/LoadErrorState";
 import { Surface } from "../ui/Surface";
-import { Symbol } from "../ui/Symbol";
+import { Ring } from "../ui/Ring";
+import { summaryHeader } from "@overload/shared/logging/workout-nav";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
-import { summaryCounts, summaryCountsLabel } from "./card-model";
 import { SUMMARY_PRO_NOTE } from "./insight-model";
 import { setValueLabel } from "./labels";
 import { loggedWorkoutHref } from "./routes";
@@ -87,33 +86,46 @@ export function SummaryScreen({
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
       >
-        <View style={{ alignItems: "center", gap: spacing.sm }}>
-          <Symbol name="checkmark.circle" size={44} color={colors.primary} />
-          {detail ? (
-            <>
-              <Text
-                size="xl"
-                weight="semibold"
-                align="center"
-                accessibilityRole="header"
-              >
-                {detail.sessionName} complete
+        {(() => {
+          // The Layered header (A3 workout design §9.8, p3t-summary-*): the
+          // set ring, "<session> complete", and gym · date · sets. One rule
+          // with the web summary (summaryHeader).
+          if (!detail)
+            return (
+              <Text variant="title1" accessibilityRole="header">
+                Workout complete
               </Text>
-              <Text size="sm" tone="muted" align="center">
-                {[longDateLabel(detail.dateIso), detail.gymName]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </Text>
-              <Text size="sm" align="center">
-                {summaryCountsLabel(summaryCounts(detail))}
-              </Text>
-            </>
-          ) : (
-            <Text size="xl" weight="semibold" accessibilityRole="header">
-              Workout complete
-            </Text>
-          )}
-        </View>
+            );
+          const head = summaryHeader(detail);
+          return (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing.md,
+              }}
+            >
+              <Ring
+                size={72}
+                stroke={5}
+                value={
+                  head.ring.planned > 0 ? head.ring.done / head.ring.planned : 0
+                }
+                label={head.ring.value}
+                sublabel={head.ring.of}
+                accessibilityLabel={head.ring.ariaLabel}
+              />
+              <View style={{ flex: 1, gap: spacing.xxs }}>
+                <Text variant="title1" accessibilityRole="header">
+                  {head.title}
+                </Text>
+                <Text variant="caption" tone="muted">
+                  {head.meta}
+                </Text>
+              </View>
+            </View>
+          );
+        })()}
 
         {detail ? (
           <>

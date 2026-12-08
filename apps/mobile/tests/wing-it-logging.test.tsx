@@ -8,6 +8,14 @@
  * what these tests pin: Set N+1 is editable right after Set N's 200.
  */
 import {
+  cardTitle,
+  closeAllExercises,
+  finishFromAllExercises,
+  goNext,
+  goPrevious,
+  openAllExercises,
+} from "./workout-nav";
+import {
   AccessibilityInfo,
   Appearance,
   Keyboard,
@@ -371,9 +379,7 @@ describe("a Wing-It exercise logs set after set on the iPhone", () => {
     await logSet(1, "200", "10");
     await logSet(2, "210", "8");
     await logSet(3, "220", "6");
-    await fireEvent.press(
-      screen.getAllByRole("button", { name: "Finish workout" })[0]!,
-    );
+    await finishFromAllExercises();
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
     await render(
       <Providers>
@@ -554,15 +560,12 @@ describe("keypad Done and no automatic focus after a save (OVE-274)", () => {
     server.add("le-b", "Cable Fly");
     await openWorkout();
     // Opens on the exercise added last (Cable Fly); go to Leg Press first.
-    await fireEvent.press(
-      await screen.findByRole("button", { name: "Previous" }),
-    );
+    await screen.findByRole("header", { name: "Cable Fly" });
+    await goPrevious();
     await screen.findByRole("header", { name: "Leg Press" });
     inputFocus().mockClear();
     await logSet(1, "200", "10");
-    await fireEvent.press(
-      screen.getByRole("button", { name: "Next: Cable Fly" }),
-    );
+    await goNext();
     await screen.findByRole("header", { name: "Cable Fly" });
     await logSet(1, "30", "12");
     await logSet(2, "30", "11");
@@ -619,85 +622,86 @@ describe("keypad Done and no automatic focus after a save (OVE-274)", () => {
   });
 });
 
-/** The footer's buttons in screen order, and which share a row. */
-function footer(names: readonly string[]) {
-  const buttons = screen
-    .getAllByRole("button")
-    .filter((b) =>
-      names.some((n) => String(b.props.accessibilityLabel).startsWith(n)),
-    );
-  const label = (b: (typeof buttons)[number]) =>
-    String(b.props.accessibilityLabel);
-  /** The nearest horizontal row a button sits in. */
-  const rowOf = (b: (typeof buttons)[number]) => {
-    let n = b.parent;
-    while (n) {
-      const style = Array.isArray(n.props.style)
-        ? Object.assign({}, ...n.props.style)
-        : n.props.style;
-      if (style?.flexDirection === "row" && typeof n.type === "string")
-        return n;
-      n = n.parent;
-    }
-    return null;
-  };
-  return { order: buttons.map(label), rowOf, buttons };
+/** VoiceOver's Previous/Next on the current card's title. */
+function titleActions(): string[] {
+  return (cardTitle().props.accessibilityActions as { name: string }[]).map(
+    (a) => a.name,
+  );
 }
 
-describe("the workout's action buttons (OVE-275)", () => {
-  it("Wing-It, last card: Previous and Add exercise share a row; Finish workout is alone below", async () => {
+/** The pinned bar's one button. */
+function barButton() {
+  return within(screen.getByTestId("log-set-bar")).getByRole("button");
+}
+
+// OVE-275 kept Previous, Add exercise and Finish workout in one footer. The
+// Overload 2.0 A3 workout (design §9.5–§9.7, RD-A3-10) moves them: Previous
+// and Next are the swipe and VoiceOver actions, Add exercise is in the card's
+// actions row and in All exercises on a Wing-It workout only, and Finish is
+// in All exercises (and on the pinned bar once nothing is left to log).
+describe("the workout's actions (OVE-275, moved by A3)", () => {
+  it("Wing-It, last card: Add exercise is in the row and in All exercises; Finish waits for a set", async () => {
     const server = wingItServer();
     server.add("le-a", "Leg Press");
     server.add("le-b", "Cable Fly");
     await openWorkout();
     await screen.findByRole("header", { name: "Cable Fly" });
-    const f = footer(["Previous", "Add exercise", "Finish workout"]);
-    expect(f.order).toEqual(["Previous", "Add exercise", "Finish workout"]);
-    const [prev, add, finish] = f.buttons;
-    expect(f.rowOf(prev!)).toBe(f.rowOf(add!));
-    expect(f.rowOf(finish!)).not.toBe(f.rowOf(add!));
-    // Enabled states are unchanged: Previous works here; Finish waits for a set.
-    expect(prev!.props.accessibilityState?.disabled).not.toBe(true);
-    expect(finish!.props.accessibilityState?.disabled).toBe(true);
+    // Previous works here; there is nothing after the last card.
+    expect(titleActions()).toEqual(["previous"]);
+    // A Wing-It card always has a row to log, so the bar logs.
+    expect(barButton().props.accessibilityLabel).toBe("Log set 1");
+    await openAllExercises();
+    expect(
+      screen.getByRole("button", { name: "Finish workout" }).props
+        .accessibilityState?.disabled,
+    ).toBe(true);
+    await closeAllExercises();
     await logSet(1, "30", "12");
+    await openAllExercises();
     expect(
       screen.getByRole("button", { name: "Finish workout" }).props
         .accessibilityState?.disabled,
     ).not.toBe(true);
-    // Add exercise still opens the picker.
-    await fireEvent.press(screen.getByRole("button", { name: "Add exercise" }));
+    // Add exercise in the sheet opens the picker.
+    const adds = screen.getAllByRole("button", { name: "Add exercise" });
+    await fireEvent.press(adds[adds.length - 1]!);
+    expect(mockRouter.push).toHaveBeenCalledWith("/workout/ls-w/add");
+    mockRouter.push.mockClear();
+    // And so does the card's own action.
+    await fireEvent.press(screen.getByTestId("exercise-action-addExercise"));
     expect(mockRouter.push).toHaveBeenCalledWith("/workout/ls-w/add");
   });
 
-  it("Wing-It, an earlier card: Previous and Add exercise, then Next alone below", async () => {
+  it("Wing-It, an earlier card: no Previous on the first, Next goes on", async () => {
     const server = wingItServer();
     server.add("le-a", "Leg Press");
     server.add("le-b", "Cable Fly");
     await openWorkout();
-    await fireEvent.press(
-      await screen.findByRole("button", { name: "Previous" }),
-    );
+    await screen.findByRole("header", { name: "Cable Fly" });
+    await goPrevious();
     await screen.findByRole("header", { name: "Leg Press" });
-    const f = footer(["Previous", "Add exercise", "Next: "]);
-    expect(f.order).toEqual(["Previous", "Add exercise", "Next: Cable Fly"]);
-    expect(f.rowOf(f.buttons[0]!)).toBe(f.rowOf(f.buttons[1]!));
-    expect(f.rowOf(f.buttons[2]!)).not.toBe(f.rowOf(f.buttons[1]!));
-    expect(f.buttons[0]!.props.accessibilityState?.disabled).toBe(true);
+    expect(titleActions()).toEqual(["next"]);
+    expect(
+      screen.getByTestId("exercise-action-addExercise").props.accessibilityState
+        ?.disabled,
+    ).not.toBe(true);
+    await goNext();
+    expect(
+      await screen.findByRole("header", { name: "Cable Fly" }),
+    ).toBeTruthy();
   });
 
-  it("an empty Wing-It workout keeps Previous beside Finish (its card offers Add exercise)", async () => {
+  it("an empty Wing-It workout offers Add exercise once, and has no Log set bar", async () => {
     wingItServer();
     await openWorkout();
     await screen.findByText("No exercises yet.");
-    const f = footer(["Previous", "Finish workout"]);
-    expect(f.order).toEqual(["Previous", "Finish workout"]);
-    expect(f.rowOf(f.buttons[0]!)).toBe(f.rowOf(f.buttons[1]!));
     expect(
       screen.getAllByRole("button", { name: "Add exercise" }),
     ).toHaveLength(1);
+    expect(screen.queryByTestId("log-set-bar")).toBeNull();
   });
 
-  it("a planned workout keeps its row: Previous beside Next or Finish, no Add exercise", async () => {
+  it("a planned workout offers no Add exercise, on the card or in All exercises", async () => {
     mockApi.request.mockImplementation(async (raw: string) => {
       const path = raw.replace(/\?fields=core$/, "");
       if (path === "/workouts/ls-1")
@@ -712,8 +716,9 @@ describe("the workout's action buttons (OVE-275)", () => {
       </Providers>,
     );
     await screen.findByLabelText("Set 1 reps");
-    const f = footer(["Previous", "Finish workout", "Add exercise"]);
-    expect(f.order).toEqual(["Previous", "Finish workout"]);
-    expect(f.rowOf(f.buttons[0]!)).toBe(f.rowOf(f.buttons[1]!));
+    expect(screen.queryByTestId("exercise-action-addExercise")).toBeNull();
+    await openAllExercises();
+    expect(screen.queryByRole("button", { name: "Add exercise" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Finish workout" })).toBeTruthy();
   });
 });

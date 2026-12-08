@@ -463,8 +463,13 @@ describe("an exercise archived after a set was logged (finding 5)", () => {
     ).toBeTruthy();
     expect(screen.getByLabelText("Set 2 reps")).toBeTruthy();
     expect(screen.queryByText(/choose a substitute/)).toBeNull();
-    // The actions the server would refuse are not offered on the card.
-    expect(screen.queryByRole("button", { name: "Swap exercise" })).toBeNull();
+    // The actions the server would refuse stay in place, disabled with
+    // their reason (A3 workout RD-A3-15).
+    const swap = screen.getByRole("button", { name: "Swap exercise" });
+    expect(swap.props.accessibilityState.disabled).toBe(true);
+    expect(swap.props.accessibilityHint).toBe(
+      "Swap is for an exercise with no logged sets. Use Correct.",
+    );
   });
 });
 

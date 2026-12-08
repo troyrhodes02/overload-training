@@ -100,6 +100,38 @@ export function showExerciseActions(
 }
 
 /**
+ * The More sheet since Overload 2.0 A3 (design §9.5, RD-A3-15): Swap,
+ * Correct and Didn't do are the visible actions row, so More keeps only the
+ * rarer rows: About this exercise and "I meant to do fewer sets".
+ */
+export function moreActions(
+  card: ExerciseCardDto,
+  workout: Pick<WorkoutDto, "status">,
+): ExerciseAction[] {
+  return exerciseActions(card, workout).actions.filter(
+    (a) => a === "details" || a === "fewer_sets",
+  );
+}
+
+/** The More sheet: About this exercise, and fewer sets when it applies. */
+export function showMoreActions(
+  card: ExerciseCardDto,
+  workout: Pick<WorkoutDto, "status">,
+): Promise<ExerciseAction | null> {
+  const actions = moreActions(card, workout);
+  return new Promise((resolve) => {
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: card.performedExerciseName,
+        options: [...actions.map((a) => LABELS[a]), "Cancel"],
+        cancelButtonIndex: actions.length,
+      },
+      (index) => resolve(actions[index] ?? null),
+    );
+  });
+}
+
+/**
  * The one change here that can't be undone, so it asks first (design P1,
  * RD-12): count the working sets already logged as this workout's plan. The
  * number is always what was logged, so it can never drop below a saved set.

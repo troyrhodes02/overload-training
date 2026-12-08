@@ -97,12 +97,10 @@ beforeEach(() => {
 });
 
 describe("Change exercise (OVE-319)", () => {
-  it("More on a card with logged sets opens Change exercise for that occurrence", async () => {
-    jest
+  it("Correct on a card with logged sets opens Change exercise for that occurrence", async () => {
+    const sheet = jest
       .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
-      .mockImplementation((options, callback) =>
-        callback(options.options.indexOf("Change exercise")),
-      );
+      .mockImplementation(() => {});
     serve({
       "/workouts/ls-1": view(
         workout({
@@ -127,16 +125,16 @@ describe("Change exercise (OVE-319)", () => {
         <WorkoutScreen loggedSessionId="ls-1" />
       </Providers>,
     );
+    // A3 (RD-A3-15): Correct is the card's own action now, not in More.
     await fireEvent.press(
-      await screen.findByRole("button", {
-        name: "More for Barbell Bench Press",
-      }),
+      await screen.findByRole("button", { name: "Correct exercise" }),
     );
     await waitFor(() =>
       expect(mockRouter.push).toHaveBeenCalledWith(
         "/workout/ls-1/change?loggedExerciseId=le-bench",
       ),
     );
+    expect(sheet).not.toHaveBeenCalled();
   });
 
   it("says what it replaces and how many sets move", async () => {

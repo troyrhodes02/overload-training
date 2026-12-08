@@ -10,10 +10,7 @@ import type {
   LoggedSessionStatusValue as LoggedSessionStatus,
   ResolvableMissedDayOutcome,
 } from "../enums";
-import type {
-  EquipmentValue,
-  MuscleGroupValue,
-} from "../exercises/taxonomy";
+import type { EquipmentValue, MuscleGroupValue } from "../exercises/taxonomy";
 import type { CardioOccurrenceDto } from "./cardio";
 
 export type DashboardExercisePreview = {

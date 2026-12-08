@@ -458,7 +458,9 @@ describe("bodyweight and fixed-target lifts", () => {
       }),
     });
     await openWorkout();
-    expect(screen.getByText("3 × 8–10 · bodyweight, reps only")).toBeTruthy();
+    expect(
+      screen.getByText("Target 3 × 8–10 · bodyweight, reps only"),
+    ).toBeTruthy();
     expect(screen.queryByLabelText("Set 1 weight in pounds")).toBeNull();
     await fireEvent.changeText(screen.getByLabelText("Set 1 reps"), "9");
     await fireEvent.press(chip(1, "1"));
@@ -474,7 +476,7 @@ describe("bodyweight and fixed-target lifts", () => {
       "/workouts/ls-1": oneCard({ plannedRepRange: { min: 10, max: 10 } }),
     });
     await openWorkout();
-    expect(screen.getByText("3 × 10")).toBeTruthy();
+    expect(screen.getByText(/^Target 3 × 10( · |$)/)).toBeTruthy();
     expect(screen.queryByText(/10–10/)).toBeNull();
   });
 
@@ -483,7 +485,9 @@ describe("bodyweight and fixed-target lifts", () => {
     abs.workout.exercises[0]!.plannedRepRange = { min: 15, max: 15 };
     serve({ "/workouts/ls-1": abs });
     await openWorkout();
-    expect(screen.getByText("3 × 15 · bodyweight, reps only")).toBeTruthy();
+    expect(
+      screen.getByText("Target 3 × 15 · bodyweight, reps only"),
+    ).toBeTruthy();
   });
 });
 
@@ -524,7 +528,7 @@ describe("extra sets", () => {
       "260",
     );
     expect(screen.getByText("same as set 3")).toBeTruthy();
-    expect(screen.getByText("extra")).toBeTruthy();
+    expect(screen.getByText("Set 4 · extra · Now")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add set" })).toBeNull();
     await fireEvent.changeText(screen.getByLabelText("Set 4 reps"), "4");
     await fireEvent.press(logButton(4));
@@ -1002,12 +1006,9 @@ describe("fewer sets from the card", () => {
       screen.getByRole("button", { name: "More for Barbell Bench Press" }),
     );
     expect(sheet.mock.calls[0]![0]).toMatchObject({
-      options: [
-        "About this exercise",
-        "Change exercise",
-        "I meant to do fewer sets",
-        "Cancel",
-      ],
+      // A3 (RD-A3-15): Swap, Correct and Didn't do are the card's own
+      // actions; More keeps About and fewer sets.
+      options: ["About this exercise", "I meant to do fewer sets", "Cancel"],
     });
     await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
     expect(alert.mock.calls[0]![1]).toContain("no logged set is removed");
