@@ -5,11 +5,7 @@ import type {
   PlanOverviewDto,
   SessionSummaryDto,
 } from "@overload/shared/contracts/plan";
-import {
-  dayName,
-  formatPlanDate,
-  formatPlanRange,
-} from "@overload/shared/plan/calendar";
+import { dayName, formatPlanRange } from "@overload/shared/plan/calendar";
 import { CARDIO_LABEL, STATE_LABEL, STATE_TONE } from "../history/day-state";
 import type { ChipTone } from "../ui/Surface";
 
