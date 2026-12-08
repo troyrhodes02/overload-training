@@ -30,6 +30,7 @@ import {
   getSessionProgressionSummary,
 } from "@/lib/progression/queries";
 import { getExerciseHistory } from "@/lib/progression/history-queries";
+import { WING_IT_MAX_EXERCISES } from "@overload/shared/logging/wing-it";
 import { createTestAccount, grantTestPro } from "./support/accounts";
 import { getTestPrisma } from "./support/db";
 import {
@@ -605,5 +606,135 @@ describe("adding an exercise to a planned workout", () => {
       });
     }
     expect(added.loggedExerciseId).not.toBe(p.plannedLe.id);
+  });
+
+  it("the cap counts added exercises only, and names them on a planned workout", async () => {
+    const a = await createTestAccount();
+    const p = await plannedWorkout(a);
+    for (let i = 0; i < WING_IT_MAX_EXERCISES; i++) {
+      const e = await exercise(a, `Extra ${i}`);
+      await expect(
+        addExerciseToWorkout(a, {
+          loggedSessionId: p.loggedSessionId,
+          exerciseId: e.id,
+        }),
+      ).resolves.toMatchObject({ added: true });
+    }
+    const over = await exercise(a, "One Too Many");
+    await expect(
+      addExerciseToWorkout(a, {
+        loggedSessionId: p.loggedSessionId,
+        exerciseId: over.id,
+      }),
+    ).rejects.toMatchObject({
+      code: "validation_error",
+      message: `A workout takes up to ${WING_IT_MAX_EXERCISES} added exercises.`,
+    });
+  });
+
+  it("resuming before any set moves an added card's gym with the rest", async () => {
+    const a = await createTestAccount();
+    const p = await plannedWorkout(a);
+    const curl = await exercise(a, "Curl");
+    const r = await addExerciseToWorkout(a, {
+      loggedSessionId: p.loggedSessionId,
+      exerciseId: curl.id,
+    });
+    const other = await db().gym.create({
+      data: { userId: a.userId, name: "Other Gym" },
+    });
+    await startOrResumeWorkout(a, {
+      sessionId: p.upper.id,
+      scheduledFor: TODAY,
+      gymId: other.id,
+    });
+    const rows = await db().loggedExercise.findMany({
+      where: { loggedSessionId: p.loggedSessionId },
+    });
+    expect(rows.map((x) => x.gymId)).toEqual([other.id, other.id]);
+    expect(
+      rows.find((x) => x.id === r.loggedExerciseId)?.addedAt,
+    ).not.toBeNull();
+    expect(
+      (
+        await db().loggedSession.findUniqueOrThrow({
+          where: { id: p.loggedSessionId },
+        })
+      ).gymId,
+    ).toBe(other.id);
+  });
+
+  it("another account's custom exercise is not available to add (isolation)", async () => {
+    const a = await createTestAccount();
+    const b = await createTestAccount();
+    const p = await plannedWorkout(a);
+    const theirs = await exercise(b, "Their Secret Lift");
+    await expect(
+      addExerciseToWorkout(a, {
+        loggedSessionId: p.loggedSessionId,
+        exerciseId: theirs.id,
+      }),
+    ).rejects.toMatchObject({ code: "validation_error" });
+    await logSet(a, {
+      loggedExerciseId: p.plannedLe.id,
+      setNumber: 1,
+      weightLbs: 135,
+      reps: 8,
+    });
+    await completeWorkout(a, { loggedSessionId: p.loggedSessionId });
+    await expect(
+      saveWorkoutEdits(a, {
+        loggedSessionId: p.loggedSessionId,
+        edits: [{ kind: "add_exercise", exerciseId: theirs.id }],
+      }),
+    ).rejects.toMatchObject({ code: "validation_error" });
+    expect(
+      await db().loggedExercise.count({ where: { exerciseId: theirs.id } }),
+    ).toBe(0);
+  });
+
+  it("Edit workout's set by exercise lands on the card the add answered (RD-A3b-9)", async () => {
+    const a = await createTestAccount();
+    const p = await plannedWorkout(a);
+    const curl = await exercise(a, "Curl");
+    const added = await addExerciseToWorkout(a, {
+      loggedSessionId: p.loggedSessionId,
+      exerciseId: curl.id,
+    });
+    await swapExercise(a, {
+      loggedExerciseId: p.plannedLe.id,
+      newExerciseId: curl.id,
+    });
+    await logSet(a, {
+      loggedExerciseId: p.plannedLe.id,
+      setNumber: 1,
+      weightLbs: 30,
+      reps: 10,
+    });
+    await completeWorkout(a, { loggedSessionId: p.loggedSessionId });
+    await saveWorkoutEdits(a, {
+      loggedSessionId: p.loggedSessionId,
+      edits: [
+        { kind: "add_exercise", exerciseId: curl.id },
+        {
+          kind: "add_set",
+          exerciseId: curl.id,
+          setNumber: 2,
+          weightLbs: 30,
+          reps: 9,
+        },
+      ],
+    });
+    const sets = await db().loggedSet.findMany({
+      where: {
+        loggedExerciseId: { in: [p.plannedLe.id, added.loggedExerciseId] },
+      },
+      select: { loggedExerciseId: true, setNumber: true },
+      orderBy: { setNumber: "asc" },
+    });
+    expect(sets).toEqual([
+      { loggedExerciseId: p.plannedLe.id, setNumber: 1 },
+      { loggedExerciseId: p.plannedLe.id, setNumber: 2 },
+    ]);
   });
 });

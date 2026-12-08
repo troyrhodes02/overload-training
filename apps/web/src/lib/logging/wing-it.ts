@@ -428,7 +428,20 @@ export async function addOpenEndedExerciseInTx(
   ) {
     throw new DomainError(
       "validation_error",
-      `A Wing-It workout holds up to ${WING_IT_MAX_EXERCISES} exercises.`,
+      ls.kind === "planned"
+        ? `A workout takes up to ${WING_IT_MAX_EXERCISES} added exercises.`
+        : `A Wing-It workout holds up to ${WING_IT_MAX_EXERCISES} exercises.`,
+    );
+  }
+  const planned = ls.kind === "planned";
+  // A planned workout's exercises share its gym (changeGym moves them
+  // together); since 9x the workout row holds it too, which is all an empty
+  // planned session has (RD-A3b-10). A Wing-It workout holds it itself.
+  const gymId = planned ? (existing[0]?.gymId ?? ls.gymId) : ls.gymId;
+  if (planned && !gymId) {
+    throw new DomainError(
+      "invalid_state_transition",
+      "Choose a gym for this workout first.",
     );
   }
   const planned = ls.kind === "planned";
@@ -467,7 +480,8 @@ export async function addOpenEndedExerciseInTx(
  * The Add exercise picker's list: every active exercise the account can see,
  * one muscle group or all of them (the default), favorites first, each marked
  * when it is already in this workout. Read only. Null for a workout that is
- * not this account's open Wing-It workout's (or doesn't exist).
+ * not this account's, doesn't exist, or is finished (unless `purpose` is
+ * "edit"). Planned and Wing-It workouts both (A3b).
  */
 export async function getAddExerciseContext(
   account: Account,
