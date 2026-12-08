@@ -80,7 +80,7 @@ function createCardSwipe(initial: SwipeOptions): CardSwipe & {
 } {
   const translateX = new Animated.Value(0);
   const opacity = new Animated.Value(1);
-  const state = { options: initial, noSwipe: false };
+  const state = { options: initial, noSwipe: false, entering: false };
   const width = () => Dimensions.get("window").width;
   const back = () =>
     Animated.timing(translateX, {
@@ -114,8 +114,12 @@ function createCardSwipe(initial: SwipeOptions): CardSwipe & {
       easing: EMPHASIS,
       useNativeDriver: true,
     }).start(() => {
+      // Park the outgoing card off the other side before the change, so it
+      // never flashes back to the centre while the next card renders; the
+      // next card then slides in from there.
+      translateX.setValue(direction * width());
+      state.entering = true;
       change(direction);
-      translateX.setValue(0);
     });
   };
 
@@ -154,14 +158,25 @@ function createCardSwipe(initial: SwipeOptions): CardSwipe & {
     },
     update: (o) => {
       state.options = o;
+      // The next card has rendered (this runs in a layout effect): slide it
+      // in from where the outgoing card was parked.
+      if (state.entering) {
+        state.entering = false;
+        Animated.timing(translateX, {
+          toValue: 0,
+          duration: motion.standard.durationMs,
+          easing: EMPHASIS,
+          useNativeDriver: true,
+        }).start();
+      }
     },
   };
 }
 
 /**
  * The swipe for one card. `go(direction)` changes the card; the card follows
- * the finger, then slides out (emphasis, 280 ms) or, with Reduce Motion,
- * fades (100 ms) before the next one shows.
+ * the finger, then slides out and the next one slides in (emphasis) or,
+ * with Reduce Motion, fades (100 ms) before the next one shows.
  */
 export function useCardSwipe(options: SwipeOptions): CardSwipe {
   const [swipeApi] = useState(() => createCardSwipe(options));

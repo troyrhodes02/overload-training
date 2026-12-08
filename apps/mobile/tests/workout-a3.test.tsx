@@ -5,7 +5,7 @@
  * exercises, Previous/Next as VoiceOver actions, the swipe's rules, and the
  * Layered summary header. Every write still goes through the same API calls.
  */
-import { ActionSheetIOS } from "react-native";
+import { ActionSheetIOS, Alert } from "react-native";
 import {
   fireEvent,
   render,
@@ -402,6 +402,45 @@ describe("moving between exercises (design §9.2, §9.6)", () => {
       screen.getByRole("header", { name: "Seated Cable Row" }),
     ).toBeTruthy();
     expect(writes()).toEqual([]);
+  });
+});
+
+describe("review fixes (A3 workout independent review)", () => {
+  it("typed values survive moving to another exercise and back", async () => {
+    serve({ "/workouts/ls-1": view(workout({ exercises: [card(), ROW] })) });
+    await open();
+    await fireEvent.changeText(weightBox(), "262.5");
+    await fireEvent.changeText(repsBox(), "4");
+    await goNext();
+    await screen.findByRole("header", { name: "Seated Cable Row" });
+    await goPrevious();
+    await screen.findByRole("header", { name: "Barbell Bench Press" });
+    expect(weightBox().props.value).toBe("262.5");
+    expect(repsBox().props.value).toBe("4");
+    expect(writes()).toEqual([]);
+  });
+
+  it("Finish from All exercises asks over the open sheet; it closes only once answered", async () => {
+    finishConfirm.mockRestore();
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    serve({
+      "/workouts/ls-1": view(
+        workout({
+          exercises: [card({ sets: [...savedRows(1), ...rows(3).slice(1)] })],
+        }),
+      ),
+    });
+    await open();
+    await openAllExercises();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Finish workout" }),
+    );
+    expect(alert).toHaveBeenCalledTimes(1);
+    // Still open while the question is up.
+    expect(
+      screen.getByRole("button", { name: /^1\. Barbell Bench Press/ }),
+    ).toBeTruthy();
+    finishConfirm = alert;
   });
 });
 

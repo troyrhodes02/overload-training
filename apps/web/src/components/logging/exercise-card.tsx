@@ -7,7 +7,13 @@ import {
 import { checkLoggedReps } from "@overload/shared/logging/reps";
 import { checkWeightLbs } from "@overload/shared/logging/weight";
 import { formatRepTarget } from "@overload/shared/plan/rep-target";
-import { useLayoutEffect, useRef, useState, useTransition } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Check, Lock, Plus, RotateCcwClock } from "lucide-react";
@@ -103,6 +109,12 @@ export type CardProgression = {
  * on Log set — an untouched choice sends null ("not recorded"), never 0.
  */
 type Draft = { weight: string | null; reps: string; rir: number | null };
+
+/**
+ * Typed values the runner keeps per exercise while the workout is open, so
+ * moving away (swipe, Up next, ← →) and back never loses them. Never stored.
+ */
+export type DraftStore = Map<string, Record<number, Draft>>;
 const EMPTY_DRAFT: Draft = { weight: null, reps: "", rir: null };
 type FieldError = { message: string; field: "weight" | "reps" };
 /** Where focus should go once the next render shows the confirmed set (R13). */
@@ -126,6 +138,7 @@ export function ExerciseCard({
   onStepChange,
   upNext,
   forward,
+  draftStore,
 }: {
   exercise: ExerciseCardDto;
   gymLocked: boolean;
@@ -155,10 +168,17 @@ export function ExerciseCard({
   upNext?: React.ReactNode;
   /** What replaces Log set once the card has nothing to log (Next or Finish). */
   forward?: React.ReactNode;
+  /** Keeps this card's typed values while the lifter is on another card. */
+  draftStore?: DraftStore;
 }) {
   const router = useRouter();
   const needsWeight = exercise.requiresExternalWeight;
-  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const [drafts, setDrafts] = useState<Record<number, Draft>>(
+    () => draftStore?.get(exercise.loggedExerciseId) ?? {},
+  );
+  useEffect(() => {
+    draftStore?.set(exercise.loggedExerciseId, drafts);
+  }, [draftStore, exercise.loggedExerciseId, drafts]);
   const [errors, setErrors] = useState<Record<number, FieldError>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingSet, setPendingSet] = useState<number | null>(null);
@@ -441,11 +461,13 @@ export function ExerciseCard({
 
   function confirm(n: number) {
     if (pendingSet !== null) return;
-    const weight = Number(weightValue);
+    // Read as the Log set label reads it (a comma is a decimal point), so
+    // what the button says is what is sent.
+    const weight = readWeight(weightValue) ?? Number.NaN;
     const reps = Number(draft.reps);
     if (needsWeight) {
       // The same rule the server applies (lib/logging/weight.ts, OVE-135).
-      const checked = checkWeightLbs(weightValue ? weight : Number.NaN);
+      const checked = checkWeightLbs(weight);
       if (!checked.ok) {
         fail(n, { message: checked.message, field: "weight" });
         return;

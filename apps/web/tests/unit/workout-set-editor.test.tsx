@@ -144,6 +144,25 @@ describe("the inline set editor", () => {
     });
   });
 
+  it("a comma weight is read as the label shows it (review fix)", async () => {
+    mockLogSet.mockResolvedValue({ ok: true, data: {} });
+    const w = input("Set 1 weight in pounds");
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!;
+      set.call(w, "187,5");
+      w.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => q("One rep more")!.click());
+    expect(logButton().textContent).toContain("187.5 × 6");
+    await act(async () => logButton().click());
+    expect(mockLogSet).toHaveBeenCalledWith(
+      expect.objectContaining({ weightLbs: 187.5, reps: 6 }),
+    );
+  });
+
   it("with reps empty, Log set refuses on the client and sends nothing", async () => {
     await act(async () => logButton().click());
     expect(mockLogSet).not.toHaveBeenCalled();

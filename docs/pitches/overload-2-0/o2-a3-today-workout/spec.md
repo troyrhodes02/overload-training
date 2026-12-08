@@ -153,6 +153,9 @@ An older app ignores it; a new app reading an older server uses the default step
 - **References:** `r3c-today-*`, `p3t-today-*`, `p3t-todayScroll-*`, `p3w-mwToday-*`, `p3w-dToday-*`.
 - **Reviewed** on a disposable overload-dev account at 390, 820 and 1440 px, in light and dark.
 - **iPhone:** unverified on a device (runbook).
+- **A3 workout references:** `r3c-workout*`, `r3x-logging`, `p3t-summary`.
+- **A3 workout review:** on a disposable overload-dev account (Upper B at a machine gym) at 390, 820 and 1440 px, light and dark. Captured: the workout, the step chip, All exercises, the page scrolled to the end, and the summary after Finish.
+- **iPhone (A3 workout):** swipe feel, Reduce Motion, the keyboard with the pinned bar, and the page sheet are unverified on a device (runbook §4).
 
 ## Independent review (A3a)
 
@@ -179,6 +182,30 @@ Accepted as decided:
 - "last trained" follows this block's session only (spec §1);
 - `splitGreeting` splits at the first sentence end, so a name with periods colours part of the name;
 - goal completions reconcile on a full Today read in more states, as they already did on rest and complete days. This is idempotent.
+
+## Independent review (A3 workout)
+
+A separate reviewer agent read the A3 workout diff. It found no problem in the write paths, account isolation or gating:
+- every save goes through the shipped web action and iPhone API call, with the values in the boxes and the active set number;
+- no server write path changed;
+- reps are never pre-filled;
+- the summary takes the account from the session, uses the gated progression summary (Free gets the note, no call), returns not-found for another account's workout, and redirects an open one;
+- `equipmentType` is optional, so older app versions are unaffected.
+
+Its findings and the fixes:
+
+| Finding | Fix |
+|---|---|
+| iPhone: Finish from All exercises raised its alert while the page sheet was closing, so it could vanish | The alert is shown over the open sheet, and the sheet closes only once Finish is confirmed; test added |
+| Typed values were lost when the lifter moved to another card (swipe, Up next, ← →) | Both clients keep each exercise's typed values for as long as the workout screen is open (never stored); tests added |
+| Web: a swipe focused a field on the new card, raising the phone keyboard | Only the buttons and ← → move focus |
+| Web opened on the first card when everything was logged; iPhone on the last | Web opens on the last card, as iPhone does |
+| Web step chip was 36 px tall | Its tap area is 44 px |
+| Web disabled actions left the tab order, so their reasons were unreachable | `aria-disabled`, still focusable, reason in `aria-describedby`; test added |
+| Web: a comma weight showed in the label, then was refused | The save reads the weight as the label does; test added |
+| iPhone: the old card could flash back for a frame after a swipe | The outgoing card is parked off screen; the next slides in once rendered |
+
+Not verified on a device or simulator: the iPhone fixes above, as with the rest of the iPhone screen (runbook §4).
 
 ## Open Questions
 

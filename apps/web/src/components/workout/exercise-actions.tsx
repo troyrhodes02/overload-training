@@ -72,14 +72,17 @@ export function ExerciseActions({
         const disabled = !a.enabled || (a.key === "didntDo" && pending);
         return (
           <span key={a.key} className="contents">
+            {/* aria-disabled, not disabled: the button stays in the tab
+                order so a keyboard or screen-reader user can reach its
+                reason (RD-A3-15). */}
             <button
               type="button"
               className={cls}
-              disabled={disabled}
+              aria-disabled={disabled || undefined}
               aria-label={a.spoken}
               aria-describedby={a.reason ? reasonId : undefined}
               title={a.reason ?? undefined}
-              onClick={a.key === "didntDo" ? onDidntDo : undefined}
+              onClick={!disabled && a.key === "didntDo" ? onDidntDo : undefined}
             >
               {body}
             </button>

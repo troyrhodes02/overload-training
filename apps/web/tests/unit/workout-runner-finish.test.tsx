@@ -211,7 +211,7 @@ describe("moving and adding (A3 workout design §9.2, §9.5)", () => {
     expect(byText("Add exercise")).toBeUndefined();
   });
 
-  it("Next moves to the next card, and ← → do too outside fields", async () => {
+  it("everything logged opens on the last card (as on iPhone); ← and Next move", async () => {
     render(
       workout({
         kind: "planned",
@@ -225,13 +225,64 @@ describe("moving and adding (A3 workout design §9.2, §9.5)", () => {
         ],
       }),
     );
-    expect(document.body.textContent).toContain("Exercise 1 of 2");
-    await act(async () => label("Next exercise")!.click());
     expect(document.body.textContent).toContain("Exercise 2 of 2");
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
     });
     expect(document.body.textContent).toContain("Exercise 1 of 2");
+    await act(async () => label("Next exercise")!.click());
+    expect(document.body.textContent).toContain("Exercise 2 of 2");
+  });
+});
+
+describe("review fixes (A3 workout independent review)", () => {
+  const label = (l: string) =>
+    document.querySelector(`[aria-label="${l}"]`) as HTMLElement | null;
+  const typeInto = (el: HTMLInputElement, v: string) => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!.call(el, v);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const empty = { ...card().sets[0]!, loggedSetId: null, saved: false };
+
+  it("typed reps survive moving to another exercise and back", async () => {
+    render(
+      workout({
+        kind: "planned",
+        exercises: [
+          card({ openEnded: false, sets: [empty] }),
+          card({
+            openEnded: false,
+            loggedExerciseId: "le-2",
+            performedExerciseName: "Lat Pulldown",
+            sets: [empty],
+          }),
+        ],
+      }),
+    );
+    await act(async () =>
+      typeInto(label("Set 1 reps") as HTMLInputElement, "9"),
+    );
+    await act(async () => label("Next exercise")!.click());
+    expect(document.body.textContent).toContain("Exercise 2 of 2");
+    expect((label("Set 1 reps") as HTMLInputElement).value).toBe("");
+    await act(async () => label("Previous exercise")!.click());
+    expect((label("Set 1 reps") as HTMLInputElement).value).toBe("9");
+  });
+
+  it("an action that doesn't apply stays focusable, with its reason", () => {
+    render(
+      workout({ kind: "planned", exercises: [card({ openEnded: false })] }),
+    );
+    const swap = label("Swap exercise") as HTMLButtonElement;
+    expect(swap.disabled).toBe(false);
+    expect(swap.getAttribute("aria-disabled")).toBe("true");
+    const reason = document.getElementById(
+      swap.getAttribute("aria-describedby")!,
+    );
+    expect(reason?.textContent).toContain("Use Correct");
   });
 });
 

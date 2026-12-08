@@ -76,6 +76,7 @@ export function StepperPill({
 /**
  * The step chip (OD-13, RD-A3-12): "± 5 lb ⌄" opens the equipment's steps.
  * Choosing one changes what − and + do; the value in the box never changes.
+ * Drawn 36 px tall; its tap area is 44 px.
  */
 export function StepChip({
   equipment,
@@ -97,7 +98,7 @@ export function StepChip({
           type="button"
           disabled={disabled}
           aria-label={`Weight step, ${stepSpoken(step)}. Change step`}
-          className="flex h-9 min-w-0 items-center gap-0.5 rounded-full border border-edge bg-surface-raised px-2 text-[13px] font-medium whitespace-nowrap tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative flex h-9 min-w-0 items-center gap-0.5 rounded-full before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] border border-edge bg-surface-raised px-2 text-[13px] font-medium whitespace-nowrap tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {stepChipLabel(step)}
           <ChevronDown

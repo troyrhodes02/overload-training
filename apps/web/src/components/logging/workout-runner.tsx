@@ -38,6 +38,7 @@ import {
 import {
   ExerciseCard,
   type CardProgression,
+  type DraftStore,
 } from "@/components/logging/exercise-card";
 import { GymPicker, type GymOption } from "@/components/logging/gym-picker";
 import { AllExercisesSheet } from "@/components/workout/all-exercises-sheet";
@@ -103,8 +104,11 @@ export function WorkoutRunner({
       const s = exerciseState(e);
       return s === "todo" || s === "in_progress";
     });
-    return open >= 0 ? open : 0;
+    // Everything logged: the last card, as on iPhone (initialExerciseIndex).
+    return open >= 0 ? open : Math.max(0, exercises.length - 1);
   });
+  // Typed values per exercise, kept while the workout is open (never stored).
+  const [draftStore] = useState<DraftStore>(() => new Map());
   // True once the lifter has moved between cards; the first card never
   // takes focus on its own (R13).
   const [navigated, setNavigated] = useState(false);
@@ -145,9 +149,11 @@ export function WorkoutRunner({
   const upNext = upNextAt !== null ? exercises[upNextAt] : null;
 
   const go = useCallback(
-    (to: number) => {
+    (to: number, focus = true) => {
       const next = Math.min(exercises.length - 1, Math.max(0, to));
-      setNavigated(true);
+      // A swipe doesn't move focus into a field: on a phone that would raise
+      // the keyboard after every swipe. Buttons and ← → do (R13).
+      setNavigated(focus);
       setIndex(next);
     },
     [exercises.length],
@@ -219,7 +225,7 @@ export function WorkoutRunner({
     const velocity = Math.abs(dx) / Math.max(1, e.timeStamp - s.t);
     setDrag(0);
     if (Math.abs(dx) > s.width * PAGE_FRACTION || velocity > PAGE_VELOCITY) {
-      go(index + (dx < 0 ? 1 : -1));
+      go(index + (dx < 0 ? 1 : -1), false);
     }
   }
 
@@ -429,6 +435,7 @@ export function WorkoutRunner({
               workoutName={workout.sessionName}
               scheduledDeloadWeek={workout.scheduledDeloadWeek}
               focusOnMount={navigated}
+              draftStore={draftStore}
               onPlannedSetsDone={focusPrimary}
               wingIt={wingIt}
               links={{

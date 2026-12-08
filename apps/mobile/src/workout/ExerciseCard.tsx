@@ -102,6 +102,12 @@ type BarAction = { label: string; onPress: () => void };
 
 /** `rir` null: not chosen, so nothing is sent and none is recorded (never 0). */
 type Draft = { weight: string | null; reps: string; rir: number | null };
+
+/**
+ * Typed values the screen keeps per exercise while the workout is open, so
+ * swiping or jumping away and back never loses them. Never stored.
+ */
+export type DraftStore = Map<string, Record<number, Draft>>;
 const EMPTY: Draft = { weight: null, reps: "", rir: null };
 type FieldError = { field: "weight" | "reps"; message: string };
 
@@ -152,6 +158,7 @@ export function ExerciseCard({
   logSetRef,
   swipe,
   navigation,
+  draftStore,
 }: {
   card: ExerciseCardDto;
   workout: WorkoutDto;
@@ -194,6 +201,8 @@ export function ExerciseCard({
     previous: (() => void) | null;
     next: (() => void) | null;
   };
+  /** Keeps this card's typed values while the lifter is on another card. */
+  draftStore?: DraftStore;
 }) {
   const { colors, radius, spacing } = useTheme();
   const theme = useTheme();
@@ -201,7 +210,12 @@ export function ExerciseCard({
   const logSet = useLogSet();
   const setSkipped = useSetSkipped();
   const editPlanned = useEditPlannedSets();
-  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const [drafts, setDrafts] = useState<Record<number, Draft>>(
+    () => draftStore?.get(card.loggedExerciseId) ?? {},
+  );
+  useEffect(() => {
+    draftStore?.set(card.loggedExerciseId, drafts);
+  }, [draftStore, card.loggedExerciseId, drafts]);
   /** The extra set the lifter asked for with Add set (Pitch 21f RD-11). */
   const [extraRow, setExtraRow] = useState<number | null>(null);
   /** Add set was just pressed: its new row takes focus once it has inputs. */

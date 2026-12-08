@@ -59,7 +59,11 @@ import {
 import { WING_IT_COPY } from "@overload/shared/logging/wing-it";
 import { AllExercisesSheet } from "./AllExercisesSheet";
 import { useCardSwipe } from "./card-swipe";
-import { ExerciseCard, type LogSetState } from "./ExerciseCard";
+import {
+  ExerciseCard,
+  type DraftStore,
+  type LogSetState,
+} from "./ExerciseCard";
 import { callForCard, insightFor } from "./insight-model";
 import { useKeepAboveKeyboard } from "./keep-above-keyboard";
 import { changeFailureMessage } from "./messages";
@@ -168,6 +172,8 @@ export function WorkoutScreen({
   const finishing = useRef(false);
   /** The weight step each exercise uses this time (RD-A3-13; never stored). */
   const [steps, setSteps] = useState<Record<string, number>>({});
+  // Typed values per exercise while the workout is open (never stored).
+  const [draftStore] = useState<DraftStore>(() => new Map());
   /** The current card's Log set (design §9.7), reported by the card. */
   const [logState, setLogState] = useState<LogSetState | null>(null);
   const logSetRef = useRef<(() => void) | null>(null);
@@ -360,12 +366,23 @@ export function WorkoutScreen({
     }
   }
 
-  function requestFinish() {
+  /**
+   * Every Finish asks first (OVE-318). From All exercises the alert is shown
+   * over the open sheet and the sheet closes only once it is answered: an
+   * alert raised while a page sheet is dismissing is dismissed with it on iOS.
+   */
+  function requestFinish(fromSheet = false) {
     if (!finishable || complete.isPending || !workout) return;
     const confirm = finishConfirmation(workout);
     Alert.alert(confirm.title, confirm.message, [
       { text: confirm.cancel, style: "cancel" },
-      { text: confirm.confirm, onPress: () => void finish() },
+      {
+        text: confirm.confirm,
+        onPress: () => {
+          if (fromSheet) setAllOpen(false);
+          void finish();
+        },
+      },
     ]);
   }
 
@@ -396,7 +413,7 @@ export function WorkoutScreen({
                 label="Finish"
                 variant="text"
                 disabled={!finishable || complete.isPending}
-                onPress={requestFinish}
+                onPress={() => requestFinish()}
               />
             ),
           }),
@@ -455,6 +472,7 @@ export function WorkoutScreen({
                 workout={workout}
                 position={{ index: i, total: exercises.length }}
                 activeRowRef={activeRowRef}
+                draftStore={draftStore}
                 onActiveRowLayout={revealActiveRow}
                 onKeyboardDismissed={forgetKeyboard}
                 step={stepFor(current)}
@@ -549,7 +567,7 @@ export function WorkoutScreen({
                 label="Finish workout"
                 disabled={!finishable}
                 loading={complete.isPending}
-                onPress={requestFinish}
+                onPress={() => requestFinish()}
               />
             )}
           </View>
@@ -570,10 +588,7 @@ export function WorkoutScreen({
           setAllOpen(false);
           router.push(addExerciseHref(loggedSessionId));
         }}
-        onFinish={() => {
-          setAllOpen(false);
-          requestFinish();
-        }}
+        onFinish={() => requestFinish(true)}
       />
     </>
   );
