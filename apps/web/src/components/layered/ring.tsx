@@ -1,12 +1,14 @@
 /**
  * The Layered ring (design.md §5.1): a 4 px `edge-strong` track and an
  * accent arc with round caps from 12 o'clock, at its final value (so Reduce
- * Motion needs nothing else). The centre is one line ("0 of 12", "86%"); the
+ * Motion needs nothing else). The centre is one line ("86%"), or a value over
+ * a smaller sublabel ("0" over "of 12", the workout card's set ring); the
  * accessible name says it in words.
  */
 export function Ring({
   value,
   label,
+  sublabel,
   ariaLabel,
   size = 56,
   stroke = 4,
@@ -14,6 +16,8 @@ export function Ring({
   /** 0–1. */
   value: number;
   label: string;
+  /** A second, smaller line under the label ("of 12"). */
+  sublabel?: string;
   ariaLabel: string;
   size?: number;
   stroke?: number;
@@ -59,12 +63,26 @@ export function Ring({
           />
         ) : null}
       </svg>
-      <span
-        className="font-medium whitespace-nowrap tabular-nums"
-        style={{ fontSize: Math.max(12, Math.round(size * 0.24)) }}
-      >
-        {label}
-      </span>
+      {sublabel ? (
+        <span className="grid justify-items-center leading-none tabular-nums">
+          <span
+            className="font-semibold"
+            style={{ fontSize: Math.max(15, Math.round(size * 0.3)) }}
+          >
+            {label}
+          </span>
+          <span className="mt-0.5 text-[11px] whitespace-nowrap text-text-secondary">
+            {sublabel}
+          </span>
+        </span>
+      ) : (
+        <span
+          className="font-medium whitespace-nowrap tabular-nums"
+          style={{ fontSize: Math.max(12, Math.round(size * 0.24)) }}
+        >
+          {label}
+        </span>
+      )}
     </div>
   );
 }

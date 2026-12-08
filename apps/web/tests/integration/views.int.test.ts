@@ -40,7 +40,10 @@ import {
   editLoggedSetAndReconcile,
   logSetAndReconcile,
 } from "@/lib/logging/workflows";
-import { startOrResumeWorkout } from "@/lib/logging/sessions";
+import {
+  setExerciseSkipped,
+  startOrResumeWorkout,
+} from "@/lib/logging/sessions";
 import { addDays } from "@overload/shared/plan/calendar";
 import { createTestAccount } from "./support/accounts";
 import { getTestPrisma } from "./support/db";
@@ -205,8 +208,70 @@ describe("getTodayView", () => {
       (p) => p.exerciseId === lib.bench.id,
     )!;
     expect(bench.progression.recommendation).not.toBeNull();
-    expect(view.goals).toBeNull();
+    // Overload 2.0 A3: goals sit under a pending workout too.
+    expect(view.goals).toEqual({ reached: [], active: [], activeTotal: 0 });
     expect(view.sessionSummary).toBeNull();
+  });
+
+  it("Overload 2.0 A3: the set ring's counts, last trained, and Recent", async () => {
+    const a = await createTestAccount();
+    const plan = await planWithHistory(a, "A");
+    const view = await getTodayView(a);
+    const dash = view.dashboard;
+    expect(dash.kind).toBe("pending");
+    if (dash.kind !== "pending") return;
+    const slots = await getTestPrisma().sessionExercise.findMany({
+      where: { sessionId: plan.session.id },
+      orderBy: { position: "asc" },
+    });
+    expect(dash.exercises.map((e) => [e.plannedSets, e.setsDone])).toEqual(
+      slots.map((s) => [s.plannedSets, 0]),
+    );
+    // Last finished a week ago, at the plan's gym.
+    expect(dash.lastTrained).toEqual({
+      on: addDays(today(), -7),
+      gymName: plan.gym.name,
+    });
+    // Both finished weeks, newest first, every saved set counted.
+    const sets = slots.reduce((n, s) => n + s.plannedSets, 0);
+    expect(view.recent).toEqual([
+      expect.objectContaining({
+        performedOn: addDays(today(), -7),
+        name: "A Push",
+        gymName: plan.gym.name,
+        sets,
+      }),
+      expect.objectContaining({ performedOn: addDays(today(), -14), sets }),
+    ]);
+    // The core fields carry Recent too (the iPhone's first read).
+    expect((await getTodayView(a, { core: true })).recent).toEqual(view.recent);
+  });
+
+  it("Overload 2.0 A3 review: a lift marked didn't-do counts only its logged sets, so the ring can fill", async () => {
+    const a = await createTestAccount();
+    const plan = await planWithHistory(a, "A");
+    const { loggedSessionId } = await startOrResumeWorkout(a, {
+      sessionId: plan.session.id,
+      scheduledFor: today(),
+      gymId: plan.gym.id,
+    });
+    const les = await getTestPrisma().loggedExercise.findMany({
+      where: { loggedSessionId },
+      orderBy: { position: "asc" },
+    });
+    const [first, ...rest] = les;
+    await logEverything(a, rest, 135, 5);
+    await setExerciseSkipped(a, { loggedExerciseId: first.id, skipped: true });
+    const dash = (await getTodayView(a)).dashboard;
+    expect(dash.kind).toBe("in_progress");
+    if (dash.kind !== "in_progress") return;
+    const planned = dash.exercises.reduce(
+      (n, e) => n + (e.plannedSets ?? 0),
+      0,
+    );
+    const done = dash.exercises.reduce((n, e) => n + (e.setsDone ?? 0), 0);
+    expect(dash.exercises[0]).toMatchObject({ plannedSets: 0, setsDone: 0 });
+    expect(done).toBe(planned);
   });
 
   it("a Free account gets every planned call locked with its Pro fields withheld", async () => {
@@ -275,10 +340,11 @@ describe("getTodayView", () => {
     );
   });
 
-  it("never shows another account's plan, calls, or goals", async () => {
+  it("never shows another account's plan, calls, goals, or Recent", async () => {
     const a = await createTestAccount();
     const b = await createTestAccount();
-    await activePlan(a, lib, "A");
+    // Finished history for A: its Recent is never B's (Overload 2.0 A3).
+    await planWithHistory(a, "A");
     await createGoal(a, {
       exerciseId: lib.bench.id,
       gymId: null,
@@ -288,6 +354,7 @@ describe("getTodayView", () => {
     const view = await getTodayView(b);
     expect(view.dashboard).toEqual({ kind: "no_plan" });
     expect(view.goals).toEqual({ reached: [], active: [], activeTotal: 0 });
+    expect(view.recent).toEqual([]);
     expect(JSON.stringify(view)).not.toContain("A Push");
   });
 });

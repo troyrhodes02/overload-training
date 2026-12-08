@@ -657,6 +657,8 @@ describe("core fields only (?fields=core, Checkpoint A round 2 RD-28)", () => {
       unfinishedWorkouts: f.unfinishedWorkouts,
       // Pitch 25: the Wing-It section is state too, in both answers.
       wingIt: f.wingIt,
+      // Overload 2.0 A3: Recent is plain history (no call), in both answers.
+      recent: f.recent,
     });
     expect(f.unfinishedWorkouts).toEqual([]);
     expect(f.wingIt).toEqual({

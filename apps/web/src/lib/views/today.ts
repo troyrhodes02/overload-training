@@ -4,6 +4,7 @@ import type { Account } from "@/lib/data/account";
 import { accountToday } from "@/lib/data/account";
 import {
   getTodayDashboard,
+  listRecentWorkouts,
   listUnfinishedWorkouts,
 } from "@/lib/logging/queries";
 import {
@@ -94,13 +95,15 @@ export async function getTodayView(
   // Earlier days' workouts still in progress (Pitch 21g OVE-228), in the core
   // fields too — except a workout the dashboard already shows as its own day
   // (a shifted occurrence keeps its authored, earlier date).
-  const [unfinishedWorkouts, wingIt] = await Promise.all([
+  const [unfinishedWorkouts, wingIt, recent] = await Promise.all([
     listUnfinishedWorkouts(account, undefined, {
       excludeIds: shownLoggedSessionIds(dashboard),
     }),
     // Pitch 25: the Wing-It section, on every state and in the core fields
     // too (it is state, not a call; Free).
     getWingItToday(account),
+    // Overload 2.0 A3: Today's Recent section (state, not a call; Free).
+    listRecentWorkouts(account),
   ]);
 
   // Read right after the dashboard, as the web page always did (release
@@ -128,11 +131,13 @@ export async function getTodayView(
       goals: null,
       unfinishedWorkouts,
       wingIt,
+      recent,
     };
   }
 
-  // Goals show ONLY when no training action is pending (Goals R42, R43), and
-  // completion is reconciled first so a just-met goal shows its card (R54).
+  // Goals show on every state but a missed day (Overload 2.0 A3, superseding
+  // Goals R42/R43), and completion is reconciled first so a just-met goal
+  // shows its card (R54).
   const showGoals = dashboardShowsGoals(dashboard.kind);
   if (showGoals) await reconcileGoalCompletionsSafely(account);
 
@@ -203,5 +208,6 @@ export async function getTodayView(
     goals,
     unfinishedWorkouts,
     wingIt,
+    recent,
   };
 }

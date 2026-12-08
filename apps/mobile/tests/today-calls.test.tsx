@@ -141,17 +141,20 @@ beforeEach(() => {
 });
 
 describe("Today's calls on the iPhone", () => {
-  it("Pro: the web's planned-list facts — load, chip, a tagged lift's evidence, and a machine waiting for the gym", async () => {
+  it("Pro: each lift's call in the engine's words, a hold's plain words, and a machine waiting for the gym", async () => {
     await show(today(day()), today(day(), pro));
-    expect(await screen.findByText("Try 185 lb (+5)")).toBeTruthy();
+    // Overload 2.0 A3 (r3c-today-*): the tag and the action on one line;
+    // the evidence is the workout's recommendation panel, not Today's.
+    expect(await screen.findByText("Try 185 lb today (+5 lb)")).toBeTruthy();
     expect(screen.getByText("Progress")).toBeTruthy();
     expect(
-      screen.getByText("8 reps on every set, 2 sessions running"),
-    ).toBeTruthy();
-    // A hold: the scheme, no chip, no evidence line (as on the web).
+      screen.queryByText("8 reps on every set, 2 sessions running"),
+    ).toBeNull();
+    // A hold: no chip, its own words, no evidence line (as on the web).
     expect(screen.getByText("3 × 8–12")).toBeTruthy();
+    expect(screen.getByText("Stay at 60 lb today")).toBeTruthy();
     expect(screen.queryByText("Last time: 12, 11, 10 of 8–12")).toBeNull();
-    expect(screen.getByText("once gym is set")).toBeTruthy();
+    expect(screen.getByText("Weight set once the gym is chosen")).toBeTruthy();
   });
 
   it("Free: the plain list and the quiet note with no link", async () => {

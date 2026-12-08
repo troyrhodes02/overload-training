@@ -86,6 +86,24 @@ export type TodayDto = {
    * predates Wing-It ignores it.
    */
   wingIt?: WingItTodayDto;
+  /**
+   * Overload 2.0 A3: the latest finished workouts, newest first (Today's
+   * Recent section; Free). Optional so an older server's answer still
+   * type-checks; an app that predates it ignores it.
+   */
+  recent?: RecentWorkoutDto[];
+};
+
+/** One finished workout in Today's Recent list (Overload 2.0 A3). */
+export type RecentWorkoutDto = {
+  loggedSessionId: string;
+  /** The planned session's name, or "Wing-It workout". */
+  name: string;
+  gymName: string | null;
+  /** The day it was trained. */
+  performedOn: IsoDate;
+  /** Every saved set. */
+  sets: number;
 };
 
 /** One Wing-It workout as Today lists it (Pitch 25). */

@@ -44,6 +44,14 @@ export type ThisWeekDto = {
   lengthWeeks: number;
   rangeLabel: string;
   scheduledDeloadWeek: boolean;
+  /**
+   * Overload 2.0 A3 (the block card), all optional so an older server's
+   * answer still type-checks: the block's name, its scheduled-deload weeks
+   * (1-based), and the next one from this week on, with its first day.
+   */
+  blockName?: string;
+  deloadWeeks?: number[];
+  nextDeload?: { week: number; startsOn: string } | null;
   today: string;
   days: ThisWeekDay[];
   /** Why nothing can move right now (a missed day waits for an answer), or null. */

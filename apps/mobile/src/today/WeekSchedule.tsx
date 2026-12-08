@@ -7,17 +7,23 @@ import type {
   ThisWeekWorkout,
 } from "@overload/shared/contracts/schedule";
 import { formatPlanDate } from "@overload/shared/plan/calendar";
+import {
+  blockSegments,
+  blockTitle,
+  deloadLine,
+} from "@overload/shared/today/today";
 import { ApiError } from "../api/errors";
 import { useMoveWorkout, useSkipUpcomingWorkout } from "../api/schedule";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
 import { haptic } from "../ui/haptics";
-import { Surface } from "../ui/Surface";
+import { Chip, Surface } from "../ui/Surface";
 import { Symbol } from "../ui/Symbol";
 import { Text } from "../ui/Text";
 import { tint } from "../ui/theme";
 import { useTheme } from "../ui/ThemeProvider";
 import { loggedWorkoutHref, workoutHref } from "../workout/routes";
+import type { QuietAction } from "./quiet-actions";
 import {
   afterSwapLines,
   cellLabel,
@@ -60,19 +66,46 @@ export function WeekStrip({
   onSelect: (iso: string) => void;
 }) {
   const { colors, radius, spacing } = useTheme();
+  const segments = blockSegments(week);
+  const deload = deloadLine(week);
+  // Overload 2.0 A3 (design.md §5.2 BlockCard, r3c-today-*): ONE card — the
+  // block's name and "Week 4 of 6", the seven day cells (still the tabs that
+  // pick the day shown below), a dashed divider, the week segments, and the
+  // Deload tag with the next deload week's date.
   return (
-    <View style={{ gap: spacing.sm }}>
-      <Text size="sm" weight="medium" accessibilityRole="header">
-        {weekHeading(week)}
-      </Text>
+    <Surface style={{ gap: spacing.md }}>
+      <View
+        accessible
+        accessibilityRole="header"
+        accessibilityLabel={weekHeading(week)}
+        style={{
+          flexDirection: "row",
+          alignItems: "baseline",
+          justifyContent: "space-between",
+          gap: spacing.sm,
+        }}
+      >
+        <Text
+          variant="label"
+          tone="muted"
+          numberOfLines={1}
+          style={{ flexShrink: 1 }}
+        >
+          {blockTitle(week)}
+        </Text>
+        <Text variant="bodyStrong" style={{ color: colors.accentText }}>
+          {`Week ${week.weekNumber} of ${week.lengthWeeks}`}
+        </Text>
+      </View>
       <View
         accessibilityRole="tablist"
-        style={{ flexDirection: "row", gap: spacing.xxs }}
+        style={{ flexDirection: "row", gap: 2, marginHorizontal: -6 }}
       >
         {week.days.map((day) => {
           const selected = day.dateIso === selectedIso;
           const w = day.workout;
           const skippedOnly = !w && day.skipped.length > 0;
+          const today = day.isToday;
           return (
             <Pressable
               key={day.dateIso}
@@ -86,39 +119,45 @@ export function WeekStrip({
               }}
               style={({ pressed }) => ({
                 flex: 1,
-                minHeight: 68,
+                minHeight: 72,
                 paddingVertical: spacing.xs,
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 3,
-                borderRadius: radius.lg,
-                borderWidth: 1.5,
-                borderColor: selected ? colors.primary : "transparent",
-                backgroundColor: selected ? colors.secondary : "transparent",
-                opacity: pressed ? 0.7 : day.isPast && !selected ? 0.6 : 1,
+                gap: 2,
+                borderRadius: radius.panel,
+                borderWidth: 2,
+                borderColor:
+                  selected && !today ? colors.accentEdge : "transparent",
+                backgroundColor: today ? colors.primary : "transparent",
+                opacity: pressed ? 0.7 : 1,
               })}
             >
-              <Text size="xs" tone="muted">
-                {day.weekday}
-              </Text>
-              <View
+              <Text
+                variant="caption"
                 style={{
-                  width: 26,
-                  height: 26,
-                  borderRadius: 13,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: day.isToday ? colors.primary : "transparent",
+                  fontSize: 12,
+                  lineHeight: 16,
+                  color: today
+                    ? colors.primaryForeground
+                    : colors.textSecondary,
                 }}
               >
-                <Text
-                  size="sm"
-                  weight={day.isToday ? "semibold" : "regular"}
-                  tone={day.isToday ? "inverse" : "default"}
-                >
-                  {day.dayOfMonth}
-                </Text>
-              </View>
+                {day.weekday}
+              </Text>
+              <Text
+                variant={today || w ? "headline" : "body"}
+                style={{
+                  fontSize: 19,
+                  lineHeight: 24,
+                  color: today
+                    ? colors.primaryForeground
+                    : w
+                      ? colors.foreground
+                      : colors.textSecondary,
+                }}
+              >
+                {day.dayOfMonth}
+              </Text>
               <View
                 style={{
                   flexDirection: "row",
@@ -129,14 +168,26 @@ export function WeekStrip({
                 }}
               >
                 {w?.state === "complete" ? (
-                  <Symbol name="checkmark" size={9} color={colors.primary} />
+                  <Symbol
+                    name="checkmark"
+                    size={9}
+                    color={today ? colors.primaryForeground : colors.accentText}
+                  />
                 ) : null}
                 <Text
-                  size="xs"
-                  tone={w ? "default" : "muted"}
+                  variant="caption"
                   numberOfLines={1}
                   style={[
-                    { flexShrink: 1, fontSize: 11 },
+                    {
+                      flexShrink: 1,
+                      fontSize: 11.5,
+                      lineHeight: 15,
+                      color: today
+                        ? colors.primaryForeground
+                        : w
+                          ? colors.foreground
+                          : colors.textSecondary,
+                    },
                     skippedOnly ? { textDecorationLine: "line-through" } : null,
                   ]}
                 >
@@ -147,12 +198,67 @@ export function WeekStrip({
           );
         })}
       </View>
+      <View
+        style={{
+          height: 1,
+          borderWidth: 1,
+          borderStyle: "dashed",
+          borderColor: colors.edgeStrong,
+          borderRadius: 1,
+        }}
+      />
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: spacing.sm,
+        }}
+      >
+        <View
+          accessible
+          accessibilityLabel={`Block weeks: week ${week.weekNumber} of ${week.lengthWeeks}`}
+          style={{ flexDirection: "row", gap: 4, flex: 1, minWidth: 120 }}
+        >
+          {segments.map((seg) => (
+            <View
+              key={seg.week}
+              style={{
+                flex: 1,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: seg.deload
+                  ? colors.deloadSegment
+                  : seg.state === "past"
+                    ? tint(colors.primary, 0.55)
+                    : seg.state === "current"
+                      ? colors.primary
+                      : colors.surfaceInset,
+              }}
+            />
+          ))}
+        </View>
+        {deload ? (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing.sm,
+            }}
+          >
+            <Chip label="Deload" tone="deload" />
+            <Text variant="caption" tone="muted">
+              {deload}
+            </Text>
+          </View>
+        ) : null}
+      </View>
       {week.blockedReason ? (
         <Text size="sm" tone="muted">
           {week.blockedReason}
         </Text>
       ) : null}
-    </View>
+    </Surface>
   );
 }
 
@@ -311,42 +417,34 @@ export function ChangeFailure({
   );
 }
 
-/** Today's own workout: Swap day and Skip workout, above Today's block. */
-export function TodayChanges({
-  week,
-  changes,
-}: {
-  week: ThisWeekDto;
-  changes: WeekChanges;
-}) {
-  const { spacing } = useTheme();
+/**
+ * Overload 2.0 A3: today's Swap day and Skip workout as the workout card's
+ * quiet actions (QuietActionsContext), or none when today's workout can't
+ * change this week.
+ */
+export function todayQuietActions(
+  week: ThisWeekDto,
+  changes: WeekChanges,
+): QuietAction[] {
   const day = week.days.find((d) => d.isToday);
   const w = day?.workout;
-  if (!day || !w || !dayActions(week, day).swap) return null;
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        justifyContent: "flex-end",
-        gap: spacing.xs,
-      }}
-    >
-      <Button
-        label="Swap day"
-        variant="text"
-        disabled={changes.pending}
-        accessibilityHint={`Trade today's ${w.sessionName} with another day this week`}
-        onPress={() => changes.openSwap(day, w)}
-      />
-      <Button
-        label="Skip workout"
-        variant="text"
-        disabled={changes.pending}
-        accessibilityHint={`Marks today's ${w.sessionName} skipped`}
-        onPress={() => changes.askSkip(day, w)}
-      />
-    </View>
-  );
+  if (!day || !w || !dayActions(week, day).swap) return [];
+  return [
+    {
+      key: "swap",
+      label: "Swap day",
+      hint: `Trade today's ${w.sessionName} with another day this week`,
+      disabled: changes.pending,
+      onPress: () => changes.openSwap(day, w),
+    },
+    {
+      key: "skip",
+      label: "Skip workout",
+      hint: `Marks today's ${w.sessionName} skipped`,
+      disabled: changes.pending,
+      onPress: () => changes.askSkip(day, w),
+    },
+  ];
 }
 
 /** Another day of the week: what sits on it, and what can change (chore §3). */
