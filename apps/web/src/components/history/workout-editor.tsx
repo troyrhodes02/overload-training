@@ -60,6 +60,7 @@ export {
   buildEdits,
   initialDraft,
 } from "@overload/shared/logging/workout-draft";
+import { ADDED_EXERCISE_COPY } from "@overload/shared/logging/wing-it";
 
 /**
  * Edit workout (Workout Corrections & Recovery, OVE-320, design §6.6): a
@@ -91,7 +92,6 @@ export function WorkoutEditor({
   >(null);
   const [pending, startTransition] = useTransition();
   const leaving = useRef(false);
-  const wingIt = detail.kind === "wing_it";
   const backHref = `/history/${detail.loggedSessionId}`;
 
   const edits = useMemo(() => buildEdits(draft), [draft]);
@@ -185,6 +185,8 @@ export function WorkoutEditor({
           plannedSets: null,
           notDone: false,
           archived: false,
+          // A3b: on a planned workout it's added to this workout only.
+          added: detail.kind === "planned",
           sets: [
             {
               key: newKey(),
@@ -327,6 +329,15 @@ export function WorkoutEditor({
                       <span className="font-normal text-muted-foreground">
                         {" "}
                         · archived
+                      </span>
+                    ) : null}
+                    {ex.added ? (
+                      <span className="font-normal text-muted-foreground">
+                        {" "}
+                        · {ADDED_EXERCISE_COPY.tag.toLowerCase()}
+                        <span className="sr-only">
+                          , {ADDED_EXERCISE_COPY.spoken.toLowerCase()}
+                        </span>
                       </span>
                     ) : null}
                     {ex.notDone && !draftsOnNotDone ? (
@@ -493,15 +504,14 @@ export function WorkoutEditor({
           );
         })}
 
-        {wingIt ? (
-          <Button
-            variant="outline"
-            className="h-11 w-full"
-            onClick={() => setPicker({ mode: "add" })}
-          >
-            <Plus aria-hidden className="size-4" /> {EDIT_COPY.addExercise}
-          </Button>
-        ) : null}
+        {/* Every workout (A3b): on a planned one, this workout only. */}
+        <Button
+          variant="outline"
+          className="h-11 w-full"
+          onClick={() => setPicker({ mode: "add" })}
+        >
+          <Plus aria-hidden className="size-4" /> {EDIT_COPY.addExercise}
+        </Button>
       </div>
 
       <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 flex gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0 md:pt-2 md:backdrop-blur-none">

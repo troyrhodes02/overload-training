@@ -404,8 +404,14 @@ describe("Edit workout (OVE-320)", () => {
     expect(screen.queryByLabelText("Set 3 reps")).toBeNull();
   });
 
-  it("only a Wing-It workout offers Add exercise", async () => {
+  it("a Wing-It workout offers Add exercise", async () => {
     serve({ "/history/ls-1": detail({ kind: "wing_it" }) });
+    await openEditor();
+    expect(screen.getByRole("button", { name: "Add exercise" })).toBeTruthy();
+  });
+
+  it("a finished planned workout offers Add exercise too (A3b)", async () => {
+    serve({ "/history/ls-1": detail({ kind: "planned" }) });
     await openEditor();
     expect(screen.getByRole("button", { name: "Add exercise" })).toBeTruthy();
   });

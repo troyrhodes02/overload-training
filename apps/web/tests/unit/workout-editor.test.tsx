@@ -365,9 +365,9 @@ describe("Edit workout (OVE-320)", () => {
     expect(button("Reload")).toBeUndefined();
   });
 
-  it("only a Wing-It workout offers Add exercise", () => {
+  it("every workout offers Add exercise; on a planned one it's tagged added (A3b)", () => {
     render();
-    expect(button("Add exercise")).toBeUndefined();
+    expect(button("Add exercise")).toBeDefined();
     act(() => root.unmount());
     root = createRoot(host);
     render(detail({ kind: "wing_it" }));

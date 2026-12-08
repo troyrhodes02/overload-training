@@ -701,7 +701,7 @@ describe("the workout's actions (OVE-275, moved by A3)", () => {
     expect(screen.queryByTestId("log-set-bar")).toBeNull();
   });
 
-  it("a planned workout offers no Add exercise, on the card or in All exercises", async () => {
+  it("a planned workout offers Add exercise on the card and in All exercises (A3b)", async () => {
     mockApi.request.mockImplementation(async (raw: string) => {
       const path = raw.replace(/\?fields=core$/, "");
       if (path === "/workouts/ls-1")
@@ -716,9 +716,68 @@ describe("the workout's actions (OVE-275, moved by A3)", () => {
       </Providers>,
     );
     await screen.findByLabelText("Set 1 reps");
-    expect(screen.queryByTestId("exercise-action-addExercise")).toBeNull();
+    expect(
+      screen.getByTestId("exercise-action-addExercise").props.accessibilityState
+        .disabled,
+    ).toBe(false);
     await openAllExercises();
-    expect(screen.queryByRole("button", { name: "Add exercise" })).toBeNull();
+    // The card's action and the sheet's button.
+    expect(
+      screen.getAllByRole("button", { name: "Add exercise" }),
+    ).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Finish workout" })).toBeTruthy();
+  });
+
+  it("an added card in a planned workout shows its tag and Remove; an empty one offers Add exercise (A3b)", async () => {
+    const added = card({
+      loggedExerciseId: "le-add",
+      performedExerciseName: "Hammer Curl",
+      plannedExerciseName: "Hammer Curl",
+      openEnded: true,
+      added: true,
+      plannedSets: 1,
+      plannedRepRange: { ...LEGACY_OPEN_REP_RANGE },
+      suggestedWeightLbs: null,
+      previousPerformance: null,
+      referencePerformance: null,
+      weightContext: "none",
+      sets: rows(1),
+    });
+    let current = view(workout({ exercises: [added] }));
+    mockApi.request.mockImplementation(async (raw: string) => {
+      const path = raw.replace(/\?fields=core$/, "");
+      if (path === "/workouts/ls-1") return current;
+      throw new ApiError("not_found", "nope", 404);
+    });
+    const ui = await render(
+      <Providers>
+        <WorkoutScreen loggedSessionId="ls-1" />
+      </Providers>,
+    );
+    await screen.findByLabelText("Set 1 reps");
+    expect(screen.getByTestId("added-tag").props.accessibilityLabel).toBe(
+      "Added to this workout",
+    );
+    expect(
+      screen.getByTestId("exercise-action-didntDo").props.accessibilityLabel,
+    ).toBe("Remove from workout");
+    expect(
+      screen.getByTestId("exercise-action-swap").props.accessibilityState
+        .disabled,
+    ).toBe(true);
+    ui.unmount();
+
+    current = view(workout({ exercises: [] }));
+    await render(
+      <Providers>
+        <WorkoutScreen loggedSessionId="ls-1" />
+      </Providers>,
+    );
+    await screen.findByText("No exercises in this workout.");
+    expect(
+      screen.getByText("Added to this workout only. Your plan stays the same."),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Add exercise" }));
+    expect(mockRouter.push).toHaveBeenCalledWith("/workout/ls-1/add");
   });
 });

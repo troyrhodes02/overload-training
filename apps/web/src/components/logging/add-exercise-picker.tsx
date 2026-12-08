@@ -20,6 +20,7 @@ import {
   MUSCLE_GROUP_LABELS,
 } from "@overload/shared/exercises/taxonomy";
 import {
+  ADDED_EXERCISE_COPY,
   WING_IT_COPY,
   filterAddCandidates,
 } from "@overload/shared/logging/wing-it";
@@ -90,6 +91,11 @@ export function AddExercisePicker({
           Cancel
         </Link>
       </div>
+      {context.planned ? (
+        <p className="text-[15px] text-text-secondary">
+          {ADDED_EXERCISE_COPY.pickerNote}
+        </p>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">

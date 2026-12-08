@@ -294,7 +294,7 @@ export function workoutActions(
       "swap",
       "Swap",
       openEnded
-        ? "A Wing-It exercise is removed and another added instead."
+        ? "Remove it and add the one you're doing instead."
         : anySaved
           ? "Swap is for an exercise with no logged sets. Use Correct."
           : null,
@@ -319,7 +319,10 @@ export function workoutActions(
       openEnded ? "Remove from workout" : "Didn't do this exercise",
     ),
   ];
-  if (workout.wingIt) actions.push(act("addExercise", "Add exercise", null));
+  // Every workout (Overload 2.0 A3b): on a planned one the exercise is added
+  // to this workout only, never to the plan. Always fourth, so the row never
+  // jumps (RD-A3-15).
+  actions.push(act("addExercise", "Add exercise", null));
   return actions;
 }
 

@@ -57,7 +57,10 @@ import {
   unfinishedExercises,
   visibleExercises,
 } from "./card-model";
-import { WING_IT_COPY } from "@overload/shared/logging/wing-it";
+import {
+  ADDED_EXERCISE_COPY,
+  WING_IT_COPY,
+} from "@overload/shared/logging/wing-it";
 import { AllExercisesSheet } from "./AllExercisesSheet";
 import { useCardSwipe } from "./card-swipe";
 import {
@@ -511,9 +514,21 @@ export function WorkoutScreen({
                 }}
               />
             ) : (
+              // A3b: a planned session with no exercises takes one for this
+              // workout only (RD-A3b-10 keeps its gym on the workout).
               <StateView
+                icon="plus.circle"
                 title="No exercises in this workout."
-                message="Add exercises to the session on the web."
+                message={ADDED_EXERCISE_COPY.pickerNote}
+                action={
+                  workout.status === "in_progress"
+                    ? {
+                        label: WING_IT_COPY.addExercise,
+                        onPress: () =>
+                          router.push(addExerciseHref(loggedSessionId)),
+                      }
+                    : undefined
+                }
               />
             )}
             {upNext !== null ? (

@@ -44,6 +44,16 @@ export const WING_IT_COPY = {
   startFailed: "Couldn't start the workout. Nothing was changed.",
 } as const;
 
+/**
+ * Overload 2.0 A3b: an exercise the lifter added to a planned workout. It
+ * belongs to that workout only and never changes the plan.
+ */
+export const ADDED_EXERCISE_COPY = {
+  tag: "Added",
+  spoken: "Added to this workout",
+  pickerNote: "Added to this workout only. Your plan stays the same.",
+} as const;
+
 /** "Finish Upper A first. It's still in progress with sets saved." */
 export function wingItBlockedMessage(sessionName: string): string {
   return `Finish ${sessionName} first. It's still in progress with sets saved.`;

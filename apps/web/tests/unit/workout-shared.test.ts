@@ -249,15 +249,21 @@ describe("the four actions (RD-A3-10, RD-A3-15)", () => {
   const state = (a: ReturnType<typeof workoutActions>) =>
     a.map((x) => `${x.key}:${x.enabled ? "on" : "off"}`);
 
-  it("before the first set: Swap and Didn't do; after one: Correct", () => {
+  it("before the first set: Swap and Didn't do; after one: Correct; Add exercise always (A3b)", () => {
     expect(state(workoutActions(card(), live))).toEqual([
       "swap:on",
       "correct:off",
       "didntDo:on",
+      "addExercise:on",
     ]);
     const logged = card({ sets: [row(1, true), row(2, false)] });
     const a = workoutActions(logged, live);
-    expect(state(a)).toEqual(["swap:off", "correct:on", "didntDo:off"]);
+    expect(state(a)).toEqual([
+      "swap:off",
+      "correct:on",
+      "didntDo:off",
+      "addExercise:on",
+    ]);
     expect(a[0].reason).toMatch(/Use Correct/);
   });
 
@@ -275,11 +281,30 @@ describe("the four actions (RD-A3-10, RD-A3-15)", () => {
     expect(a[2].label).toBe("Remove");
   });
 
+  it("an exercise added to a planned workout: Remove, no Swap (with its reason), Add exercise (A3b)", () => {
+    const a = workoutActions(
+      card({ openEnded: true, added: true, sets: [row(1, false)] }),
+      live,
+    );
+    expect(state(a)).toEqual([
+      "swap:off",
+      "correct:off",
+      "didntDo:on",
+      "addExercise:on",
+    ]);
+    expect(a[0].reason).toBe("Remove it and add the one you're doing instead.");
+    expect([a[2].label, a[2].spoken]).toEqual([
+      "Remove",
+      "Remove from workout",
+    ]);
+  });
+
   it("a marked exercise can still be swapped; a finished workout offers nothing", () => {
     expect(state(workoutActions(card({ skipped: true }), live))).toEqual([
       "swap:on",
       "correct:off",
       "didntDo:off",
+      "addExercise:on",
     ]);
     expect(
       workoutActions(card(), { wingIt: false, inProgress: false }).every(

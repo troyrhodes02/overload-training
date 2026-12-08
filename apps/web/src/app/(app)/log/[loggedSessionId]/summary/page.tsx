@@ -16,6 +16,8 @@ import { UpgradeNote } from "@/components/billing/upgrade-note";
 import { Button } from "@/components/ui/button";
 import { WorkoutShareMenu } from "@/components/sharing/workout-share-menu";
 import { cn } from "@/lib/utils";
+import { ADDED_EXERCISE_COPY } from "@overload/shared/logging/wing-it";
+import { Tag } from "@/components/layered/tag";
 
 export const metadata = { title: "Workout complete · Overload" };
 
@@ -119,6 +121,17 @@ export default async function WorkoutSummaryPage({
                   >
                     {e.performedName}
                   </Link>
+                  {e.added ? (
+                    // A3b: added to this planned workout only.
+                    <span className="ml-2 inline-block align-middle">
+                      <span aria-hidden="true">
+                        <Tag>{ADDED_EXERCISE_COPY.tag}</Tag>
+                      </span>
+                      <span className="sr-only">
+                        {ADDED_EXERCISE_COPY.spoken}
+                      </span>
+                    </span>
+                  ) : null}
                 </p>
                 {call?.recommendation ? (
                   <>

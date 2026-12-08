@@ -190,10 +190,11 @@ describe("mid-exercise reuse", () => {
     const groups = html.match(/role="radiogroup"/g) ?? [];
     const buttons = (html.match(/<button/g) ?? []).length - chips.length;
     // 2 inputs + Log set + the logged row, plus the A3 workout editor's four
-    // steppers and step chip (OD-13) and the three soft actions (Swap,
-    // Correct, Didn't do; design §9.5). Previous/Next are the runner's.
+    // steppers and step chip (OD-13) and the four soft actions (Swap,
+    // Correct, Didn't do, and since A3b Add exercise on every workout;
+    // design §9.5). Previous/Next are the runner's.
     expect(inputs(html)).toHaveLength(2);
-    expect(buttons).toBe(2 + 5 + 3);
+    expect(buttons).toBe(2 + 5 + 4);
     expect(chips).toHaveLength(5);
     expect(groups).toHaveLength(1);
   });

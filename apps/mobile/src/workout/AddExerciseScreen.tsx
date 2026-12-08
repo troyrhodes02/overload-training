@@ -11,6 +11,7 @@ import {
   type MuscleGroupValue,
 } from "@overload/shared/exercises/taxonomy";
 import {
+  ADDED_EXERCISE_COPY,
   WING_IT_COPY,
   filterAddCandidates,
 } from "@overload/shared/logging/wing-it";
@@ -133,6 +134,9 @@ export function AddExerciseScreen({
 
   const intro = (
     <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+      {context.planned ? (
+        <Text tone="muted">{ADDED_EXERCISE_COPY.pickerNote}</Text>
+      ) : null}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}

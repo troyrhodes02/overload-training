@@ -203,12 +203,56 @@ describe("moving and adding (A3 workout design §9.2, §9.5)", () => {
     expect(byText("All exercises")).toBeDefined();
   });
 
-  it("a planned workout has no Add exercise until A3b (RD-A3-10)", () => {
+  it("a planned workout offers Add exercise on the card and in All exercises (A3b)", () => {
     render(
       workout({ kind: "planned", exercises: [card({ openEnded: false })] }),
     );
-    expect(label("Add exercise")).toBeNull();
-    expect(byText("Add exercise")).toBeUndefined();
+    expect(
+      host.querySelector('[aria-label="Add exercise"]')?.getAttribute("href"),
+    ).toBe("/log/ls-1/add");
+  });
+
+  it("an empty planned workout offers Add exercise (RD-A3b-10)", () => {
+    render(workout({ kind: "planned", exercises: [] }));
+    expect(host.textContent).toContain("No exercises in this workout.");
+    expect(host.textContent).toContain(
+      "Added to this workout only. Your plan stays the same.",
+    );
+    expect(
+      [...host.querySelectorAll("a")]
+        .find((a) => a.textContent?.includes("Add exercise"))
+        ?.getAttribute("href"),
+    ).toBe("/log/ls-1/add");
+  });
+
+  it("a removed added exercise isn't a card; an added one shows its tag", () => {
+    render(
+      workout({
+        kind: "planned",
+        exercises: [
+          card({
+            loggedExerciseId: "le-gone",
+            performedExerciseName: "Gone Curl",
+            openEnded: true,
+            added: true,
+            skipped: true,
+            sets: [],
+          }),
+          card({
+            loggedExerciseId: "le-added",
+            performedExerciseName: "Hammer Curl",
+            openEnded: true,
+            added: true,
+          }),
+        ],
+      }),
+    );
+    // The removed one is gone, so the added one is the first card.
+    expect(host.textContent).not.toContain("Gone Curl");
+    expect(host.textContent).toContain("Hammer Curl");
+    expect(host.querySelector('[data-testid="added-tag"]')?.textContent).toBe(
+      "AddedAdded to this workout",
+    );
   });
 
   it("everything logged opens on the last card (as on iPhone); ← and Next move", async () => {

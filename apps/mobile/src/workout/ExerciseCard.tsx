@@ -16,6 +16,7 @@ import type {
   ExerciseCardDto,
   WorkoutDto,
 } from "@overload/shared/contracts/logging";
+import { ADDED_EXERCISE_COPY } from "@overload/shared/logging/wing-it";
 import { icons } from "@overload/shared/design/icons";
 import { checkLoggedReps } from "@overload/shared/logging/reps";
 import { rirSpoken } from "@overload/shared/logging/rir";
@@ -49,7 +50,7 @@ import { haptic } from "../ui/haptics";
 import { Ring } from "../ui/Ring";
 import { Symbol } from "../ui/Symbol";
 import { Text } from "../ui/Text";
-import { Surface } from "../ui/Surface";
+import { Chip, Surface } from "../ui/Surface";
 import { InsightBlock } from "../insights/InsightBlock";
 import type { InsightView } from "./insight-model";
 import { elevationStyle, fontFamily, roleStyle, tint } from "../ui/theme";
@@ -607,6 +608,17 @@ export function ExerciseCard({
                 <Text size="xs" tone="muted">
                   Swapped from {card.plannedExerciseName}
                 </Text>
+              ) : null}
+              {card.added ? (
+                // A3b: added to this planned workout only, never to the plan.
+                <View
+                  testID="added-tag"
+                  accessible
+                  accessibilityLabel={ADDED_EXERCISE_COPY.spoken}
+                  style={{ alignSelf: "flex-start" }}
+                >
+                  <Chip label={ADDED_EXERCISE_COPY.tag} tone="muted" />
+                </View>
               ) : null}
             </View>
             {ring && mode === "log" ? (

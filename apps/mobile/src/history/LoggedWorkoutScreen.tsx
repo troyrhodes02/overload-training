@@ -34,6 +34,8 @@ export function exerciseHeader(
   return [
     e.performedName,
     e.swapped ? `swapped from ${e.plannedName}` : null,
+    // A3b: added to this planned workout only.
+    e.added ? "added" : null,
     e.archived ? "archived" : null,
   ]
     .filter(Boolean)

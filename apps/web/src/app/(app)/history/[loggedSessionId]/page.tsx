@@ -20,15 +20,19 @@ export const metadata = { title: "Workout · Overload" };
  */
 function exerciseQualifier(ex: {
   openEnded?: boolean;
+  added?: boolean;
   swapped: boolean;
   plannedName: string;
   archived: boolean;
 }): string {
-  const plan = ex.openEnded
-    ? null
-    : ex.swapped
-      ? `(swapped from ${ex.plannedName})`
-      : "(as planned)";
+  // A3b: added to this planned workout only, never to the plan.
+  const plan = ex.added
+    ? "(added)"
+    : ex.openEnded
+      ? null
+      : ex.swapped
+        ? `(swapped from ${ex.plannedName})`
+        : "(as planned)";
   return [plan, ex.archived ? "· archived" : null].filter(Boolean).join(" ");
 }
 

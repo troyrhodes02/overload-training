@@ -1,9 +1,11 @@
 "use client";
 
 import {
+  ADDED_EXERCISE_COPY,
   formatOpenEndedContext,
   openEndedSchemeLine,
 } from "@overload/shared/logging/wing-it";
+import { Tag } from "@/components/layered/tag";
 import { checkLoggedReps } from "@overload/shared/logging/reps";
 import { checkWeightLbs } from "@overload/shared/logging/weight";
 import { formatRepTarget } from "@overload/shared/plan/rep-target";
@@ -336,6 +338,15 @@ export function ExerciseCard({
         {exercise.swapped ? (
           <p className="text-[13px] text-text-secondary">
             Swapped from {exercise.plannedExerciseName}
+          </p>
+        ) : null}
+        {exercise.added ? (
+          // A3b: added to this planned workout only, never to the plan.
+          <p data-testid="added-tag">
+            <span aria-hidden="true">
+              <Tag>{ADDED_EXERCISE_COPY.tag}</Tag>
+            </span>
+            <span className="sr-only">{ADDED_EXERCISE_COPY.spoken}</span>
           </p>
         ) : null}
       </div>

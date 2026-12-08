@@ -125,13 +125,12 @@ export function AllExercisesSheet({
               );
             })}
           </Surface>
-          {wingIt ? (
-            <Button
-              label={WING_IT_COPY.addExercise}
-              variant="secondary"
-              onPress={onAdd}
-            />
-          ) : null}
+          {/* Every workout (A3b): on a planned one, this workout only. */}
+          <Button
+            label={WING_IT_COPY.addExercise}
+            variant="secondary"
+            onPress={onAdd}
+          />
           <Button
             label="Finish workout"
             disabled={!finishable}

@@ -11,7 +11,10 @@ import {
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ListOrdered, Plus } from "lucide-react";
-import { WING_IT_COPY } from "@overload/shared/logging/wing-it";
+import {
+  ADDED_EXERCISE_COPY,
+  WING_IT_COPY,
+} from "@overload/shared/logging/wing-it";
 import { weightSteps } from "@overload/shared/logging/increments";
 import {
   endOfWorkout,
@@ -87,13 +90,12 @@ export function WorkoutRunner({
 }) {
   const router = useRouter();
   const wingIt = workout.kind === "wing_it";
-  // Pitch 25: a Wing-It exercise removed from the workout (marked not done,
-  // nothing saved) is not a card (the server hides it too; spec RD-23).
-  const exercises = wingIt
-    ? workout.exercises.filter(
-        (e) => !(e.openEnded && e.skipped && !e.sets.some((s) => s.saved)),
-      )
-    : workout.exercises;
+  // Pitch 25: an open-ended exercise removed from the workout (marked not
+  // done, nothing saved) is not a card (the server hides it too; spec RD-23).
+  // Since A3b a planned workout's added exercises follow the same rule.
+  const exercises = workout.exercises.filter(
+    (e) => !(e.openEnded && e.skipped && !e.sets.some((s) => s.saved)),
+  );
   const [rawIndex, setIndex] = useState(() => {
     const at = initialExerciseId
       ? exercises.findIndex((e) => e.loggedExerciseId === initialExerciseId)
@@ -441,7 +443,8 @@ export function WorkoutRunner({
                 // OVE-319: sets are logged, so the exercise is corrected (its
                 // sets move with it, after a confirmation), never swapped.
                 correct: `/log/${workout.loggedSessionId}/${current.loggedExerciseId}/change`,
-                addExercise: wingIt ? addHref : undefined,
+                // Every workout (A3b): planned adds are this workout only.
+                addExercise: addHref,
               }}
               step={
                 steps[current.loggedExerciseId] ??
@@ -487,7 +490,21 @@ export function WorkoutRunner({
             </Link>
           </Button>
         </div>
-      ) : null}
+      ) : (
+        // A3b: a planned session with no exercises takes one for this
+        // workout only (RD-A3b-10 keeps its gym on the workout).
+        <div className="layered-card rounded-card p-6 text-center">
+          <p className="font-medium">No exercises in this workout.</p>
+          <p className="mt-1 text-[15px] text-text-secondary">
+            {ADDED_EXERCISE_COPY.pickerNote}
+          </p>
+          <Button asChild className="mt-4">
+            <Link href={addHref}>
+              <Plus aria-hidden /> {WING_IT_COPY.addExercise}
+            </Link>
+          </Button>
+        </div>
+      )}
 
       {error ? (
         <Alert variant="destructive" role="alert">
@@ -504,7 +521,7 @@ export function WorkoutRunner({
           setListOpen(false);
           go(i);
         }}
-        addHref={wingIt ? addHref : null}
+        addHref={addHref}
         canFinish={canFinish && !pending}
         onFinish={requestFinish}
       />
