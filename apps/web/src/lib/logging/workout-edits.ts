@@ -35,7 +35,7 @@ type Kind<K extends WorkoutEdit["kind"]> = Extract<WorkoutEdit, { kind: K }>;
  * - Every row an edit names must be this workout's (and so the acting
  *   account's): anything else reads as not found.
  * - Edits apply in a fixed order whatever order they arrive in (RD-15):
- *   change exercise → add exercise (Wing-It only) → edit set → add set (by
+ *   change exercise → add exercise → edit set → add set (by
  *   exercise, then set number).
  * - No set is deleted, no existing set's number or time changes, and no gym
  *   baseline is written (RD-4, RD-6). Sets are written only by logged-sets.ts.
@@ -130,12 +130,8 @@ async function applyEdits(
       throw new DomainError("not_found", SET_NOT_HERE);
     }
   }
-  if (adds.length > 0 && ls.kind !== "wing_it") {
-    throw new DomainError(
-      "invalid_state_transition",
-      "Exercises can be added only to a Wing-It workout.",
-    );
-  }
+  // Adds (OVE-320) on a Wing-It workout, and since A3b on a planned one,
+  // where the exercise is added to this workout only, never to the plan.
 
   let changed = false;
 
@@ -180,7 +176,8 @@ async function applyEdits(
     }
   }
 
-  // 2. Add exercise (Wing-It): an exercise already shown returns its card.
+  // 2. Add exercise (Wing-It, or since A3b a planned workout, where it is
+  //    marked added): an exercise already shown returns its card.
   for (const e of adds) {
     const r = await addOpenEndedExerciseInTx(account, tx, ls, e.exerciseId);
     changed ||= r.added;
@@ -215,8 +212,11 @@ async function applyEdits(
   // 4. Add set: to a row, or to the card an exercise now has in this workout
   //    (one added above, or one corrected to it). Ordered so set numbers
   //    arrive in sequence.
+  // Position order, so an exercise with two cards (a swap) answers with the
+  // same card the add answered with (RD-A3b-9).
   const current = await tx.loggedExercise.findMany({
     where: { loggedSessionId: ls.id },
+    orderBy: { position: "asc" },
     select: {
       id: true,
       exerciseId: true,

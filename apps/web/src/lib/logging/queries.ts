@@ -149,7 +149,7 @@ async function loggedPreview(
   setsLogged: number;
   gymName: string | null;
 }> {
-  const les = await account.db.loggedExercise.findMany({
+  const rows = await account.db.loggedExercise.findMany({
     where: { loggedSessionId },
     orderBy: { position: "asc" },
     include: {
@@ -158,6 +158,11 @@ async function loggedPreview(
       sets: { select: { setNumber: true } },
     },
   });
+  // A removed open-ended exercise (Wing-It, or added to a planned workout,
+  // A3b) is not part of the workout, as on its screen.
+  const les = rows.filter(
+    (le) => le.plannedSets !== null || isShownOpenEnded(le),
+  );
   let setsLogged = 0;
   const exercises = les.map((le) => {
     const valid = workingSetCount(le.sets, le.plannedSets);
@@ -178,7 +183,17 @@ async function loggedPreview(
       setsDone: valid,
     };
   });
-  return { exercises, setsLogged, gymName: les[0]?.gym?.name ?? null };
+  // An empty planned session holds its gym only on the workout (9x).
+  const gymName =
+    rows[0]?.gym?.name ??
+    (
+      await account.db.loggedSession.findUnique({
+        where: { id: loggedSessionId },
+        select: { gym: { select: { name: true } } },
+      })
+    )?.gym?.name ??
+    null;
+  return { exercises, setsLogged, gymName };
 }
 
 /**
@@ -588,11 +603,12 @@ export async function getWorkout(
   const open = ls.status === "in_progress";
   const scheduledForIso = toIsoDate(ls.scheduledFor);
   const scheduledDeloadWeek = isDeloadOccurrence(ls.mesocycle, scheduledForIso);
-  // A Wing-It exercise removed from the workout (marked not done with no
-  // sets, spec RD-23) is not a card.
-  const loggedExercises = wingIt
-    ? ls.loggedExercises.filter((le) => isShownOpenEnded(le))
-    : ls.loggedExercises;
+  // An open-ended exercise removed from the workout (marked not done with no
+  // sets, spec RD-23) is not a card: a Wing-It workout's, or since A3b one
+  // added to a planned workout. A planned exercise is always a card.
+  const loggedExercises = ls.loggedExercises.filter(
+    (le) => le.plannedSets !== null || isShownOpenEnded(le),
+  );
   // One history read per performed exercise (an exercise appears once per
   // workout, but a swap can repeat one across cards).
   const histories = new Map<string, Promise<CardHistoryRow[]>>();
@@ -607,10 +623,11 @@ export async function getWorkout(
 
   const totalSets = loggedExercises.reduce((n, le) => n + le.sets.length, 0);
   const gymLocked = totalSets > 0;
-  // A Wing-It workout holds its gym on the session (it may have no exercise).
+  // A Wing-It workout holds its gym on the session (it may have no exercise);
+  // since 9x a planned one does too, which an empty planned session needs.
   const gymName = wingIt
     ? (ls.gym?.name ?? null)
-    : (ls.loggedExercises[0]?.gym?.name ?? null);
+    : (ls.loggedExercises[0]?.gym?.name ?? ls.gym?.name ?? null);
 
   // Each exercise's two context reads run in parallel, and the exercises run
   // in parallel too: this read sits between a confirmed set and the next set
@@ -707,6 +724,8 @@ export async function getWorkout(
           ? { min: plan.repMin, max: plan.repMax }
           : { ...LEGACY_OPEN_REP_RANGE },
         openEnded: !plan,
+        // A3b: added to a planned workout, this workout only (9x).
+        added: le.addedAt !== null,
         preparedSets: plan ? null : le.preparedSets,
         skipped: le.skippedAt !== null,
         suggestedWeightLbs: context.suggestedWeightLbs,
@@ -1114,40 +1133,42 @@ export async function getLoggedWorkoutDetail(
     dateLabel: formatPlanDate(dateIso),
     gymName: wingIt
       ? (ls.gym?.name ?? null)
-      : (ls.loggedExercises[0]?.gym?.name ?? null),
-    // A Wing-It exercise removed (or left untouched at Finish) has no sets
-    // and is not part of the record (spec RD-23).
-    exercises: (wingIt
-      ? ls.loggedExercises.filter((le) => le.sets.length > 0)
-      : ls.loggedExercises
-    ).map((le) => ({
-      loggedExerciseId: le.id,
-      exerciseId: le.exerciseId,
-      historyHref: exerciseHistoryHref(
-        le.exerciseId,
-        isGymVariable(le.exercise) ? { gymId: le.gymId } : null,
-      ),
-      performedName: le.exercise.name,
-      plannedName: le.plannedExercise.name,
-      // A Wing-It exercise was chosen, not planned: never "swapped" (OVE-317).
-      swapped:
-        le.plannedSets !== null && le.exerciseId !== le.plannedExerciseId,
-      archived: le.exercise.deletedAt !== null,
-      skipped: le.skippedAt !== null || le.sets.length === 0,
-      requiresExternalWeight: requiresExternalWeight(le.exercise),
-      // Open-ended: the sets logged, so no "x of y planned sets" (spec §8).
-      plannedSets: le.plannedSets ?? le.sets.length,
-      openEnded: le.plannedSets === null,
-      // Additive (OVE-320): where Edit workout's picker starts.
-      primaryMuscle: le.exercise.primaryMuscle,
-      sets: le.sets.map((s) => ({
-        loggedSetId: s.id,
-        setNumber: s.setNumber,
-        weightLbs: s.weightLbs === null ? null : Number(s.weightLbs),
-        reps: s.reps,
-        rir: s.rir,
-        extra: le.plannedSets !== null && s.setNumber > le.plannedSets,
+      : (ls.loggedExercises[0]?.gym?.name ?? ls.gym?.name ?? null),
+    // An open-ended exercise removed (or left untouched at Finish) has no
+    // sets and is not part of the record (spec RD-23): a Wing-It workout's,
+    // or one added to a planned workout (A3b). A planned one always is.
+    exercises: ls.loggedExercises
+      .filter((le) => le.plannedSets !== null || le.sets.length > 0)
+      .map((le) => ({
+        loggedExerciseId: le.id,
+        exerciseId: le.exerciseId,
+        historyHref: exerciseHistoryHref(
+          le.exerciseId,
+          isGymVariable(le.exercise) ? { gymId: le.gymId } : null,
+        ),
+        performedName: le.exercise.name,
+        plannedName: le.plannedExercise.name,
+        // A Wing-It exercise was chosen, not planned: never "swapped" (OVE-317).
+        swapped:
+          le.plannedSets !== null && le.exerciseId !== le.plannedExerciseId,
+        archived: le.exercise.deletedAt !== null,
+        skipped: le.skippedAt !== null || le.sets.length === 0,
+        requiresExternalWeight: requiresExternalWeight(le.exercise),
+        // Open-ended: the sets logged, so no "x of y planned sets" (spec §8).
+        plannedSets: le.plannedSets ?? le.sets.length,
+        openEnded: le.plannedSets === null,
+        // A3b: added to a planned workout, this workout only (9x).
+        added: le.addedAt !== null,
+        // Additive (OVE-320): where Edit workout's picker starts.
+        primaryMuscle: le.exercise.primaryMuscle,
+        sets: le.sets.map((s) => ({
+          loggedSetId: s.id,
+          setNumber: s.setNumber,
+          weightLbs: s.weightLbs === null ? null : Number(s.weightLbs),
+          reps: s.reps,
+          rir: s.rir,
+          extra: le.plannedSets !== null && s.setNumber > le.plannedSets,
+        })),
       })),
-    })),
   };
 }

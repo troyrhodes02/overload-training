@@ -31,7 +31,7 @@ The 9t trigger function `overload_logged_exercise_snapshot_matches_kind` is repl
 
 Grants: the same `REVOKE` lines as 9t. RLS is unchanged; the table already has deny-all RLS. Prisma: `addedAt DateTime? @map("added_at") @db.Timestamptz` on `LoggedExercise`.
 
-**A planned workout keeps its gym on its own row too** (review of PR 1, finding 5). 9t required `gym_id IS NULL` on a planned workout, so the gym chosen at start lived only on its exercises, and a planned session with no exercises (an empty session, or one whose exercises were all removed from the plan) lost it. That is exactly where Add exercise matters most. 9x replaces `logged_sessions_kind_shape_check` so a planned workout's `gym_id` may be set (a Wing-It workout's shape is unchanged). From PR 2 the start, resume and change-gym paths write it, and `changeGym` keeps it equal to every exercise's gym. Existing planned rows keep NULL and stay valid. Reads that name a workout's gym already fall back between the workout row and its first exercise, so nothing they show changes.
+**A planned workout keeps its gym on its own row too** (review of PR 1, finding 5). 9t required `gym_id IS NULL` on a planned workout, so the gym chosen at start lived only on its exercises, and a planned session with no exercises (an empty session, or one whose exercises were all removed from the plan) lost it. That is exactly where Add exercise matters most. 9x replaces `logged_sessions_kind_shape_check` so a planned workout's `gym_id` may be set (a Wing-It workout's shape is unchanged). From PR 2 the start, resume and change-gym paths write it, and `changeGym` keeps it equal to every exercise's gym. Existing planned rows keep NULL and stay valid. Reads that name a planned workout's gym (`getWorkout`, `getLoggedWorkoutDetail`, the History month and Today's in-progress preview) use its first exercise's gym and, from PR 2, fall back to the row's own gym when it has none. Because the two are always equal, nothing they show changes for a workout with exercises. The unfinished list, Recent and last-trained reads already prefer the row's gym.
 
 **Why a marker, rather than only relaxing the trigger:** without it, a planned exercise could be updated to a NULL snapshot, and History couldn't tell "added" from "the plan was edited and the SessionExercise was deleted" (`session_exercise_id` is SET NULL in that case). The marker keeps the 9t guard as strict as it is today for every planned exercise.
 
@@ -67,9 +67,9 @@ These open-ended branches already key on `plannedSets === null`: `logged-sets.ts
 | `corrections.ts`: whether `plannedExerciseId` follows a correction | `kind === "wing_it"` | `plannedSets === null` |
 | `getWorkout` and `getLoggedWorkoutDetail` (`lib/logging/queries.ts`): hiding an open-ended exercise removed with no sets | Wing-It workouts only | any workout |
 | the web runner (`workout-runner.tsx`): the same rule on the client | Wing-It workouts only | any workout (PR 3) |
-| `getSessionProgressionSummary`: the exercises the finish summary lists | every exercise with sets | exercises with a plan snapshot only |
+| `getSessionProgressionSummary`: an exercise without a plan in the finish summary's list | a "0 of 0" entry with an attempted call | kept in place, marked `openEnded`, with no call |
 
-`getSessionProgressionSummary` (`progression/queries.ts:1086`) returns null for a Wing-It workout. For a planned one it already builds per-exercise summaries from snapshot rows. An added exercise has none, so it gets no call. It doesn't appear as "locked" on a Free account either, since nothing is withheld.
+`getSessionProgressionSummary` returns null for a Wing-It workout. For a planned one it lists every exercise with sets, in order. Before 9x each of them has a plan snapshot.
 
 ## 4. Writes (PR 2)
 
@@ -78,7 +78,7 @@ These open-ended branches already key on `plannedSets === null`: `logged-sets.ts
 Steps:
 1. Takes the workout lock (`lockWorkoutForUpdate`, OVE-220).
 2. Reads the workout through the scoped client. Another account's id, or a missing one, gives `not_found`.
-3. Refuses a finished workout (`invalid_state_transition`, "This workout is finished. Change it from History.").
+3. Refuses a finished workout (`invalid_state_transition`, "This workout is already finished.", the shipped Wing-It wording; the clients send the lifter to Edit workout).
 4. Planned and Wing-It workouts both go to `addOpenEndedExerciseInTx`. A planned workout passes `added: true`, and the row gets `addedAt: now()`.
 
 `addOpenEndedExerciseInTx` (unchanged rules, generalized):
@@ -91,7 +91,7 @@ Steps:
 
 **Baselines:** an added exercise follows the shipped open-ended rule (`applyBaselineOnCompletion`, Pitch 25 RD-24). Each set establishes or corrects that gym's baseline inside the set's own transaction, for a gym-variable exercise only. Edit workout never touches a baseline (unchanged).
 
-**Remove:** `removeWingItExercise` becomes `removeAddedExercise`. It accepts an added exercise of a planned workout (no sets; sets `skippedAt`) and refuses a planned exercise. That one uses "Didn't do".
+**Remove:** unchanged. Removing an open-ended exercise is `setExerciseSkipped` on it (no sets; it sets `skippedAt`), the same call as "Didn't do", and the clients label it Remove because the card is open-ended. Reads then hide it in any workout (see Finishing). A planned exercise stays a card marked "Didn't do".
 
 **Swap:** refused for an added exercise. The `plannedSets === null` branch already exists in `swapExercise`. **Correct:** on an added exercise, `plannedExerciseId` follows the correction, as on Wing-It. `corrections.ts` changes from `kind === "wing_it"` to `plannedSets === null` for this (review of PR 1, finding 3).
 
@@ -99,7 +99,7 @@ Steps:
 
 **Finishing:** unchanged. An added exercise with no sets is stamped not done, and hidden like a removed Wing-It exercise. `getWorkout` and `getLoggedWorkoutDetail` hide an open-ended exercise marked not done with no sets in any workout, not only in Wing-It ones (finding 4).
 
-**The finish summary:** `getSessionProgressionSummary` lists only exercises with a plan snapshot, so an added exercise never shows as "0 of 0" (finding 6).
+**The finish summary:** `getSessionProgressionSummary` keeps every exercise with sets in its list, in the record's order, because every client (installed builds included) pairs the list with the record's exercises by order. An added exercise is marked `openEnded: true` (an additive contract field) and gets no call. Its `plannedSets` and `loggedWorkingSets` are both the number of sets logged, so no "N of M planned sets" line appears, and it never makes a Free account's summary "locked", since nothing is withheld (finding 6). A planned workout where only added exercises were logged therefore shows each of them with its sets and no Next time call. The Next time section shows the same plain rows it shows today for an exercise with no call yet.
 
 ## 5. API (PR 2)
 
@@ -171,6 +171,20 @@ As design.md:
 3. **OVE-344:** web and iPhone UI, tags in History and the summary, and guidance.
 
 Each gets an independent review before it merges to `staging`. The staging OTA goes out after PR 3; there is no native change.
+
+## Independent review (PR 2, OVE-343)
+
+No blocking issues. The reviewer applied 9x on a fresh database and probed the trigger and both CHECKs with raw SQL. The full integration suite (134 suites) and the unit suite passed on an exported copy.
+
+| # | Finding | Resolution |
+|---|---|---|
+| 1 | Edit workout's set-by-exercise lookup wasn't ordered, so with two cards of one exercise a set could land on the other card | Ordered by position, like the add (RD-A3b-9); test added |
+| 2 | §8 cases missing: the cap counts added exercises only; a resume moves an added card's gym; another account's custom exercise on a planned workout | Tests added |
+| 3 | The cap message named a Wing-It workout on a planned one; §4's refusal wording differed from the code | "A workout takes up to 30 added exercises." on a planned workout; §4 now quotes the shipped wording |
+| 4 | Stale Wing-It-only comments (mobile API, picker context, Edit workout, the PUT route) | Fixed |
+| 5 | Between PR 2 and PR 3 the web runner shows an added card with the planned layout | PR 3 merges straight after PR 2, and no staging OTA goes out between them |
+
+Not verified: lint and the Next build (run by this PR's own checks), and how installed builds 1.0.0 (3) to (5) show an added card (a device check in the runbook).
 
 ## Resolved Decisions
 

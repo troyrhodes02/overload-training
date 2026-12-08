@@ -173,7 +173,7 @@ async function addContext(
         gymName:
           r.kind === "wing_it"
             ? (r.gym?.name ?? null)
-            : (r.loggedExercises[0]?.gym?.name ?? null),
+            : (r.loggedExercises[0]?.gym?.name ?? r.gym?.name ?? null),
         exerciseCount: r.loggedExercises.filter((le) => le._count.sets > 0)
           .length,
       },

@@ -141,13 +141,14 @@ export async function correctLoggedExercise(
     throw new DomainError("conflict", CORRECTION_COPY.alreadyIn(target.name));
   }
 
-  const wingIt = le.loggedSession.kind === "wing_it";
+  // An open-ended exercise (a Wing-It workout's, or one added to a planned
+  // workout, A3b) has no plan: the chosen exercise follows (RD-7).
+  const openEnded = le.plannedSets === null;
   await tx.loggedExercise.update({
     where: { id: le.id },
     data: {
       exerciseId: target.id,
-      // No plan on a Wing-It exercise: the chosen exercise follows (RD-7).
-      ...(wingIt ? { plannedExerciseId: target.id } : {}),
+      ...(openEnded ? { plannedExerciseId: target.id } : {}),
     },
   });
   return {

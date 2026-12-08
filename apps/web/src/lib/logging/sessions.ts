@@ -96,7 +96,12 @@ export async function startOrResumeWorkout(
       where: { loggedExercise: { loggedSessionId: existing.id } },
     });
     if (setCount === 0) {
-      // Gym is still correctable before any set exists (Decision 5).
+      // Gym is still correctable before any set exists (Decision 5). The
+      // workout keeps it too (A3b, 9x), so an exercise added later takes it.
+      await tx.loggedSession.update({
+        where: { id: existing.id },
+        data: { gymId: input.gymId },
+      });
       await tx.loggedExercise.updateMany({
         where: { loggedSessionId: existing.id },
         data: { gymId: input.gymId },
@@ -168,6 +173,9 @@ export async function startOrResumeWorkout(
       // Identity stays the authored date, so the occurrence counts once.
       scheduledFor: date,
       status: "in_progress",
+      // The workout's own gym (A3b, 9x): equal to its exercises' gym, and
+      // the one an added exercise takes, even in a session with none.
+      gymId: input.gymId,
     },
     select: { id: true },
   });
@@ -224,14 +232,13 @@ export async function changeGym(
     );
   }
   await requireActiveGym(input.gymId, tx);
-  // A Wing-It workout (Pitch 25) also holds its gym on the session row: it
-  // exists before any exercise, and exercises added later take it.
-  if (workout.kind === "wing_it") {
-    await tx.loggedSession.update({
-      where: { id: workout.id },
-      data: { gymId: input.gymId },
-    });
-  }
+  // The workout holds its gym on its own row too: a Wing-It workout
+  // (Pitch 25) exists before any exercise, and since A3b (9x) a planned
+  // workout keeps it as well. Exercises added later take it.
+  await tx.loggedSession.update({
+    where: { id: workout.id },
+    data: { gymId: input.gymId },
+  });
   await tx.loggedExercise.updateMany({
     where: { loggedSessionId: input.loggedSessionId },
     data: { gymId: input.gymId },

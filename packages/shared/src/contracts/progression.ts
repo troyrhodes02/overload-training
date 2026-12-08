@@ -64,6 +64,12 @@ export type SessionProgressionSummaryDto = {
      * feeds the strength trend and goals, but not the progress/hold/deload tag.
      */
     loggedWorkingSets: number;
+    /**
+     * Overload 2.0 A3b: an exercise added to this planned workout. It has no
+     * plan and never a call; `plannedSets` and `loggedWorkingSets` are both
+     * the sets logged. Absent on every other exercise.
+     */
+    openEnded?: boolean;
   }[];
 };
 

@@ -8,6 +8,8 @@ import {
   swapExercise,
 } from "@/lib/logging/sessions";
 import { resolveMissedDay } from "@/lib/logging/missed-days";
+import { addExerciseToWorkout } from "@/lib/logging/wing-it";
+import { saveWorkoutEdits } from "@/lib/logging/workout-edits";
 import {
   getLoggedWorkoutDetail,
   getSwapContext,
@@ -246,6 +248,24 @@ describe("writes naming another account's history behave like missing ids and ch
         (id) => setExerciseSkipped(b, { loggedExerciseId: id, skipped: true }),
       ],
       [A.loggedSessionId, (id) => completeWorkout(b, { loggedSessionId: id })],
+      // Overload 2.0 A3b: adding to another account's planned workout, live
+      // or through Edit workout, is the same as a missing workout.
+      [
+        A.loggedSessionId,
+        (id) =>
+          addExerciseToWorkout(b, {
+            loggedSessionId: id,
+            exerciseId: lib.incline.id,
+          }),
+      ],
+      [
+        A.loggedSessionId,
+        (id) =>
+          saveWorkoutEdits(b, {
+            loggedSessionId: id,
+            edits: [{ kind: "add_exercise", exerciseId: lib.incline.id }],
+          }),
+      ],
       [
         A.plan.meso.id,
         (id) =>

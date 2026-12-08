@@ -1131,11 +1131,28 @@ async function computeSessionProgressionSummary(
   const performed = ls.loggedExercises.filter((le) => le._count.sets > 0);
   const exercises = await Promise.all(
     performed.map(async (le) => {
+      // An exercise added to the workout (A3b) has no plan, so no call. It
+      // keeps its place in the list, marked open-ended, because every client
+      // (installed builds included) pairs this list with the record's
+      // exercises in order (review of PR 2). Its count is what was logged.
+      if (le.plannedSets === null) {
+        return {
+          performedExerciseId: le.exercise.id,
+          performedExerciseName: le.exercise.name,
+          tag: null,
+          rirEffect: null,
+          suggestion: null,
+          historyHref: null,
+          recommendation: null,
+          plannedSets: le.sets.length,
+          loggedWorkingSets: le.sets.length,
+          openEnded: true,
+        };
+      }
       // The UNGATED occurrence: this summary is gated once, as a whole, by
       // gateSessionSummary below (so its `locked` marker sees what it withholds).
       const occ = await computeOccurrenceProgression(account, le.id);
-      // A planned workout keeps its plan (CHECK, migration 9t).
-      const plannedSets = le.plannedSets ?? 0;
+      const plannedSets = le.plannedSets;
       const loggedWorkingSets = le.sets.filter(
         (s) => s.setNumber >= 1 && s.setNumber <= plannedSets,
       ).length;
