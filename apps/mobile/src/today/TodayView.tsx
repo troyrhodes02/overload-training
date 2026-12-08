@@ -149,11 +149,7 @@ export function TodayView() {
       title="Today"
       // Overload 2.0 A3: the mark and date row, then the greeting.
       header={<TodayHeader greeting={view?.greeting} today={view?.today} />}
-      refreshing={today.isRefetching}
-      onRefresh={() => {
-        void today.refetch();
-        void thisWeek.refetch();
-      }}
+      onRefresh={() => Promise.all([today.refetch(), thisWeek.refetch()])}
     >
       {body}
     </TabScreen>

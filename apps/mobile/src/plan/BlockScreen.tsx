@@ -3,10 +3,10 @@ import {
   AccessibilityInfo,
   Alert,
   Linking,
-  RefreshControl,
   ScrollView,
   View,
 } from "react-native";
+import { PullRefresh } from "../ui/PullRefresh";
 import { router, Stack } from "expo-router";
 import type { MesocycleWeekDto } from "@overload/shared/contracts/plan";
 import {
@@ -77,13 +77,7 @@ export function BlockScreen({ mesocycleId }: { mesocycleId: string }) {
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
-        refreshControl={
-          <RefreshControl
-            refreshing={query.isRefetching}
-            onRefresh={() => void query.refetch()}
-            tintColor={colors.mutedForeground}
-          />
-        }
+        refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}
       >
         {!d ? (
           query.isError ? (

@@ -1,5 +1,6 @@
 import { useCallback } from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
+import { PullRefresh } from "../ui/PullRefresh";
 import { Stack, router, useFocusEffect } from "expo-router";
 import { useGyms } from "../api/resources";
 import { Banner } from "../ui/Banner";
@@ -85,13 +86,7 @@ export function GymsScreen({ stack = "more" }: { stack?: "more" | "plan" }) {
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
-        refreshControl={
-          <RefreshControl
-            refreshing={query.isRefetching}
-            onRefresh={() => void query.refetch()}
-            tintColor={colors.mutedForeground}
-          />
-        }
+        refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}
       >
         {notice ? (
           <View>

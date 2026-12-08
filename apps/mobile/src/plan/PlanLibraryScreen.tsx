@@ -1,4 +1,5 @@
-import { RefreshControl, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
+import { PullRefresh } from "../ui/PullRefresh";
 import { router, Stack } from "expo-router";
 import type { MesocycleSummaryDto } from "@overload/shared/contracts/plan";
 import { PLAN_LIBRARY_COPY } from "@overload/shared/plan/library";
@@ -49,13 +50,7 @@ export function PlanLibraryScreen() {
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
-        refreshControl={
-          <RefreshControl
-            refreshing={query.isRefetching}
-            onRefresh={() => void query.refetch()}
-            tintColor={colors.mutedForeground}
-          />
-        }
+        refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}
       >
         <Text size="sm" tone="muted">
           {PLAN_LIBRARY_COPY.intro}

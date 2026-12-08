@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
+import { PullRefresh } from "../ui/PullRefresh";
 import { Stack, router } from "expo-router";
 import { SOCIAL_COPY } from "@overload/shared/social/copy";
 import type { PersonDto } from "@overload/shared/contracts/social";
@@ -84,13 +85,7 @@ export function FriendsScreen() {
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
-        refreshControl={
-          <RefreshControl
-            refreshing={query.isRefetching}
-            onRefresh={() => void query.refetch()}
-            tintColor={colors.mutedForeground}
-          />
-        }
+        refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}
       >
         {failure ? <Banner message={failure} /> : null}
         {!d ? (

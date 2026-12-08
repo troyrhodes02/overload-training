@@ -17,6 +17,17 @@ export const SIGNED_OUT_HOME = "/";
  * no index route, so after sign-in (or a cold launch at `/` with a saved
  * session) the app showed "Unmatched Route" at `/`.
  */
+/**
+ * The workout screen's back gestures (OVE-339): off. On iOS 26 the system's
+ * swipe-back works from anywhere on the screen and took every rightward
+ * swipe, so swiping to the previous exercise left the workout. The card
+ * swipe owns horizontal gestures; Back is the header's back button.
+ */
+export const WORKOUT_GESTURES = {
+  gestureEnabled: false,
+  fullScreenGestureEnabled: false,
+} as const;
+
 export function RootNavigator({
   signedIn,
   background,
@@ -51,7 +62,8 @@ export function RootNavigator({
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="workout/[loggedSessionId]/index"
-          options={workoutHeader}
+          // No swipe-back over the card swipe (OVE-339).
+          options={{ ...workoutHeader, ...WORKOUT_GESTURES }}
         />
         <Stack.Screen
           name="workout/[loggedSessionId]/summary"

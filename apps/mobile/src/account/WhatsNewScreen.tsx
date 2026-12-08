@@ -1,4 +1,5 @@
-import { RefreshControl, ScrollView } from "react-native";
+import { ScrollView } from "react-native";
+import { PullRefresh } from "../ui/PullRefresh";
 import { Stack } from "expo-router";
 import { useReleaseNotes } from "../api/account";
 import { LoadErrorState } from "../ui/LoadErrorState";
@@ -43,13 +44,7 @@ export function WhatsNewScreen() {
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}
-        refreshControl={
-          <RefreshControl
-            refreshing={query.isRefetching}
-            onRefresh={() => void query.refetch()}
-            tintColor={colors.mutedForeground}
-          />
-        }
+        refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}
       >
         <Text tone="muted">Every update to Overload, newest first.</Text>
         {body}

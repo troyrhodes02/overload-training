@@ -9,13 +9,11 @@ import { useTheme } from "../ui/ThemeProvider";
  */
 export function HistoryFrame({
   viewSwitch,
-  refreshing,
   onRefresh,
   children,
 }: {
   viewSwitch: React.ReactNode;
-  refreshing: boolean;
-  onRefresh: () => void;
+  onRefresh: () => unknown;
   children: React.ReactNode;
 }) {
   const { spacing } = useTheme();
@@ -24,7 +22,6 @@ export function HistoryFrame({
       eyebrow="Every workout you've logged"
       title="History"
       tourAnchor="history-header"
-      refreshing={refreshing}
       onRefresh={onRefresh}
     >
       <View style={{ gap: spacing.xl }}>
