@@ -102,6 +102,7 @@ export function ShareWorkoutButton({
   title,
   disabledReason,
   className,
+  buttonClassName,
 }: {
   source: Source;
   /** The workout or block name, for the confirmation line. */
@@ -109,6 +110,8 @@ export function ShareWorkoutButton({
   /** When set, the button is disabled and the reason is its hint. */
   disabledReason?: string;
   className?: string;
+  /** The button's own classes, for a larger target in a card (OVE-341). */
+  buttonClassName?: string;
 }) {
   const { create, pending, error, dialog } = useShareWorkout(source, title);
   const label =
@@ -124,6 +127,7 @@ export function ShareWorkoutButton({
         type="button"
         variant="outline"
         size="sm"
+        className={buttonClassName}
         onClick={create}
         disabled={pending || disabledReason !== undefined}
         aria-describedby={disabledReason ? "share-disabled-hint" : undefined}

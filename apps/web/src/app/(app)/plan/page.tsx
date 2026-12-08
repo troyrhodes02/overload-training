@@ -19,6 +19,12 @@ import { ImportEntry } from "@/components/plan/import-entry";
 import { TrainingResources } from "@/components/plan/training-resources";
 import { PLAN_LIBRARY_COPY } from "@overload/shared/plan/library";
 import { formatPlanDate } from "@overload/shared/plan/calendar";
+import { getPlanOverview } from "@/lib/views/plan";
+import {
+  ActiveBlockCard,
+  PlanSessions,
+  PlanThisWeek,
+} from "@/components/plan/plan-overview";
 
 export const metadata = { title: "Plan · Overload" };
 
@@ -73,6 +79,14 @@ export default async function PlanHomePage() {
     listMesocyclesForHome(account),
     hasCloneSource(account),
   ]);
+  // The week and sessions (OVE-341) only with an active block, and only when
+  // the overview names the same block: an activation in another tab between
+  // the two reads must never mix two blocks on one card.
+  const overview = home.active ? await getPlanOverview(account) : null;
+  const block =
+    overview?.block && overview.block.summary.id === home.active?.id
+      ? overview.block
+      : null;
   const { active, drafts, previous } = home;
   const nothing = !active && drafts.length === 0 && previous.length === 0;
 
@@ -107,59 +121,32 @@ export default async function PlanHomePage() {
       </h1>
       <OpenSharedLink />
 
-      {/* Pitch 27C RD-19: this page is the Plan Library. */}
-      <div className="space-y-1">
-        <h2 className="text-base font-semibold">{PLAN_LIBRARY_COPY.title}</h2>
-        <p className="text-sm text-muted-foreground">
-          {PLAN_LIBRARY_COPY.intro}
-        </p>
-      </div>
-
-      <SectionHeading level={3}>{PLAN_LIBRARY_COPY.active}</SectionHeading>
+      {/* OVE-341: the active block, This week directly under it, then
+          Sessions, Training resources, and the Plan Library near the
+          bottom (the same order as the phone). */}
       {active ? (
-        <Link
-          href={`/plan/${active.id}`}
-          className="block rounded-lg border border-border bg-card p-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <p className="flex items-center gap-2 text-base font-medium">
-                <span className="truncate">{active.name}</span>
-                <MesocycleStatusBadge status="active" />
-              </p>
-              {dateRange(active) && (
-                <p className="text-sm text-muted-foreground tabular-nums">
-                  {dateRange(active)}
-                </p>
-              )}
-              <p className="text-sm text-muted-foreground tabular-nums">
-                {active.lengthWeeks}{" "}
-                {active.lengthWeeks === 1 ? "week" : "weeks"} · deload every{" "}
-                {active.deloadEveryWeeks} weeks
-              </p>
-              <p className="text-sm text-muted-foreground tabular-nums">
-                {active.splitLabel} · {active.sessionCount}{" "}
-                {active.sessionCount === 1 ? "session" : "sessions"}
-              </p>
-              {active.issueCount > 0 && (
-                <p className="text-sm text-muted-foreground tabular-nums">
-                  {active.issueCount}{" "}
-                  {active.issueCount === 1 ? "item needs" : "items need"}{" "}
-                  attention
-                </p>
-              )}
-            </div>
-            <ChevronRight
-              aria-hidden
-              className="mt-1 size-4 text-muted-foreground"
-            />
-          </div>
-        </Link>
+        <>
+          <ActiveBlockCard active={active} block={block} />
+          {block ? <PlanThisWeek block={block} /> : null}
+          {block ? <PlanSessions block={block} /> : null}
+        </>
       ) : (
         <p className="text-sm text-muted-foreground">
           {PLAN_LIBRARY_COPY.nothingActive}
         </p>
       )}
+
+      {/* Overload 2.0 A2: Exercises and Gyms live here now. */}
+      <TrainingResources />
+
+      {/* Pitch 27C RD-19: the Plan Library (drafts, archived blocks, new
+          and cloned blocks, and import). */}
+      <div className="space-y-1 pt-2">
+        <h2 className="text-base font-semibold">{PLAN_LIBRARY_COPY.title}</h2>
+        <p className="text-sm text-muted-foreground">
+          {PLAN_LIBRARY_COPY.intro}
+        </p>
+      </div>
 
       {drafts.length > 0 && (
         <div>
@@ -215,11 +202,6 @@ export default async function PlanHomePage() {
           separate path from building or cloning a mesocycle. */}
       <div className="pt-6 md:pt-10">
         <ImportEntry account={account} />
-      </div>
-
-      {/* Overload 2.0 A2: Exercises and Gyms live here now. */}
-      <div className="pt-6">
-        <TrainingResources />
       </div>
     </section>
   );

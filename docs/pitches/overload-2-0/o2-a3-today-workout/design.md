@@ -1,6 +1,7 @@
 # Overload 2.0 · A3 — Today and the workout (design)
 
 **Inputs:**
+
 - [pitch.md](pitch.md);
 - the program contract [../o2-00-design-governance/design.md](../o2-00-design-governance/design.md): §5.2 BlockCard, WorkoutCard and GoalCard, and §6 Today;
 - the README decisions OD-2 and OD-6;
@@ -23,10 +24,12 @@ This document covers **A3a (Today)** in §1–§8 and **the A3 workout** in §9 
 ## 2. Strength Block card (Round 1 Soft Glass structure)
 
 **Header row:**
+
 - the block's own name, uppercase, in `label`;
 - "Week 4 of 6" in accent text.
 
 **Seven day cells:** weekday, date, and session name (or Rest).
+
 - Today is solid primary with the current glow.
 - A selected non-today cell has the accent edge ring.
 - A finished workout has a check.
@@ -36,11 +39,13 @@ This document covers **A3a (Today)** in §1–§8 and **the A3 workout** in §9 
 **Dashed divider.**
 
 **Week segments:**
+
 - one per block week;
 - past weeks in a lighter blue, the current week in primary, future weeks inset;
 - a scheduled deload week is amber (`deloadSegment`) whatever its position.
 
 **Deload tag:**
+
 - in a deload week, "This week";
 - otherwise, the next deload week and its date ("Week 6 · Mon, Dec 21");
 - no tag when the block has no deload week.
@@ -56,6 +61,7 @@ A block with no active week (no active block) shows no card, as before.
 **Set ring:** the done count over "of 12" (`Ring` with a sublabel). It is spoken as "4 of 12 sets logged". When done, a Done chip replaces it.
 
 **Exercise list:**
+
 - Each row shows the name and the scheme.
 - **Pro:** the call tag (Progress, Deload) followed by the engine's action in its own words. A hold shows its plain words and no tag. A machine shows "Weight set once the gym is chosen".
 - **Free:** the plain list and the one quiet Pro note, as shipped.
@@ -65,6 +71,7 @@ A block with no active week (no active block) shows no card, as before.
 **Start:** Start workout or Resume workout, a full-width xl primary button with the play icon.
 
 **Quiet actions,** directly under Start: Swap day · Skip workout · Wing-It, as icon + text buttons at least 44 pt tall.
+
 - Swap day and Skip workout appear only when today's workout can still change this week. Each opens the same confirmation as before.
 - Wing-It is here only while nothing Wing-It is open, blocked or finished today. Otherwise the Wing-It section shows, as shipped.
 - On desktop the three are pills in the card's action area with "Changes this week only; each asks first."
@@ -95,6 +102,7 @@ A block with no active week (no active block) shows no card, as before.
 **Motion:** none new; the ring animates only when Reduce Motion is off (A1 primitive).
 
 **Accessibility:**
+
 - every action is at least 44 pt;
 - the day cells keep the tab role and their spoken labels;
 - the block header speaks "This week · Week 4 of 6 · Deload week";
@@ -103,6 +111,7 @@ A block with no active week (no active block) shows no card, as before.
 ## 8. User guidance
 
 Decided by `overload-onboarding`. The tour steps keep their anchors:
+
 - `today-heading` (web) and `today-header` (iPhone) are now on the greeting;
 - `today-start` is on Start;
 - `today-day` is on the workout card.
@@ -154,7 +163,7 @@ No step's title or body changes, so this slice has no "Tour steps changed" table
 - **Weight and reps** side by side in the `display` numerals with their units ("lb", "reps"). Each is a real text field: tapping selects the value so typing replaces it (decimal pad for weight, number pad for reps). A bodyweight exercise shows reps only, full width.
 - **Steppers** under each: − · step chip · + for weight, − · "± 1" · + for reps (OVE-340: the fields name the units, so the steppers show numbers only; spoken names keep them). Each button is at least 44 pt and names its step ("Increase weight by 5 pounds").
   - **Step chip** "± 5 ⌄" (spoken "Weight step, 5 pounds") opens the equipment's steps (RD-A3-12) under the title "Step for − and +" and "Barbell: 5 lb suggested". Choosing one changes the chip and the steppers; the value does not change.
-  - + on an empty weight starts at one step; − never goes to 0 or below.
+  - - on an empty weight starts at one step; − never goes to 0 or below.
   - Reps are never offered (R7). + on empty reps starts at the bottom of the planned range (1 with no plan), because the lifter asked for a number (RD-A3-11).
 - **RIR** stays as the shipped optional chips under the steppers, unselected on every set.
 - Field errors show under the editor in destructive text, as shipped.
@@ -174,6 +183,7 @@ No step's title or body changes, so this slice has no "Tour steps changed" table
 ### 9.6 All exercises
 
 A sheet (iPhone page sheet; web bottom sheet on phones and a side sheet on desktop) with:
+
 - a numbered list: the exercise, its target and its state ("2 of 3 sets", "Done", "Not done", "Needs a substitute"), the current one marked; tap to jump and close;
 - **Add exercise** on a Wing-It workout;
 - **Finish workout** (asks first, as shipped).
@@ -190,6 +200,7 @@ A sheet (iPhone page sheet; web bottom sheet on phones and a side sheet on deskt
 **iPhone:** the shipped summary, with the header restyled: the set ring (all sets), "Upper B complete", and "Northside Strength · Thu, Dec 10 · 12 sets".
 
 **Web (new, `/log/[id]/summary`):** Finish goes here instead of Today. It shows the same header, then:
+
 - **Next time** (Pro): each lift with its next-time call and evidence; a machine shows its gym weight. Free: the one quiet Pro note. A deload week: "Deload week — recovery, not a verdict."
 - **Goals** this workout moved ("82% → 85%", "Goal reached").
 - **Actions:** Make a progress card, Edit workout, Share workout, and Done (to Today).

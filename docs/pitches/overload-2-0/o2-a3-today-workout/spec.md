@@ -1,6 +1,7 @@
 # Overload 2.0 · A3 — Spec: Today and the workout
 
 **Inputs:**
+
 - [pitch.md](pitch.md);
 - [design.md](design.md);
 - [preview.tsx](preview.tsx);
@@ -17,18 +18,19 @@
 
 Old app versions ignore the new fields, and a new app reading an older server hides what is missing.
 
-| Contract | Field | Source |
-|---|---|---|
-| `DashboardExercisePreview` | `plannedSets`, `setsDone` | `plannedPreview` / `loggedPreview` in `lib/logging/queries.ts`: the planned set count, and the logged sets of that `LoggedExercise` |
-| `DashboardTodayDto` | `lastTrained {on, gymName}` | The latest complete `LoggedSession` of this `Session`, through the account's scoped client |
-| `ThisWeekDto` | `blockName`, `deloadWeeks`, `nextDeload {week, startsOn}` | `lib/logging/this-week.ts`, computed on read from `deloadEveryWeeks` with `isScheduledDeloadWeek` (the one rule) |
-| `TodayDto` | `recent: RecentWorkoutDto[]` | `listRecentWorkouts(account, 4)`: complete sessions by `performedOn` then `completedAt`, with the set count from `_count` |
+| Contract                   | Field                                                     | Source                                                                                                                              |
+| -------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `DashboardExercisePreview` | `plannedSets`, `setsDone`                                 | `plannedPreview` / `loggedPreview` in `lib/logging/queries.ts`: the planned set count, and the logged sets of that `LoggedExercise` |
+| `DashboardTodayDto`        | `lastTrained {on, gymName}`                               | The latest complete `LoggedSession` of this `Session`, through the account's scoped client                                          |
+| `ThisWeekDto`              | `blockName`, `deloadWeeks`, `nextDeload {week, startsOn}` | `lib/logging/this-week.ts`, computed on read from `deloadEveryWeeks` with `isScheduledDeloadWeek` (the one rule)                    |
+| `TodayDto`                 | `recent: RecentWorkoutDto[]`                              | `listRecentWorkouts(account, 4)`: complete sessions by `performedOn` then `completedAt`, with the set count from `_count`           |
 
 Every read goes through `account.db`. Nothing is stored, and no read touches another account. The isolation test in `views.int.test.ts` proves that a second account's `recent` is empty.
 
 ### 2. Shared logic: `packages/shared/src/today/today.ts`
 
 Pure functions:
+
 - `longDateLabel`;
 - `splitGreeting` (the first sentence, then the rest);
 - `setRing` (falls back to `setsLogged` from an older server);
@@ -45,27 +47,27 @@ They are unit-tested in `apps/web/tests/unit/today-shared.test.ts`.
 
 ### 3. Web
 
-| File | Contract |
-|---|---|
-| `components/today/today-header.tsx` | `data-brand-row`: the phone-only mark and the long date. The h1 greeting carries the tour anchor `today-heading`. |
-| `components/logging/this-week-strip.tsx` | The block card (design §2). The day cells stay the tablist. `TodayScheduleActions` gives the quiet actions through `WeekActionsContext`; the old above-card actions are removed. |
-| `components/today/workout-card.tsx` | The hero card on a CSS grid, with phone and lg areas. `CallTag`. The lg column header and evidence. Start is xl with Play (`today-start`). |
-| `components/layered/ring.tsx` | Optional `sublabel` for a two-line centre. |
-| `components/today/today-goals.tsx`, `today-recent.tsx` | Design §4 and §5. |
-| `app/(app)/page.tsx` | The order. The lg two-column grid (`data-wide-page`). `wingItQuiet` moves Wing-It into the quiet actions. |
-| `components/shell/app-shell.tsx` | The phone header hides when `[data-brand-row]` is on the page. |
+| File                                                   | Contract                                                                                                                                                                         |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `components/today/today-header.tsx`                    | `data-brand-row`: the phone-only mark and the long date. The h1 greeting carries the tour anchor `today-heading`.                                                                |
+| `components/logging/this-week-strip.tsx`               | The block card (design §2). The day cells stay the tablist. `TodayScheduleActions` gives the quiet actions through `WeekActionsContext`; the old above-card actions are removed. |
+| `components/today/workout-card.tsx`                    | The hero card on a CSS grid, with phone and lg areas. `CallTag`. The lg column header and evidence. Start is xl with Play (`today-start`).                                       |
+| `components/layered/ring.tsx`                          | Optional `sublabel` for a two-line centre.                                                                                                                                       |
+| `components/today/today-goals.tsx`, `today-recent.tsx` | Design §4 and §5.                                                                                                                                                                |
+| `app/(app)/page.tsx`                                   | The order. The lg two-column grid (`data-wide-page`). `wingItQuiet` moves Wing-It into the quiet actions.                                                                        |
+| `components/shell/app-shell.tsx`                       | The phone header hides when `[data-brand-row]` is on the page.                                                                                                                   |
 
 ### 4. iPhone
 
-| File | Contract |
-|---|---|
-| `ui/TabScreen.tsx` | An optional `header` replaces the title block. |
-| `today/TodayHeader.tsx` | The mark (`assets/splash-icon.png`, bundled and OTA-safe), the long date, and the greeting as the header, with tour anchor `today-header`. |
-| `today/WeekSchedule.tsx` | `WeekStrip` becomes the block card. `todayQuietActions(week, changes)` gives Swap day and Skip workout, which open the same sheet and alert as before. |
-| `today/quiet-actions.tsx` | `QuietActionsContext` and `QuietActions` (44 pt, haptic selection). Wing-It is labelled "Wing-It" and spoken "Start Wing-It workout". |
-| `today/TodayView.tsx` | The workout card (design §3) and the order. Wing-It moves into the quiet actions when nothing Wing-It is pending and the start is idle or busy. The Wing-It section returns for a gym choice or an error. |
-| `today/TodaySections.tsx` | `TodayGoals` reads `useGoals()` (`GET /goals`, the Goals tab's query and cache). `TodayRecent` reads `today.recent`. |
-| `ui/Ring.tsx` | Optional `sublabel`. |
+| File                      | Contract                                                                                                                                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ui/TabScreen.tsx`        | An optional `header` replaces the title block.                                                                                                                                                            |
+| `today/TodayHeader.tsx`   | The mark (`assets/splash-icon.png`, bundled and OTA-safe), the long date, and the greeting as the header, with tour anchor `today-header`.                                                                |
+| `today/WeekSchedule.tsx`  | `WeekStrip` becomes the block card. `todayQuietActions(week, changes)` gives Swap day and Skip workout, which open the same sheet and alert as before.                                                    |
+| `today/quiet-actions.tsx` | `QuietActionsContext` and `QuietActions` (44 pt, haptic selection). Wing-It is labelled "Wing-It" and spoken "Start Wing-It workout".                                                                     |
+| `today/TodayView.tsx`     | The workout card (design §3) and the order. Wing-It moves into the quiet actions when nothing Wing-It is pending and the start is idle or busy. The Wing-It section returns for a gym choice or an error. |
+| `today/TodaySections.tsx` | `TodayGoals` reads `useGoals()` (`GET /goals`, the Goals tab's query and cache). `TodayRecent` reads `today.recent`.                                                                                      |
+| `ui/Ring.tsx`             | Optional `sublabel`.                                                                                                                                                                                      |
 
 **Fingerprint:** JS and a bundled image only, so the change ships by OTA on development build 0.1.0 (4).
 
@@ -85,8 +87,8 @@ They are unit-tested in `apps/web/tests/unit/today-shared.test.ts`.
 
 ### 6. API and shared contracts (additive, optional)
 
-| Contract | Field | Source |
-|---|---|---|
+| Contract          | Field            | Source                                                                                                                                           |
+| ----------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `ExerciseCardDto` | `equipmentType?` | The performed exercise's `equipmentType`, already selected by `getWorkout` (`lib/logging/queries.ts`). Display only: it picks the editor's steps |
 
 An older app ignores it; a new app reading an older server uses the default steps (RD-A3-12).
@@ -99,22 +101,22 @@ An older app ignores it; a new app reading an older server uses the default step
 
 ### 8. Web
 
-| File | Contract |
-|---|---|
-| `components/logging/workout-runner.tsx` | Header (Back, name, gym · date, Finish), the pager (dots, "EXERCISE n OF N", Previous and Next buttons, All exercises), swipe on the card body (pointer events of type touch or pen, the §8.3 thresholds), ← → keys outside fields, the actions row, Up next, the forward action when the card has nothing to log, the All exercises sheet. The finish confirmation is unchanged; a finish goes to the summary. |
-| `components/logging/exercise-card.tsx` | The Layered card, ring, call panel, Last time, rows, and the inline editor (`SetEditor`): weight and reps fields keep their labels ("Set 2 weight in pounds", "Set 2 reps"), the steppers and `StepChip`, RIR, errors. Log set is the sticky pill at the end of the card's block; Enter in reps still submits. Every draft, check and server call is the shipped one. |
-| `components/logging/exercise-actions.tsx` | Swap, Correct, Didn't do, Add exercise with the RD-A3-15 rules. |
-| `components/logging/all-exercises-sheet.tsx` | Design §9.6. |
-| `app/(app)/log/[loggedSessionId]/summary/page.tsx` | The web summary: `getLoggedWorkoutDetail`, `getSessionProgressionSummary` (gated with `resolveEntitlement`) and `getSessionGoalSummary`, all account-scoped. An in-progress workout redirects to the workout; another account's is not found. |
+| File                                               | Contract                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `components/logging/workout-runner.tsx`            | Header (Back, name, gym · date, Finish), the pager (dots, "EXERCISE n OF N", Previous and Next buttons, All exercises), swipe on the card body (pointer events of type touch or pen, the §8.3 thresholds), ← → keys outside fields, the actions row, Up next, the forward action when the card has nothing to log, the All exercises sheet. The finish confirmation is unchanged; a finish goes to the summary. |
+| `components/logging/exercise-card.tsx`             | The Layered card, ring, call panel, Last time, rows, and the inline editor (`SetEditor`): weight and reps fields keep their labels ("Set 2 weight in pounds", "Set 2 reps"), the steppers and `StepChip`, RIR, errors. Log set is the sticky pill at the end of the card's block; Enter in reps still submits. Every draft, check and server call is the shipped one.                                           |
+| `components/logging/exercise-actions.tsx`          | Swap, Correct, Didn't do, Add exercise with the RD-A3-15 rules.                                                                                                                                                                                                                                                                                                                                                 |
+| `components/logging/all-exercises-sheet.tsx`       | Design §9.6.                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `app/(app)/log/[loggedSessionId]/summary/page.tsx` | The web summary: `getLoggedWorkoutDetail`, `getSessionProgressionSummary` (gated with `resolveEntitlement`) and `getSessionGoalSummary`, all account-scoped. An in-progress workout redirects to the workout; another account's is not found.                                                                                                                                                                   |
 
 ### 9. iPhone
 
-| File | Contract |
-|---|---|
-| `workout/WorkoutScreen.tsx` | The header subtitle, the pager, the card pager with swipe (`PanResponder` on the card body; RN core, OTA-safe), the actions row, Up next, the pinned Log set bar (keyboard-aware), the All exercises page sheet (`Modal`), VoiceOver Previous and Next actions. |
-| `workout/ExerciseCard.tsx` | The card and the inline editor. `Log set` moves to the screen's pinned bar through a handle the card registers (`onLogSetChange`). Field labels, keypad bars (one per input), drafts and every write are the shipped ones. |
-| `workout/ExerciseActionsRow.tsx`, `workout/AllExercisesSheet.tsx`, `workout/StepChip.tsx` | Design §9.4–§9.6. The step chip opens the native action sheet. |
-| `workout/SummaryScreen.tsx` | The restyled header (§9.8). |
+| File                                                                                      | Contract                                                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workout/WorkoutScreen.tsx`                                                               | The header subtitle, the pager, the card pager with swipe (`PanResponder` on the card body; RN core, OTA-safe), the actions row, Up next, the pinned Log set bar (keyboard-aware), the All exercises page sheet (`Modal`), VoiceOver Previous and Next actions. |
+| `workout/ExerciseCard.tsx`                                                                | The card and the inline editor. `Log set` moves to the screen's pinned bar through a handle the card registers (`onLogSetChange`). Field labels, keypad bars (one per input), drafts and every write are the shipped ones.                                      |
+| `workout/ExerciseActionsRow.tsx`, `workout/AllExercisesSheet.tsx`, `workout/StepChip.tsx` | Design §9.4–§9.6. The step chip opens the native action sheet.                                                                                                                                                                                                  |
+| `workout/SummaryScreen.tsx`                                                               | The restyled header (§9.8).                                                                                                                                                                                                                                     |
 
 **Fingerprint:** JS only. The change ships by OTA on development build 0.1.0 (4).
 
@@ -127,31 +129,33 @@ An older app ignores it; a new app reading an older server uses the default step
 
 ## Resolved Decisions
 
-| # | Decision | Rationale and authority |
-|---|---|---|
-| RD-A3-1 | Goals show on Today in every state except a missed day. This supersedes Goals R42/R43, which showed them only on rest and complete days. **Upstream PRD amendment needed.** | The owner's brief sets the Today order with Goals after the workout (authority 1); a missed day keeps the lifter's focus on settling it |
-| RD-A3-2 | Wing-It is the third quiet action while nothing Wing-It is open, blocked or finished today. Otherwise the shipped Wing-It section shows. | Brief: "Wing-It discoverable"; S3 study; keeps Pitch 25's states intact |
-| RD-A3-3 | On phones, Today shows each call (tag and action) without its evidence. Desktop shows the evidence. | `r3c-today-*` (phone) versus `p3w-dToday-*` (desktop); the workout's recommendation panel keeps the evidence |
-| RD-A3-4 | The desktop table has no "Last …" column. | That value is not on Today's read, and adding it would add a per-exercise query for no approved need |
-| RD-A3-5 | The gym line falls back to where the session was last trained. | The workout's gym is unknown until it starts; the reference always shows a gym |
-| RD-A3-6 | A3 ships as three pull requests: Today, the workout, and the Spotlight. | Reviewable diffs; the brief requires a review gate per slice |
-| RD-A3-7 | iPhone Goals on Today reuse `GET /goals` rather than adding goals to `/today?fields=core`. | No API change, and the cache is shared with the Goals tab; Today's first read stays as fast |
-| RD-A3-8 | Goal-reached cards show on web Today, as before. On iPhone they stay on the Goals tab. | The shipped iPhone acknowledgement flow lives there |
-| RD-A3-9 | In-progress meta reads "N of M exercises logged" (the shipped wording). | Continuity and the shipped tests |
-| RD-A3-10 | Add exercise shows in the actions row on a Wing-It workout. On a planned workout it arrives with A3b, the approved domain change (OD-7), so this pull request writes nothing new. | OD-7 makes planned adding its own pitch with its own write path |
-| RD-A3-11 | Reps are never pre-filled (Faster Logging UX R7 stands). The board's "8" is sample data. + on empty reps starts at the bottom of the planned range (1 with no plan), because the lifter tapped for it. | An unasked reps value could be logged unread; R7 is an approved decision |
-| RD-A3-12 | **Steps (OD-13):** barbell, EZ bar, cable 2.5/5/10 (5); dumbbell 2.5/5/10 (5); kettlebell 5/10 (5); machine 5/10/15/20 (10); plate-loaded 5/10/25 (10); band, balls, foam roller, other 1/2.5/5/10 (5). Unknown equipment (an older server) uses the barbell steps. | Common plate, stack and dumbbell jumps; typing always works |
-| RD-A3-13 | The chosen step lasts while the workout screen is open, per exercise; it is never stored. | No new data for a display preference |
-| RD-A3-14 | The header subtitle is "gym · date", not the start time on the board. | The workout read carries no start time, and adding one is not needed for logging |
-| RD-A3-15 | The four actions keep their positions; one that doesn't apply is disabled with its reason spoken. Swap before the first set (planned); Correct after one; Didn't do before the first set ("Remove" on Wing-It); Add exercise per RD-A3-10. The iPhone More sheet keeps About this exercise and "I meant to do fewer sets". | The shipped server rules (OVE-319, Pitch 21f); a row that never jumps |
-| RD-A3-16 | The RIR chips stay under the steppers. | A shipped optional feature (RIR Logging); the board predates it |
-| RD-A3-17 | Finish on the web goes to a new summary page. The new-best-set card arrives with the Spotlight pull request. | Brief: "a web workout summary"; best-set detection is OD-6 rule 2, built once in the Spotlight slice |
-| RD-A3-18 | Swipe uses React Native's `PanResponder` and web pointer events: no new dependency. | RD-4 (avoid dependencies); OTA-safe |
-| RD-A3-19 | The dark card gradient stays, drawn in a layer inset to the card's edges and clipped to its inner radius, in a unit viewBox with no percentage sizes (OVE-339). | The device patch came from percentage sizing, not from the gradient itself; a solid card would drop an approved material (design.md §5.1) without cause |
-| RD-A3-20 | The workout screen has no swipe-back, edge or full-screen; Back is the header's back button (OVE-339). | iOS 26's full-screen swipe-back claims every rightward swipe; the card swipe owns horizontal gestures there, as the summary and Edit workout already do |
-| RD-A3-21 | Pull to refresh shows only the lifter's own pull, never a background refetch (`PullRefresh`); no query freshness changes (OVE-339). | A refresh control turned on from code moves the content, which read as a full-page refresh on every tab switch; the independent review showed a longer default freshness would delay Plan Library and social data |
-| RD-A3-22 | Up next looks only ahead and never wraps. Once nothing ahead is left to log (on the last card, or on an earlier one whose later exercises are done), an end-of-workout note takes its place. It names the other exercises still to log, counted by the finish confirmation's own rule (shared `unfinishedExercises`), and offers a way back through All exercises. Reaching the end never finishes the workout (OVE-340). | Owner's device acceptance; the independent review (the note and the confirmation must agree); Finish keeps its OVE-318 confirmation |
-| RD-A3-23 | The step chip and the reps stepper show numbers only ("± 5", "± 1"); their spoken names keep the units ("Weight step, 5 pounds", "One rep more") (OVE-340). | Owner's device acceptance: the fields already name the units, and "± 5 lb ⌄" truncated on the phone |
+| #        | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Rationale and authority                                                                                                                                                                                           |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RD-A3-1  | Goals show on Today in every state except a missed day. This supersedes Goals R42/R43, which showed them only on rest and complete days. **Upstream PRD amendment needed.**                                                                                                                                                                                                                                                                                                                     | The owner's brief sets the Today order with Goals after the workout (authority 1); a missed day keeps the lifter's focus on settling it                                                                           |
+| RD-A3-2  | Wing-It is the third quiet action while nothing Wing-It is open, blocked or finished today. Otherwise the shipped Wing-It section shows.                                                                                                                                                                                                                                                                                                                                                        | Brief: "Wing-It discoverable"; S3 study; keeps Pitch 25's states intact                                                                                                                                           |
+| RD-A3-3  | On phones, Today shows each call (tag and action) without its evidence. Desktop shows the evidence.                                                                                                                                                                                                                                                                                                                                                                                             | `r3c-today-*` (phone) versus `p3w-dToday-*` (desktop); the workout's recommendation panel keeps the evidence                                                                                                      |
+| RD-A3-4  | The desktop table has no "Last …" column.                                                                                                                                                                                                                                                                                                                                                                                                                                                       | That value is not on Today's read, and adding it would add a per-exercise query for no approved need                                                                                                              |
+| RD-A3-5  | The gym line falls back to where the session was last trained.                                                                                                                                                                                                                                                                                                                                                                                                                                  | The workout's gym is unknown until it starts; the reference always shows a gym                                                                                                                                    |
+| RD-A3-6  | A3 ships as three pull requests: Today, the workout, and the Spotlight.                                                                                                                                                                                                                                                                                                                                                                                                                         | Reviewable diffs; the brief requires a review gate per slice                                                                                                                                                      |
+| RD-A3-7  | iPhone Goals on Today reuse `GET /goals` rather than adding goals to `/today?fields=core`.                                                                                                                                                                                                                                                                                                                                                                                                      | No API change, and the cache is shared with the Goals tab; Today's first read stays as fast                                                                                                                       |
+| RD-A3-8  | Goal-reached cards show on web Today, as before. On iPhone they stay on the Goals tab.                                                                                                                                                                                                                                                                                                                                                                                                          | The shipped iPhone acknowledgement flow lives there                                                                                                                                                               |
+| RD-A3-9  | In-progress meta reads "N of M exercises logged" (the shipped wording).                                                                                                                                                                                                                                                                                                                                                                                                                         | Continuity and the shipped tests                                                                                                                                                                                  |
+| RD-A3-10 | Add exercise shows in the actions row on a Wing-It workout. On a planned workout it arrives with A3b, the approved domain change (OD-7), so this pull request writes nothing new.                                                                                                                                                                                                                                                                                                               | OD-7 makes planned adding its own pitch with its own write path                                                                                                                                                   |
+| RD-A3-11 | Reps are never pre-filled (Faster Logging UX R7 stands). The board's "8" is sample data. + on empty reps starts at the bottom of the planned range (1 with no plan), because the lifter tapped for it.                                                                                                                                                                                                                                                                                          | An unasked reps value could be logged unread; R7 is an approved decision                                                                                                                                          |
+| RD-A3-12 | **Steps (OD-13):** barbell, EZ bar, cable 2.5/5/10 (5); dumbbell 2.5/5/10 (5); kettlebell 5/10 (5); machine 5/10/15/20 (10); plate-loaded 5/10/25 (10); band, balls, foam roller, other 1/2.5/5/10 (5). Unknown equipment (an older server) uses the barbell steps.                                                                                                                                                                                                                             | Common plate, stack and dumbbell jumps; typing always works                                                                                                                                                       |
+| RD-A3-13 | The chosen step lasts while the workout screen is open, per exercise; it is never stored.                                                                                                                                                                                                                                                                                                                                                                                                       | No new data for a display preference                                                                                                                                                                              |
+| RD-A3-14 | The header subtitle is "gym · date", not the start time on the board.                                                                                                                                                                                                                                                                                                                                                                                                                           | The workout read carries no start time, and adding one is not needed for logging                                                                                                                                  |
+| RD-A3-15 | The four actions keep their positions; one that doesn't apply is disabled with its reason spoken. Swap before the first set (planned); Correct after one; Didn't do before the first set ("Remove" on Wing-It); Add exercise per RD-A3-10. The iPhone More sheet keeps About this exercise and "I meant to do fewer sets".                                                                                                                                                                      | The shipped server rules (OVE-319, Pitch 21f); a row that never jumps                                                                                                                                             |
+| RD-A3-16 | The RIR chips stay under the steppers.                                                                                                                                                                                                                                                                                                                                                                                                                                                          | A shipped optional feature (RIR Logging); the board predates it                                                                                                                                                   |
+| RD-A3-17 | Finish on the web goes to a new summary page. The new-best-set card arrives with the Spotlight pull request.                                                                                                                                                                                                                                                                                                                                                                                    | Brief: "a web workout summary"; best-set detection is OD-6 rule 2, built once in the Spotlight slice                                                                                                              |
+| RD-A3-18 | Swipe uses React Native's `PanResponder` and web pointer events: no new dependency.                                                                                                                                                                                                                                                                                                                                                                                                             | RD-4 (avoid dependencies); OTA-safe                                                                                                                                                                               |
+| RD-A3-19 | The dark card gradient stays, drawn in a layer inset to the card's edges and clipped to its inner radius, in a unit viewBox with no percentage sizes (OVE-339).                                                                                                                                                                                                                                                                                                                                 | The device patch came from percentage sizing, not from the gradient itself; a solid card would drop an approved material (design.md §5.1) without cause                                                           |
+| RD-A3-20 | The workout screen has no swipe-back, edge or full-screen; Back is the header's back button (OVE-339).                                                                                                                                                                                                                                                                                                                                                                                          | iOS 26's full-screen swipe-back claims every rightward swipe; the card swipe owns horizontal gestures there, as the summary and Edit workout already do                                                           |
+| RD-A3-21 | Pull to refresh shows only the lifter's own pull, never a background refetch (`PullRefresh`); no query freshness changes (OVE-339).                                                                                                                                                                                                                                                                                                                                                             | A refresh control turned on from code moves the content, which read as a full-page refresh on every tab switch; the independent review showed a longer default freshness would delay Plan Library and social data |
+| RD-A3-22 | Up next looks only ahead and never wraps. Once nothing ahead is left to log (on the last card, or on an earlier one whose later exercises are done), an end-of-workout note takes its place. It names the other exercises still to log, counted by the finish confirmation's own rule (shared `unfinishedExercises`), and offers a way back through All exercises. Reaching the end never finishes the workout (OVE-340).                                                                       | Owner's device acceptance; the independent review (the note and the confirmation must agree); Finish keeps its OVE-318 confirmation                                                                               |
+| RD-A3-23 | The step chip and the reps stepper show numbers only ("± 5", "± 1"); their spoken names keep the units ("Weight step, 5 pounds", "One rep more") (OVE-340).                                                                                                                                                                                                                                                                                                                                     | Owner's device acceptance: the fields already name the units, and "± 5 lb ⌄" truncated on the phone                                                                                                               |
+| RD-A3-24 | Plan reads, on both clients: the heading, the active block card (with Share block inside it), This week, Sessions, Training resources, then the Plan Library. On the web the top half reads the phone's plan overview (`getPlanOverview`) only when a block is active, and only when it names the same block as the Library read; both clients show the same dated week, states and wording. The Library keeps its drafts, archived blocks, New mesocycle, Clone previous and Import (OVE-341). | Owner's device acceptance; one overview read keeps the clients from disagreeing                                                                                                                                   |
+| RD-A3-25 | The icon map gains `share` (Lucide `share-2`, SF `square.and.arrow.up`) for sharing a block or workout outward, distinct from `send` (paper plane) for sending to a friend (OVE-341).                                                                                                                                                                                                                                                                                                           | The share buttons already draw `share-2`; the iPhone needed its SF pair                                                                                                                                           |
 
 ## Visual acceptance
 
@@ -165,25 +169,27 @@ An older app ignores it; a new app reading an older server uses the default step
 ## Independent review (A3a)
 
 A separate reviewer agent read the A3a diff. It found no blocking, security, or privacy problem:
+
 - the new reads use `account.db`;
 - Free gets no call on either client (`gatePlanned` on the server, and `locked` on iPhone);
 - every new field is optional in both directions.
 
 Its findings and the fixes:
 
-| Finding | Fix |
-|---|---|
+| Finding                                                                               | Fix                                                                       |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Should fix: a lift marked "didn't do" kept its planned sets, so the ring never filled | A skipped lift's `plannedSets` is what was logged; integration test added |
-| Recent counted every saved set, and the complete card counted working sets | Recent counts working sets (`workingSetCount`) |
-| Empty grid rows (no banner, no note) still took their gap | Rows are spaced by their own margins |
-| The iPhone said "Deload week" three times; the web never put it in the meta line | One wording on both clients: the banner and the block card tag |
-| Section names included the link text ("Goals All goals") | `aria-label` "Goals" and "Recent" |
-| The web Wing-It quiet link was announced as "Wing-It" | Spoken "Start Wing-It workout", as on iPhone |
-| An empty side landmark on a missed day with no Recent | The aside renders only with content |
-| VoiceOver could skip the iPhone mark | `accessible` with the image role |
-| `TodayChanges` was unused; the iPhone's All goals had no count | Removed; the count is shown when more than three goals |
+| Recent counted every saved set, and the complete card counted working sets            | Recent counts working sets (`workingSetCount`)                            |
+| Empty grid rows (no banner, no note) still took their gap                             | Rows are spaced by their own margins                                      |
+| The iPhone said "Deload week" three times; the web never put it in the meta line      | One wording on both clients: the banner and the block card tag            |
+| Section names included the link text ("Goals All goals")                              | `aria-label` "Goals" and "Recent"                                         |
+| The web Wing-It quiet link was announced as "Wing-It"                                 | Spoken "Start Wing-It workout", as on iPhone                              |
+| An empty side landmark on a missed day with no Recent                                 | The aside renders only with content                                       |
+| VoiceOver could skip the iPhone mark                                                  | `accessible` with the image role                                          |
+| `TodayChanges` was unused; the iPhone's All goals had no count                        | Removed; the count is shown when more than three goals                    |
 
 Accepted as decided:
+
 - "last trained" follows this block's session only (spec §1);
 - `splitGreeting` splits at the first sentence end, so a name with periods colours part of the name;
 - goal completions reconcile on a full Today read in more states, as they already did on rest and complete days. This is idempotent.
@@ -191,6 +197,7 @@ Accepted as decided:
 ## Independent review (A3 workout)
 
 A separate reviewer agent read the A3 workout diff. It found no problem in the write paths, account isolation or gating:
+
 - every save goes through the shipped web action and iPhone API call, with the values in the boxes and the active set number;
 - no server write path changed;
 - reps are never pre-filled;
@@ -199,16 +206,16 @@ A separate reviewer agent read the A3 workout diff. It found no problem in the w
 
 Its findings and the fixes:
 
-| Finding | Fix |
-|---|---|
-| iPhone: Finish from All exercises raised its alert while the page sheet was closing, so it could vanish | The alert is shown over the open sheet, and the sheet closes only once Finish is confirmed; test added |
-| Typed values were lost when the lifter moved to another card (swipe, Up next, ← →) | Both clients keep each exercise's typed values for as long as the workout screen is open (never stored); tests added |
-| Web: a swipe focused a field on the new card, raising the phone keyboard | Only the buttons and ← → move focus |
-| Web opened on the first card when everything was logged; iPhone on the last | Web opens on the last card, as iPhone does |
-| Web step chip was 36 px tall | Its tap area is 44 px |
-| Web disabled actions left the tab order, so their reasons were unreachable | `aria-disabled`, still focusable, reason in `aria-describedby`; test added |
-| Web: a comma weight showed in the label, then was refused | The save reads the weight as the label does; test added |
-| iPhone: the old card could flash back for a frame after a swipe | The outgoing card is parked off screen; the next slides in once rendered |
+| Finding                                                                                                 | Fix                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| iPhone: Finish from All exercises raised its alert while the page sheet was closing, so it could vanish | The alert is shown over the open sheet, and the sheet closes only once Finish is confirmed; test added               |
+| Typed values were lost when the lifter moved to another card (swipe, Up next, ← →)                      | Both clients keep each exercise's typed values for as long as the workout screen is open (never stored); tests added |
+| Web: a swipe focused a field on the new card, raising the phone keyboard                                | Only the buttons and ← → move focus                                                                                  |
+| Web opened on the first card when everything was logged; iPhone on the last                             | Web opens on the last card, as iPhone does                                                                           |
+| Web step chip was 36 px tall                                                                            | Its tap area is 44 px                                                                                                |
+| Web disabled actions left the tab order, so their reasons were unreachable                              | `aria-disabled`, still focusable, reason in `aria-describedby`; test added                                           |
+| Web: a comma weight showed in the label, then was refused                                               | The save reads the weight as the label does; test added                                                              |
+| iPhone: the old card could flash back for a frame after a swipe                                         | The outgoing card is parked off screen; the next slides in once rendered                                             |
 
 Not verified on a device or simulator: the iPhone fixes above, as with the rest of the iPhone screen (runbook §4).
 
@@ -216,16 +223,17 @@ Not verified on a device or simulator: the iPhone fixes above, as with the rest 
 
 The owner tested A3 on a physical iPhone (development build 0.1.0 (4), staging) and sent screenshots. Each defect was traced to its cause before anything changed.
 
-| Defect (owner) | Root cause | Fix | Ticket |
-| --- | --- | --- | --- |
-| Dark cards on Today and Plan show a lighter patch with a hard seam | `Surface` gave the gradient's `Svg` `width="100%" height="100%"`. react-native-svg turns those into explicit percentage sizes that override `absoluteFill`'s stretch, and Yoga resolved them against the card's content box. On a padded card (16 pt) the gradient stopped 32 pt short of the right and bottom edges and was anchored top-left. The screenshots measure exactly the content box (327 pt on a 361 pt card); unpadded cards (Recent, This Week) were clean. | RD-A3-19 | OVE-339 |
-| Swiping right in the workout returns to Today | On iOS 26, react-native-screens leaves UIKit's full-screen content swipe-back (`interactiveContentPopGestureRecognizer`) on by default. It claims any rightward pan and cancels React Native's touches, so the card's `PanResponder` never saw the swipe to the previous exercise. Leftward swipes don't trigger it, which is why one direction worked. | RD-A3-20 | OVE-339 |
-| Switching tabs drops the content and floats it back up | Every scroll view bound `RefreshControl` `refreshing` to `query.isRefetching`, which is true for any background refetch. A tab coming into view refetches its stale query (`useRefetchWhenFocused`), as does returning to the app or an invalidation after a write. A `refreshing` turned on from code makes UIKit push the content down to show the spinner (`RCTPullToRefreshViewComponentView`), then float it back up when the fetch ends. | RD-A3-21: `PullRefresh` (`src/ui/PullRefresh.tsx`) everywhere; a guard test refuses `refreshing={…}` anywhere else | OVE-339 |
+| Defect (owner)                                                     | Root cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Fix                                                                                                                | Ticket  |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------- |
+| Dark cards on Today and Plan show a lighter patch with a hard seam | `Surface` gave the gradient's `Svg` `width="100%" height="100%"`. react-native-svg turns those into explicit percentage sizes that override `absoluteFill`'s stretch, and Yoga resolved them against the card's content box. On a padded card (16 pt) the gradient stopped 32 pt short of the right and bottom edges and was anchored top-left. The screenshots measure exactly the content box (327 pt on a 361 pt card); unpadded cards (Recent, This Week) were clean. | RD-A3-19                                                                                                           | OVE-339 |
+| Swiping right in the workout returns to Today                      | On iOS 26, react-native-screens leaves UIKit's full-screen content swipe-back (`interactiveContentPopGestureRecognizer`) on by default. It claims any rightward pan and cancels React Native's touches, so the card's `PanResponder` never saw the swipe to the previous exercise. Leftward swipes don't trigger it, which is why one direction worked.                                                                                                                   | RD-A3-20                                                                                                           | OVE-339 |
+| Switching tabs drops the content and floats it back up             | Every scroll view bound `RefreshControl` `refreshing` to `query.isRefetching`, which is true for any background refetch. A tab coming into view refetches its stale query (`useRefetchWhenFocused`), as does returning to the app or an invalidation after a write. A `refreshing` turned on from code makes UIKit push the content down to show the spinner (`RCTPullToRefreshViewComponentView`), then float it back up when the fetch ends.                            | RD-A3-21: `PullRefresh` (`src/ui/PullRefresh.tsx`) everywhere; a guard test refuses `refreshing={…}` anywhere else | OVE-339 |
 
 | Up next wraps to exercise 1 at the end of the workout | `upNextIndex` searched after the card, then wrapped to the start (the original §9.5 rule) | RD-A3-22: `upNextIndex` looks ahead only; `endOfWorkout` (shared) gives the last card's note on both clients | OVE-340 |
 | The step chips repeat the units ("± 5 lb", "± 1 rep"), and "± 5 lb ⌄" truncated | The chip label carried the unit | RD-A3-23: `stepChipLabel` and `REPS_STEP_LABEL` (shared) | OVE-340 |
+| Plan's order buried This week under a full-width Share block button, with the Plan Library first | The 27C Plan Library row came first, and Share block was its own row | RD-A3-24: block card (Share inside, iPhone and web), This week, Sessions, Training resources, Plan Library | OVE-341 |
 
-Regression coverage: `layered-primitives.test.tsx` (the gradient layer is inset, clipped and never percentage-sized); `device-acceptance.test.tsx` (the pull's spinner, a failed refresh, the guard over every screen, the workout's gesture options); `workout-shared.test.ts` (Up next never wraps, the end-of-workout words, the unitless labels); `workout-runner-finish.test.tsx` and `workout-a3.test.tsx` (the last card's note on each client, its way back, and that nothing finishes or writes).
+Regression coverage: `layered-primitives.test.tsx` (the gradient layer is inset, clipped and never percentage-sized); `device-acceptance.test.tsx` (the pull's spinner, a failed refresh, the guard over every screen, the workout's gesture options); `workout-shared.test.ts` (Up next never wraps, the end-of-workout words, the unitless labels); `workout-runner-finish.test.tsx` and `workout-a3.test.tsx` (the last card's note on each client, its way back, and that nothing finishes or writes); `plan.test.tsx` and `plan-hierarchy.test.tsx` (Plan's order and Share in the block card on each client).
 
 Not verified on a device or simulator: how the fixes look and feel on the iPhone. This Mac's simulator can't sign in (no tap or type), so the owner checks them (runbook §5).
 
@@ -233,23 +241,36 @@ Not verified on a device or simulator: how the fixes look and feel on the iPhone
 
 A separate reviewer checked each root cause against the library sources (react-native-svg `Svg.tsx`, react-native-screens `RNSScreenStack.mm` and `RNSScreen.mm`, React Native's `ScrollView` and refresh control) and confirmed all three, and confirmed the new tests fail on the old code. Findings:
 
-| Finding | Resolution |
-| --- | --- |
+| Finding                                                                                                                                                                                 | Resolution                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | A 30 s default `staleTime` (first draft) delayed Plan Library after adding a shared block (that write doesn't invalidate the library) and delayed social data changed by other accounts | Removed; it wasn't needed, because every query behind a tab sets its own freshness, and `PullRefresh` alone fixes the jump |
-| You's pull to refresh refetched only the profile, not the social fields or the friends counts | The pull refetches all three |
-| VoiceOver's two-finger escape on the workout should still go back, but is unverified | Added to runbook §5 |
+| You's pull to refresh refetched only the profile, not the social fields or the friends counts                                                                                           | The pull refetches all three                                                                                               |
+| VoiceOver's two-finger escape on the workout should still go back, but is unverified                                                                                                    | Added to runbook §5                                                                                                        |
 
 ## Independent review (OVE-340)
 
 A separate reviewer confirmed that nothing new logs a set or finishes the workout, and that every new test fails on the old code. Findings:
 
-| Finding | Resolution |
-| --- | --- |
-| The note listed the card on screen, so a lifter reaching the last exercise in order was offered a way back to it | Only the other exercises are named. The card on screen reads "This is the last one to log." |
-| A middle card whose later exercises were done switched to Finish workout with no explanation | The note shows whenever nothing ahead is left, not only on the last card |
-| The note and the finish confirmation counted unfinished exercises differently (archived and open-ended exercises) | One shared rule, `unfinishedExercises`, used by both clients' confirmations and the note |
-| The web note's name was announced twice; on iPhone the button left the keyboard up; the iPhone group used the `summary` role | Labelled by its heading; the keyboard is dismissed first; a plain grouped element |
-| Comments and the runbook still showed "± 5 lb" | Updated |
+| Finding                                                                                                                      | Resolution                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| The note listed the card on screen, so a lifter reaching the last exercise in order was offered a way back to it             | Only the other exercises are named. The card on screen reads "This is the last one to log." |
+| A middle card whose later exercises were done switched to Finish workout with no explanation                                 | The note shows whenever nothing ahead is left, not only on the last card                    |
+| The note and the finish confirmation counted unfinished exercises differently (archived and open-ended exercises)            | One shared rule, `unfinishedExercises`, used by both clients' confirmations and the note    |
+| The web note's name was announced twice; on iPhone the button left the keyboard up; the iPhone group used the `summary` role | Labelled by its heading; the keyboard is dismissed first; a plain grouped element           |
+| Comments and the runbook still showed "± 5 lb"                                                                               | Updated                                                                                     |
+
+## Independent review (OVE-341)
+
+A separate reviewer confirmed the order on both clients, that every earlier function and state is still reachable, that the new web read is scoped to the acting account, and that the new tests fail on the old code. Findings:
+
+| Finding                                                                                                                                                            | Resolution                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Web touch targets under 44 px (This week's session links, the Share block button)                                                                                  | Each session line is a 44 px link; the share button takes a size                                                                                                                     |
+| The web page read the active block twice, also for accounts with no active block, and the two reads could name different blocks after an activation in another tab | The overview is read only with an active block and used only when it names the same block                                                                                            |
+| The card's wording differed from the phone's ("Deload every 1 weeks", no length before the block starts)                                                           | The phone's shared wording (`cadenceLine`)                                                                                                                                           |
+| The date column parsed the display label; "Week N" was repeated outside the running week                                                                           | The column is built from the ISO date; the heading reads "Week" there                                                                                                                |
+| The icon-map addition wasn't in the design-system doc                                                                                                              | RD-A3-25 and the design-system icon table (o2-00 design.md §6); the gallery screenshot baselines (already behind since A3's increase/decrease) are regenerated at the A3 visual pass |
+| Doc table row and runbook numbering                                                                                                                                | Fixed                                                                                                                                                                                |
 
 ## Open Questions
 

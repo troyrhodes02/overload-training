@@ -306,6 +306,56 @@ describe("P1 interactions", () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith("/plan/gyms");
   });
 
+  it("reads block, This week, Sessions, Training resources, Plan Library; Share is in the block card (OVE-341)", async () => {
+    serve({ "/plan": overview() });
+    await render(
+      <Providers>
+        <PlanScreen />
+      </Providers>,
+    );
+    await screen.findByText("Spring Strength");
+    // The screen's words and test ids in reading order.
+    type Node = {
+      props?: { testID?: string };
+      children?: (Node | string)[] | null;
+    };
+    const seen: string[] = [];
+    const walk = (n: Node | Node[] | string | null) => {
+      if (n === null) return;
+      if (typeof n === "string") return void seen.push(n);
+      if (Array.isArray(n)) return n.forEach(walk);
+      if (n.props?.testID) seen.push(`#${n.props.testID}`);
+      (n.children ?? []).forEach(walk);
+    };
+    walk(screen.toJSON() as Node | Node[] | null);
+    const at = (t: string) => {
+      const i = seen.findIndex((x) => x.includes(t));
+      expect(i).toBeGreaterThan(-1);
+      return i;
+    };
+    const order = [
+      at("Spring Strength"),
+      at("#share-block"),
+      at("This week"),
+      at("Sessions"),
+      at("Training resources"),
+      at("Plan Library"),
+    ];
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // The share action is a labeled button inside the card, not a row.
+    const share = screen.getByRole("button", { name: "Share block" });
+    expect(share.props.accessibilityHint).toBe(
+      "Send this block to someone, or share a link",
+    );
+    expect(screen.getByText("Share")).toBeTruthy();
+    await fireEvent.press(share);
+    expect(mockRouter.push).toHaveBeenLastCalledWith(
+      expect.stringContaining("m1"),
+    );
+    // The card's words are still read as one element beside the button.
+    expect(screen.getByLabelText(/^Spring Strength, active, /)).toBeTruthy();
+  });
+
   it("two sessions on one day are each a button (review #4)", async () => {
     const b = block();
     b.week.days[1] = {
