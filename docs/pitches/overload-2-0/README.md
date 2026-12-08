@@ -29,6 +29,8 @@ Each slice is its own pitch folder with design, preview (if it has UI), spec, ru
 | A2 | `o2-a2-navigation` | Five destinations everywhere, phone-web tab bar, desktop sidebar and rail, Training resources, Shared and Friends consolidation, You header | Both |
 | A3 | `o2-a3-today-workout` | Layered Today, block card, workout card, schedule actions, Spotlight, inline set editor, increments, All exercises, swipe, web summary, contextual-help hooks | Both |
 | A3b | `o2-a3b-planned-add-exercise` | Add an exercise to a planned workout (domain change) | Both, plus API |
+| A4b | `o2-a4b-native-plan-builder` | Create and edit plans on iPhone (owner requirement, 2026-12-07; required before Production) | Both, plus API |
+| A4c | `o2-a4c-weight-units` | App-wide lb/kg preference, canonical pounds plus the typed kg (owner requirement, 2026-12-07) | Both, plus API and migration |
 | A4 | `o2-a4-supporting-screens` | History (with Exercises), Plan, Goals, Settings, progress cards and sharing, in Layered | Both |
 | A5 | `o2-a5-help-learning-center` | Shared help catalogue, search, articles, contextual help, short tours, the 2.0 invitation | Both |
 | A6 | `o2-a6-entitlement-accessibility` | Free/Pro parity, fail-closed states, contrast, motion, keyboard | Both |
@@ -43,8 +45,10 @@ Each slice is its own pitch folder with design, preview (if it has UI), spec, ru
 | 0 | Done: reviewed independently, merged to `staging` |
 | A1 | Done: merged to `staging` (#463); staging development build 0.1.0 (4) |
 | A2 | Done: merged to `staging` (#464); staging OTA 68ea6b4a |
-| A3 | In progress: A3a Today merged (#465, staging OTA 72eeb37d); A3 workout in progress |
-| A3b to D | Not started |
+| A3 | In progress: A3a Today (#465), A3 workout (#466), device acceptance fixes (#467 to #469, staging OTA 8098159f); A3 Spotlight next |
+| A3b | In progress: plan and reads (OVE-342); migration, writes and API (OVE-343); UI (OVE-344) |
+| A4b, A4c | Specs drafted for owner review (OVE-345, OVE-346); implementation gated on upstream amendments |
+| A4 to D | Not started |
 
 ## Binding decisions
 
