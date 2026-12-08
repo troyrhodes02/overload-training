@@ -376,8 +376,11 @@ export async function addOpenEndedExerciseInTx(
     );
   }
 
+  // Position order, so the answer is the same card every time even when a
+  // swap left two cards of one exercise (RD-A3b-9).
   const existing = await tx.loggedExercise.findMany({
     where: { loggedSessionId: ls.id },
+    orderBy: { position: "asc" },
     select: {
       id: true,
       exerciseId: true,
@@ -390,9 +393,13 @@ export async function addOpenEndedExerciseInTx(
   });
   // A shown card first: a correction (OVE-319) can leave a removed card of
   // the same exercise beside the shown one, and the shown one is the answer.
+  // A planned card is always shown, even marked "Didn't do".
   const same =
-    existing.find((e) => e.exerciseId === exercise.id && isShownOpenEnded(e)) ??
-    existing.find((e) => e.exerciseId === exercise.id);
+    existing.find(
+      (e) =>
+        e.exerciseId === exercise.id &&
+        (e.plannedSets !== null || isShownOpenEnded(e)),
+    ) ?? existing.find((e) => e.exerciseId === exercise.id);
   if (same) {
     // Only an open-ended card comes back. A planned card the lifter marked
     // "Didn't do" is answered as it is: undoing that is the card's own action.
@@ -425,9 +432,10 @@ export async function addOpenEndedExerciseInTx(
     );
   }
   const planned = ls.kind === "planned";
-  // A planned workout keeps its gym on its exercises, all the same one
-  // (changeGym moves them together); a Wing-It workout holds it itself.
-  const gymId = planned ? (existing[0]?.gymId ?? null) : ls.gymId;
+  // A planned workout's exercises share its gym (changeGym moves them
+  // together); since 9x the workout row holds it too, which is all an empty
+  // planned session has (RD-A3b-10). A Wing-It workout holds it itself.
+  const gymId = planned ? (existing[0]?.gymId ?? ls.gymId) : ls.gymId;
   if (planned && !gymId) {
     throw new DomainError(
       "invalid_state_transition",

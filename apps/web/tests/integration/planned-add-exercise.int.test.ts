@@ -10,6 +10,7 @@ import { addDays, isoWeekday, todayIso } from "@overload/shared/plan/calendar";
 import type { Account } from "@/lib/data/account";
 import { logSet } from "@/lib/logging/logged-sets";
 import {
+  changeGym,
   completeWorkout,
   setExerciseSkipped,
   startOrResumeWorkout,
@@ -28,6 +29,7 @@ import {
   getQualifyingSessionE1rms,
   getSessionProgressionSummary,
 } from "@/lib/progression/queries";
+import { getExerciseHistory } from "@/lib/progression/history-queries";
 import { createTestAccount, grantTestPro } from "./support/accounts";
 import { getTestPrisma } from "./support/db";
 import {
@@ -53,12 +55,21 @@ async function exercise(
   });
 }
 
-/** An active block with Upper Body (bench 3 x 6-8) today, started at a gym. */
-async function plannedWorkout(a: Account) {
+/**
+ * An active block with Upper Body (bench 3 x 6-8) today, started at a gym.
+ * `deloadToday` starts the block three weeks ago, so today is week 4 of a
+ * deload-every-4 block. `empty` gives the session no exercises.
+ */
+async function plannedWorkout(
+  a: Account,
+  opts: { deloadToday?: boolean; empty?: boolean } = {},
+) {
   const meso = await createActiveTestMesocycle({
     userId: a.userId,
     name: "Block",
-    startDate: new Date(`${addDays(TODAY, -2)}T00:00:00Z`),
+    startDate: new Date(
+      `${addDays(TODAY, opts.deloadToday ? -21 : -2)}T00:00:00Z`,
+    ),
     lengthWeeks: 4,
     deloadEveryWeeks: 4,
   });
@@ -68,12 +79,14 @@ async function plannedWorkout(a: Account) {
     name: "Upper Body",
     dayOfWeek: isoWeekday(TODAY),
   });
-  await createTestSessionExercise(upper.id, bench.id, {
-    userId: a.userId,
-    plannedSets: 3,
-    targetRepMin: 6,
-    targetRepMax: 8,
-  });
+  if (!opts.empty) {
+    await createTestSessionExercise(upper.id, bench.id, {
+      userId: a.userId,
+      plannedSets: 3,
+      targetRepMin: 6,
+      targetRepMax: 8,
+    });
+  }
   const gym = await db().gym.create({
     data: { userId: a.userId, name: "Harbor Barbell" },
   });
@@ -82,9 +95,11 @@ async function plannedWorkout(a: Account) {
     scheduledFor: TODAY,
     gymId: gym.id,
   });
-  const plannedLe = await db().loggedExercise.findFirstOrThrow({
-    where: { loggedSessionId },
-  });
+  const plannedLe = opts.empty
+    ? null!
+    : await db().loggedExercise.findFirstOrThrow({
+        where: { loggedSessionId },
+      });
   return { meso, upper, bench, gym, loggedSessionId, plannedLe };
 }
 
@@ -364,8 +379,27 @@ describe("adding an exercise to a planned workout", () => {
       await getOccurrenceProgression(a, added.loggedExerciseId),
     ).toBeNull();
     const summary = await getSessionProgressionSummary(a, p.loggedSessionId);
-    expect(summary?.exercises.map((e) => e.performedExerciseName)).toEqual([
-      "Planned Bench",
+    // Every exercise with sets keeps its place (clients pair in order); the
+    // added one is marked open-ended and carries no call.
+    expect(
+      summary?.exercises.map((e) => [
+        e.performedExerciseName,
+        e.openEnded === true,
+        e.tag,
+        e.recommendation,
+        e.plannedSets,
+        e.loggedWorkingSets,
+      ]),
+    ).toEqual([
+      [
+        "Planned Bench",
+        false,
+        summary!.exercises[0].tag,
+        summary!.exercises[0].recommendation,
+        3,
+        3,
+      ],
+      ["Curl", true, null, null, 1, 1],
     ]);
     expect(await getQualifyingSessionE1rms(a, curl.id, null)).toHaveLength(1);
 
@@ -425,5 +459,151 @@ describe("adding an exercise to a planned workout", () => {
     expect(le.addedAt).not.toBeNull();
     expect(le.sets.map((s) => s.reps)).toEqual([15]);
     expect(await planState(a.userId)).toBe(planBefore);
+  });
+
+  it("a planned workout keeps its gym on its own row, so an empty session can take an exercise (review #5)", async () => {
+    const a = await createTestAccount();
+    const p = await plannedWorkout(a, { empty: true });
+    const ls = await db().loggedSession.findUniqueOrThrow({
+      where: { id: p.loggedSessionId },
+    });
+    expect(ls.gymId).toBe(p.gym.id);
+    const other = await db().gym.create({
+      data: { userId: a.userId, name: "Second Gym" },
+    });
+    await changeGym(a, { loggedSessionId: p.loggedSessionId, gymId: other.id });
+    const curl = await exercise(a, "Curl");
+    const r = await addExerciseToWorkout(a, {
+      loggedSessionId: p.loggedSessionId,
+      exerciseId: curl.id,
+    });
+    expect(
+      (
+        await db().loggedExercise.findUniqueOrThrow({
+          where: { id: r.loggedExerciseId },
+        })
+      ).gymId,
+    ).toBe(other.id);
+    expect((await getWorkout(a, p.loggedSessionId))!.gymName).toBe(
+      "Second Gym",
+    );
+  });
+
+  it("a planned workout started before 9x with no exercises asks for a gym first", async () => {
+    const a = await createTestAccount();
+    const p = await plannedWorkout(a, { empty: true });
+    await db().loggedSession.update({
+      where: { id: p.loggedSessionId },
+      data: { gymId: null },
+    });
+    const curl = await exercise(a, "Curl");
+    await expect(
+      addExerciseToWorkout(a, {
+        loggedSessionId: p.loggedSessionId,
+        exerciseId: curl.id,
+      }),
+    ).rejects.toMatchObject({ code: "invalid_state_transition" });
+    await changeGym(a, { loggedSessionId: p.loggedSessionId, gymId: p.gym.id });
+    await expect(
+      addExerciseToWorkout(a, {
+        loggedSessionId: p.loggedSessionId,
+        exerciseId: curl.id,
+      }),
+    ).resolves.toMatchObject({ added: true });
+  });
+
+  it("a removed added exercise is not a card, and not on the record (review #4)", async () => {
+    const a = await createTestAccount();
+    const p = await plannedWorkout(a);
+    const curl = await exercise(a, "Curl");
+    const r = await addExerciseToWorkout(a, {
+      loggedSessionId: p.loggedSessionId,
+      exerciseId: curl.id,
+    });
+    await setExerciseSkipped(a, {
+      loggedExerciseId: r.loggedExerciseId,
+      skipped: true,
+    });
+    await setExerciseSkipped(a, {
+      loggedExerciseId: p.plannedLe.id,
+      skipped: true,
+    });
+    const ids = (await getWorkout(a, p.loggedSessionId))!.exercises.map(
+      (e) => e.loggedExerciseId,
+    );
+    // The planned card stays, marked; the added one is gone.
+    expect(ids).toEqual([p.plannedLe.id]);
+    expect(
+      (await getLoggedWorkoutDetail(a, p.loggedSessionId))!.exercises.map(
+        (e) => e.loggedExerciseId,
+      ),
+    ).toEqual([p.plannedLe.id]);
+  });
+
+  it("History never judges an added exercise (review #1)", async () => {
+    const a = await createTestAccount();
+    await grantTestPro(a.userId);
+    const p = await plannedWorkout(a);
+    const curl = await exercise(a, "Curl");
+    const r = await addExerciseToWorkout(a, {
+      loggedSessionId: p.loggedSessionId,
+      exerciseId: curl.id,
+    });
+    await logSet(a, {
+      loggedExerciseId: r.loggedExerciseId,
+      setNumber: 1,
+      weightLbs: 30,
+      reps: 12,
+    });
+    await completeWorkout(a, { loggedSessionId: p.loggedSessionId });
+    const h = (await getExerciseHistory(a, curl.id))!;
+    expect(h.nextByWorkout).toEqual([]);
+    expect(h.next).toBeNull();
+    expect(h.sessions.rows.map((row) => row.call)).toEqual(["none"]);
+  });
+
+  it("an added exercise in a scheduled deload week doesn't count toward goals (review #2)", async () => {
+    const a = await createTestAccount();
+    const p = await plannedWorkout(a, { deloadToday: true });
+    const curl = await exercise(a, "Curl");
+    const r = await addExerciseToWorkout(a, {
+      loggedSessionId: p.loggedSessionId,
+      exerciseId: curl.id,
+    });
+    await logSet(a, {
+      loggedExerciseId: r.loggedExerciseId,
+      setNumber: 1,
+      weightLbs: 30,
+      reps: 12,
+    });
+    await completeWorkout(a, { loggedSessionId: p.loggedSessionId });
+    expect(await getQualifyingSessionE1rms(a, curl.id, null)).toEqual([]);
+  });
+
+  it("with two cards of one exercise (a swap), adding it answers the first shown card (RD-A3b-9)", async () => {
+    const a = await createTestAccount();
+    const p = await plannedWorkout(a);
+    const curl = await exercise(a, "Curl");
+    const added = await addExerciseToWorkout(a, {
+      loggedSessionId: p.loggedSessionId,
+      exerciseId: curl.id,
+    });
+    await swapExercise(a, {
+      loggedExerciseId: p.plannedLe.id,
+      newExerciseId: curl.id,
+    });
+    for (let i = 0; i < 3; i++) {
+      expect(
+        await addExerciseToWorkout(a, {
+          loggedSessionId: p.loggedSessionId,
+          exerciseId: curl.id,
+        }),
+      ).toEqual({
+        loggedExerciseId: p.plannedLe.id,
+        exerciseId: curl.id,
+        added: false,
+      });
+    }
+    expect(added.loggedExerciseId).not.toBe(p.plannedLe.id);
   });
 });

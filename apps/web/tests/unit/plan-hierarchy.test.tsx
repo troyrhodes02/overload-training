@@ -216,7 +216,9 @@ describe("Plan hierarchy on the web (OVE-341)", () => {
     expect(links.map((a) => a.textContent)).toEqual(["Upper A", "Lower A"]);
     // 44 px targets (review #1).
     for (const a of links) expect(a.className).toContain("min-h-11");
-    expect(host.textContent).toContain("Cardio · Incline Walk · 20 minUpcoming");
+    expect(host.textContent).toContain(
+      "Cardio · Incline Walk · 20 minUpcoming",
+    );
     expect(host.textContent).toContain("Shifted");
     expect(host.textContent).toMatch(/Tue\s*8/);
   });

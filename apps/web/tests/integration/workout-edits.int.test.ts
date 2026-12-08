@@ -303,24 +303,8 @@ describe("Edit workout: one atomic change that keeps the workout finished", () =
           exerciseId: plank.id,
         },
       ],
-      // Adding an exercise to a planned workout.
-      [
-        {
-          kind: "add_set",
-          loggedExerciseId: p.rowLe.id,
-          setNumber: 1,
-          weightLbs: 140,
-          reps: 10,
-        },
-        { kind: "add_exercise", exerciseId: incline.id },
-        {
-          kind: "add_set",
-          exerciseId: incline.id,
-          setNumber: 1,
-          weightLbs: 50,
-          reps: 10,
-        },
-      ],
+      // (Adding an exercise to a planned workout is allowed since A3b:
+      // planned-add-exercise.int.test.ts.)
     ];
     for (const edits of drafts) {
       await expect(

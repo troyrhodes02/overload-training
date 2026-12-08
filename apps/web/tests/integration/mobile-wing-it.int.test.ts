@@ -373,8 +373,8 @@ describe("a Wing-It workout through the mobile API", () => {
     expect(today.body.dashboard.kind).toBe("in_progress");
   });
 
-  it("a planned workout's id is refused by the picker and the add endpoint", async () => {
-    const { a, gym, press } = await setup();
+  it("a planned workout takes an added exercise through the same picker and endpoint (A3b)", async () => {
+    const { a, gym, press, fly } = await setup();
     const meso = await createActiveTestMesocycle({
       userId: a.userId,
       name: "Block",
@@ -396,20 +396,39 @@ describe("a Wing-It workout through the mobile API", () => {
     const planned = await call<{ loggedSessionId: string }>(startRoute, a, {
       json: { sessionId: upper.id, scheduledFor: TODAY, gymId: gym.id },
     });
-    const pick = await call(candidatesRoute, a, {
+    const pick = await call<AddExerciseContextDto>(candidatesRoute, a, {
       params: { loggedSessionId: planned.body.loggedSessionId },
     });
-    expect(pick.status).toBe(404);
-    const add = await call<{ error: { code: string } }>(addRoute, a, {
+    expect(pick.status).toBe(200);
+    expect(pick.body.planned).toBe(true);
+    expect(pick.body.candidates.find((c) => c.id === press.id)?.inWorkout).toBe(
+      true,
+    );
+    // The planned exercise answers with its own card; nothing is added.
+    const same = await call<{ added: boolean }>(addRoute, a, {
       method: "PUT",
       params: {
         loggedSessionId: planned.body.loggedSessionId,
         exerciseId: press.id,
       },
     });
-    expect([add.status, add.body.error.code]).toEqual([
-      400,
-      "invalid_state_transition",
-    ]);
+    expect([same.status, same.body.added]).toEqual([200, false]);
+    const add = await call<{ loggedExerciseId: string; added: boolean }>(
+      addRoute,
+      a,
+      {
+        method: "PUT",
+        params: {
+          loggedSessionId: planned.body.loggedSessionId,
+          exerciseId: fly.id,
+        },
+      },
+    );
+    expect([add.status, add.body.added]).toEqual([200, true]);
+    const row = await db().loggedExercise.findUniqueOrThrow({
+      where: { id: add.body.loggedExerciseId },
+    });
+    expect(row.plannedSets).toBeNull();
+    expect(row.addedAt).not.toBeNull();
   });
 });

@@ -308,14 +308,15 @@ model LoggedSession {
   /// Owning account (Multi-User Foundation). Required and immutable (DB triggers,
   /// 9_account_ownership_2_enforce); every owned parent it references has the same owner.
   userId       String              @map("user_id") @db.Uuid
-  /// planned (gymId null; its session and mesocycle written by
+  /// planned (gymId set from 9x, equal to its exercises'; its session and mesocycle written by
   /// startOrResumeWorkout) or wing_it (session and mesocycle null, gymId set)
   /// — logged_sessions_kind_shape_check (9t).
   kind         LoggedSessionKind   @default(planned)
   mesocycleId  String?             @map("mesocycle_id") @db.Uuid
   sessionId    String?             @map("session_id") @db.Uuid
-  /// The workout gym of a Wing-It workout (it exists before any exercise).
-  /// Always NULL on a planned workout, whose gym stays on its exercises.
+  /// The workout gym. A Wing-It workout always has it (it exists before any
+  /// exercise). A planned workout has it from 9x (A3b), kept equal to its
+  /// exercises' gym; one started before 9x has NULL.
   gymId        String?             @map("gym_id") @db.Uuid
   performedOn  DateTime            @map("performed_on") @db.Timestamptz
   /// The authored calendar date of the planned occurrence this session fulfills

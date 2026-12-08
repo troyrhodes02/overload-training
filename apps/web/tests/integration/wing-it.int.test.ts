@@ -133,7 +133,8 @@ describe("Wing-It workouts: the data model (migration 9t)", () => {
       where: { id: planned.loggedSessionId },
     });
     expect(row.kind).toBe("planned");
-    expect(row.gymId).toBeNull();
+    // Since 9x (A3b) a planned workout keeps its gym on its own row too.
+    expect(row.gymId).toBe(g.id);
 
     // A Wing-It row with a session, or without a gym, is refused.
     await expect(
@@ -159,11 +160,21 @@ describe("Wing-It workouts: the data model (migration 9t)", () => {
         },
       }),
     ).rejects.toThrow(/logged_sessions_kind_shape_check/);
-    // A planned row may not carry a session gym.
+    // Since 9x (A3b) a planned row may carry its gym, or not (rows started
+    // before 9x have none); a Wing-It row still always has one.
     await expect(
       db().loggedSession.update({
         where: { id: planned.loggedSessionId },
-        data: { gymId: g.id },
+        data: { gymId: null },
+      }),
+    ).resolves.toMatchObject({ gymId: null });
+    const { loggedSessionId: wingItId } = await startWingItWorkout(a, {
+      gymId: g.id,
+    });
+    await expect(
+      db().loggedSession.update({
+        where: { id: wingItId },
+        data: { gymId: null },
       }),
     ).rejects.toThrow(/logged_sessions_kind_shape_check/);
   });

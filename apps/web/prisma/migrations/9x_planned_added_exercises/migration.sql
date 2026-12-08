@@ -14,11 +14,24 @@
 --     snapshot and is never marked added. Every planned exercise that is not
 --     added stays exactly as protected as under 9t.
 --
+--   logged_sessions.gym_id on a PLANNED workout: 9t required it NULL, so the
+--     gym chosen at start lived only on the workout's exercises, and a planned
+--     session with no exercises lost it. A planned workout may now keep its
+--     gym on its own row too (the app writes it at start, resume and gym
+--     change, equal to its exercises' gym). A Wing-It workout's shape is
+--     unchanged. Existing planned rows (gym_id NULL) stay valid.
+--
 -- No new table, so no RLS change (every table stays deny-all).
 -- Applied to production only by a human, from the runbook, after a backup.
 -- ASCII only: the embedded test Postgres runs in WIN1252.
 
 ALTER TABLE "logged_exercises" ADD COLUMN "added_at" TIMESTAMPTZ;
+
+ALTER TABLE "logged_sessions" DROP CONSTRAINT "logged_sessions_kind_shape_check";
+ALTER TABLE "logged_sessions" ADD CONSTRAINT "logged_sessions_kind_shape_check" CHECK (
+  "kind" = 'planned'
+  OR ("kind" = 'wing_it' AND "session_id" IS NULL AND "mesocycle_id" IS NULL AND "gym_id" IS NOT NULL)
+);
 
 ALTER TABLE "logged_exercises" ADD CONSTRAINT "logged_exercises_added_shape_check" CHECK (
   "added_at" IS NULL

@@ -26,15 +26,18 @@ Use a staging account with an active block and today's session.
 
 ## 3. Production (future, owner-approved release only; never run by a pipeline)
 
-1. Confirm that `app-config`'s minimum supported app version is 1.0.0 (3) or later. Builds before Wing-It can't show an open-ended exercise inside a planned workout (spec RD-A3b-8).
-2. Take a database backup immediately before.
-3. Apply the pending migrations in order. `9x_planned_added_exercises` follows `9w_privacy_defaults`:
+1. Set `app-config`'s minimum supported app version to 1.0.0 (3) or later. Build 1.0.0 (2) would show an added exercise with a made-up 1–N rep target (spec RD-A3b-8).
+2. On a device, check how the installed Production builds (1.0.0 (3) to (5), the workout screen from before A3) show a planned workout with an added exercise: its sets, no target, and Remove. If one of them misstates it, raise the minimum version past it.
+3. Take a database backup immediately before.
+4. Apply the pending migrations in order. `9x_planned_added_exercises` follows `9w_privacy_defaults`:
    `DIRECT_URL="<overload-prod migration connection>" npx prisma migrate deploy`
-4. Verify:
+   Apply it before any web build that reads `added_at` deploys; such a build fails against a database without the column.
+5. Verify:
    - `logged_exercises.added_at` exists, is nullable, and every row is NULL;
    - the constraint `logged_exercises_added_shape_check` exists;
+   - `logged_sessions_kind_shape_check` allows a planned workout's `gym_id` and still requires it on a Wing-It workout;
    - `\df+ overload_logged_exercise_snapshot_matches_kind` shows the 9x body;
    - the trigger `logged_exercises_snapshot_matches_kind` lists `added_at` in its `UPDATE OF` columns.
-5. Deploy the web release, then publish the Production OTA (a human step).
+6. Deploy the web release, then publish the Production OTA (a human step).
 
-**Rollback:** the column is additive. If the release must be withdrawn, redeploy the previous web build. The column, CHECK and trigger stay; they accept every row the previous build writes. Never drop the column while any row has `added_at` set.
+**Rollback:** the column is additive. If the release must be withdrawn, redeploy the previous web build. The column, both CHECKs and the trigger stay; they accept every row the previous build writes. Planned workouts started under the new build keep their gym on the workout row. The previous build doesn't update that row when the gym changes, and its unfinished list and Recent read the row first, so for such a workout changed after the rollback they could name the earlier gym. The sets and baselines are unaffected. Never drop the column while any row has `added_at` set.
