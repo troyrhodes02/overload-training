@@ -1,4 +1,5 @@
-import { Alert, RefreshControl, ScrollView, View } from "react-native";
+import { Alert, ScrollView, View } from "react-native";
+import { PullRefresh } from "../ui/PullRefresh";
 import { Stack, router } from "expo-router";
 import type { GoalDetailDto } from "@overload/shared/contracts/goals";
 import { GOAL_KEYS, useArchiveGoal, useGoal } from "../api/goals";
@@ -129,13 +130,7 @@ export function GoalScreen({ goalId }: { goalId: string }) {
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
-        refreshControl={
-          <RefreshControl
-            refreshing={query.isRefetching}
-            onRefresh={() => void query.refetch()}
-            tintColor={colors.mutedForeground}
-          />
-        }
+        refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}
       >
         {body}
       </ScrollView>

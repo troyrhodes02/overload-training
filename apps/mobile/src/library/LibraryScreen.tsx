@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
+import { PullRefresh } from "../ui/PullRefresh";
 import { Stack, router } from "expo-router";
 import type { ExerciseListItemDto } from "@overload/shared/contracts/exercises";
 import {
@@ -158,13 +159,7 @@ export function LibraryScreen({
         keyboardDismissMode="on-drag"
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
-        refreshControl={
-          <RefreshControl
-            refreshing={query.isRefetching && !query.isPlaceholderData}
-            onRefresh={() => void query.refetch()}
-            tintColor={colors.mutedForeground}
-          />
-        }
+        refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}
       >
         {notice}
         <TextField

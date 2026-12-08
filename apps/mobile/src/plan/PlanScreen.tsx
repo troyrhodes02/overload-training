@@ -100,8 +100,7 @@ export function PlanScreen() {
       eyebrow="Your training block"
       title="Plan"
       tourAnchor="plan-header"
-      refreshing={query.isRefetching && !query.isPlaceholderData}
-      onRefresh={() => void query.refetch()}
+      onRefresh={() => query.refetch()}
     >
       {body}
       {/* Overload 2.0 A2 (design.md §6): Exercises and Gyms live here. */}

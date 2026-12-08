@@ -1,4 +1,5 @@
-import { RefreshControl, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
+import { PullRefresh } from "../ui/PullRefresh";
 import { Stack } from "expo-router";
 import { usePlanAccess } from "../api/account";
 import { Banner } from "../ui/Banner";
@@ -74,13 +75,7 @@ export function PlanAccessScreen() {
           gap: spacing.xl,
           paddingBottom: spacing.xxl,
         }}
-        refreshControl={
-          <RefreshControl
-            refreshing={query.isRefetching}
-            onRefresh={() => void query.refetch()}
-            tintColor={colors.mutedForeground}
-          />
-        }
+        refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}
       >
         {body}
       </ScrollView>

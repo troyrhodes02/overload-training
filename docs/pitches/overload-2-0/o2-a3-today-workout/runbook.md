@@ -96,3 +96,14 @@ Check the same pieces. Then:
 - **Summary:** the ring and the meta line.
 
 None of this has been checked on a real device or a simulator.
+
+## Device acceptance fixes (owner's iPhone, 2026-12-07)
+
+### 5. iPhone (staging OTA on development build 0.1.0 (4))
+
+Open Overload Dev on the staging channel (or Metro on this Mac), in dark appearance.
+
+1. **Cards:** Today's block card, the missed-workout card, the Wing-It card and Plan's block card are one continuous surface: lighter at the top, darker at the bottom, with no patch, seam or square corner. Switch to light appearance: flat white cards.
+2. **Workout swipe:** in a workout with three or more exercises, swipe left and right on the card body from the first exercise, a middle one and the last one. Each swipe moves one exercise; nothing leaves the workout. The header's back button returns to Today, and so does VoiceOver's two-finger scrub (escape). Typed weight and reps are still there when you come back to an exercise, and no swipe logs a set.
+3. **Tabs:** switch between Today, History, Plan, Goals and You several times, also after leaving the app for a minute. The content stays put: no drop and float-up, no spinner. Pulling down on a tab still shows the spinner until it finishes; on You, a pull also brings in a new friend request.
+

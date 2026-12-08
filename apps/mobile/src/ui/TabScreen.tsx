@@ -1,4 +1,5 @@
-import { RefreshControl, ScrollView } from "react-native";
+import { ScrollView } from "react-native";
+import { PullRefresh } from "./PullRefresh";
 import { TourScrollProvider, useTourScroll } from "../tour/anchors";
 import { ScreenHeader } from "./ScreenHeader";
 import { useTheme } from "./ThemeProvider";
@@ -13,7 +14,6 @@ export function TabScreen({
   eyebrow,
   title,
   subtitle,
-  refreshing,
   onRefresh,
   tourAnchor,
   header,
@@ -22,8 +22,8 @@ export function TabScreen({
   eyebrow?: string;
   title: string;
   subtitle?: string;
-  refreshing?: boolean;
-  onRefresh?: () => void;
+  /** Pull to refresh; return the refetch's promise (OVE-339). */
+  onRefresh?: () => unknown;
   /** The tour points at this screen's title (Pitch 21k). */
   tourAnchor?: string;
   /**
@@ -48,13 +48,7 @@ export function TabScreen({
         gap: spacing.xl,
       }}
       refreshControl={
-        onRefresh ? (
-          <RefreshControl
-            refreshing={!!refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.mutedForeground}
-          />
-        ) : undefined
+        onRefresh ? <PullRefresh onRefresh={onRefresh} /> : undefined
       }
     >
       <TourScrollProvider scroller={tour.scroller}>

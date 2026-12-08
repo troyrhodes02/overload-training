@@ -129,11 +129,7 @@ export function HistoryCalendarScreen({
   })();
 
   return (
-    <HistoryFrame
-      viewSwitch={viewSwitch}
-      refreshing={query.isRefetching && !query.isPlaceholderData}
-      onRefresh={() => void query.refetch()}
-    >
+    <HistoryFrame viewSwitch={viewSwitch} onRefresh={() => query.refetch()}>
       {body}
     </HistoryFrame>
   );

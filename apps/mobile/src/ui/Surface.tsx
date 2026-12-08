@@ -88,27 +88,42 @@ export function Surface({
     borderColor: tone === "attention" ? colors.attention : colors.cardRing,
     padding: padded ? spacing.lg : 0,
   };
+  // The gradient layer fills the card's padding box with insets (never a
+  // percentage size: react-native-svg turns `width="100%"` into an explicit
+  // style size, which Yoga resolved against the card's content box, so on a
+  // padded card the gradient stopped 32 pt short of the right and bottom
+  // edges: the device's "patch"). The SVG is drawn in a unit viewBox
+  // stretched to whatever size the layer has, and the layer clips to the
+  // card's inner radius, so the gradient always covers the whole card.
   const gradient =
     theme.scheme === "dark" && !ownFill ? (
-      <Svg
+      <View
         pointerEvents="none"
-        style={StyleSheet.absoluteFill}
-        width="100%"
-        height="100%"
+        testID="card-gradient"
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          borderRadius: radius.card - 1,
+          overflow: "hidden",
+        }}
       >
-        <Defs>
-          <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={colors.surfaceTop} />
-            <Stop offset="1" stopColor={colors.surface} />
-          </LinearGradient>
-        </Defs>
-        <Rect
-          width="100%"
-          height="100%"
-          rx={radius.card - 1}
-          fill={`url(#${gradientId})`}
-        />
-      </Svg>
+        <Svg
+          style={StyleSheet.absoluteFill}
+          viewBox="0 0 1 1"
+          preserveAspectRatio="none"
+        >
+          <Defs>
+            <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={colors.surfaceTop} />
+              <Stop offset="1" stopColor={colors.surface} />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="1" height="1" fill={`url(#${gradientId})`} />
+        </Svg>
+      </View>
     ) : null;
 
   if (padded) {

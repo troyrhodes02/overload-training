@@ -78,6 +78,34 @@ describe("Surface (the Layered card)", () => {
 });
 
 describe("Surface edge cases (A1 review)", () => {
+  it("dark, padded: the gradient covers the whole card (device patch, OVE-339)", async () => {
+    await renderIn(
+      "dark",
+      <Surface testID="card">
+        <Text>Upper/Lower — 4 Days</Text>
+      </Surface>,
+    );
+    // The layer is inset to the card's edges, clipped to its inner radius,
+    // and never sized in percentages (which Yoga resolved against the
+    // padded content box, leaving a 32 pt strip at the right and bottom).
+    const layer = screen.getByTestId("card-gradient");
+    const l = flat(layer.props.style);
+    expect(l).toMatchObject({
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      overflow: "hidden",
+      borderRadius: 19,
+    });
+    expect(l.width).toBeUndefined();
+    expect(l.height).toBeUndefined();
+    const svg = JSON.stringify(layer.children);
+    expect(svg).not.toContain("100%");
+    expect(svg).toContain("RNSVGLinearGradient");
+  });
+
   it("unpadded: the outer view casts the shadow, an inner view clips the rows", async () => {
     await renderIn(
       "light",

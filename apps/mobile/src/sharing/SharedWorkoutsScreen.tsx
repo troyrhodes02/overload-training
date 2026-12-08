@@ -1,11 +1,6 @@
 import { useState } from "react";
-import {
-  AccessibilityInfo,
-  Alert,
-  RefreshControl,
-  ScrollView,
-  Share,
-} from "react-native";
+import { AccessibilityInfo, Alert, ScrollView, Share } from "react-native";
+import { PullRefresh } from "../ui/PullRefresh";
 import { Stack } from "expo-router";
 import { formatShareCode } from "@overload/shared/sharing/code";
 import {
@@ -91,13 +86,7 @@ export function SharedWorkoutsScreen() {
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
-        refreshControl={
-          <RefreshControl
-            refreshing={query.isRefetching}
-            onRefresh={() => void query.refetch()}
-            tintColor={colors.mutedForeground}
-          />
-        }
+        refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}
       >
         <Text size="sm" tone="muted">
           {SHARE_COPY.listHelp}

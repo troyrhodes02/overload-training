@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
+import { PullRefresh } from "../ui/PullRefresh";
 import { Stack, router, useFocusEffect } from "expo-router";
 import type {
   ExerciseHistoryViewDto,
@@ -126,13 +127,7 @@ export function ExerciseHistoryScreen({
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.xl }}
-        refreshControl={
-          <RefreshControl
-            refreshing={query.isRefetching && !query.isPlaceholderData}
-            onRefresh={() => void query.refetch()}
-            tintColor={colors.mutedForeground}
-          />
-        }
+        refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}
       >
         {notice ? (
           <Banner

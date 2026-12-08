@@ -1,10 +1,5 @@
-import {
-  Alert,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  View,
-} from "react-native";
+import { Alert, Pressable, ScrollView, View } from "react-native";
+import { PullRefresh } from "../../../ui/PullRefresh";
 import { useMySocial, useSocialCounts } from "../../../api/social";
 import { privacyLine, SOCIAL_COPY } from "@overload/shared/social/copy";
 import { YOU_COPY } from "@overload/shared/social/you";
@@ -65,9 +60,12 @@ export default function MoreScreen() {
           gap: spacing.xl,
         }}
         refreshControl={
-          <RefreshControl
-            refreshing={me.isRefetching}
-            onRefresh={() => void me.refetch()}
+          // Everything this tab shows (OVE-339 review): the profile, its
+          // social fields, and the friends counts.
+          <PullRefresh
+            onRefresh={() =>
+              Promise.all([me.refetch(), social.refetch(), counts.refetch()])
+            }
           />
         }
       >

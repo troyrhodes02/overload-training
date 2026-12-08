@@ -115,8 +115,7 @@ export function GoalsScreen() {
       eyebrow="Strength targets"
       title="Goals"
       tourAnchor="goals-header"
-      refreshing={query.isRefetching}
-      onRefresh={() => void query.refetch()}
+      onRefresh={() => query.refetch()}
     >
       {body}
     </TabScreen>
