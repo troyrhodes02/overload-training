@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { shareWorkoutHref } from "../sharing/share-model";
 import { SHARE_COPY } from "@overload/shared/sharing/copy";
+import { icons } from "@overload/shared/design/icons";
 import { ActivityIndicator, Linking, Pressable, View } from "react-native";
 import { router } from "expo-router";
 import type {
@@ -76,17 +77,10 @@ export function PlanScreen() {
         </View>
       );
     }
-    if (!data.block)
-      return (
-        <View style={{ gap: spacing.xl }}>
-          <LibraryRow data={data} />
-          <NoPlan data={data} />
-        </View>
-      );
+    if (!data.block) return <NoPlan data={data} />;
     const moving = query.isPlaceholderData && query.isFetching;
     return (
       <ActivePlan
-        data={data}
         block={data.block}
         moving={moving}
         refreshFailed={query.isError}
@@ -105,6 +99,8 @@ export function PlanScreen() {
       {body}
       {/* Overload 2.0 A2 (design.md §6): Exercises and Gyms live here. */}
       <TrainingResources />
+      {/* OVE-341: Plan Library near the bottom, under the resources. */}
+      {data ? <LibraryRow data={data} /> : null}
     </TabScreen>
   );
 }
@@ -112,7 +108,7 @@ export function PlanScreen() {
 /**
  * Plan → Training resources (Overload 2.0 A2, design.md §6; `p3p-plan-*`):
  * the exercise library and gyms, in the Plan stack. Plan Library has its own
- * row above, so it isn't repeated.
+ * row below, so it isn't repeated.
  */
 function TrainingResources() {
   return (
@@ -183,13 +179,11 @@ function NoPlan({ data }: { data: PlanOverviewDto }) {
 }
 
 function ActivePlan({
-  data,
   block,
   moving,
   refreshFailed,
   onWeek,
 }: {
-  data: PlanOverviewDto;
   block: PlanBlockDto;
   moving: boolean;
   refreshFailed: boolean;
@@ -205,63 +199,60 @@ function ActivePlan({
 
   return (
     <View style={{ gap: spacing.xl }}>
-      <LibraryRow data={data} />
-      <Surface
-        accessible
-        accessibilityLabel={[
-          summary.name,
-          "active",
-          range,
-          positionLine(block),
-          cadenceLine(block),
-          splitLine(summary),
-          attention,
-        ]
-          .filter(Boolean)
-          .join(", ")}
-        style={{ gap: spacing.xs }}
-      >
+      {/* OVE-341: the block card, then This Week directly under it. Share
+          is a compact action inside the card, not a row of its own. */}
+      <Surface style={{ gap: spacing.xs }}>
         <View
-          style={{
-            flexDirection: "row",
-            alignItems: "flex-start",
-            gap: spacing.sm,
-          }}
+          accessible
+          accessibilityLabel={[
+            summary.name,
+            "active",
+            range,
+            positionLine(block),
+            cadenceLine(block),
+            splitLine(summary),
+            attention,
+          ]
+            .filter(Boolean)
+            .join(", ")}
+          style={{ gap: spacing.xs }}
         >
-          <Text size="lg" weight="semibold" style={{ flex: 1 }}>
-            {summary.name}
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "flex-start",
+              gap: spacing.sm,
+            }}
+          >
+            <Text size="lg" weight="semibold" style={{ flex: 1 }}>
+              {summary.name}
+            </Text>
+            <Chip label="Active" tone="primary" />
+          </View>
+          {range ? (
+            <Text size="sm" tone="muted">
+              {range}
+            </Text>
+          ) : null}
+          <Text weight="medium">{positionLine(block)}</Text>
+          <Text size="sm" tone="muted">
+            {cadenceLine(block)}
           </Text>
-          <Chip label="Active" tone="primary" />
+          <Text size="sm" tone="muted">
+            {splitLine(summary)}
+          </Text>
+          {attention ? (
+            <Text size="sm" tone="muted">
+              {attention}
+            </Text>
+          ) : null}
         </View>
-        {range ? (
-          <Text size="sm" tone="muted">
-            {range}
-          </Text>
-        ) : null}
-        <Text weight="medium">{positionLine(block)}</Text>
-        <Text size="sm" tone="muted">
-          {cadenceLine(block)}
-        </Text>
-        <Text size="sm" tone="muted">
-          {splitLine(summary)}
-        </Text>
-        {attention ? (
-          <Text size="sm" tone="muted">
-            {attention}
-          </Text>
-        ) : null}
+        {/* Pitch 27B (RD-7, RD-33): share the whole block — Send in
+            Overload, Copy link, or Share via… on the share screen. */}
+        <ShareBlockAction
+          onPress={() => router.push(shareWorkoutHref("block", summary.id))}
+        />
       </Surface>
-
-      {/* Pitch 27B (RD-7, RD-33): share the whole block — Send in Overload,
-          Copy link, or Share via… on the share screen. */}
-      <Button
-        label={SHARE_COPY.shareBlock}
-        variant="secondary"
-        size="md"
-        accessibilityHint="Send this block to someone, or share a link"
-        style={{ alignSelf: "flex-start" }}
-        onPress={() => router.push(shareWorkoutHref("block", summary.id))}
-      />
 
       <View style={{ gap: spacing.sm }}>
         <WeekHeader block={block} loading={moving} onWeek={onWeek} />
@@ -326,6 +317,46 @@ function ActivePlan({
           </View>
         ) : null}
       </View>
+    </View>
+  );
+}
+
+/**
+ * Share block inside the block card (OVE-341): an icon and a word, at the
+ * card's trailing edge, with a 44 pt target and the full name spoken.
+ */
+function ShareBlockAction({ onPress }: { onPress: () => void }) {
+  const { colors, spacing } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+      <Pressable
+        testID="share-block"
+        accessibilityRole="button"
+        accessibilityLabel={SHARE_COPY.shareBlock}
+        accessibilityHint="Send this block to someone, or share a link"
+        onPress={onPress}
+        hitSlop={4}
+        style={({ pressed }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          gap: spacing.xs,
+          minHeight: 44,
+          paddingHorizontal: spacing.xs,
+          marginRight: -spacing.xs,
+          marginBottom: -spacing.sm,
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        <Symbol
+          name={icons.share.sf}
+          size={15}
+          color={colors.primaryText}
+          weight="medium"
+        />
+        <Text size="sm" weight="medium" style={{ color: colors.primaryText }}>
+          Share
+        </Text>
+      </Pressable>
     </View>
   );
 }
