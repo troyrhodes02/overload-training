@@ -508,10 +508,11 @@ async function loadCardHistory(
   account: Account,
   exerciseId: string,
 ): Promise<CardHistoryRow[]> {
-  // Planned workouts only (Pitch 25 RD-27): a planned card's offer and its
-  // reference lines are exactly as before Wing-It workouts existed.
+  // Exercises with a plan only (Pitch 25 RD-27; A3b RD-A3b-3): a planned
+  // card's offer and its reference lines are exactly as before open-ended
+  // exercises existed.
   const les = await account.db.loggedExercise.findMany({
-    where: { exerciseId, loggedSession: { kind: "planned" } },
+    where: { exerciseId, plannedSets: { not: null } },
     select: {
       id: true,
       createdAt: true,
