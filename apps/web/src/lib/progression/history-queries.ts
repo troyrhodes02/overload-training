@@ -24,7 +24,7 @@ import { formatSetLine } from "@overload/shared/progression/history-format";
 import {
   describeScope,
   gatherRows,
-  gatherWingItRows,
+  gatherOpenEndedRows,
   type PerformanceRow,
   type StrengthRow,
 } from "./queries";
@@ -231,7 +231,7 @@ async function computeExerciseHistory(
   // too, but never feed a call: the engine's rows stay planned (RD-25).
   const [allRows, wingItRows] = await Promise.all([
     gatherRows(account, exerciseId),
-    gatherWingItRows(account, exerciseId),
+    gatherOpenEndedRows(account, exerciseId),
   ]);
   const hasSets = (r: StrengthRow) =>
     r.perf.workingSets.length + r.extraSets.length > 0;

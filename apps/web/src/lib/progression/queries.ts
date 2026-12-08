@@ -1,6 +1,5 @@
 import "server-only";
-import { planSnapshot } from "@/lib/logging/snapshot";
-import { WING_IT_NAME } from "@overload/shared/logging/wing-it";
+import { loggedWorkoutName, planSnapshot } from "@/lib/logging/snapshot";
 import type { StrengthPerformance } from "@overload/shared/progression/history";
 import { isUuid } from "@/lib/actions/result";
 import type { Account } from "@/lib/data/account";
@@ -175,11 +174,14 @@ export async function gatherRows(
   exerciseId: string,
   db: AccountDb = account.db,
 ): Promise<Row[]> {
-  // Planned workouts only (Pitch 25 RD-25): a Wing-It workout has no plan,
-  // so it never enters a segment, a call, or the stall check. Its sets reach
-  // the strength reads (records, trend, goals) through gatherWingItRows.
+  // Exercises with a plan only (Pitch 25 RD-25; A3b RD-A3b-3): an
+  // open-ended exercise (a Wing-It workout's, or one added to a planned
+  // workout) has no plan, so it never enters a segment, a call, or the stall
+  // check. Its sets reach the strength reads (records, trend, goals) through
+  // gatherOpenEndedRows. Before migration 9x these are exactly the planned
+  // workouts' exercises (the 9t trigger ties a snapshot to the kind).
   const les = await db.loggedExercise.findMany({
-    where: { exerciseId, loggedSession: { kind: "planned" } },
+    where: { exerciseId, plannedSets: { not: null } },
     include: {
       sets: { orderBy: { setNumber: "asc" } },
       gym: { select: { name: true, deletedAt: true } },
@@ -282,22 +284,30 @@ export type StrengthRow = {
 };
 
 /**
- * Every performance of the PERFORMED exercise in a Wing-It workout (Pitch 25):
- * all its sets are working sets (no plan, so no extra sets), it is never a
- * scheduled-deload week, and it carries no planned range. Strength reads only.
+ * Every open-ended performance of the PERFORMED exercise: a Wing-It
+ * workout's (Pitch 25), or one added to a planned workout (A3b). All its sets
+ * are working sets (no plan, so no extra sets), it is never a scheduled-deload
+ * week, and it carries no planned range. Strength reads only.
  */
-export async function gatherWingItRows(
+export async function gatherOpenEndedRows(
   account: Account,
   exerciseId: string,
   db: AccountDb = account.db,
 ): Promise<StrengthRow[]> {
   const les = await db.loggedExercise.findMany({
-    where: { exerciseId, loggedSession: { kind: "wing_it" } },
+    where: { exerciseId, plannedSets: null },
     include: {
       sets: { orderBy: { setNumber: "asc" } },
       gym: { select: { name: true, deletedAt: true } },
       plannedExercise: { select: { name: true } },
-      loggedSession: { select: { status: true, scheduledFor: true } },
+      loggedSession: {
+        select: {
+          status: true,
+          scheduledFor: true,
+          kind: true,
+          session: { select: { name: true } },
+        },
+      },
     },
   });
   return les.map((le) => {
@@ -322,10 +332,10 @@ export async function gatherWingItRows(
       plannedExerciseId: le.plannedExerciseId,
       plannedExerciseName: le.plannedExercise.name,
       plannedSets: workingSets.length,
-      sessionName: WING_IT_NAME,
+      sessionName: loggedWorkoutName(le.loggedSession),
       createdAtIso: le.createdAt.toISOString(),
       finished: le.loggedSession.status === "complete",
-      wingIt: true,
+      wingIt: le.loggedSession.kind === "wing_it",
     };
   });
 }
@@ -366,7 +376,7 @@ export async function getQualifyingSessionE1rms(
   // toward goals exactly as a finished planned workout's sets do.
   const [planned, wingIt] = await Promise.all([
     gatherRows(account, exerciseId, db),
-    gatherWingItRows(account, exerciseId, db),
+    gatherOpenEndedRows(account, exerciseId, db),
   ]);
   const rows: StrengthRow[] = [...planned, ...wingIt];
   const scoped = (
