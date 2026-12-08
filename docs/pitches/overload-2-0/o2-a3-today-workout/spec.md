@@ -150,6 +150,8 @@ An older app ignores it; a new app reading an older server uses the default step
 | RD-A3-19 | The dark card gradient stays, drawn in a layer inset to the card's edges and clipped to its inner radius, in a unit viewBox with no percentage sizes (OVE-339). | The device patch came from percentage sizing, not from the gradient itself; a solid card would drop an approved material (design.md §5.1) without cause |
 | RD-A3-20 | The workout screen has no swipe-back, edge or full-screen; Back is the header's back button (OVE-339). | iOS 26's full-screen swipe-back claims every rightward swipe; the card swipe owns horizontal gestures there, as the summary and Edit workout already do |
 | RD-A3-21 | Pull to refresh shows only the lifter's own pull, never a background refetch (`PullRefresh`); no query freshness changes (OVE-339). | A refresh control turned on from code moves the content, which read as a full-page refresh on every tab switch; the independent review showed a longer default freshness would delay Plan Library and social data |
+| RD-A3-22 | Up next looks only ahead and never wraps; the last card of a planned workout shows an end-of-workout note with what is still to log and a way back through All exercises. Reaching the end never finishes the workout (OVE-340). | Owner's device acceptance; Finish keeps its OVE-318 confirmation |
+| RD-A3-23 | The step chip and the reps stepper show numbers only ("± 5", "± 1"); their spoken names keep the units ("Weight step, 5 pounds", "One rep more") (OVE-340). | Owner's device acceptance: the fields already name the units, and "± 5 lb ⌄" truncated on the phone |
 
 ## Visual acceptance
 
@@ -220,7 +222,10 @@ The owner tested A3 on a physical iPhone (development build 0.1.0 (4), staging) 
 | Swiping right in the workout returns to Today | On iOS 26, react-native-screens leaves UIKit's full-screen content swipe-back (`interactiveContentPopGestureRecognizer`) on by default. It claims any rightward pan and cancels React Native's touches, so the card's `PanResponder` never saw the swipe to the previous exercise. Leftward swipes don't trigger it, which is why one direction worked. | RD-A3-20 | OVE-339 |
 | Switching tabs drops the content and floats it back up | Every scroll view bound `RefreshControl` `refreshing` to `query.isRefetching`, which is true for any background refetch. A tab coming into view refetches its stale query (`useRefetchWhenFocused`), as does returning to the app or an invalidation after a write. A `refreshing` turned on from code makes UIKit push the content down to show the spinner (`RCTPullToRefreshViewComponentView`), then float it back up when the fetch ends. | RD-A3-21: `PullRefresh` (`src/ui/PullRefresh.tsx`) everywhere; a guard test refuses `refreshing={…}` anywhere else | OVE-339 |
 
-Regression coverage: `layered-primitives.test.tsx` (the gradient layer is inset, clipped and never percentage-sized); `device-acceptance.test.tsx` (the pull's spinner, a failed refresh, the guard over every screen, the workout's gesture options).
+| Up next wraps to exercise 1 at the end of the workout | `upNextIndex` searched after the card, then wrapped to the start (the original §9.5 rule) | RD-A3-22: `upNextIndex` looks ahead only; `endOfWorkout` (shared) gives the last card's note on both clients | OVE-340 |
+| The step chips repeat the units ("± 5 lb", "± 1 rep"), and "± 5 lb ⌄" truncated | The chip label carried the unit | RD-A3-23: `stepChipLabel` and `REPS_STEP_LABEL` (shared) | OVE-340 |
+
+Regression coverage: `layered-primitives.test.tsx` (the gradient layer is inset, clipped and never percentage-sized); `device-acceptance.test.tsx` (the pull's spinner, a failed refresh, the guard over every screen, the workout's gesture options); `workout-shared.test.ts` (Up next never wraps, the end-of-workout words, the unitless labels); `workout-runner-finish.test.tsx` and `workout-a3.test.tsx` (the last card's note on each client, its way back, and that nothing finishes or writes).
 
 Not verified on a device or simulator: how the fixes look and feel on the iPhone. This Mac's simulator can't sign in (no tap or type), so the owner checks them (runbook §5).
 
