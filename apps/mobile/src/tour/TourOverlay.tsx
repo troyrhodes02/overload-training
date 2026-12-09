@@ -59,6 +59,8 @@ export type TourOverlayView =
       readonly body: string;
       readonly position: number;
       readonly total: number;
+      /** The running tour's title, shown before "n of N" (A5 preview TR1). */
+      readonly tourTitle?: string | null;
       readonly rect: Rect | null;
       /** VoiceOver: what is highlighted ("the Start workout button"). */
       readonly targetLabel: string | null;
@@ -335,7 +337,11 @@ function Card({
           contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
         >
           {view.kind === "step" ? (
-            <Eyebrow>{`Step ${view.position} of ${view.total}`}</Eyebrow>
+            <Eyebrow>
+              {view.tourTitle
+                ? `${view.tourTitle} · ${view.position} of ${view.total}`
+                : `Step ${view.position} of ${view.total}`}
+            </Eyebrow>
           ) : null}
           <Text
             ref={titleRef}

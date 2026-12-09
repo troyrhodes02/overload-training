@@ -31,6 +31,8 @@ import {
 import { NotWhatYouNeed, StillStuck } from "./StillStuck";
 import { SuggestionChips } from "./SuggestionChips";
 import { TopicGrid } from "./TopicGrid";
+import { GuidedTours } from "./TourCard";
+import { useTour } from "../tour/TourProvider";
 
 const EMPTY: HelpSearchResult = { hits: [], best: null };
 
@@ -45,7 +47,8 @@ const EMPTY: HelpSearchResult = { hits: [], best: null };
  * count is announced once typing pauses. `?q=` opens with a search, and
  * `?section=contact` (Delete account's Contact support, the web's
  * `/help#contact`) opens at Still stuck? with VoiceOver focus on it. Guided
- * tours and `?section=tours` join with the tours in A5 PR 5 (RD-A5-75).
+ * tours (A5 PR 5) sit between the questions and the topics; `?section=tours`
+ * (Settings → Take a tour, RD-A5-19) opens there, the same way.
  * Free: Help is never gated.
  */
 export function HelpHomeScreen() {
@@ -55,9 +58,13 @@ export function HelpHomeScreen() {
   const input = useRef<TextInputHandle>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const contactHeader = useRef<ComponentRef<typeof RNText>>(null);
-  // `?section=contact` jumps once, the first time Still stuck? is laid out.
-  const toContact = useRef(helpSectionParam(params.section) === "contact");
-  const [focusContact, setFocusContact] = useState(false);
+  const toursHeader = useRef<ComponentRef<typeof RNText>>(null);
+  // `?section=` jumps once, the first time its section is laid out.
+  const section = helpSectionParam(params.section);
+  const toContact = useRef(section === "contact");
+  const toTours = useRef(section === "tours");
+  const [focus, setFocus] = useState<"contact" | "tours" | null>(null);
+  const tour = useTour();
 
   const searching = query.trim().length > 0;
   const result = useMemo(
@@ -75,25 +82,28 @@ export function HelpHomeScreen() {
     return () => clearTimeout(t);
   }, [query, searching, hits]);
 
-  // Then VoiceOver moves to Still stuck?'s header, once the jump has settled.
+  // Then VoiceOver moves to the section's header, once the jump settled.
   useEffect(() => {
-    if (!focusContact) return;
+    if (!focus) return;
     const t = setTimeout(() => {
-      if (contactHeader.current) {
-        AccessibilityInfo.sendAccessibilityEvent(
-          contactHeader.current,
-          "focus",
-        );
-      }
+      const header =
+        focus === "contact" ? contactHeader.current : toursHeader.current;
+      if (header) AccessibilityInfo.sendAccessibilityEvent(header, "focus");
     }, HELP_FOCUS_MS);
     return () => clearTimeout(t);
-  }, [focusContact]);
+  }, [focus]);
 
   const onContactLayout = (e: LayoutChangeEvent) => {
     if (!toContact.current) return;
     toContact.current = false;
     scroll.current?.scrollTo({ y: e.nativeEvent.layout.y, animated: false });
-    setFocusContact(true);
+    setFocus("contact");
+  };
+  const onToursLayout = (e: LayoutChangeEvent) => {
+    if (!toTours.current) return;
+    toTours.current = false;
+    scroll.current?.scrollTo({ y: e.nativeEvent.layout.y, animated: false });
+    setFocus("tours");
   };
 
   const openArticle = (id: string) => router.push(helpArticleHref(id));
@@ -134,6 +144,11 @@ export function HelpHomeScreen() {
         ) : (
           <>
             <SuggestionChips onPick={pick} />
+            <GuidedTours
+              headerRef={toursHeader}
+              onLayout={onToursLayout}
+              onStart={(id) => void tour.start("manual", id)}
+            />
             <View style={{ gap: spacing.sm }}>
               <SectionLabel>{HELP_COPY.topics}</SectionLabel>
               <TopicGrid onOpen={(id) => router.push(helpTopicHref(id))} />

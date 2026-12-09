@@ -10,6 +10,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { HELP_COPY } from "@overload/shared/help/copy";
 import { helpTopic } from "@overload/shared/help/topics";
 import type { HelpArticle } from "@overload/shared/help/types";
+import { tourDefinition, tourLengthWords } from "@overload/shared/tour/tours";
+import { useTour } from "../tour/TourProvider";
 import { GroupedList, ListRow } from "../ui/GroupedList";
 import { HeaderCapsule } from "../ui/HeaderCapsule";
 import { headerActions } from "../ui/stackOptions";
@@ -61,7 +63,10 @@ export async function shareArticle(article: HelpArticle): Promise<void> {
  * the browser), Related, and "Still stuck? Ask us". The deload callout names
  * the lifter's own block, and `?exercise=` a lift, only from data the app
  * already holds; otherwise the general words (RD-A5-21, RD-A5-45). A web-only
- * or unknown id shows "This guide has moved." Guided tours join in A5 PR 5.
+ * or unknown id shows "This guide has moved." An article with a tour offers
+ * "Take the N-second tour" beside its links (A5 PR 5, OVE-365), which goes
+ * back to You's root and runs it (RD-A5-16); help sheets never show it
+ * (RD-A5-9).
  */
 export function HelpArticleScreen() {
   const { articleId, exercise } = useLocalSearchParams<{
@@ -91,6 +96,8 @@ function ArticleView({
   );
   const related = iosRelated(article);
   const topic = helpTopic(article.topic);
+  const tour = useTour();
+  const guided = article.tour ? tourDefinition(article.tour) : null;
 
   return (
     <>
@@ -129,7 +136,7 @@ function ArticleView({
 
         <ArticleBody blocks={article.body} blockFact={blockFact} />
 
-        {links.length > 0 ? (
+        {links.length > 0 || guided ? (
           <View
             style={{
               flexDirection: stacked ? "column" : "row",
@@ -150,6 +157,16 @@ function ArticleView({
                 stretch={stacked}
               />
             ))}
+            {guided ? (
+              <HelpActionButton
+                kind={links.length > 0 ? "secondary" : "primary"}
+                symbol={helpSymbol("tour")}
+                label={HELP_COPY.takeTour(tourLengthWords(guided))}
+                accessibilityHint={`Starts the ${guided.title} tour`}
+                onPress={() => void tour.start("manual", guided.id)}
+                stretch={stacked}
+              />
+            ) : null}
           </View>
         ) : null}
 

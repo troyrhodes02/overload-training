@@ -553,7 +553,7 @@ Decided by `overload-onboarding` and `overload-help-content`.
 | `today-block` | Your block | Your block, its week and your training days sit in one card, with the planned deload week marked. | the block card | the block card |
 | `logging` | Logging a workout | (shipped words) | Start / today's plan | Start / today's plan |
 | `today-call` | Calls | Each lift shows a call: add weight, stay, or back off, with the reason. In the workout, ? explains how it was decided. | the first call line | the first call line |
-| `today-schedule` | Change today | Swap day and Skip workout change this week only. Wing-It starts a workout without a plan. | the schedule actions | the schedule actions |
+| `today-schedule` | Change today | Change what you train today, for this week only. Your plan and next week stay as they are. | the schedule actions | the schedule actions |
 | `in-workout` | In the workout | Each exercise opens with its sets. Type or step the weight and reps, then Log set. Swap, Correct, Didn't do and Add exercise sit under the card, and Finish is at the top. | note | note |
 | `history` | History | (A4 words) | History item / title | the History title |
 | `history-open` | Open a workout | Open any finished workout to see every set you logged and to edit it. | the first finished row | the first finished row (else words) |

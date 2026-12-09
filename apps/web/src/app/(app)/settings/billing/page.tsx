@@ -1,4 +1,3 @@
-import { tourAnchor } from "@/lib/tour/steps";
 import { requireAccount } from "@/lib/data/account";
 import { getBillingScreen } from "@/lib/billing/screen";
 import { refreshBillingFromStripe } from "@/lib/billing/sync";
@@ -39,9 +38,7 @@ export default async function BillingPage({
       className="mx-auto grid w-full max-w-[1040px] gap-5 pb-24 md:pb-0"
     >
       {/* A navigation destination of its own since OVE-119: no "‹ Settings". */}
-      <h1 className={SETTINGS_TITLE} {...tourAnchor("page-billing")}>
-        Plan &amp; Billing
-      </h1>
+      <h1 className={SETTINGS_TITLE}>Plan &amp; Billing</h1>
       <PlanBilling screen={screen} status={status} />
     </section>
   );

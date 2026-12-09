@@ -8,8 +8,8 @@ import type { BillingScreenDto } from "@/lib/billing/screen";
 /**
  * Overload 2.0 A4 Settings (spec §15 slice 4; RD-A4-17 to RD-A4-21; design.md
  * §9 S1, S2): the web Settings is the grouped list in the shared order, with
- * Appearance inline, Take a tour keeping the tour's `settings-replay` anchor,
- * the shipped export as a row, the Privacy Policy, Admin only for an
+ * Appearance inline, Take a tour as a row to Help's Guided tours (Overload
+ * 2.0 A5, RD-A5-19; it carries no tour anchor, RD-A5-114), the shipped export as a row, the Privacy Policy, Admin only for an
  * allowlisted account (cosmetic: /admin re-checks), Sign out through the
  * shipped action, and Delete account apart and last. The profile, privacy,
  * tour and duplicate Shared workouts sections are gone from the page; an old
@@ -203,13 +203,14 @@ describe("S1 Settings, web (RD-A4-17)", () => {
     }
   });
 
-  it("Take a tour keeps the tour's settings-replay anchor and starts the tour in place", async () => {
+  it("Take a tour opens Help & guides at Guided tours and starts nothing itself (A5, RD-A5-19)", async () => {
     await mount(<SettingsList {...PROPS} />);
-    const tour = button("Take a tour");
-    expect(tour?.getAttribute("data-tour")).toBe("settings-replay");
+    const tour = [...host.querySelectorAll("a")].find((a) =>
+      a.textContent?.includes("Take a tour"),
+    );
+    expect(tour?.getAttribute("href")).toBe("/you/help?section=tours");
     expect(tour?.querySelector("svg.lucide-chevron-right")).not.toBeNull();
-    await act(async () => tour!.click());
-    expect(mockTourStart).toHaveBeenCalledTimes(1);
+    expect(mockTourStart).not.toHaveBeenCalled();
   });
 
   it("Sign out submits the shipped sign-out action (this browser only)", async () => {

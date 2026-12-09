@@ -39,8 +39,8 @@ describe("the tour's source", () => {
   });
 
   it("navigates only with router.navigate to the five tab roots", () => {
-    // Overload 2.0 A4 (RD-A4-29): the one other move is going back from
-    // Settings to You's root, when Take a tour is pressed there.
+    // Overload 2.0 A5 (RD-A5-16, after A4's RD-A4-29): the one other move
+    // is going back to You's root when a tour is started from Help & guides.
     expect(all).not.toMatch(
       /router\.(push|replace|back|setParams|dismiss(?!To\(TOUR_TAB_PATHS\.more\)))/,
     );
@@ -56,6 +56,20 @@ describe("the tour's source", () => {
     expect(all).not.toMatch(/["'`]\/workout/);
   });
 
+  it("goes back to You's root only from Help & guides, popping only Help and Settings (RD-A5-16), at Start tour (RD-A5-127)", () => {
+    const provider = files.find((f) => f.name === "TourProvider.tsx")!.code;
+    expect(provider).toMatch(/leaveHelpOnBegin\.current = fromHelp;/);
+    expect(provider).toMatch(
+      /if \(leaveHelpOnBegin\.current\) \{\s*leaveHelpOnBegin\.current = false;\s*beginAtYou\.current = true;\s*router\.dismissTo\(TOUR_TAB_PATHS\.more\);/,
+    );
+    expect(provider).toMatch(
+      /const fromHelp =\s*mode === "manual" &&\s*\(now === HELP_PATH \|\| now\.startsWith\(`\$\{HELP_PATH\}\/`\)\) &&\s*onlyAboveTabRoot\(nav, "more", leavableForTour\);/,
+    );
+    expect(provider).toMatch(
+      /const leavableForTour = \(screen: string\) =>\s*screen === "settings" \|\| screen\.startsWith\("help"\);/,
+    );
+  });
+
   it("adds no native dependency: only React Native, Expo Router, and app modules", () => {
     const external = new Set(
       [...all.matchAll(/from "([^.][^"]*)"/g)].map((m) => m[1]),
@@ -68,6 +82,7 @@ describe("the tour's source", () => {
         "react-native-safe-area-context",
         "@tanstack/react-query",
         "@overload/shared/tour/content",
+        "@overload/shared/tour/tours",
       ]).toContain(mod);
     }
   });

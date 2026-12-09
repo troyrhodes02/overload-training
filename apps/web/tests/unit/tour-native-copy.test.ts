@@ -33,9 +33,16 @@ describe("shared tour copy (Pitch 21k)", () => {
     for (const id of Object.keys(TOUR_NATIVE_BODIES)) expect(ids).toContain(id);
   });
 
-  it("the native Settings step points at You's gear and says Take a tour is in Settings (OVE-359, RD-A4-50)", () => {
+  it("the native Settings step points at You's gear and says Take a tour opens Guided tours (A5 spec §12.1, RD-A5-19)", () => {
     expect(TOUR_NATIVE_BODIES.settings).toBe(
-      "Your profile and friends live here in You, and Settings is behind this gear. Open Take a tour in Settings to see this again any time.",
+      "Your account, appearance and data live behind this gear. Take a tour in Settings opens Guided tours, where any tour replays.",
+    );
+  });
+
+  it("every native adaptation keeps its step's meaning: only the place words differ (A5)", () => {
+    const web = TOUR_CONTENT.find((s) => s.id === "settings")!.body;
+    expect(web.replace("the gear on You", "this gear")).toBe(
+      TOUR_NATIVE_BODIES.settings,
     );
   });
 

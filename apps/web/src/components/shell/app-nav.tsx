@@ -172,6 +172,7 @@ export function AppNav({
                 on ? (pathname === l.href ? "page" : "true") : undefined
               }
               title={l.label}
+              {...(l.tourAnchor ? tourAnchor(l.tourAnchor) : {})}
               className={cn(
                 "flex min-h-11 items-center justify-center gap-3 rounded-control px-3 text-[14px] lg:justify-start",
                 // Help & guides takes the destinations' accent-soft fill

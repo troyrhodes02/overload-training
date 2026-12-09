@@ -17,7 +17,6 @@ import { useSession } from "../../../auth/session";
 import { APP_VERSION, BUILD_NUMBER, ENV } from "../../../config/env";
 import { diagnosticsAvailable } from "../../../diagnostics/availability";
 import { footerLine } from "../../../diagnostics/build-identity";
-import { useTour } from "../../../tour/TourProvider";
 import {
   GroupedList,
   ListRow,
@@ -42,7 +41,6 @@ export default function SettingsScreen() {
   const me = useMe(true);
   const social = useMySocial();
   const { signOut } = useSession();
-  const tour = useTour();
 
   const plan = me.data
     ? billingCopy(me.data.entitlement.displayState, {
@@ -129,8 +127,10 @@ export default function SettingsScreen() {
             onPress: () => router.push("/more/appearance"),
           })}
           {row("whatsNew", { onPress: () => router.push("/more/whats-new") })}
-          {/* Goes back to You's root and starts the tour there (RD-A4-29). */}
-          {row("tour", { onPress: () => void tour.start("manual") })}
+          {/* Overload 2.0 A5 (RD-A5-19): opens Help at Guided tours. */}
+          {row("tour", {
+            onPress: () => router.push("/more/help?section=tours"),
+          })}
         </GroupedList>
 
         <GroupedList header="Help">

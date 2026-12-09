@@ -2,7 +2,7 @@
  * Pitch 21k spec §7.4 (RD-5, RD-6): reading the root navigation state.
  */
 import {
-  oneAboveTabRoot,
+  onlyAboveTabRoot,
   overTabs,
   tabAtRoot,
   type NavState,
@@ -81,40 +81,58 @@ it("reads through Expo Router's __root wrapper", () => {
   ).toBe(true);
 });
 
-describe("oneAboveTabRoot (Overload 2.0 A4, RD-A4-29)", () => {
-  it("true only for Settings directly over You's root, with You focused", () => {
+describe("onlyAboveTabRoot (Overload 2.0 A5, RD-A5-16)", () => {
+  const helpOrSettings = (name: string) =>
+    name === "settings" || name.startsWith("help");
+
+  it("true for Help (and its topic or article, or Settings under it) over You's root, with You focused", () => {
+    for (const more of [
+      stack("index", "help/index"),
+      stack("index", "settings", "help/index"),
+      stack("index", "help/index", "help/topic/[topicId]", "help/[articleId]"),
+      stack("index", "help/[articleId]"),
+    ]) {
+      expect(onlyAboveTabRoot(tabs({ more }), "more", helpOrSettings)).toBe(
+        true,
+      );
+    }
+  });
+
+  it("false with any other screen above the root, or only the root", () => {
     expect(
-      oneAboveTabRoot(
-        tabs({ more: stack("index", "settings") }),
+      onlyAboveTabRoot(
+        tabs({ more: stack("index", "profile", "help/index") }),
         "more",
-        "settings",
-      ),
-    ).toBe(true);
-    // Deeper, another screen, or only the root: no.
-    expect(
-      oneAboveTabRoot(
-        tabs({ more: stack("index", "settings", "profile") }),
-        "more",
-        "settings",
+        helpOrSettings,
       ),
     ).toBe(false);
     expect(
-      oneAboveTabRoot(
+      onlyAboveTabRoot(
         tabs({ more: stack("index", "friends") }),
         "more",
-        "settings",
+        helpOrSettings,
       ),
     ).toBe(false);
     expect(
-      oneAboveTabRoot(tabs({ more: stack("index") }), "more", "settings"),
+      onlyAboveTabRoot(tabs({ more: stack("index") }), "more", helpOrSettings),
     ).toBe(false);
-    expect(oneAboveTabRoot(tabs(), "more", "settings")).toBe(false);
+    expect(onlyAboveTabRoot(tabs(), "more", helpOrSettings)).toBe(false);
+  });
+
+  it("false when the top screen isn't the last (a pop in flight)", () => {
+    const more: NavState = {
+      index: 0,
+      routes: [{ name: "index" }, { name: "help/index" }],
+    };
+    expect(onlyAboveTabRoot(tabs({ more }), "more", helpOrSettings)).toBe(
+      false,
+    );
   });
 
   it("false when another tab is focused", () => {
-    const state = tabs({ more: stack("index", "settings") });
+    const state = tabs({ more: stack("index", "help/index") });
     const inner = state.routes[0].state as { index: number };
     inner.index = 0;
-    expect(oneAboveTabRoot(state, "more", "settings")).toBe(false);
+    expect(onlyAboveTabRoot(state, "more", helpOrSettings)).toBe(false);
   });
 });

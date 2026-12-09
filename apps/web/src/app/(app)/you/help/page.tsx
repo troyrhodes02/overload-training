@@ -11,6 +11,7 @@ import {
   TopicPane,
 } from "@/components/help/help-panes";
 import { HELP_PAGE } from "@/components/help/help-page";
+import { GuidedTours } from "@/components/help/tour-cards";
 import { supportEmail } from "@/lib/accounts/support-email";
 import { requireAccount } from "@/lib/data/account";
 import { getHelpBlockFact } from "@/lib/help/personal";
@@ -20,11 +21,12 @@ export const metadata = { title: "Help & guides · Overload" };
 
 /**
  * HC1 Help & guides, signed in (Overload 2.0 A5, spec §10.1; design §6, §10;
- * `p3h-help-*`, `p3w-dHelp-*`): search, the suggested questions, the eight
- * topics with their real counts, and Still stuck?. From 1024 it is three
- * panes: topics, Suggested, and Still stuck in the reading pane (RD-A5-34).
- * Reached from You's "?", the sidebar and rail, and Settings. Guided tours
- * join in A5 PR 5 (RD-A5-75). Free: Help is never gated. In the app shell
+ * `p3h-help-*`, `p3w-dHelp-*`): search, the suggested questions, Guided
+ * tours, the eight topics with their real counts, and Still stuck?. From
+ * 1024 it is three panes: topics, Suggested, and Guided tours with Still
+ * stuck in the reading pane (RD-A5-34). Reached from You's "?", the sidebar
+ * and rail, and Settings (Take a tour opens it at Guided tours with
+ * `?section=tours`, RD-A5-19). Free: Help is never gated. In the app shell
  * the web-only billing articles are left out (RD-A5-86).
  */
 export default async function HelpHomePage() {
@@ -50,6 +52,7 @@ export default async function HelpHomePage() {
         topics={<TopicPane />}
         middle={
           <>
+            <GuidedTours layout="row" className="mb-6 lg:hidden" />
             <div className="grid gap-2 lg:hidden">
               <HelpLabel>{HELP_COPY.topics}</HelpLabel>
               <TopicGrid base="/you/help" inAppShell={inAppShell} />
@@ -64,7 +67,12 @@ export default async function HelpHomePage() {
             </div>
           </>
         }
-        reading={<StillStuck supportAddress={supportEmail()} />}
+        reading={
+          <div className="grid gap-6">
+            <GuidedTours layout="grid" className="hidden lg:grid" />
+            <StillStuck supportAddress={supportEmail()} />
+          </div>
+        }
         blockFact={blockFact}
         inAppShell={inAppShell}
       />

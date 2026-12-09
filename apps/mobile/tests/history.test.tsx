@@ -9,6 +9,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
   fireEvent,
 } from "@testing-library/react-native";
 import type { HistoryWeekDto } from "@overload/shared/contracts/history";
@@ -20,6 +21,7 @@ import {
   dateColumn,
   HistoryScreen,
   historyRows,
+  tourWeekIndex,
 } from "../src/history/HistoryScreen";
 import { LoggedWorkoutScreen } from "../src/history/LoggedWorkoutScreen";
 import {
@@ -49,6 +51,22 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
   useFocusEffect: () => {},
 }));
+
+// The tour's anchors, made findable: each wraps its control in a testID.
+jest.mock("../src/tour/anchors", () => {
+  const actual = jest.requireActual("../src/tour/anchors");
+  const { View } = jest.requireActual("react-native");
+  return {
+    ...actual,
+    TourAnchor: ({
+      name,
+      children,
+    }: {
+      name: string;
+      children: React.ReactNode;
+    }) => <View testID={`tour-anchor-${name}`}>{children}</View>,
+  };
+});
 
 const block = (id: string, name: string) => ({
   mesocycleId: id,
@@ -332,6 +350,62 @@ describe("History's segments (A4 RD-A4-1)", () => {
     );
     expect(seen).toBe("exercises");
     expect(await screen.findByText("No lifts logged yet.")).toBeTruthy();
+  });
+});
+
+describe("the tour's Open a workout target (Overload 2.0 A5, RD-A5-125)", () => {
+  const anchors = () =>
+    screen.queryAllByTestId("tour-anchor-history-first-row");
+
+  it("is the newest finished workout of this week when it has one", async () => {
+    serve({ "/history": activeWeek() });
+    await render(
+      <Providers seed={seedToday("2026-11-12")}>
+        <HistoryScreen />
+      </Providers>,
+    );
+    await screen.findByText("This week");
+    expect(anchors()).toHaveLength(1);
+    expect(
+      within(anchors()[0]).getByLabelText("Upper, Wed, Nov 11, Done"),
+    ).toBeTruthy();
+  });
+
+  it("is found in an earlier loaded week when this week has none, as on the web", async () => {
+    const unfinished = activeWeek();
+    if (unfinished.view.kind === "active") {
+      unfinished.view.days = unfinished.view.days.filter(
+        (d) => d.state !== "complete",
+      );
+    }
+    serve({
+      "/history": unfinished,
+      "/history?week=2026-11-02": lastWeek(),
+    });
+    await render(
+      <Providers seed={seedToday("2026-11-12")}>
+        <HistoryScreen />
+      </Providers>,
+    );
+    await screen.findByText("This week");
+    expect(anchors()).toHaveLength(0);
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Show the week before" }),
+    );
+    expect(await screen.findByText("Last week")).toBeTruthy();
+    await waitFor(() => expect(anchors()).toHaveLength(1));
+    expect(
+      within(anchors()[0]).getByLabelText("Upper, Wed, Nov 4, Done"),
+    ).toBeTruthy();
+  });
+
+  it("waits for every week above to be known (pure rule)", () => {
+    expect(tourWeekIndex([true, true])).toBe(0);
+    expect(tourWeekIndex([false, true])).toBe(1);
+    expect(tourWeekIndex([null, true])).toBe(-1);
+    expect(tourWeekIndex([undefined, true])).toBe(-1);
+    expect(tourWeekIndex([false, false])).toBe(-1);
+    expect(tourWeekIndex([])).toBe(-1);
   });
 });
 

@@ -14,14 +14,13 @@ import {
   AdminBadge,
 } from "@/components/admin/account-status-badge";
 import { CompactAuditList } from "@/components/admin/audit-list";
+import {
+  LATEST_TOUR_DESCRIPTION,
+  LATEST_TOUR_LABEL,
+  LATEST_TOUR_VALUE,
+} from "@/components/admin/latest-tour";
 
 type PageProps = { params: Promise<{ id: string }> };
-
-const TOUR = {
-  finished: "Finished",
-  skipped: "Skipped",
-  not_yet: "Not yet",
-} as const;
 
 /**
  * One account (Admin Center & Feedback design doc Screen 5; spec R21):
@@ -53,7 +52,15 @@ export default async function AdminAccountPage({ params }: PageProps) {
       "Last seen",
       account.lastActiveOn ? fullDate(account.lastActiveOn) : "Not seen",
     ],
-    ["Tour", TOUR[account.tour]],
+    [
+      LATEST_TOUR_LABEL,
+      <>
+        {LATEST_TOUR_VALUE[account.tour]}
+        <span className="block text-xs text-muted-foreground">
+          {LATEST_TOUR_DESCRIPTION}
+        </span>
+      </>,
+    ],
     ["Time zone", account.timeZone],
     [
       "Feedback sent",

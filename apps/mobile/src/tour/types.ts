@@ -43,6 +43,12 @@ export type NativeTourStep = {
   readonly where: string;
   /** The body when no target can be shown (defaults to `body`). */
   readonly fallbackBody?: string;
+  /**
+   * Overload 2.0 A5 (RD-A5-124): the step depends on the account's data (the
+   * Calls step needs a Pro account with a call). When none of its targets is
+   * there it is skipped, as on the web, instead of explained in words.
+   */
+  readonly optional?: boolean;
 };
 
 /** A rectangle in window coordinates (points). */

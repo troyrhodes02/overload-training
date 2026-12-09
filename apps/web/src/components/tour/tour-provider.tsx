@@ -1,9 +1,7 @@
 "use client";
 
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -12,7 +10,12 @@ import {
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { TOUR_STEPS, type TourStep } from "@/lib/tour/steps";
+import {
+  FIRST_RUN_TOUR,
+  tourDefinition,
+  type TourId,
+} from "@overload/shared/tour/tours";
+import { tourSteps, type TourStep } from "@/lib/tour/steps";
 import {
   TOUR_DESKTOP_QUERY,
   TOUR_TARGET_TIMEOUT_MS,
@@ -23,57 +26,54 @@ import {
   stepsForLayout,
   type TourLayout,
 } from "@/lib/tour/engine";
-import { waitForTarget, type FoundTarget } from "@/lib/tour/dom";
+import { isAvailable, waitForTarget, type Shown } from "@/lib/tour/dom";
 import {
   markTourOfferedAction,
   recordTourOutcomeAction,
 } from "@/app/(app)/tour-actions";
+import { TourContext, type TourApi } from "./tour-context";
 import { TourOverlay } from "./tour-overlay";
 
 /**
- * The onboarding tour mechanism (Onboarding Tour spec §6–§7). It walks the
- * registry it is given (TOUR_STEPS by default) and knows nothing about any
- * particular step: for each one it navigates to the step's route with the
- * app's own router, waits for the first available target, and shows the card;
- * a step whose target never appears is skipped in the direction of travel.
+ * The tour mechanism (Onboarding Tour spec §6–§7; Overload 2.0 A5 spec
+ * §12.2). `start(tourId)` walks that tour's steps (from the registry,
+ * `tourSteps` by default) and knows nothing about any particular step: for
+ * each one it navigates to the step's route with the app's own router, waits
+ * for the first available target (a note step needs only its route), and
+ * shows the card; a step whose target never appears is skipped in the
+ * direction of travel.
  *
- * It opens by itself once per mount when the server says the account is due
- * (`autoStart`), and spends that offer the moment its card opens (R8).
- * Done records "completed" and returns to where the run started; Skip tour,
- * Escape, and a navigation the tour didn't make record "skipped" and stay put
- * (R7, R17, R18). Replays (Settings) record their outcome too, and never
- * re-arm the automatic offer.
+ * It opens the first-run tour by itself once per mount when the server says
+ * the account is due (`autoStart`), and spends that offer the moment its card
+ * opens (R8). Done records "completed" and returns to where the run started;
+ * Skip tour, Escape, and a navigation the tour didn't make record "skipped"
+ * and stay put (R7, R17, R18). Replays (Help's tour cards, an article's Take
+ * the tour) record their outcome too, the latest outcome of any tour
+ * (RD-A5-50), and never re-arm the automatic offer.
  */
 
 type Source = "auto" | "replay";
 
 type Run = {
   source: Source;
+  /** The running tour's title, for the card's counter line. */
+  tourTitle: string;
+  /** Every step of the running tour, at any layout. */
+  all: readonly TourStep[];
   layout: TourLayout;
   steps: TourStep[];
   index: number;
   skipped: ReadonlySet<string>;
   origin: string;
   /** null while the step's screen/target is loading. */
-  target: FoundTarget | null;
+  target: Shown | null;
   /** The element focus returns to when the run closes (a replay button). */
   returnFocus: HTMLElement | null;
   /** Whether any step has been shown in this run. */
   shown: boolean;
 };
 
-type TourApi = {
-  start: (opts?: { from?: string }) => void;
-  active: boolean;
-};
-
-const TourContext = createContext<TourApi | null>(null);
-
-export function useTour(): TourApi {
-  const api = useContext(TourContext);
-  if (!api) throw new Error("useTour must be used inside TourProvider.");
-  return api;
-}
+export { useOptionalTour, useTour } from "./tour-context";
 
 /** Saves the outcome in the background; only a failure is ever shown (R22). */
 function recordOutcome(outcome: "completed" | "skipped") {
@@ -106,27 +106,37 @@ function spendOffer() {
   );
 }
 
+/** The attributes a control can be found again by (`tourAnchor`, `tourStarter`). */
+const REFIND = ["data-tour-start", "data-tour"] as const;
+
 /**
  * Back to the control that started a replay, else nowhere in particular.
  * When Done navigated back to the starting screen, that control was rendered
- * anew: it is found again by its own tour anchor attribute (whatever it is).
+ * anew: it is found again by its own tour attribute (whatever it is), and
+ * only a copy the lifter can see counts (Help renders its Guided tours twice,
+ * one hidden at each width, RD-A5-123). `done` runs once focus has landed or
+ * the search has given up.
  */
-function restoreFocus(el: HTMLElement | null) {
+function restoreFocus(el: HTMLElement | null, done: () => void) {
   (document.activeElement as HTMLElement | null)?.blur?.();
-  if (!el) return;
-  if (el.isConnected) {
+  if (!el) return done();
+  if (el.isConnected && isAvailable(el)) {
     el.focus();
-    return;
+    return done();
   }
-  const anchor = el.getAttribute("data-tour");
-  if (!anchor) return;
+  const attr = REFIND.find((a) => el.getAttribute(a));
+  const value = attr ? el.getAttribute(attr) : null;
+  if (!attr || !value) return done();
   const deadline = Date.now() + 3000;
   const retry = () => {
-    const again = document.querySelector<HTMLElement>(
-      `[data-tour="${CSS.escape(anchor)}"]`,
+    const again = [...document.querySelectorAll<HTMLElement>(`[${attr}]`)].find(
+      (c) => c.getAttribute(attr) === value && isAvailable(c),
     );
-    if (again) again.focus();
-    else if (Date.now() < deadline) setTimeout(retry, 50);
+    if (again) {
+      again.focus();
+      done();
+    } else if (Date.now() < deadline) setTimeout(retry, 50);
+    else done();
   };
   retry();
 }
@@ -137,11 +147,12 @@ function currentLayout(): TourLayout {
 
 export function TourProvider({
   autoStart,
-  steps = TOUR_STEPS,
+  stepsFor = tourSteps,
   children,
 }: {
   autoStart: boolean;
-  steps?: readonly TourStep[];
+  /** A tour's steps (the registry by default; tests pass their own). */
+  stepsFor?: (tourId: TourId) => readonly TourStep[];
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -151,6 +162,9 @@ export function TourProvider({
   const autoStarted = useRef(false);
   const offerSpent = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
+  // Set while a finished replay hands focus back (RD-A5-123).
+  const returningRef = useRef(false);
+  const returningFocus = useCallback(() => returningRef.current, []);
 
   const commit = useCallback((next: Run | null) => {
     runRef.current = next;
@@ -169,11 +183,20 @@ export function TourProvider({
       const ending = close();
       if (!ending) return;
       recordOutcome(outcome);
+      // Before Done's navigation, so the screen it lands on already knows
+      // the tour is bringing focus back (Help's Guided tours heading).
+      if (ending.returnFocus) returningRef.current = true;
       if (outcome === "completed" && currentUrl() !== ending.origin) {
         router.push(ending.origin);
       }
       // After the dialog (and its focus trap) has unmounted.
-      setTimeout(() => restoreFocus(ending.returnFocus), 0);
+      setTimeout(
+        () =>
+          restoreFocus(ending.returnFocus, () => {
+            returningRef.current = false;
+          }),
+        0,
+      );
     },
     [close, router],
   );
@@ -229,14 +252,17 @@ export function TourProvider({
   );
 
   const start = useCallback(
-    (opts?: { from?: string; source?: Source }) => {
+    (tourId: TourId, opts?: { from?: string; source?: Source }) => {
       if (runRef.current) return;
+      const all = stepsFor(tourId);
       const layout = currentLayout();
-      const offered = stepsForLayout(steps, layout);
+      const offered = stepsForLayout(all, layout);
       if (offered.length === 0) return;
       const active = document.activeElement;
       const base: Run = {
         source: opts?.source ?? "replay",
+        tourTitle: tourDefinition(tourId).title,
+        all,
         layout,
         steps: offered,
         index: 0,
@@ -258,14 +284,15 @@ export function TourProvider({
       }
       void go(base, startIndex(offered, opts?.from), 1);
     },
-    [go, steps],
+    [go, stepsFor],
   );
 
-  // The automatic first tour: once per mount, only when the server says due.
+  // The automatic first-run tour, "Your first workout" (RD-A5-18): once per
+  // mount, only when the server says due.
   useEffect(() => {
     if (!autoStart || autoStarted.current) return;
     autoStarted.current = true;
-    start({ source: "auto" });
+    start(FIRST_RUN_TOUR, { source: "auto" });
   }, [autoStart, start]);
 
   // A navigation the tour did not make (browser Back/Forward) ends it (R17).
@@ -289,9 +316,9 @@ export function TourProvider({
       if (!current) return;
       const layout = currentLayout();
       if (layout === current.layout) return;
-      const nextSteps = stepsForLayout(steps, layout);
+      const nextSteps = stepsForLayout(current.all, layout);
       const index = indexAfterLayoutChange(
-        steps,
+        current.all,
         nextSteps,
         current.steps[current.index].id,
       );
@@ -299,16 +326,21 @@ export function TourProvider({
     };
     mql.addEventListener("change", onChange);
     return () => mql.removeEventListener("change", onChange);
-  }, [go, steps]);
+  }, [go]);
 
   const api = useMemo<TourApi>(
-    () => ({ start: (opts) => start(opts), active: run !== null }),
-    [start, run],
+    () => ({
+      start: (tourId, opts) => start(tourId ?? FIRST_RUN_TOUR, opts),
+      active: run !== null,
+      returningFocus,
+    }),
+    [start, run, returningFocus],
   );
 
   const view = run
     ? {
         step: run.steps[run.index],
+        tourTitle: run.tourTitle,
         target: run.target,
         isPhone: run.layout === "phone",
         ...counter(run.steps, run.skipped, run.index),

@@ -311,7 +311,7 @@ describe("S1 Settings (Overload 2.0 A4 design §9; was Pitch 27C RD-17)", () => 
     ).toBeTruthy();
   });
 
-  it("Take a tour starts the manual tour; Sign out asks first", async () => {
+  it("Take a tour opens Help at Guided tours (A5 RD-A5-19) and starts nothing; Sign out asks first", async () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     serve({});
     await render(
@@ -320,7 +320,10 @@ describe("S1 Settings (Overload 2.0 A4 design §9; was Pitch 27C RD-17)", () => 
       </Providers>,
     );
     await fireEvent.press(screen.getByRole("button", { name: "Take a tour" }));
-    expect(mockTour.start).toHaveBeenCalledWith("manual");
+    expect(mockRouter.push).toHaveBeenLastCalledWith(
+      "/more/help?section=tours",
+    );
+    expect(mockTour.start).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
     expect(alert).toHaveBeenCalledWith(
       "Sign out of Overload on this iPhone?",

@@ -11,6 +11,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
+  LATEST_TOUR_DESCRIPTION,
+  LATEST_TOUR_LABEL,
+  LATEST_TOUR_VALUE,
+} from "./latest-tour";
+import {
   AccountStatusBadge,
   AdminBadge,
   PlanBadge,
@@ -23,12 +28,6 @@ import {
  * (Workout Logging Refinements RD-11) is resolved from entitlement and
  * billing records, never training content.
  */
-
-const TOUR: Record<AdminAccountRowDto["tour"], string> = {
-  finished: "Finished",
-  skipped: "Skipped",
-  not_yet: "Not yet",
-};
 
 const STATUSES = [
   { value: "all", label: "All" },
@@ -200,9 +199,18 @@ export function AccountDirectory({
                     "Plan",
                     "Joined",
                     "Last seen",
-                    "Tour",
+                    LATEST_TOUR_LABEL,
                   ].map((h) => (
-                    <th key={h} scope="col" className="px-3 py-2 font-medium">
+                    <th
+                      key={h}
+                      scope="col"
+                      className="px-3 py-2 font-medium"
+                      title={
+                        h === LATEST_TOUR_LABEL
+                          ? LATEST_TOUR_DESCRIPTION
+                          : undefined
+                      }
+                    >
                       {h}
                     </th>
                   ))}
@@ -236,12 +244,15 @@ export function AccountDirectory({
                     </td>
                     <td className="px-3 py-2.5">{seen(row, today)}</td>
                     <td className="px-3 py-2.5 text-muted-foreground">
-                      {TOUR[row.tour]}
+                      {LATEST_TOUR_VALUE[row.tour]}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
+              {LATEST_TOUR_LABEL}: {LATEST_TOUR_DESCRIPTION}.
+            </p>
           </div>
         </>
       )}

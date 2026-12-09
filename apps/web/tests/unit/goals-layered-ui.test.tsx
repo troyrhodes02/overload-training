@@ -202,7 +202,8 @@ describe("G1 Goals", () => {
     );
     const h1 = host.querySelector("h1")!;
     expect(h1.textContent).toBe("Goals");
-    expect(h1.getAttribute("data-tour-anchor")).toBe("page-goals");
+    // The Goals step left the tours with A5 (OVE-365), and its anchor too.
+    expect(h1.getAttribute("data-tour-anchor")).toBeNull();
     const text = host.textContent ?? "";
     expect(text).toContain("Goal reached");
     expect(text).toContain("Barbell Back Squat · 275 lb × 5");

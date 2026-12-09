@@ -13,6 +13,7 @@ import {
 } from "@overload/shared/history/calendar";
 import type { MesocycleSummaryDto } from "@/lib/plan/queries";
 import { LayeredCard } from "@/components/layered/card";
+import { tourAnchor } from "@/lib/tour/steps";
 import { GroupedList, IconTile, Row } from "@/components/layered/grouped-list";
 import { Tag, type TagTone } from "@/components/layered/tag";
 import { ShareWorkoutButton } from "@/components/sharing/share-workout-button";
@@ -61,7 +62,7 @@ export function ActiveBlockCard({
       ? formatPlanRange(active.startDate, active.endDate)
       : null;
   return (
-    <LayeredCard className="space-y-1 sm:p-5">
+    <LayeredCard className="space-y-1 sm:p-5" {...tourAnchor("plan-block")}>
       <div className="flex items-start justify-between gap-3">
         <h2 className="min-w-0 text-[19px] leading-7 font-semibold">
           <Link

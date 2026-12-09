@@ -1,5 +1,6 @@
 import { createContext, use } from "react";
 import { Pressable, View } from "react-native";
+import { TourAnchor } from "../tour/anchors";
 import { Symbol } from "../ui/Symbol";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
@@ -39,49 +40,52 @@ export function QuietActions() {
   const { week, wingIt } = use(QuietActionsContext);
   const all = wingIt ? [...week, wingIt] : week;
   if (all.length === 0) return null;
+  // Overload 2.0 A5: the tour's Change today step points at these.
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        flexWrap: "wrap",
-        justifyContent: "center",
-        gap: spacing.xs,
-      }}
-    >
-      {all.map((a) => (
-        <Pressable
-          key={a.key}
-          testID={`today-action-${a.key}`}
-          accessibilityRole="button"
-          accessibilityLabel={a.spoken ?? a.label}
-          accessibilityHint={a.hint}
-          accessibilityState={{ disabled: !!a.disabled }}
-          disabled={a.disabled}
-          onPress={() => {
-            void haptic.selection();
-            a.onPress();
-          }}
-          style={({ pressed }) => ({
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 6,
-            minHeight: 44,
-            paddingHorizontal: spacing.sm,
-            borderRadius: 999,
-            backgroundColor: pressed ? colors.surfaceRaised : "transparent",
-            opacity: a.disabled ? 0.5 : 1,
-          })}
-        >
-          <Symbol
-            name={SYMBOL[a.key] as never}
-            size={15}
-            color={colors.textSecondary}
-          />
-          <Text variant="callout" tone="muted">
-            {a.label}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
+    <TourAnchor name="today-schedule" style={{ alignSelf: "center" }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          gap: spacing.xs,
+        }}
+      >
+        {all.map((a) => (
+          <Pressable
+            key={a.key}
+            testID={`today-action-${a.key}`}
+            accessibilityRole="button"
+            accessibilityLabel={a.spoken ?? a.label}
+            accessibilityHint={a.hint}
+            accessibilityState={{ disabled: !!a.disabled }}
+            disabled={a.disabled}
+            onPress={() => {
+              void haptic.selection();
+              a.onPress();
+            }}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              minHeight: 44,
+              paddingHorizontal: spacing.sm,
+              borderRadius: 999,
+              backgroundColor: pressed ? colors.surfaceRaised : "transparent",
+              opacity: a.disabled ? 0.5 : 1,
+            })}
+          >
+            <Symbol
+              name={SYMBOL[a.key] as never}
+              size={15}
+              color={colors.textSecondary}
+            />
+            <Text variant="callout" tone="muted">
+              {a.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </TourAnchor>
   );
 }

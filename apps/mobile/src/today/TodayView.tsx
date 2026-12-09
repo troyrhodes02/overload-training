@@ -493,6 +493,22 @@ export function dayMeta(day: DashboardTodayDto): string {
  * quiet schedule actions (`children`). `waitingOn` shows it held behind a
  * missed day, with no action.
  */
+/** The tour's Calls step target (Overload 2.0 A5): the first call line. */
+function CallAnchor({
+  on,
+  children,
+}: {
+  on: boolean;
+  children: React.ReactNode;
+}) {
+  if (!on) return <>{children}</>;
+  return (
+    <TourAnchor name="today-call" style={{ alignSelf: "flex-start" }}>
+      {children}
+    </TourAnchor>
+  );
+}
+
 export function WorkoutCard({
   day,
   waitingOn,
@@ -508,6 +524,10 @@ export function WorkoutCard({
   const { colors, spacing } = useTheme();
   const ring = setRing(day);
   const gym = workoutGymName(day);
+  // Overload 2.0 A5: the tour's Calls step points at the first call shown.
+  const firstCall = (calls ?? []).findIndex(
+    (c) => c.locked === null && chipFor(c.tag) !== null,
+  );
   return (
     <Surface style={{ gap: spacing.lg }}>
       <View
@@ -620,21 +640,23 @@ export function WorkoutCard({
                   </Text>
                 </View>
                 {chip ? (
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      gap: spacing.sm,
-                    }}
-                  >
-                    <ProgressChip chip={chip} />
-                    {action ? (
-                      <Text variant="bodyStrong" style={{ flexShrink: 1 }}>
-                        {action}
-                      </Text>
-                    ) : null}
-                  </View>
+                  <CallAnchor on={i === firstCall}>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: spacing.sm,
+                      }}
+                    >
+                      <ProgressChip chip={chip} />
+                      {action ? (
+                        <Text variant="bodyStrong" style={{ flexShrink: 1 }}>
+                          {action}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </CallAnchor>
                 ) : detail ? (
                   <View
                     style={{
@@ -1058,15 +1080,18 @@ function WeekSection({
     week.days[0];
   return (
     <View style={{ gap: spacing.lg }}>
-      <WeekStrip
-        week={week}
-        selectedIso={selected.dateIso}
-        onSelect={(iso) => {
-          setNote(null);
-          changes.clearFailure();
-          setSelectedIso(iso);
-        }}
-      />
+      {/* Overload 2.0 A5: the tours' "Your block" step points here. */}
+      <TourAnchor name="today-block">
+        <WeekStrip
+          week={week}
+          selectedIso={selected.dateIso}
+          onSelect={(iso) => {
+            setNote(null);
+            changes.clearFailure();
+            setSelectedIso(iso);
+          }}
+        />
+      </TourAnchor>
       {note ? <Banner tone="info" message={note} /> : null}
       {changes.swapFrom ? null : (
         <ChangeFailure failure={changes.failure} onReload={onReload} />

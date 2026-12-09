@@ -19,6 +19,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { ExerciseDetailDto } from "@overload/shared/contracts/exercises";
 import type { PlanOverviewDto } from "@overload/shared/contracts/plan";
 import {
+  HELP_ARTICLES,
   HELP_SUGGESTED,
   articlesFor,
   articlesInTopic,
@@ -46,6 +47,12 @@ import { HelpHomeScreen } from "../src/help/HelpHomeScreen";
 import { HelpTopicScreen } from "../src/help/HelpTopicScreen";
 import { HelpArticleScreen } from "../src/help/HelpArticleScreen";
 import { HELP_STACK_SCALE } from "../src/help/help-model";
+import {
+  LISTED_TOURS,
+  TOURS,
+  tourCardLabel,
+  tourLengthWords,
+} from "@overload/shared/tour/tours";
 import { appConfig, Providers } from "./harness";
 
 let mockFontScale = 1;
@@ -67,6 +74,8 @@ const mockRouter = {
   dismissTo: jest.fn(),
 };
 let mockParams: Record<string, string | string[]> = {};
+const mockTour = { start: jest.fn(() => true), active: false };
+jest.mock("../src/tour/TourProvider", () => ({ useTour: () => mockTour }));
 jest.mock("expo-router", () => ({
   Stack: {
     Screen: ({
@@ -192,8 +201,17 @@ describe("HC1 Help home", () => {
         name: "Send feedback, Ask us; a person reads every question",
       }),
     ).toBeTruthy();
-    // Guided tours arrive with the tours (A5 PR 5, RD-A5-75).
-    expect(screen.queryByText(/Guided tours/i)).toBeNull();
+    // Guided tours (A5 PR 5): the four listed tours, never marked done.
+    expect(screen.getByRole("header", { name: "Guided tours" })).toBeTruthy();
+    for (const t of LISTED_TOURS) {
+      expect(
+        screen.getByRole("button", { name: tourCardLabel(t) }),
+      ).toBeTruthy();
+    }
+    expect(screen.getAllByText("60 sec · replay any time")).toHaveLength(1);
+    expect(screen.getAllByText("45 sec · replay any time")).toHaveLength(2);
+    expect(screen.getAllByText("40 sec · replay any time")).toHaveLength(1);
+    expect(screen.queryByText("What moved in Overload 2.0")).toBeNull();
     // The catalogue ships in the app: Help home asks the server for nothing.
     expect(mockApi.request).not.toHaveBeenCalled();
   });
@@ -258,9 +276,43 @@ describe("HC1 Help home", () => {
     expect(scrollTo).toHaveBeenCalledTimes(1);
   });
 
-  it("without ?section=contact Help home neither jumps nor moves focus", async () => {
+  it("a tour card starts its tour (which goes back to You first, RD-A5-16)", async () => {
+    await home();
+    await fireEvent.press(
+      screen.getByRole("button", { name: tourCardLabel(LISTED_TOURS[1]) }),
+    );
+    expect(mockTour.start).toHaveBeenCalledWith("manual", "fix-logged-workout");
+    // Help itself navigates nowhere: the tour does.
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it("?section=tours opens at Guided tours and moves VoiceOver focus to it (RD-A5-19)", async () => {
     const focus = jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent");
-    mockParams = { section: "tours" }; // PR 5's section: not yet a jump
+    mockParams = { section: "tours" };
+    await home();
+    const scrollTo = spyScrollTo();
+    await fireEvent(screen.getByTestId("help-guided-tours"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 260, width: 358, height: 180 } },
+    });
+    expect(scrollTo).toHaveBeenCalledWith({ y: 260, animated: false });
+    await waitFor(() => expect(focus).toHaveBeenCalledTimes(1));
+    expect(focus.mock.calls[0][1]).toBe("focus");
+    // Still stuck?'s layout is not a jump here.
+    await fireEvent(screen.getByTestId("help-still-stuck"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 640, width: 358, height: 160 } },
+    });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("while searching, Guided tours give way to the results", async () => {
+    await home();
+    await search("what is rir");
+    expect(screen.queryByTestId("help-guided-tours")).toBeNull();
+  });
+
+  it("without ?section= Help home neither jumps nor moves focus", async () => {
+    const focus = jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent");
+    mockParams = { section: "elsewhere" };
     await home();
     const scrollTo = spyScrollTo();
     await fireEvent(screen.getByTestId("help-still-stuck"), "layout", {
@@ -674,6 +726,28 @@ describe("HC4 article", () => {
     });
     const style = (button.props.style ?? {}) as { alignSelf?: string };
     expect(style.alignSelf).toBe("stretch");
+  });
+});
+
+describe("an article's tour (A5 PR 5)", () => {
+  it.each(
+    HELP_ARTICLES.filter(
+      (a) => a.tour && helpArticle(a.id, "ios") !== null,
+    ).map((a) => [a.id, a.tour!]),
+  )("%s offers Take the tour for %s, which starts it", async (id, tourId) => {
+    await openArticle(id);
+    const def = TOURS.find((t) => t.id === tourId)!;
+    const label = HELP_COPY.takeTour(tourLengthWords(def));
+    await fireEvent.press(screen.getByRole("button", { name: label }));
+    expect(mockTour.start).toHaveBeenCalledWith("manual", tourId);
+  });
+
+  it("an article without a tour offers none", async () => {
+    const plain = HELP_ARTICLES.find(
+      (a) => !a.tour && helpArticle(a.id, "ios") !== null,
+    )!;
+    await openArticle(plain.id);
+    expect(screen.queryByText(/^Take the \d+-second tour$/)).toBeNull();
   });
 });
 

@@ -32,6 +32,7 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { tourAnchor } from "@/lib/tour/steps";
 import { formatPlanDate } from "@overload/shared/plan/calendar";
 import {
   rescheduleWorkoutAction,
@@ -84,6 +85,7 @@ export function TodayScheduleActions({
         "flex flex-wrap items-center gap-1",
         pills ? "gap-2" : "justify-center gap-0",
       )}
+      {...tourAnchor("today-schedule")}
     >
       {t ? (
         <>
@@ -213,6 +215,7 @@ export function ThisWeekStrip({
       <section
         aria-labelledby="this-week-heading"
         className="layered-card rounded-card p-4 md:p-6"
+        {...tourAnchor("today-block")}
       >
         <div className="flex items-baseline justify-between gap-3">
           <h2

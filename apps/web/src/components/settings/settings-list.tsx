@@ -92,7 +92,7 @@ export type SettingsListProps = {
  * S1 Settings on the web (Overload 2.0 A4 design.md §9 S1, `p3s-settings-*`,
  * preview `SettingsList web`; RD-A4-17 to RD-A4-20): the grouped list in the
  * shared SETTINGS_ROWS order, with Appearance inline, the Take a tour row
- * (the tour's `settings-replay` anchor), the shipped export as a row, the
+ * (a link to Help's Guided tours since A5), the shipped export as a row, the
  * Privacy Policy, Admin for an allowlisted account only, Sign out (this
  * browser only), and Delete account apart and last. Every row opens a page
  * that already shipped; nothing here writes except Appearance, the export

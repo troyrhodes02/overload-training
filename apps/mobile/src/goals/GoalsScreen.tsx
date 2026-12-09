@@ -121,11 +121,7 @@ export function GoalsScreen() {
   })();
 
   return (
-    <TabScreen
-      title={GOALS_COPY.title}
-      tourAnchor="goals-header"
-      onRefresh={() => query.refetch()}
-    >
+    <TabScreen title={GOALS_COPY.title} onRefresh={() => query.refetch()}>
       {body}
     </TabScreen>
   );
