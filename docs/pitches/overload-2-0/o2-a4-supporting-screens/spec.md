@@ -77,8 +77,21 @@ export type LoggedExerciseListItemDto = {
   historyHref: string;
 };
 
-export type LoggedExerciseListDto = { exercises: LoggedExerciseListItemDto[] };
+export type LoggedExerciseListDto = {
+  exercises: LoggedExerciseListItemDto[];
+  /**
+   * Pro only (RD-A4-4): the call tag per exercise id, for the session each
+   * lift was most recently performed in. Absent entirely on a Free account
+   * (no nulls, no per-row lock); absent for Wing-It-only lifts and lifts with
+   * too little history. A plain hold is `"hold"` and renders no tag.
+   */
+  calls?: Record<string, "progress" | "hold" | "hold_flat" | "deload">;
+  /** Set on a Free account: one Pro note ends the list. */
+  locked?: Capability | null;
+};
 ```
+
+`calls` is built by `getExerciseListCalls(account, exercises)` in `apps/web/src/lib/progression/` behind `progression_insights`: it reuses the gated planned-progression path for each lift's most recent planned occurrence and never an ungated builder (`gatherRows`, `describeScope`, `getExerciseProgression`); the gating guard test covers it. Tests: a Free account's list and `GET /history/exercises` raw body contain no `calls`; a scheduled deload week suppresses reactive deload tags exactly as the engine does; isolation.
 
 `GET /api/mobile/v1/history/exercises` returns `LoggedExerciseListDto` through the standard pipeline (bearer token, version header, 401, 403 suspended, error shape). The static `history/exercises` segment takes precedence over `history/[loggedSessionId]` in both the route handlers and the web pages.
 
@@ -230,7 +243,7 @@ Each PR runs lint, typecheck, format, unit, the integration suite where it touch
 ## 16. Acceptance criteria
 
 1. History shows Workouts · Calendar · Exercises on both clients; Workouts reads one week at a time with gym, working-set count and New best on finished rows, and no tag for a plain Done.
-2. History → Exercises lists every logged lift (archived included, marked), most recent first, searchable, sortable A–Z, with the meta lines in design §6 H3, and no call tags.
+2. History → Exercises lists every logged lift (archived included, marked), most recent first, searchable, sortable A–Z, with the meta lines in design §6 H3; Pro rows carry the call tag (RD-A4-4), Free rows none.
 3. Choosing a lift opens the exercise page in the History stack (iPhone) or at `/history/exercises/[id]` (web, two panes at ≥1024 with the row selected).
 4. The Spotlight's "All exercises ›" opens History → Exercises and its card opens the exercise page in History on both clients.
 5. The exercise page shows Next time, the Pro note, the four record tiles, the trend with e1RM · Weight · Reps (Free: Reps, with e1RM and Weight locked), Sessions, Goals and About; a Free account's responses contain no Pro value (verified by the API test).
@@ -246,7 +259,7 @@ Each PR runs lint, typecheck, format, unit, the integration suite where it touch
 
 ## 17. Explicit non-goals
 
-Help articles and "?" capsules (A5); a global search; call tags in the Exercises list; continuous multi-week History scrolling; new card templates or card fields; any change to share snapshots, social rules, billing, prices or entitlements; a native build.
+Help articles and "?" capsules (A5); a global search; new card templates or card fields; any change to share snapshots, social rules, billing, prices or entitlements; a native build.
 
 ## Resolved Decisions
 
@@ -255,9 +268,9 @@ Help articles and "?" capsules (A5); a global search; call tags in the Exercises
 | RD-A4-1 | History's segments are Workouts · Calendar · Exercises on both clients ("List" becomes Workouts); the web's Exercises segment is its own URL. | Architecture §3.1 History row and §5 item 4; `p3p-history-*`. |
 | RD-A4-2 | History → Exercises is backed by a new owner-only scoped read and `GET /history/exercises`; no migration. | Architecture §4 "Exercise records and trend: History → Exercises (New entry)" and its no-migration rule for A4; CLAUDE.md computed on read. |
 | RD-A4-3 | List meta lines: best set for loaded lifts, the stored working weight at the last gym for machines (else the best set there), most reps for bodyweight, the last date always. | The board's rows draw best set and machine weight; the records' best-set rule (RD-A3-30); baselines are read, never recomputed (CLAUDE.md). |
-| RD-A4-4 | The Exercises list shows no Progress, Hold — trend flat or Deload tags; only New best (Free) and Archived. | A lift in two recurring workouts has two next-time calls (the exercise page lists both), calls are Pro, and the list would need an engine pass per lift; the call stays on the exercise page. Deviates from `p3p-historyEx-*` and `p3w-dHistory-*`; see Open Question 1. |
+| RD-A4-4 | Pro rows in History → Exercises carry the call tag the boards draw: the call for the session the lift was most recently performed in (one rule for a lift in two workouts), read through a new gated batch read `getExerciseListCalls(account, …)` in `lib/progression` that requires `progression_insights`, reuses the planned-progression path, and is never an ungated builder. Free gets no field (not nulls with a lock per row), and one Pro note ends the list. Wing-It-only lifts and insufficient history: no tag. | OD-2 (approved board detail `p3p-historyEx-*`, `p3w-dHistory-*`); CLAUDE.md Free/Pro and gated-read rules; the data per account is small (CLAUDE.md derived values). Amended 2026-12-09 at review: the first draft left the tags out, which deviated from an approved board. |
 | RD-A4-5 | Search and the Recent / A–Z sort run on the client over the whole list. | CLAUDE.md: the data per account is small; no search service. |
-| RD-A4-6 | History keeps one week per page with ‹ › and the week as the section label, instead of the board's continuous weeks. | CLAUDE.md "History is all-time … reads one week at a time" (`getHistoryWeek`); judgment over a board's scroll detail. |
+| RD-A4-6 | History stacks weeks newest first in one continuous scroll (the boards), loading each earlier week on demand through the existing one-week read (`getHistoryWeek` / `GET /history/week`); no new API. The preview's ‹ › capsules are superseded. | OD-2 (board detail); CLAUDE.md "reads one week at a time" is satisfied per load. Amended 2026-12-09 at review. |
 | RD-A4-7 | Week-row facts arrive as an optional `rowFacts` map on `HistoryWeekDto`; `WeekDayDto` (shared with Today) is untouched. | The mobile API additive rule; Today's reads stay as they are. |
 | RD-A4-8 | "New best" in History, the workout record and the summaries uses the RD-A3-30 rule per exercise and scope, finished workouts only, and is Free. | RD-A3-30; A3 Spotlight rule 2 is Free; CLAUDE.md "one formula". |
 | RD-A4-9 | The exercise page's trend has e1RM · Weight · Reps segments on both clients; Free sees Reps with the others locked; bodyweight lifts show Reps only. | Web parity (shipped tabs); the iPhone read already returns the points; the gates are unchanged (`e1rm_trends`). |
@@ -287,7 +300,7 @@ Help articles and "?" capsules (A5); a global search; call tags in the Exercises
 
 ## Open Questions
 
-1. **Call tags in History → Exercises.** The boards draw Progress, Hold — trend flat and Deload tags on the list rows. This spec leaves them out (RD-A4-4). If the owner wants them, they are Pro, need one engine pass per lift on every list read (and a rule for a lift in two workouts), and add a gated field to the list. Owner decision.
+None. (The first draft's question about call tags in History → Exercises is resolved in RD-A4-4, amended, by following the approved boards.)
 
 ## Future considerations
 

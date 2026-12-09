@@ -152,7 +152,7 @@ Web routes: every existing URL keeps working. New: `/history/exercises`, `/histo
 
 - **Header:** "History" (`title1`); a search capsule on the right opens Exercises with its search field focused (RD-A4-13). The iPhone eyebrow line goes; the large title stands alone, as on the other tab roots in the boards.
 - **Segments:** Workouts · Calendar · Exercises on both clients ("List" is renamed Workouts, architecture §3.1). The choice is remembered for the session, as shipped. Exercises is its own URL on the web.
-- **Week section:** the shipped one-week page, now a section label: "THIS WEEK", "LAST WEEK", or the range ("NOV 23 – 29"), with ‹ › capsules (44 pt, labelled "Previous week" / "Next week") and "This week" as a text link when away. The block line ("Strength Block 2 · Week 4 of 6", "Between blocks", or past block names) sits under it in `caption`. History still reads one week at a time (RD-A4-6).
+- **Week section:** the shipped one-week page, now a section label: "THIS WEEK", "LAST WEEK", or the range ("NOV 23 – 29"), stacked newest first as one continuous scroll, as the boards draw them: scrolling near the end loads the previous week below (a quiet skeleton row while it loads; "That's everything." after the earliest week). The block line ("Strength Block 2 · Week 4 of 6", "Between blocks", or past block names) sits under each label in `caption`. Each week is still one read of the shipped one-week API (RD-A4-6, amended). The preview's ‹ › capsules are superseded by this.
 - **Rows** (one card, hairline dividers):
   - a date column: weekday (`caption`) over the day number (`title2`, tabular);
   - the session name (`bodyStrong`), or "Cardio" for a cardio line, "Wing-It" workouts by their own name;
@@ -208,7 +208,7 @@ Web routes: every existing URL keeps working. New: `/history/exercises`, `/histo
   - a machine or cable: "130 lb at Northside · last Nov 30" (the working weight kept for the gym it was last trained at), or "Best 130 × 10 at Northside" when that gym has no working weight yet;
   - a bodyweight lift: "Most reps 12 · last Nov 28";
   - a lift with no finished working set yet: "Last Dec 9".
-- **New best** tag (record pair, trophy) when the lift's latest finished workout set a new best set. **No Progress, Hold — trend flat or Deload tags in this list** (RD-A4-4; the call lives on the exercise page's Next time).
+- **New best** tag (record pair, trophy) when the lift's latest finished workout set a new best set. **Pro:** the lift's call tag (Progress, Hold — trend flat, Deload; plain Hold shows nothing), as the boards draw it, from the call for the session it was most recently performed in. **Free:** no call tag and no per-row lock; one quiet Pro note at the end of the list. Wing-It-only lifts and lifts with too little history show no tag (RD-A4-4, amended).
 - **Search:** a field at the top ("Search exercises you've logged"), matching the name as you type, on this list only. "No logged exercise matches "rdl"." with Clear.
 - **Sort:** a text button "⇅ Recent" opening a menu: Recent (default, most recent first) and A–Z. The count line says "14 exercises · most recent first" or "· A to Z".
 - **States:** loading skeleton of six rows; "No lifts logged yet. Log a workout and every lift shows up here." when empty; failed with Retry.
@@ -523,8 +523,8 @@ Every new primitive is added to the A1 gallery in both themes in the same change
 
 | Screen | Must match | Deviations (and why) |
 |---|---|---|
-| H1 Workouts | `p3p-history-*`, `p3w-dHistory-*` (title row, segments) | One week per page with ‹ › instead of two stacked weeks (History reads a week at a time; RD-A4-6). No glow on the selected tab (OD-15). |
-| H3 Exercises | `p3p-historyEx-*`, `p3w-dHistory-*` | No Progress, Hold — trend flat or Deload tags in the list (RD-A4-4); New best only. |
+| H1 Workouts | `p3p-history-*`, `p3w-dHistory-*` (title row, segments) | Matches: stacked weeks in one scroll, each loaded with the one-week read (RD-A4-6). No glow on the selected tab (OD-15). |
+| H3 Exercises | `p3p-historyEx-*`, `p3w-dHistory-*` | Matches for Pro (call tags, RD-A4-4); Free shows New best only, with no locks per row. |
 | H5 Exercise page | `p3p-exercise-*`, `p3e-freeExercise-*`, `p3w-dHistory-*` | No "?" capsule (A5). Nav title is the full name, truncated (no short-name field exists). Trend's last point has no halo (OD-15). |
 | P1 Plan | `p3p-plan-*` | Order is OVE-341's (owner-accepted after the board): This week stays, Plan Library is its own section. No share capsule in the title row (A4b RD-19, RD-A3-24). |
 | G1, G2 Goals | `p3x-rings-*`, `p3t-todayScroll-*` | None. |
