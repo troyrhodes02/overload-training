@@ -13,7 +13,7 @@ linear_issue: none created
 
 # Weight Units (lb/kg) — Technical Specification
 
-> **Status (2026-12-07): draft for owner review (OVE-346).** Implementation waits for the upstream amendments named in the spec and for the UI preview (`preview.tsx`), which CLAUDE.md requires before a spec is final.
+> **Status (2026-12-08): integrity review done; pounds stay canonical (OVE-346).** Implementation waits for the UI preview (`preview.tsx`), the owner's approval of the upstream amendments named below, and an independent migration review before 9y is applied to overload-dev.
 
 ## 1. Summary
 
@@ -555,6 +555,7 @@ A value with more decimals is refused, never rounded (OVE-135).
 4. **Engine:** for every fixture in the progression suite, the call, evidence, tag and stall trend are identical when the same history is typed in kg and rendered in either unit. Suggestion arithmetic follows §11.4.
 5. **Shared pure functions:**
    - kg → lb → kg exact for all 453,592 kg hundredths;
+   - **the shared `kgToLbs` equals Postgres `round(k / 0.45359237, 2)` for all 453,592 kg hundredths**, in one integration query (`generate_series`) on the embedded database, so the 9y CHECK can never refuse a value the app computed (integrity review R1);
    - no kg → lb ties;
    - the documented lb → kg → lb counterexample;
    - validators per unit and their bounds;
@@ -664,6 +665,21 @@ A value with more decimals is refused, never rounded (OVE-135).
 | Rollback edits of kg sets fail | The CHECK fails loudly (no corruption); documented in the runbook |
 | Converted suggestion looks arbitrary (104.5 kg) | Rounded to 0.5; the first kg-typed session makes it exact; Open Question 3 |
 | Cross-unit "same load" within 2.3 g | Physically identical; pinned in tests and stated in the method note |
+
+## Integrity review (2026-12-08)
+
+The owner asked for a review of keeping the typed kg next to canonical pounds, for data integrity and conversion drift. **Verdict: option A holds. Keep pounds canonical.** Findings:
+
+| # | Concern | Finding | Resolution |
+|---|---|---|---|
+| R1 | The CHECK rounds in Postgres; the app converts in JavaScript. If they ever disagree on one value, a valid kg entry is refused. | Ties can't occur (§5.3 point 5), but float arithmetic in JavaScript could still land a hundredth off. | `kgToLbs` uses integer hundredths (no floats), and a §14 integration test compares it with Postgres for every kg value. A disagreement fails loudly at the database, never as a silent wrong number. |
+| R2 | Does any engine rule compare a logged weight with a suggestion? A kg lifter following "Try 102.5 kg" logs 225.97 lb, not the engine's 225.46 lb. | No. The engine's equalities are between logged weights (grouping identical sets in `history-format.ts`, the heaviest set in `history.ts`); the top-load and stall checks use `>` on logged weights. Suggestions are never inputs. | None needed. A test pins that the progression call is identical whatever the preference (RD-U5). |
+| R3 | A preference switch mid-block: the lifter is shown 220.46 lb for a 100 kg set. | Keeping the prefilled value is "unchanged" (§10.3), so the set and every equality survive. Typing 220.5 is a different load (0.04 lb heavier), and the engine treats it as one, which is correct. | Copy only: the weight box shows the converted value with two decimals, never rounded, so "unchanged" is visible. |
+| R4 | Every writer must keep the pair consistent: an lb edit of a kg set must clear `weight_kg`. | Only `logged-sets.ts` writes sets and only the goals module writes goals. A writer that forgets fails the CHECK instead of corrupting. | Tests per writer (log, edit, add to a finished workout, Edit workout, goal create and edit) in both units, plus a legacy `weightLbs` edit of a kg set. |
+| R5 | Older apps and exports. | Old apps read and write `weightLbs` unchanged (RD-U8). The export is additive (RD-U12). | The isolation suite covers the new fields; a compatibility test drives the v1 API without the units header. |
+| R6 | Baselines and records. | Stored and compared in pounds. A kg lifter's repeated kg value always yields the same pounds, so a baseline is never falsely "corrected" by conversion. | Covered by the existing baseline tests with kg inputs added. |
+
+**Gates before implementation:** the UI preview; the owner's approval of the upstream amendments (A1 to A5 below); and this review's tests in the slice's first PR. Migration 9y goes to overload-dev only after an independent migration review, and never to Production in a run.
 
 ## Resolved Decisions
 
