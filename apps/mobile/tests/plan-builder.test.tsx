@@ -693,6 +693,51 @@ describe("S1 reorder (RD-3, RD-27)", () => {
   });
 });
 
+describe("S1 reorder, lost answer (PR review)", () => {
+  it("a network failure re-reads and shows the server's order, never a guess", async () => {
+    const landed = session({
+      exercises: [
+        session().exercises[1],
+        session().exercises[0],
+        session().exercises[2],
+      ].map((e, position) => ({ ...e, position })),
+    });
+    serve({
+      // The first read, then the re-read after the write that did land.
+      "GET /mesocycles/m1/sessions/s-lo": [session(), landed],
+      "PUT /mesocycles/m1/sessions/s-lo/exercises/order": new ApiError(
+        "network",
+        "offline",
+      ),
+    });
+    await render(
+      <Providers>
+        <SessionScreen mesocycleId="m1" sessionId="s-lo" exerciseHref={null} />
+      </Providers>,
+    );
+    await screen.findByText("Back Squat");
+    await fireEvent.press(screen.getByRole("button", { name: "Reorder" }));
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Move Back Squat down" }),
+    );
+    expect(
+      await screen.findByText("Couldn't save. Your entries are still here."),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        calls.filter((c) => c.method === "GET" && c.path.endsWith("/s-lo")),
+      ).toHaveLength(2),
+    );
+    // Romanian Deadlift is first again: the server's order, not the old one.
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Move Romanian Deadlift up" }).props
+          .accessibilityState?.disabled,
+      ).toBe(true),
+    );
+  });
+});
+
 describe("E1 Sets & reps", () => {
   async function renderAdd() {
     await render(

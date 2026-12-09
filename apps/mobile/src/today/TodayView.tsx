@@ -1,5 +1,5 @@
 import { Fragment, use, useCallback, useRef, useState } from "react";
-import { Alert, Linking, Pressable, View } from "react-native";
+import { Alert, Pressable, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import type {
   DashboardDto,
@@ -23,7 +23,6 @@ import {
   useTodayInsights,
 } from "../api/training";
 import { ApiError } from "../api/errors";
-import { webOrigin } from "../config/env";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
 import { haptic } from "../ui/haptics";
@@ -154,11 +153,6 @@ export function TodayView() {
       {body}
     </TabScreen>
   );
-}
-
-function openWeb(path = "/") {
-  const origin = webOrigin();
-  if (origin) void Linking.openURL(`${origin}${path}`);
 }
 
 type Starter = ReturnType<typeof useStartOrResume>;
@@ -331,10 +325,10 @@ function DashboardBlock({
         <StateView
           icon="list.bullet.rectangle"
           title="No active plan."
-          message="Build and activate a plan on the web. Its workouts show up here."
+          message="Build a block in Plan, or add one a friend shares. Activate it, and its workouts show up here."
           action={{
-            label: "Open Plan on the web",
-            onPress: () => openWeb("/plan"),
+            label: "Go to Plan",
+            onPress: () => router.navigate("/plan"),
           }}
         />
       );

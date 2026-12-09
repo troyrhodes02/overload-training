@@ -226,7 +226,9 @@ function SessionBody({
           setLocal(null);
           setNotice({ tone: "info", text: BUILDER_COPY.staleOrder });
         } else {
-          setLocal(previous);
+          // The write may have landed even though the answer was lost: show
+          // the order the server re-reads, never a guess (PR review).
+          setLocal(null);
           setNotice({ tone: "error", text: saveFailure(error) });
         }
       });

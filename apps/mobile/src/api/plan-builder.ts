@@ -53,16 +53,10 @@ function useBuilderWrite<V, R>(send: (api: ApiClient, v: V) => Promise<R>) {
   return useMutation<R, ApiError, V>({
     mutationFn: (v) => send(api, v),
     onSuccess: () => void client.invalidateQueries(),
-    onError: (error) => {
-      if (
-        error instanceof ApiError &&
-        (error.code === "conflict" ||
-          error.code === "invalid_state_transition" ||
-          error.code === "not_found")
-      ) {
-        void client.invalidateQueries();
-      }
-    },
+    // Any failure re-reads: a lost answer may hide a write that landed, and a
+    // conflict, refusal or 404 means the screen is stale. Forms keep what was
+    // typed, because their starting values are set once.
+    onError: () => void client.invalidateQueries(),
   });
 }
 

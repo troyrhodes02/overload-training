@@ -371,9 +371,13 @@ export function SessionActionsMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setDialog("move")}>
-            Move to another day
-          </DropdownMenuItem>
+          {/* An active block's sessions keep their days (RD-2); only
+              Duplicate offers another day there. */}
+          {active ? null : (
+            <DropdownMenuItem onSelect={() => setDialog("move")}>
+              Move to another day
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={() => setDialog("duplicate")}>
             Duplicate to another day
           </DropdownMenuItem>

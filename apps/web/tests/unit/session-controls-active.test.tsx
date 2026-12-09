@@ -191,3 +191,50 @@ describe("Add session on an occupied day (A4b RD-23)", () => {
     expect(addSessionAction).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("the session menu on the active block (PR review)", () => {
+  async function openMenu(active: boolean) {
+    const { SessionActionsMenu } = jest.requireActual(
+      "@/components/plan/session-controls",
+    ) as typeof import("@/components/plan/session-controls");
+    await act(async () => {
+      root.render(
+        <SessionActionsMenu
+          mesocycleId="m1"
+          session={session}
+          occupancy={occupancy}
+          variant="row"
+          active={active}
+        />,
+      );
+    });
+    const trigger = button("") ?? buttons()[0];
+    await act(async () => {
+      trigger.focus();
+      trigger.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  }
+  const items = () =>
+    [...document.querySelectorAll('[role="menuitem"]')].map((el) =>
+      el.textContent?.trim(),
+    );
+
+  it("a draft offers Move, Duplicate and Remove", async () => {
+    await openMenu(false);
+    expect(items()).toEqual([
+      "Move to another day",
+      "Duplicate to another day",
+      "Remove session",
+    ]);
+  });
+
+  it("the active block offers no Move: its sessions keep their days", async () => {
+    await openMenu(true);
+    expect(items()).toEqual(["Duplicate to another day", "Remove session"]);
+  });
+});
