@@ -369,6 +369,39 @@ describe("Change this week sheet (A4)", () => {
     ]);
   });
 
+  it("View workout closes the sheet before opening it, never inside the sheet (review)", async () => {
+    await renderSheet({ "/this-week": { week: FREE_TODAY } });
+    await screen.findByText("Changes apply to this week only.");
+    await fireEvent.press(
+      screen.getByRole("tab", { name: /^Mon, Nov 23, Upper A/ }),
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "View workout" }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.navigate).toHaveBeenCalledWith("/history/ls-done");
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it("Resume workout closes the sheet before opening the workout (review)", async () => {
+    const week = weekOf({
+      [TODAY]: workout("Upper B", TODAY, {
+        state: "in_progress",
+        loggedSessionId: "ls-live",
+      }),
+      "2026-11-25": LOWER_A,
+    });
+    await renderSheet({ "/this-week": { week } });
+    await screen.findByText("Changes apply to this week only.");
+    await fireEvent.press(
+      screen.getByRole("tab", { name: /^Tue, Nov 24, today, Upper B/ }),
+    );
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Resume workout" }),
+    );
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.navigate).toHaveBeenCalledWith("/workout/ls-live");
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
   it("a week waiting on a missed day says why nothing can move", async () => {
     await renderSheet({
       "/this-week": {

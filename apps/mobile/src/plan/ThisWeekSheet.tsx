@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { Stack, router } from "expo-router";
+import { Stack, router, type Href } from "expo-router";
 import type { ThisWeekDto } from "@overload/shared/contracts/schedule";
 import {
   CHANGE_THIS_WEEK_COPY,
@@ -72,6 +72,11 @@ export function ThisWeekSheet() {
           close();
           router.navigate("/today");
         }}
+        onOpen={(href) => {
+          // Close first, so the workout never opens inside the sheet (review).
+          close();
+          router.navigate(href);
+        }}
       />
     );
   })();
@@ -102,10 +107,12 @@ function WeekChanges({
   week,
   onReload,
   onTrainToday,
+  onOpen,
 }: {
   week: ThisWeekDto;
   onReload: () => void;
   onTrainToday: () => void;
+  onOpen: (href: Href) => void;
 }) {
   const [selectedIso, setSelectedIso] = useState(() =>
     firstChangeableDay(week),
@@ -138,7 +145,12 @@ function WeekChanges({
       {changes.swapFrom ? null : (
         <ChangeFailure failure={changes.failure} onReload={onReload} />
       )}
-      <DayPreview week={week} day={selected} changes={changes} />
+      <DayPreview
+        week={week}
+        day={selected}
+        changes={changes}
+        onOpen={onOpen}
+      />
       <Text variant="caption" tone="muted" align="center">
         {CHANGE_THIS_WEEK_COPY.note}
       </Text>

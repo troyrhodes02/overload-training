@@ -306,6 +306,8 @@ Help articles and "?" capsules (A5); a global search; new card templates or card
 | RD-A4-30 | Sessions on Plan show their planned set count through an optional `plannedSetCount`. | `p3p-plan-*`; additive API rule. |
 | RD-A4-31 | Calendar, Edit workout, the composer and the share screens change only in styling; their behaviour and words are kept. | Pitch §2 "restyle real content"; their behaviour is owned by Pitches 26, WCR, 28 and 27. |
 | RD-A4-32 | Six pull requests as in §15, History first. | Pitch §2 appetite; History carries the server work the others reuse. |
+| RD-A4-33 | Change this week's "Train today" moves the workout only. The web then opens the shipped start flow (`/log/start`); the iPhone closes the sheet and opens Today, where Start asks for the gym. Neither starts a workout without the lifter. Resume and View workout close the iPhone sheet before opening, so a workout never opens inside the modal. | No duplicate start flow on iPhone; review of #487 |
+| RD-A4-34 | The Change this week row stays visible while a missed day is unanswered, and the sheet gives the reason (as Today does); it hides only when no workout this week can change. It always acts on the current week, whichever week the Plan view shows. | One explanation instead of a vanishing row; the server refuses changes anyway (missed-day rules); review of #487 |
 
 ## Open Questions
 

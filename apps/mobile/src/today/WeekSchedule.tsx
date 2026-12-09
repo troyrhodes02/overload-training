@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, View } from "react-native";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import type {
   ThisWeekDay,
   ThisWeekDto,
@@ -457,11 +457,17 @@ export function DayPreview({
   day,
   changes,
   onBackToToday,
+  onOpen = (href) => router.push(href),
 }: {
   week: ThisWeekDto;
   day: ThisWeekDay;
   changes: WeekChanges;
   onBackToToday?: () => void;
+  /**
+   * Opens a workout. Today pushes it; a modal (Plan's Change this week)
+   * closes itself first, so the workout never opens inside the sheet.
+   */
+  onOpen?: (href: Href) => void;
 }) {
   const { spacing } = useTheme();
   const w = day.workout;
@@ -519,14 +525,14 @@ export function DayPreview({
         {w?.loggedSessionId && w.state === "in_progress" ? (
           <Button
             label="Resume workout"
-            onPress={() => router.push(workoutHref(w.loggedSessionId!))}
+            onPress={() => onOpen(workoutHref(w.loggedSessionId!))}
           />
         ) : null}
         {w?.loggedSessionId && w.state === "complete" ? (
           <Button
             label="View workout"
             variant="secondary"
-            onPress={() => router.push(loggedWorkoutHref(w.loggedSessionId!))}
+            onPress={() => onOpen(loggedWorkoutHref(w.loggedSessionId!))}
           />
         ) : null}
         {w && actions.trainToday ? (
