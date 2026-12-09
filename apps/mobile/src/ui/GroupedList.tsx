@@ -79,6 +79,7 @@ export type ListRowValuePlacement = "trailing" | "below";
 export function ListRow({
   title,
   subtitle,
+  subtitleTone = "muted",
   value,
   accessory = "none",
   tone = "default",
@@ -93,9 +94,19 @@ export function ListRow({
   title: string;
   /** A second line under the title that explains this row, as in iOS Settings. */
   subtitle?: string;
+  /**
+   * The subtitle in `attention` (A4b: a draft's "2 items to finish"). The
+   * `attention` token marks only what needs the lifter.
+   */
+  subtitleTone?: "muted" | "attention";
   value?: string;
   accessory?: ListRowAccessory;
-  tone?: "default" | "destructive";
+  /**
+   * The title's color: `primary` for a row that is an action ("Replace
+   * exercise"), `attention` for a scheduling problem (A4b's To finish),
+   * `destructive` for an irreversible one.
+   */
+  tone?: "default" | "destructive" | "primary" | "attention";
   onPress?: () => void;
   accessibilityHint?: string;
   /** Pitch 27C: overrides the spoken title/subtitle/value (e.g. to add a status). */
@@ -134,11 +145,26 @@ export function ListRow({
         <Symbol name={icon} size={18} color={colors.primaryText} />
       ) : null}
       <View testID="list-row-title" style={{ flex: 1, gap: spacing.xxs }}>
-        <Text tone={tone === "destructive" ? "destructive" : "default"}>
+        <Text
+          tone={
+            tone === "destructive"
+              ? "destructive"
+              : tone === "primary"
+                ? "primary"
+                : "default"
+          }
+          style={tone === "attention" ? { color: colors.attention } : null}
+        >
           {title}
         </Text>
         {subtitle ? (
-          <Text size="sm" tone="muted">
+          <Text
+            size="sm"
+            tone="muted"
+            style={
+              subtitleTone === "attention" ? { color: colors.attention } : null
+            }
+          >
             {subtitle}
           </Text>
         ) : null}

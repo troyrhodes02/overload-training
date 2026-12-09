@@ -4,7 +4,8 @@ import {
   MUSCLE_GROUP_LABELS,
   type MuscleGroupValue,
 } from "@overload/shared/exercises/taxonomy";
-import { StateView } from "../ui/StateView";
+import { PickerChip } from "../ui/PickerChip";
+import { StateView, type StateAction } from "../ui/StateView";
 import { Symbol } from "../ui/Symbol";
 import { Text } from "../ui/Text";
 import { fontFamily, inputTextSize } from "../ui/theme";
@@ -32,6 +33,9 @@ export function ExerciseChoiceList<C extends ExerciseChoice>({
   emptyGroup,
   hint,
   footer,
+  detail,
+  unavailable,
+  noMatch,
 }: {
   intro: ReactElement;
   /** Chip values, in order (a muscle group, or "all"). */
@@ -49,6 +53,19 @@ export function ExerciseChoiceList<C extends ExerciseChoice>({
   /** VoiceOver hint for a row. */
   hint: string;
   footer?: ReactElement | null;
+  /** A second line under the name ("Chest · Barbell"; the plan picker). */
+  detail?: (c: C) => string | null;
+  /**
+   * Why a row can't be chosen ("In this session"), or null. Such a row reads
+   * in `textSecondary` with the reason under its name and is disabled; it is
+   * never faded with opacity (A4b RD-31).
+   */
+  unavailable?: (c: C) => string | null;
+  /** What a search with no match offers (default: Clear search). */
+  noMatch?: (
+    search: string,
+    clear: () => void,
+  ) => { title: string; action: StateAction };
 }) {
   const { colors, radius, spacing } = useTheme();
   const [search, setSearch] = useState("");
@@ -68,32 +85,15 @@ export function ExerciseChoiceList<C extends ExerciseChoice>({
         accessibilityLabel="Muscle group"
         contentContainerStyle={{ gap: spacing.sm }}
       >
-        {chips.map((m) => {
-          const on = m === selected;
-          return (
-            <Pressable
-              key={m}
-              accessibilityRole="tab"
-              accessibilityLabel={chipLabel(m)}
-              accessibilityState={{ selected: on }}
-              disabled={disabled}
-              onPress={() => onSelectMuscle(m)}
-              style={{
-                minHeight: 44,
-                justifyContent: "center",
-                paddingHorizontal: spacing.md,
-                borderRadius: radius.lg,
-                borderWidth: 1,
-                borderColor: on ? colors.primary : colors.border,
-                backgroundColor: on ? colors.primary : colors.card,
-              }}
-            >
-              <Text weight="medium" tone={on ? "inverse" : "default"}>
-                {chipLabel(m)}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {chips.map((m) => (
+          <PickerChip
+            key={m}
+            label={chipLabel(m)}
+            selected={m === selected}
+            disabled={disabled}
+            onPress={() => onSelectMuscle(m)}
+          />
+        ))}
       </ScrollView>
       {candidates.length > 0 ? (
         <TextInput
@@ -121,9 +121,12 @@ export function ExerciseChoiceList<C extends ExerciseChoice>({
     </View>
   );
 
+  const custom = noMatch?.(search.trim(), () => setSearch(""));
   const empty =
     candidates.length === 0 ? (
       <StateView title={emptyGroup.title} message={emptyGroup.message} />
+    ) : custom ? (
+      <StateView title={custom.title} action={custom.action} />
     ) : (
       <StateView
         title={`No exercises match “${search.trim()}”.`}
@@ -142,44 +145,66 @@ export function ExerciseChoiceList<C extends ExerciseChoice>({
       contentContainerStyle={{ padding: spacing.lg }}
       ListHeaderComponent={header}
       ListEmptyComponent={empty}
-      renderItem={({ item, index }) => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${item.name}${item.isFavorite ? ", favorite" : ""}`}
-          accessibilityHint={hint}
-          disabled={disabled || dimmed}
-          onPress={() => onChoose(item)}
-          style={({ pressed }) => ({
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing.sm,
-            minHeight: 56,
-            paddingHorizontal: spacing.lg,
-            backgroundColor: pressed ? colors.muted : colors.card,
-            borderColor: colors.border,
-            borderLeftWidth: 1,
-            borderRightWidth: 1,
-            borderTopWidth: 1,
-            borderBottomWidth: index === shown.length - 1 ? 1 : 0,
-            borderTopLeftRadius: index === 0 ? radius.xl : 0,
-            borderTopRightRadius: index === 0 ? radius.xl : 0,
-            borderBottomLeftRadius: index === shown.length - 1 ? radius.xl : 0,
-            borderBottomRightRadius: index === shown.length - 1 ? radius.xl : 0,
-            opacity: dimmed ? 0.5 : 1,
-          })}
-        >
-          <View style={{ width: 16 }}>
-            {item.isFavorite ? (
-              <Symbol
-                name="star.fill"
-                size={14}
-                color={colors.mutedForeground}
-              />
-            ) : null}
-          </View>
-          <Text style={{ flex: 1 }}>{item.name}</Text>
-        </Pressable>
-      )}
+      renderItem={({ item, index }) => {
+        const reason = unavailable?.(item) ?? null;
+        const sub = reason ?? detail?.(item) ?? null;
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${item.name}${item.isFavorite ? ", favorite" : ""}${reason ? `, ${reason.toLowerCase()}, unavailable` : ""}`}
+            accessibilityHint={reason ? undefined : hint}
+            accessibilityState={reason ? { disabled: true } : undefined}
+            disabled={disabled || dimmed || reason !== null}
+            onPress={() => onChoose(item)}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing.sm,
+              minHeight: 56,
+              paddingHorizontal: spacing.lg,
+              backgroundColor: pressed ? colors.muted : colors.card,
+              borderColor: colors.border,
+              borderLeftWidth: 1,
+              borderRightWidth: 1,
+              borderTopWidth: 1,
+              borderBottomWidth: index === shown.length - 1 ? 1 : 0,
+              borderTopLeftRadius: index === 0 ? radius.xl : 0,
+              borderTopRightRadius: index === 0 ? radius.xl : 0,
+              borderBottomLeftRadius:
+                index === shown.length - 1 ? radius.xl : 0,
+              borderBottomRightRadius:
+                index === shown.length - 1 ? radius.xl : 0,
+              opacity: dimmed ? 0.5 : 1,
+            })}
+          >
+            <View style={{ width: 16 }}>
+              {item.isFavorite ? (
+                <Symbol
+                  name="star.fill"
+                  size={14}
+                  color={colors.mutedForeground}
+                />
+              ) : null}
+            </View>
+            <View
+              style={{
+                flex: 1,
+                gap: spacing.xxs,
+                paddingVertical: sub ? spacing.sm : 0,
+              }}
+            >
+              <Text style={reason ? { color: colors.textSecondary } : null}>
+                {item.name}
+              </Text>
+              {sub ? (
+                <Text size="sm" tone="muted">
+                  {sub}
+                </Text>
+              ) : null}
+            </View>
+          </Pressable>
+        );
+      }}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 
 /**
  * Retry-safe creates (Pitch 21h RD-21; the server's 21c mechanism). One save
@@ -21,4 +21,29 @@ export function useIntentKey(values: unknown): string {
   const serialized = JSON.stringify(values);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => newIdempotencyKey(), [serialized]);
+}
+
+/**
+ * Keys for several intents on one screen (Overload 2.0 A4b: a row menu's
+ * Remove, a day picker's choice). `keyFor(intent)` answers the same key for
+ * the same intent until `done(intent)`, so a retry of that intent after a
+ * timeout is answered with the first result; another intent gets its own.
+ */
+export function useIntentKeys(): {
+  keyFor: (intent: string) => string;
+  done: (intent: string) => void;
+} {
+  const keys = useRef(new Map<string, string>());
+  const keyFor = useCallback((intent: string) => {
+    let key = keys.current.get(intent);
+    if (!key) {
+      key = newIdempotencyKey();
+      keys.current.set(intent, key);
+    }
+    return key;
+  }, []);
+  const done = useCallback((intent: string) => {
+    keys.current.delete(intent);
+  }, []);
+  return useMemo(() => ({ keyFor, done }), [keyFor, done]);
 }

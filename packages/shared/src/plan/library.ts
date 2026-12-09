@@ -19,8 +19,8 @@ export const PLAN_LIBRARY_COPY = {
   archivedHelp:
     "Earlier and retired blocks. Open one to see what it held, or use it again as a new draft.",
   nothingActive: "Nothing is active. Activate a draft to start training it.",
-  empty:
-    "No blocks yet. Build one on the web, or add one a friend shares with you.",
+  // A4b (design L1): the iPhone builds blocks too.
+  empty: "No blocks yet. Build one, or add one a friend shares with you.",
   confirmTitle: "Activate this training block?",
   keep: "Keep current plan",
   activateNew: "Activate new block",

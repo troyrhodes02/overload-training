@@ -17,6 +17,7 @@ export function TabScreen({
   onRefresh,
   tourAnchor,
   header,
+  trailing,
   children,
 }: {
   eyebrow?: string;
@@ -31,6 +32,8 @@ export function TabScreen({
    * Today's brand row and greeting). `title` still names the screen.
    */
   header?: React.ReactNode;
+  /** Header capsules on the title's row (ScreenHeader). */
+  trailing?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { colors, spacing } = useTheme();
@@ -58,6 +61,7 @@ export function TabScreen({
             title={title}
             subtitle={subtitle}
             tourAnchor={tourAnchor}
+            trailing={trailing}
           />
         )}
         {children}

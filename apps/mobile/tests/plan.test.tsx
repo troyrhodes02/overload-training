@@ -20,7 +20,9 @@ import { ApiError } from "../src/api/errors";
 import { PlanScreen } from "../src/plan/PlanScreen";
 import { SessionScreen } from "../src/plan/SessionScreen";
 import { cadenceLine, dayRow, positionLine } from "../src/plan/plan-model";
-import { plannedRow, sessionContextLine } from "../src/plan/session-model";
+import { sessionContextLine } from "../src/plan/session-model";
+import { formatPrescription } from "@overload/shared/plan/rep-target";
+import { slotAccessibilityLabel, slotDetail } from "../src/plan/builder-model";
 import { Providers } from "./harness";
 
 const mockApi = { request: jest.fn() };
@@ -233,7 +235,9 @@ describe.each(["light", "dark"] as const)("P1 Plan in %s", (scheme) => {
     ).toBeTruthy();
     expect(screen.getAllByText("Rest")).toHaveLength(5);
     expect(screen.getByLabelText("Monday · Upper A, 5")).toBeTruthy();
-    expect(screen.getByText("Edit this plan on the web.")).toBeTruthy();
+    // A4b RD-19: Edit block in the title row; the web hand-off is gone.
+    expect(screen.queryByText("Edit this plan on the web.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit block" })).toBeTruthy();
     // Pitch 27C: the Plan Library row, from the counts GET /plan carries.
     expect(
       screen.getByRole("button", { name: "Plan Library, 1 archived" }),
@@ -492,29 +496,26 @@ const sessionDto = (over: Partial<PlanSessionDto> = {}): PlanSessionDto => ({
 
 describe("P2 Session", () => {
   it("row words: prescription, bodyweight, archived", () => {
-    const [bench, pull, fly] = sessionDto().exercises.map(plannedRow);
-    expect([bench.prescription, bench.detail, bench.chip]).toEqual([
+    const [bench, pull, fly] = sessionDto().exercises;
+    expect([formatPrescription(bench), slotDetail(bench)]).toEqual([
       "3 sets · 6–8 reps",
       "Chest · Barbell",
-      null,
     ]);
-    expect([pull.prescription, pull.detail]).toEqual([
+    expect([formatPrescription(pull), slotDetail(pull)]).toEqual([
       "3 sets · 10 reps",
       "Bodyweight · reps only",
     ]);
-    expect([fly.chip, fly.detail]).toEqual([
-      "Archived",
-      "Replace it on the web",
-    ]);
-    expect(bench.accessibilityLabel).toBe(
-      "1, Barbell Bench Press, 3 sets · 6 to 8 reps, Chest · Barbell",
+    expect(slotAccessibilityLabel(bench)).toBe(
+      "Barbell Bench Press, 3 sets, 6 to 8 reps",
     );
-    expect(sessionContextLine(sessionDto())).toBe(
-      "Monday · 3 exercises · Spring Strength",
+    // A4b RD-28: the phone fixes an archived slot itself.
+    expect(slotAccessibilityLabel(fly)).toMatch(
+      /, archived, replace or remove it$/,
     );
+    expect(sessionContextLine(sessionDto(), 3)).toBe("Monday · 3 exercises");
   });
 
-  it("shows the authored exercises in order with the day's cardio and the footnote", async () => {
+  it("shows the authored exercises in order with the day's cardio; a row opens its sets and reps", async () => {
     serve({ "/mesocycles/m1/sessions/s-upper": sessionDto() });
     await render(
       <Providers>
@@ -529,11 +530,40 @@ describe("P2 Session", () => {
     expect(screen.getByText("3 sets · 6–8 reps")).toBeTruthy();
     expect(screen.getByText("Bodyweight · reps only")).toBeTruthy();
     expect(screen.getByText("Archived")).toBeTruthy();
-    expect(screen.getByText("Cardio · Bike · 20 min")).toBeTruthy();
-    expect(screen.getByText(/This is the plan\./)).toBeTruthy();
+    expect(screen.getByText("Replace or remove it.")).toBeTruthy();
+    expect(screen.getByText("Bike · 20 min")).toBeTruthy();
     await fireEvent.press(
       screen.getByRole("button", {
-        name: "1, Barbell Bench Press, 3 sets · 6 to 8 reps, Chest · Barbell",
+        name: "Barbell Bench Press, 3 sets, 6 to 8 reps",
+      }),
+    );
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      "/plan-exercise?mesocycleId=m1&sessionId=s-upper&slot=se1",
+    );
+  });
+
+  it("an archived block's session stays read-only and opens the exercise", async () => {
+    serve({
+      "/mesocycles/m1/sessions/s-upper": sessionDto({
+        mesocycle: { id: "m1", name: "Spring Strength", status: "archived" },
+      }),
+    });
+    await render(
+      <Providers>
+        <SessionScreen
+          mesocycleId="m1"
+          sessionId="s-upper"
+          exerciseHref={(id) => `/plan/exercise/${id}`}
+        />
+      </Providers>,
+    );
+    expect(await screen.findByText("Barbell Bench Press")).toBeTruthy();
+    expect(screen.getByText(/This is the plan\./)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add exercise" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reorder" })).toBeNull();
+    await fireEvent.press(
+      screen.getByRole("button", {
+        name: "Barbell Bench Press, 3 sets, 6 to 8 reps",
       }),
     );
     expect(mockRouter.push).toHaveBeenCalledWith("/plan/exercise/e-bench");

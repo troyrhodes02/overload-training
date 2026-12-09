@@ -63,6 +63,7 @@ export default async function SessionPage({ params, searchParams }: PageProps) {
                 }}
                 occupancy={s.occupancy}
                 variant="header"
+                active={s.mesocycle.status === "active"}
               />
             </>
           )}

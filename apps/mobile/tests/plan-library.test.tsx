@@ -195,7 +195,7 @@ describe("L1 Plan Library", () => {
     ).toBeTruthy();
     expect(
       screen.getByRole("button", {
-        name: "Summer Hypertrophy, draft, 2 items to finish on the web",
+        name: "Summer Hypertrophy, draft, 2 items to finish",
       }),
     ).toBeTruthy();
     await fireEvent.press(
@@ -326,7 +326,7 @@ describe("L2 activation (RD-7)", () => {
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
-  it("other open items keep Activate off and point at the web (RD-8, RD-10)", async () => {
+  it("other open items keep Activate off and list what to finish (RD-8; A4b B1)", async () => {
     serve(
       blockRoutes(
         week({
@@ -345,19 +345,26 @@ describe("L2 activation (RD-7)", () => {
       screen.getByRole("button", { name: "Activate Upper/Lower — 4 Days" })
         .props.accessibilityState?.disabled,
     ).toBe(true);
-    expect(screen.getByText(/^Finish 1 item on the web first\./)).toBeTruthy();
+    expect(screen.getByText("Finish 1 item first.")).toBeTruthy();
+    // A4b B1: the item is listed and opens its fix.
+    expect(
+      screen.getByRole("button", {
+        name: /Opens the fix\.$/,
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Edit on the web")).toBeNull();
   });
 
   it("shows the block's workouts by weekday, with their counts, and its cardio", async () => {
     serve(blockRoutes(week()));
     await renderBlock("d1");
     await fireEvent.press(
-      screen.getByRole("button", { name: /^Monday · Upper A, 5 exercises/ }),
+      screen.getByRole("button", { name: /^Monday, Upper A, 5 exercises/ }),
     );
     expect(mockRouter.push).toHaveBeenLastCalledWith(
       "/plan/session/s-up?mesocycleId=d1",
     );
-    expect(screen.getByText("Incline Walk · 20 min")).toBeTruthy();
+    expect(screen.getByText("Cardio · Incline Walk · 20 min")).toBeTruthy();
   });
 });
 

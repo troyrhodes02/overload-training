@@ -2,7 +2,7 @@ import { useState } from "react";
 import { shareWorkoutHref } from "../sharing/share-model";
 import { SHARE_COPY } from "@overload/shared/sharing/copy";
 import { icons } from "@overload/shared/design/icons";
-import { ActivityIndicator, Linking, Pressable, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import { router } from "expo-router";
 import type {
   PlanBlockDto,
@@ -14,11 +14,10 @@ import {
   PLAN_LIBRARY_COPY,
 } from "@overload/shared/plan/library";
 import { useRefetchWhenFocused } from "../api/training";
-import { webOrigin } from "../config/env";
 import { dateColumn } from "../history/HistoryScreen";
 import { Banner } from "../ui/Banner";
-import { Button } from "../ui/Button";
 import { GroupedList, ListRow } from "../ui/GroupedList";
+import { HeaderCapsule } from "../ui/HeaderCapsule";
 import { LoadErrorState } from "../ui/LoadErrorState";
 import { SectionHeader } from "../ui/ScreenHeader";
 import { SkeletonCard } from "../ui/Skeleton";
@@ -42,11 +41,16 @@ import {
   stepper,
   type DayRow,
 } from "./plan-model";
+import { BUILDER_COPY, BUILDER_HREF } from "./builder-model";
+import { blockHref } from "./PlanLibraryScreen";
 
 /**
  * P1 Plan (Pitch 21h design §6, §15): the active block, one dated week of the
  * effective schedule (the server's: account time zone, shifts applied), and
- * the block's sessions. Read-only: nothing here writes, starts, or skips.
+ * the block's sessions. Nothing here writes, starts, or skips. Overload 2.0
+ * A4b (RD-19, RD-20): an Edit block capsule in the title row opens the
+ * active block's editor (B1), and with no block at all the action is New
+ * block (N1); the web hand-offs are gone.
  */
 export function PlanScreen() {
   const { spacing } = useTheme();
@@ -95,6 +99,16 @@ export function PlanScreen() {
       title="Plan"
       tourAnchor="plan-header"
       onRefresh={() => query.refetch()}
+      trailing={
+        data?.block ? (
+          <HeaderCapsule
+            icon={icons.edit.sf}
+            label={BUILDER_COPY.editBlock}
+            hint="Opens this block to change its sessions, exercises, and details"
+            onPress={() => router.push(blockHref(data.block?.summary.id ?? ""))}
+          />
+        ) : null
+      }
     >
       {body}
       {/* Overload 2.0 A2 (design.md §6): Exercises and Gyms live here. */}
@@ -131,11 +145,6 @@ function TrainingResources() {
   );
 }
 
-function openWebPlan() {
-  const origin = webOrigin();
-  if (origin) void Linking.openURL(`${origin}/plan`);
-}
-
 /**
  * Pitch 27C (design §3.6, RD-21): the way into the Plan Library, from the
  * counts GET /plan already carries.
@@ -170,9 +179,10 @@ function NoPlan({ data }: { data: PlanOverviewDto }) {
               label: "Open Plan Library",
               onPress: () => router.push("/plan/library"),
             }
-          : webOrigin()
-            ? { label: "Open Plan on the web", onPress: openWebPlan }
-            : undefined
+          : {
+              label: BUILDER_COPY.newBlock,
+              onPress: () => router.push(BUILDER_HREF.newBlock),
+            }
       }
     />
   );
@@ -300,21 +310,6 @@ function ActivePlan({
               />
             ))}
           </GroupedList>
-        ) : null}
-      </View>
-
-      <View style={{ gap: spacing.xs, paddingHorizontal: spacing.xs }}>
-        <Text size="sm" tone="muted">
-          Edit this plan on the web.
-        </Text>
-        {webOrigin() ? (
-          <View style={{ alignItems: "flex-start" }}>
-            <Button
-              label="Open Plan on the web"
-              variant="text"
-              onPress={openWebPlan}
-            />
-          </View>
         ) : null}
       </View>
     </View>

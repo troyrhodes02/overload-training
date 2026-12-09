@@ -11,7 +11,15 @@ import { SkeletonCard } from "../ui/Skeleton";
 import { StateView } from "../ui/StateView";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
-import { libraryRowLabel, libraryRowMeta } from "./library-model";
+import { icons } from "@overload/shared/design/icons";
+import { HeaderCapsule } from "../ui/HeaderCapsule";
+import { headerActions } from "../ui/stackOptions";
+import { BUILDER_COPY, BUILDER_HREF } from "./builder-model";
+import {
+  draftBlockerCount,
+  libraryRowLabel,
+  libraryRowMeta,
+} from "./library-model";
 
 export function blockHref(id: string): string {
   return `/plan/block/${encodeURIComponent(id)}`;
@@ -22,6 +30,10 @@ function Row({ m }: { m: MesocycleSummaryDto }) {
     <ListRow
       title={m.name}
       subtitle={libraryRowMeta(m) || undefined}
+      // A4b (design L1): a draft's items to finish are scheduling problems.
+      subtitleTone={
+        m.status === "draft" && draftBlockerCount(m) > 0 ? "attention" : "muted"
+      }
       accessory="chevron"
       accessibilityLabel={libraryRowLabel(m)}
       accessibilityHint="Opens this block"
@@ -33,7 +45,8 @@ function Row({ m }: { m: MesocycleSummaryDto }) {
 /**
  * L1 Plan Library (Pitch 27C design §3.7): every block the lifter keeps,
  * grouped Active, Drafts, Archived. Reading it changes nothing; each row
- * opens the block, where its actions live.
+ * opens the block, where its actions live. Overload 2.0 A4b (design L1): a
+ * New block capsule in the header opens N1, and so does the empty state.
  */
 export function PlanLibraryScreen() {
   const { colors, spacing } = useTheme();
@@ -45,7 +58,21 @@ export function PlanLibraryScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: PLAN_LIBRARY_COPY.title }} />
+      <Stack.Screen
+        options={{
+          title: PLAN_LIBRARY_COPY.title,
+          ...headerActions({
+            right: (
+              <HeaderCapsule
+                icon={icons.add.sf as never}
+                label={BUILDER_COPY.newBlock}
+                hint="Starts a new draft block"
+                onPress={() => router.push(BUILDER_HREF.newBlock)}
+              />
+            ),
+          }),
+        }}
+      />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: colors.background }}
@@ -75,6 +102,10 @@ export function PlanLibraryScreen() {
             icon="list.bullet.rectangle"
             title="No blocks yet"
             message={PLAN_LIBRARY_COPY.empty}
+            action={{
+              label: BUILDER_COPY.newBlock,
+              onPress: () => router.push(BUILDER_HREF.newBlock),
+            }}
           />
         ) : (
           <>

@@ -20,6 +20,7 @@ import {
   useAddWingItExercise,
 } from "../api/training";
 import { Banner } from "../ui/Banner";
+import { PickerChip } from "../ui/PickerChip";
 import { Button } from "../ui/Button";
 import { haptic } from "../ui/haptics";
 import { LoadErrorState } from "../ui/LoadErrorState";
@@ -147,33 +148,19 @@ export function AddExerciseScreen({
         contentContainerStyle={{ gap: spacing.sm }}
       >
         {ADD_CHIPS.map((m) => {
-          const on = m === muscle;
           const label = m ? MUSCLE_GROUP_LABELS[m] : "All";
           return (
-            <Pressable
+            <PickerChip
               key={m ?? "all"}
-              accessibilityRole="tab"
+              label={label}
               accessibilityLabel={m ? label : WING_IT_COPY.allMuscles}
-              accessibilityState={{ selected: on }}
+              selected={m === muscle}
               disabled={add.isPending}
               onPress={() => {
                 setFailure(null);
                 setMuscle(m);
               }}
-              style={{
-                minHeight: 44,
-                justifyContent: "center",
-                paddingHorizontal: spacing.md,
-                borderRadius: radius.lg,
-                borderWidth: 1,
-                borderColor: on ? colors.primary : colors.border,
-                backgroundColor: on ? colors.primary : colors.card,
-              }}
-            >
-              <Text weight="medium" tone={on ? "inverse" : "default"}>
-                {label}
-              </Text>
-            </Pressable>
+            />
           );
         })}
       </ScrollView>

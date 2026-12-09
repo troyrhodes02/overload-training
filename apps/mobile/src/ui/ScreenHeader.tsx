@@ -16,12 +16,18 @@ export function ScreenHeader({
   title,
   subtitle,
   tourAnchor,
+  trailing,
 }: {
   eyebrow?: string;
   title: string;
   subtitle?: string;
   /** The tour points at this title (Pitch 21k). */
   tourAnchor?: string;
+  /**
+   * Header capsules on the title's row, at most two (overload-mobile-ui:
+   * "at most two glass capsules on the right"; A4b RD-19 Edit block).
+   */
+  trailing?: React.ReactNode;
 }) {
   const { spacing } = useTheme();
   const heading = (
@@ -36,15 +42,32 @@ export function ScreenHeader({
       {title}
     </Text>
   );
+  const titled = tourAnchor ? (
+    <TourAnchor name={tourAnchor} style={{ alignSelf: "flex-start" }}>
+      {heading}
+    </TourAnchor>
+  ) : (
+    heading
+  );
   return (
     <View style={{ gap: spacing.xs, paddingHorizontal: spacing.xs }}>
       {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-      {tourAnchor ? (
-        <TourAnchor name={tourAnchor} style={{ alignSelf: "flex-start" }}>
-          {heading}
-        </TourAnchor>
+      {trailing ? (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: spacing.sm,
+          }}
+        >
+          <View style={{ flexGrow: 1, flexShrink: 1 }}>{titled}</View>
+          <View style={{ flexDirection: "row", gap: spacing.sm }}>
+            {trailing}
+          </View>
+        </View>
       ) : (
-        heading
+        titled
       )}
       {subtitle ? (
         <Text tone="muted" style={{ fontSize: 15, lineHeight: 20 }}>

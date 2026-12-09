@@ -66,6 +66,13 @@ export const icons = {
   progressCard: { lucide: "image", sf: "photo" },
   edit: { lucide: "square-pen", sf: "square.and.pencil" },
   close: { lucide: "x", sf: "xmark" },
+  /** A row's or a header's menu of actions (A4b RD-15, RD-32). */
+  moreActions: { lucide: "ellipsis", sf: "ellipsis.circle" },
+  /** Reorder: move one place earlier or later (A4b RD-15). */
+  moveUp: { lucide: "chevron-up", sf: "chevron.up" },
+  moveDown: { lucide: "chevron-down", sf: "chevron.down" },
+  /** Add a new item (a block, a session; A4b RD-15). */
+  add: { lucide: "plus", sf: "plus" },
 } as const satisfies Record<string, IconSpec>;
 
 export type IconConcept = keyof typeof icons;

@@ -30,11 +30,11 @@ export function dateRangeLine(summary: MesocycleSummaryDto): string | null {
     : null;
 }
 
-/** The web's "N items need attention" on the plan card, pointed at the web. */
+/** The web's "N items need attention" on the plan card (Edit block fixes them). */
 export function attentionLine(summary: MesocycleSummaryDto): string | null {
   const n = summary.issueCount;
   if (n === 0) return null;
-  return `${n} ${n === 1 ? "item needs" : "items need"} attention on the web`;
+  return `${n} ${n === 1 ? "item needs" : "items need"} attention`;
 }
 
 /** The no-plan message: names drafts when there are some (Pitch 27C: in the Plan Library). */
@@ -42,7 +42,8 @@ export function noPlanMessage(other: PlanOverviewDto["otherBlocks"]): string {
   if (other.drafts > 0) {
     return `You have ${other.drafts} ${other.drafts === 1 ? "draft" : "drafts"} in your Plan Library. Activate one to train it.`;
   }
-  return "Build a block on the web, or add one a friend shares. Activate it, and Today and History follow it here.";
+  // A4b RD-20: the phone builds blocks too.
+  return "Build a block, or add one a friend shares. Activate it, and Today and History follow it here.";
 }
 
 export type DayRowLine = {
