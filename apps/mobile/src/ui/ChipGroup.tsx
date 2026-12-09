@@ -46,19 +46,25 @@ export function ChipGroup<T extends string>({
           justifyContent: "center",
           paddingHorizontal: spacing.md,
           borderRadius: 999,
-          // Pressing deepens the fill rather than fading the label.
-          backgroundColor:
-            pressed && !disabled
-              ? on
-                ? colors.primaryPressed
-                : colors.secondaryPressed
-              : on
-                ? colors.primary
-                : colors.secondary,
+          // Overload 2.0 A4b RD-31 (OD-15): one selection style, accentSoft
+          // with accentEdge, never a solid fill. Pressing an unselected chip
+          // deepens its fill rather than fading the label.
+          borderWidth: 1,
+          borderColor: on ? colors.accentEdge : "transparent",
+          backgroundColor: on
+            ? colors.accentSoft
+            : pressed && !disabled
+              ? colors.secondaryPressed
+              : colors.secondary,
+          // A chip keeps its quieter disabled fade (OD-15: small controls).
           opacity: disabled ? 0.5 : 1,
         })}
       >
-        <Text size="sm" weight="medium" tone={on ? "inverse" : "default"}>
+        <Text
+          size="sm"
+          weight="medium"
+          style={{ color: on ? colors.accentText : colors.foreground }}
+        >
           {o.label}
         </Text>
       </Pressable>

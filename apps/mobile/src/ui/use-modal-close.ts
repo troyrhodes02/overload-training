@@ -24,3 +24,24 @@ export function useModalClose(): () => void {
     router.back();
   }, []);
 }
+
+/**
+ * Close this modal and the `count - 1` modals under it, exactly once
+ * (Overload 2.0 A4b RD-25: Add in Sets & reps closes it and the exercise
+ * picker under it). Like useModalClose, nothing happens once this screen
+ * has gone, so a late answer never pops the screen underneath.
+ */
+export function useModalDismiss(count: number): () => void {
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+  return useCallback(() => {
+    if (!open.current) return;
+    open.current = false;
+    router.dismiss(count);
+  }, [count]);
+}

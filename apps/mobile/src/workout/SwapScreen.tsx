@@ -12,6 +12,7 @@ import {
 } from "@overload/shared/exercises/taxonomy";
 import { useSwapCandidates, useSwapExercise } from "../api/training";
 import { Banner } from "../ui/Banner";
+import { PickerChip } from "../ui/PickerChip";
 import { Button } from "../ui/Button";
 import { haptic } from "../ui/haptics";
 import { LoadErrorState } from "../ui/LoadErrorState";
@@ -159,32 +160,17 @@ export function SwapScreen({
             contentContainerStyle={{ gap: spacing.sm }}
           >
             {muscleChips(context.plannedMuscle).map((m) => {
-              const on = m === selected;
               return (
-                <Pressable
+                <PickerChip
                   key={m}
-                  accessibilityRole="tab"
-                  accessibilityLabel={MUSCLE_GROUP_LABELS[m]}
-                  accessibilityState={{ selected: on }}
+                  label={MUSCLE_GROUP_LABELS[m]}
+                  selected={m === selected}
                   disabled={swap.isPending}
                   onPress={() => {
                     setFailure(null);
                     setMuscle(m === context.plannedMuscle ? null : m);
                   }}
-                  style={{
-                    minHeight: 44,
-                    justifyContent: "center",
-                    paddingHorizontal: spacing.md,
-                    borderRadius: radius.lg,
-                    borderWidth: 1,
-                    borderColor: on ? colors.primary : colors.border,
-                    backgroundColor: on ? colors.primary : colors.card,
-                  }}
-                >
-                  <Text weight="medium" tone={on ? "inverse" : "default"}>
-                    {MUSCLE_GROUP_LABELS[m]}
-                  </Text>
-                </Pressable>
+                />
               );
             })}
           </ScrollView>
