@@ -6,8 +6,9 @@ import { loadScreenshotAttachment } from "../account/native-picker";
 const Attachment = loadScreenshotAttachment();
 
 /**
- * A6 Send feedback (Pitch 21j design §6 A6): a root modal, so More and Get
- * help open one form (`?category=question` from Get help).
+ * A6 Send feedback (Pitch 21j design §6 A6): a root modal, so Settings and
+ * Help & guides open one form (`?category=question` from Help, and the
+ * search words from "Not what you need?", Overload 2.0 A5 RD-A5-85).
  */
 export default function FeedbackRoute() {
   return <FeedbackScreen Attachment={Attachment ?? undefined} />;

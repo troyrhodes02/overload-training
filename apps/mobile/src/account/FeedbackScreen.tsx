@@ -2,7 +2,10 @@ import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Alert, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { isFeedbackCategory } from "@overload/shared/feedback/validation";
-import type { FeedbackFieldErrors } from "@overload/shared/feedback/validation";
+import type {
+  FeedbackCategoryValue,
+  FeedbackFieldErrors,
+} from "@overload/shared/feedback/validation";
 import { useSubmitFeedback } from "../api/account";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
@@ -18,6 +21,7 @@ import {
   CATEGORY_OPTIONS,
   canSend,
   checkFeedback,
+  feedbackMessageParam,
   hasDraft,
   messageCounter,
   resetFeedbackDraft,
@@ -44,7 +48,10 @@ export function FeedbackScreen({
 }) {
   const { spacing } = useTheme();
   const close = useModalClose();
-  const params = useLocalSearchParams<{ category?: string }>();
+  const params = useLocalSearchParams<{
+    category?: string;
+    message?: string;
+  }>();
   const draft = useFeedbackDraft();
   const submit = useSubmitFeedback();
   const [errors, setErrors] = useState<FeedbackFieldErrors>({});
@@ -60,10 +67,19 @@ export function FeedbackScreen({
       setErrors((e) => ({ ...e, screenshots: undefined }));
   }
 
-  // A7's "Send feedback" opens on Question when nothing is chosen yet.
+  // Help's "Send feedback" opens on Question when nothing is chosen yet, and
+  // "Not what you need?" also brings the search words (Overload 2.0 A5,
+  // RD-A5-85): they fill an empty message box only, never a draft the lifter
+  // already wrote, and nothing is sent until the lifter taps Send.
   useEffect(() => {
+    const patch: { category?: FeedbackCategoryValue; message?: string } = {};
     if (draft.category === null && isFeedbackCategory(params.category)) {
-      updateFeedbackDraft({ category: params.category });
+      patch.category = params.category;
+    }
+    const message = feedbackMessageParam(params.message);
+    if (message && draft.message.trim() === "") patch.message = message;
+    if (patch.category !== undefined || patch.message !== undefined) {
+      updateFeedbackDraft(patch);
     }
     // Only on open.
     // eslint-disable-next-line react-hooks/exhaustive-deps

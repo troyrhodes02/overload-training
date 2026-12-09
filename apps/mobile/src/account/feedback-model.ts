@@ -110,6 +110,17 @@ export function checkFeedback(d: FeedbackDraft): FeedbackFieldErrors {
   return parsed.ok ? {} : parsed.errors;
 }
 
+/**
+ * The message a link pre-fills (Help's "Not what you need?", Overload 2.0 A5
+ * spec §11.1, RD-A5-85): one string, trimmed to the shipped maximum; nothing
+ * when it is missing or repeated. It only fills the box; the lifter sends.
+ */
+export function feedbackMessageParam(value: unknown): string {
+  return typeof value === "string"
+    ? value.trim().slice(0, FEEDBACK_MESSAGE_MAX)
+    : "";
+}
+
 export const messageCounter = (message: string) =>
   `${message.trim().length.toLocaleString("en-US")} / ${FEEDBACK_MESSAGE_MAX.toLocaleString("en-US")}`;
 

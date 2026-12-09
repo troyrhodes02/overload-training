@@ -79,6 +79,7 @@ describe("Settings (Overload 2.0 A4, RD-A4-16): rows moved, routes kept", () => 
     "plan.tsx",
     "appearance.tsx",
     "whats-new.tsx",
+    // Overload 2.0 A5: a folder now (help/index.tsx), the same /more/help.
     "help.tsx",
     "export.tsx",
     "about.tsx",
@@ -86,9 +87,14 @@ describe("Settings (Overload 2.0 A4, RD-A4-16): rows moved, routes kept", () => 
     "delete-account.tsx",
   ];
 
+  // A route is a file (`help.tsx`) or a folder's index (`help/index.tsx`):
+  // both answer the same URL.
+  const routeExists = (f: string) =>
+    fs.existsSync(path.join(APP, "more", f)) ||
+    fs.existsSync(path.join(APP, "more", f.replace(/\.tsx$/, ""), "index.tsx"));
+
   it("every more/* route the Settings rows open still exists", () => {
-    for (const f of KEPT)
-      expect([f, fs.existsSync(path.join(APP, "more", f))]).toEqual([f, true]);
+    for (const f of KEPT) expect([f, routeExists(f)]).toEqual([f, true]);
   });
 
   it("Settings pushes exactly those routes, and You no longer does", () => {
