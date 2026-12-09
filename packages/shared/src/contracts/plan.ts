@@ -189,3 +189,39 @@ export type DuplicateBlockResponseDto = { id: string; name: string };
 
 /** `POST /mesocycles/{id}/archive` (keyed; drafts only). */
 export type ArchiveBlockResponseDto = { id: string };
+
+/*
+ * Overload 2.0 A4b — the plan builder's writes (spec §10, RD-9). A write
+ * answers ids only and the app refetches the block or session, so a keyed
+ * replay never serves a stale plan.
+ */
+
+/** E1–E4, E7, E8, E10, E11, E13, E14: the written (or new) row's id. */
+export type PlanWriteResponseDto = { id: string };
+
+/** E6: the session, and the draft session moved off the day, if any. */
+export type SetSessionDayResponseDto = {
+  id: string;
+  displacedId: string | null;
+};
+
+/** E5 (keyed). */
+export type RemoveSessionResponseDto = { id: string; mesocycleId: string };
+
+/** E9: the session and the order now stored. */
+export type ReorderPlannedExercisesResponseDto = {
+  id: string;
+  order: string[];
+};
+
+/** E12 (keyed). */
+export type RemovePlannedExerciseResponseDto = {
+  id: string;
+  sessionId: string;
+};
+
+/** E15 (keyed). */
+export type RemovePlannedCardioResponseDto = {
+  id: string;
+  mesocycleId: string;
+};
