@@ -9,6 +9,13 @@ import type {
   PlanOverviewDto,
 } from "@overload/shared/contracts/plan";
 import { RESOURCE_KEYS, usePlan } from "../api/resources";
+import { SCHEDULE_KEYS, useThisWeek } from "../api/schedule";
+import {
+  CHANGE_THIS_WEEK_COPY,
+  PLAN_ROOT_COPY,
+  canChangeThisWeek,
+  sessionMetaLine,
+} from "@overload/shared/plan/plan-root";
 import {
   libraryCountsLine,
   PLAN_LIBRARY_COPY,
@@ -19,7 +26,7 @@ import { Banner } from "../ui/Banner";
 import { GroupedList, ListRow } from "../ui/GroupedList";
 import { HeaderCapsule } from "../ui/HeaderCapsule";
 import { LoadErrorState } from "../ui/LoadErrorState";
-import { SectionHeader } from "../ui/ScreenHeader";
+import { SectionLabel } from "../ui/SectionLabel";
 import { SkeletonCard } from "../ui/Skeleton";
 import { StateView } from "../ui/StateView";
 import { Chip, Surface } from "../ui/Surface";
@@ -32,11 +39,9 @@ import {
   cadenceLine,
   dateRangeLine,
   dayRow,
-  exerciseCountLabel,
   noPlanMessage,
   positionLine,
   sessionHref,
-  sessionRows,
   splitLine,
   stepper,
   type DayRow,
@@ -50,14 +55,23 @@ import { blockHref } from "./PlanLibraryScreen";
  * the block's sessions. Nothing here writes, starts, or skips. Overload 2.0
  * A4b (RD-19, RD-20): an Edit block capsule in the title row opens the
  * active block's editor (B1), and with no block at all the action is New
- * block (N1); the web hand-offs are gone.
+ * block (N1); the web hand-offs are gone. Overload 2.0 A4 (design.md P1,
+ * `p3p-plan-*`; RD-A4-12, RD-A4-30): Layered rows with icon tiles, each
+ * session's planned set count, Change this week (a sheet over the shipped
+ * week controls), and Open a shared workout under Plan Library.
  */
 export function PlanScreen() {
   const { spacing } = useTheme();
   const [week, setWeek] = useState<number | null>(null);
   const query = usePlan(week);
   useRefetchWhenFocused(RESOURCE_KEYS.plan(week));
+  // Change this week (A4): the shipped week read Today uses (GET /this-week).
+  const thisWeek = useThisWeek();
+  useRefetchWhenFocused(SCHEDULE_KEYS.thisWeek);
   const data = query.data;
+  const changeable =
+    canChangeThisWeek(thisWeek.data?.week) &&
+    thisWeek.data?.week?.mesocycleId === data?.block?.summary.id;
 
   const body = (() => {
     if (!data) {
@@ -89,13 +103,13 @@ export function PlanScreen() {
         moving={moving}
         refreshFailed={query.isError}
         onWeek={(to) => setWeek(to)}
+        changeable={changeable}
       />
     );
   })();
 
   return (
     <TabScreen
-      eyebrow="Your training block"
       title="Plan"
       tourAnchor="plan-header"
       onRefresh={() => query.refetch()}
@@ -126,17 +140,19 @@ export function PlanScreen() {
  */
 function TrainingResources() {
   return (
-    <GroupedList header="Training resources">
+    <GroupedList header={PLAN_ROOT_COPY.trainingResources}>
       <ListRow
-        title="Exercises"
-        subtitle="The library, your own exercises, and each one's history"
+        iconTile={icons.exercises.sf}
+        title={PLAN_ROOT_COPY.exercises}
+        subtitle={PLAN_ROOT_COPY.exercisesSubtitle}
         accessory="chevron"
         tourAnchor="plan-exercises"
         onPress={() => router.push("/plan/exercises")}
       />
       <ListRow
-        title="Gyms"
-        subtitle="Where you train, and machine weights per gym"
+        iconTile={icons.gyms.sf}
+        title={PLAN_ROOT_COPY.gyms}
+        subtitle={PLAN_ROOT_COPY.gymsSubtitle}
         accessory="chevron"
         tourAnchor="plan-gyms"
         onPress={() => router.push("/plan/gyms")}
@@ -147,7 +163,8 @@ function TrainingResources() {
 
 /**
  * Pitch 27C (design §3.6, RD-21): the way into the Plan Library, from the
- * counts GET /plan already carries.
+ * counts GET /plan already carries. A4 (design.md P1): Open a shared workout
+ * sits under it, a second way to the screen You → Shared already offers.
  */
 function LibraryRow({ data }: { data: PlanOverviewDto }) {
   const counts = libraryCountsLine(
@@ -155,13 +172,22 @@ function LibraryRow({ data }: { data: PlanOverviewDto }) {
     data.otherBlocks.previous,
   );
   return (
-    <GroupedList>
+    <GroupedList header={PLAN_LIBRARY_COPY.title}>
       <ListRow
+        iconTile={icons.planLibrary.sf}
         title={PLAN_LIBRARY_COPY.title}
         subtitle={counts ?? "Drafts, earlier blocks, and blocks from friends"}
         accessory="chevron"
         accessibilityHint="Opens every block you've kept"
         onPress={() => router.push("/plan/library")}
+      />
+      <ListRow
+        iconTile={icons.openShared.sf}
+        title={PLAN_ROOT_COPY.openShared}
+        subtitle={PLAN_ROOT_COPY.openSharedSubtitle}
+        accessory="chevron"
+        accessibilityHint="Opens a workout someone shared with you"
+        onPress={() => router.push("/plan/open-share")}
       />
     </GroupedList>
   );
@@ -193,17 +219,27 @@ function ActivePlan({
   moving,
   refreshFailed,
   onWeek,
+  changeable,
 }: {
   block: PlanBlockDto;
   moving: boolean;
   refreshFailed: boolean;
   onWeek: (week: number) => void;
+  /** Change this week shows only while a workout this week can change. */
+  changeable: boolean;
 }) {
   const { spacing } = useTheme();
   const { summary } = block;
   const range = dateRangeLine(summary);
   const attention = attentionLine(summary);
-  const sessions = sessionRows(block);
+  // The template's index is the weekday (0 = Monday); then the sessions
+  // that sit on no day.
+  const rows = [
+    ...block.template.flatMap((s, i) =>
+      s ? [{ ...s, dayOfWeek: i + 1 }] : [],
+    ),
+    ...block.unscheduled,
+  ];
   const open = (sessionId: string) =>
     router.push(sessionHref(summary.id, sessionId));
 
@@ -234,25 +270,25 @@ function ActivePlan({
               gap: spacing.sm,
             }}
           >
-            <Text size="lg" weight="semibold" style={{ flex: 1 }}>
+            <Text variant="headline" style={{ flex: 1 }}>
               {summary.name}
             </Text>
             <Chip label="Active" tone="primary" />
           </View>
           {range ? (
-            <Text size="sm" tone="muted">
+            <Text variant="callout" tone="muted">
               {range}
             </Text>
           ) : null}
-          <Text weight="medium">{positionLine(block)}</Text>
-          <Text size="sm" tone="muted">
+          <Text variant="bodyStrong">{positionLine(block)}</Text>
+          <Text variant="callout" tone="muted">
             {cadenceLine(block)}
           </Text>
-          <Text size="sm" tone="muted">
+          <Text variant="callout" tone="muted">
             {splitLine(summary)}
           </Text>
           {attention ? (
-            <Text size="sm" tone="muted">
+            <Text variant="callout" tone="muted">
               {attention}
             </Text>
           ) : null}
@@ -283,32 +319,32 @@ function ActivePlan({
         </View>
       </View>
 
-      <View style={{ gap: spacing.sm }}>
-        {sessions.scheduled.length > 0 ? (
-          <GroupedList header="Sessions">
-            {sessions.scheduled.map(({ day, session }) => (
+      <View style={{ gap: spacing.md }}>
+        {rows.length > 0 ? (
+          <GroupedList header={PLAN_ROOT_COPY.sessions}>
+            {rows.map((session) => (
               <ListRow
                 key={session.id}
-                title={`${day} · ${session.name}`}
-                value={String(session.exerciseCount)}
+                iconTile={icons.exercises.sf}
+                title={session.name}
+                subtitle={sessionMetaLine(session)}
                 accessory="chevron"
-                accessibilityHint={`Opens ${session.name}, ${exerciseCountLabel(session.exerciseCount)}`}
+                accessibilityHint={`Opens ${session.name}`}
                 onPress={() => open(session.id)}
               />
             ))}
           </GroupedList>
         ) : null}
-        {sessions.unscheduled.length > 0 ? (
-          <GroupedList header="Not on the schedule">
-            {sessions.unscheduled.map((session) => (
-              <ListRow
-                key={session.id}
-                title={session.name}
-                value={String(session.exerciseCount)}
-                accessory="chevron"
-                onPress={() => open(session.id)}
-              />
-            ))}
+        {changeable ? (
+          <GroupedList>
+            <ListRow
+              iconTile={icons.swapDay.sf}
+              title={CHANGE_THIS_WEEK_COPY.row}
+              subtitle={CHANGE_THIS_WEEK_COPY.rowSubtitle}
+              accessory="chevron"
+              accessibilityHint="Opens this week's days to swap or skip a workout"
+              onPress={() => router.push("/plan-this-week")}
+            />
           </GroupedList>
         ) : null}
       </View>
@@ -348,7 +384,7 @@ function ShareBlockAction({ onPress }: { onPress: () => void }) {
           color={colors.primaryText}
           weight="medium"
         />
-        <Text size="sm" weight="medium" style={{ color: colors.primaryText }}>
+        <Text variant="bodyStrong" style={{ color: colors.primaryText }}>
           Share
         </Text>
       </Pressable>
@@ -404,7 +440,7 @@ function WeekHeader({
   const w = block.week;
   return (
     <View style={{ gap: spacing.xs }}>
-      <SectionHeader title={w.isCurrentWeek ? "This week" : "Week"} />
+      <SectionLabel>{w.isCurrentWeek ? "This week" : "Week"}</SectionLabel>
       <Surface
         padded={false}
         style={{
@@ -423,14 +459,14 @@ function WeekHeader({
               gap: spacing.xs,
             }}
           >
-            <Text weight="semibold" accessibilityRole="header">
+            <Text variant="headline" accessibilityRole="header">
               {`Week ${w.weekNumber}`}
             </Text>
             {loading ? (
               <ActivityIndicator size="small" color={colors.mutedForeground} />
             ) : null}
           </View>
-          <Text size="xs" tone="muted" align="center">
+          <Text variant="caption" tone="muted" align="center">
             {w.scheduledDeloadWeek
               ? `${w.rangeLabel} · Deload week`
               : w.rangeLabel}
@@ -469,33 +505,28 @@ function DayRowView({
         paddingHorizontal: spacing.md,
         paddingVertical: spacing.sm,
         borderTopWidth: first ? 0 : 1,
-        borderTopColor: colors.border,
+        borderTopColor: colors.edge,
       }}
     >
       <View style={{ width: 40, alignItems: "center" }}>
-        <Text
-          size="xs"
-          weight="medium"
-          tone={row.isToday ? "primary" : "muted"}
-          style={{ letterSpacing: 0.6 }}
-        >
+        <Text variant="caption" tone={row.isToday ? "primary" : "muted"}>
           {col.weekday}
         </Text>
-        <Text
-          size="lg"
-          weight="semibold"
-          tone={row.isToday ? "primary" : "default"}
-        >
+        <Text variant="title2" tone={row.isToday ? "primary" : "default"}>
           {col.day}
         </Text>
         {row.isToday ? (
-          <Text size="xs" weight="medium" tone="primary">
+          <Text variant="caption" tone="primary">
             Today
           </Text>
         ) : null}
       </View>
       <View style={{ flex: 1, gap: spacing.xs }}>
-        {row.rest ? <Text tone="muted">Rest</Text> : null}
+        {row.rest ? (
+          <Text variant="body" tone="muted">
+            Rest
+          </Text>
+        ) : null}
         {row.lines.map((line) => (
           <Pressable
             key={line.key}
@@ -521,8 +552,7 @@ function DayRowView({
             })}
           >
             <Text
-              weight={line.kind === "session" ? "medium" : "regular"}
-              size={line.kind === "session" ? "base" : "sm"}
+              variant={line.kind === "session" ? "bodyStrong" : "caption"}
               tone={line.kind === "session" ? "default" : "muted"}
               style={{ flexShrink: 1 }}
             >
@@ -535,7 +565,11 @@ function DayRowView({
         ))}
       </View>
       {target ? (
-        <Symbol name="chevron.right" size={13} color={colors.mutedForeground} />
+        <Symbol
+          name={icons.disclosure.sf as never}
+          size={13}
+          color={colors.mutedForeground}
+        />
       ) : null}
     </View>
   );

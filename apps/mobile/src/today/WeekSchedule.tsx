@@ -447,7 +447,11 @@ export function todayQuietActions(
   ];
 }
 
-/** Another day of the week: what sits on it, and what can change (chore §3). */
+/**
+ * A day of the week: what sits on it, and what can change (chore §3). On
+ * Today it shows another day; on Plan's Change this week sheet (Overload 2.0
+ * A4, RD-A4-12) any day, today included, with no Back to today.
+ */
 export function DayPreview({
   week,
   day,
@@ -457,7 +461,7 @@ export function DayPreview({
   week: ThisWeekDto;
   day: ThisWeekDay;
   changes: WeekChanges;
-  onBackToToday: () => void;
+  onBackToToday?: () => void;
 }) {
   const { spacing } = useTheme();
   const w = day.workout;
@@ -559,9 +563,15 @@ export function DayPreview({
           {week.blockedReason}
         </Text>
       ) : null}
-      <View style={{ alignItems: "flex-start" }}>
-        <Button label="Back to today" variant="text" onPress={onBackToToday} />
-      </View>
+      {onBackToToday && !day.isToday ? (
+        <View style={{ alignItems: "flex-start" }}>
+          <Button
+            label="Back to today"
+            variant="text"
+            onPress={onBackToToday}
+          />
+        </View>
+      ) : null}
     </Surface>
   );
 }

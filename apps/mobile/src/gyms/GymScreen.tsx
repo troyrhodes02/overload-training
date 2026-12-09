@@ -110,17 +110,18 @@ export function GymScreen({ gymId }: { gymId: string }) {
         ) : null}
         <View style={{ gap: spacing.xs }}>
           <Text
-            size="xl"
-            weight="semibold"
+            variant="title2"
             tone={archived ? "muted" : "default"}
             accessibilityRole="header"
           >
             {gym.name}
           </Text>
-          <Text tone="muted">{gym.address ?? "No location"}</Text>
+          <Text variant="callout" tone="muted">
+            {gym.address ?? "No location"}
+          </Text>
           {archived ? <Chip label="Archived" /> : null}
         </View>
-        <Text size="sm" tone="muted">
+        <Text variant="caption" tone="muted">
           {GYM_DETAIL_NOTE}
         </Text>
         {!archived ? (

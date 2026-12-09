@@ -48,7 +48,8 @@ export type RowTrailing = (exercise: ExerciseListItemDto) => React.ReactNode;
  * L1 Exercises (Pitch 21h design §6, §15): the shared library and the
  * account's own exercises, with the web's filters — every search word, All
  * or Favorites, one primary muscle — and its page size. Browsing never
- * touches a plan or a workout.
+ * touches a plan or a workout. Overload 2.0 A4 (design.md P3): Layered rows
+ * (`bodyStrong` names, `caption` lines, `edge` dividers) on one card.
  */
 export function LibraryScreen({
   title = "Exercises",
@@ -192,7 +193,7 @@ export function LibraryScreen({
           }
         />
         {list && list.total > 0 ? (
-          <Text size="sm" tone="muted">
+          <Text variant="caption" tone="muted">
             {countLine(list)}
           </Text>
         ) : null}
@@ -223,7 +224,7 @@ function ExerciseRow({
         flexDirection: "row",
         alignItems: "center",
         borderTopWidth: first ? 0 : 1,
-        borderTopColor: colors.border,
+        borderTopColor: colors.edge,
       }}
     >
       <Pressable
@@ -259,17 +260,21 @@ function ExerciseRow({
               flexWrap: "wrap",
             }}
           >
-            <Text weight="medium" numberOfLines={2} style={{ flexShrink: 1 }}>
+            <Text
+              variant="bodyStrong"
+              numberOfLines={2}
+              style={{ flexShrink: 1 }}
+            >
               {e.name}
             </Text>
             {e.isCustom ? <Chip label="Custom" /> : null}
           </View>
-          <Text size="sm" tone="muted">
+          <Text variant="caption" tone="muted">
             {line}
           </Text>
         </View>
         {!trailing && e.isFavorite ? (
-          <Symbol name="star.fill" size={16} color={colors.primary} />
+          <Symbol name="star.fill" size={16} color={colors.accentText} />
         ) : null}
       </Pressable>
       {trailing ? trailing(e) : null}

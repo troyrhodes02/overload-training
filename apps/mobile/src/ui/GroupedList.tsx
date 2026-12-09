@@ -1,11 +1,21 @@
 import { Children, Fragment, isValidElement } from "react";
 import { TourAnchor } from "../tour/anchors";
 import { Pressable, View } from "react-native";
+import { icons } from "@overload/shared/design/icons";
+import { Surface } from "./Surface";
 import { Symbol } from "./Symbol";
 import { Text } from "./Text";
 import { useTheme } from "./ThemeProvider";
 
-/** An iOS inset grouped list section (design §15 M1, M2). */
+/** The icon tile's size and the gap after it (design.md §5.1 `Row`). */
+const TILE = 36;
+
+/**
+ * An iOS inset grouped list section (design §15 M1, M2), in the Layered
+ * shape (Overload 2.0 design.md §5.1; A4 §8.1): the header as a section
+ * label, the rows on one card, and hairline `edge` dividers inset to the
+ * text (past the icon tile when a row has one).
+ */
 export function GroupedList({
   header,
   footer,
@@ -15,54 +25,88 @@ export function GroupedList({
   footer?: string;
   children: React.ReactNode;
 }) {
-  const { colors, radius, spacing } = useTheme();
+  const { colors, spacing } = useTheme();
   const rows = Children.toArray(children).filter(isValidElement);
   return (
     <View style={{ gap: spacing.xs + 2 }}>
       {header ? (
         <Text
-          size="xs"
-          weight="medium"
+          variant="label"
           tone="muted"
-          style={{
-            paddingHorizontal: spacing.xs,
-            letterSpacing: 0.7,
-            textTransform: "uppercase",
-          }}
+          style={{ paddingHorizontal: spacing.xs, textTransform: "uppercase" }}
           accessibilityRole="header"
         >
           {header}
         </Text>
       ) : null}
-      <View
-        style={{
-          backgroundColor: colors.card,
-          borderRadius: radius.xl,
-          borderWidth: 1,
-          borderColor: colors.border,
-          overflow: "hidden",
-        }}
-      >
-        {rows.map((row, i) => (
-          <Fragment key={row.key ?? i}>
-            {i > 0 ? (
-              <View
-                style={{
-                  height: 1,
-                  marginLeft: spacing.lg,
-                  backgroundColor: colors.border,
-                }}
-              />
-            ) : null}
-            {row}
-          </Fragment>
-        ))}
-      </View>
+      <Surface padded={false}>
+        {rows.map((row, i) => {
+          const tiled = !!(row.props as { iconTile?: unknown }).iconTile;
+          return (
+            <Fragment key={row.key ?? i}>
+              {i > 0 ? (
+                <View
+                  style={{
+                    height: 1,
+                    marginLeft: tiled
+                      ? spacing.lg + TILE + spacing.md
+                      : spacing.lg,
+                    backgroundColor: colors.edge,
+                  }}
+                />
+              ) : null}
+              {row}
+            </Fragment>
+          );
+        })}
+      </Surface>
       {footer ? (
-        <Text size="xs" tone="muted" style={{ paddingHorizontal: spacing.lg }}>
+        <Text
+          variant="caption"
+          tone="muted"
+          style={{ paddingHorizontal: spacing.lg }}
+        >
           {footer}
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * A row's leading icon tile (design.md §5.1 `Row`; A4 §8.1): 36 points,
+ * radius 10, the raised surface, the mapped SF Symbol in the secondary text
+ * color (destructive text for a destructive row). Decorative.
+ */
+export function IconTile({
+  name,
+  tone = "default",
+}: {
+  name: string;
+  tone?: "default" | "destructive";
+}) {
+  const { colors } = useTheme();
+  return (
+    <View
+      testID="icon-tile"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        width: TILE,
+        height: TILE,
+        borderRadius: 10,
+        backgroundColor: colors.surfaceRaised,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Symbol
+        name={name as never}
+        size={17}
+        color={
+          tone === "destructive" ? colors.destructiveText : colors.textSecondary
+        }
+      />
     </View>
   );
 }
@@ -90,6 +134,7 @@ export function ListRow({
   valuePlacement = "trailing",
   tourAnchor,
   icon,
+  iconTile,
 }: {
   title: string;
   /** A second line under the title that explains this row, as in iOS Settings. */
@@ -117,17 +162,24 @@ export function ListRow({
   tourAnchor?: string;
   /** A leading SF Symbol in the accent (Pitch 28 R1: Share as card). */
   icon?: React.ComponentProps<typeof Symbol>["name"];
+  /**
+   * A leading icon tile with the mapped SF Symbol (A4 §8.1). A tiled row
+   * takes the Layered row anatomy: the title in `bodyStrong`, the subtitle
+   * in `caption`, at least 52 points tall.
+   */
+  iconTile?: string;
 }) {
   const { colors, spacing, controlHeight } = useTheme();
   const label =
     accessibilityLabel ?? [title, subtitle, value].filter(Boolean).join(", ");
   const below = valuePlacement === "below";
+  const tiled = !!iconTile;
   const row = (
     <View
       style={{
-        minHeight: controlHeight.touchMin,
+        minHeight: tiled ? 56 : controlHeight.touchMin,
         paddingHorizontal: spacing.lg,
-        paddingVertical: spacing.md,
+        paddingVertical: tiled ? spacing.sm + 2 : spacing.md,
         flexDirection: "row",
         alignItems: "center",
         gap: spacing.sm,
@@ -144,8 +196,17 @@ export function ListRow({
       {icon ? (
         <Symbol name={icon} size={18} color={colors.primaryText} />
       ) : null}
+      {iconTile ? (
+        <View style={{ marginRight: spacing.xs }}>
+          <IconTile
+            name={iconTile}
+            tone={tone === "destructive" ? "destructive" : "default"}
+          />
+        </View>
+      ) : null}
       <View testID="list-row-title" style={{ flex: 1, gap: spacing.xxs }}>
         <Text
+          variant={tiled ? "bodyStrong" : undefined}
           tone={
             tone === "destructive"
               ? "destructive"
@@ -160,6 +221,7 @@ export function ListRow({
         {subtitle ? (
           <Text
             size="sm"
+            variant={tiled ? "caption" : undefined}
             tone="muted"
             style={
               subtitleTone === "attention" ? { color: colors.attention } : null
@@ -184,7 +246,11 @@ export function ListRow({
         </Text>
       ) : null}
       {accessory === "chevron" ? (
-        <Symbol name="chevron.right" size={14} color={colors.mutedForeground} />
+        <Symbol
+          name={icons.disclosure.sf as never}
+          size={14}
+          color={colors.mutedForeground}
+        />
       ) : null}
       {accessory === "external" ? (
         <Symbol
