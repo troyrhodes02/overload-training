@@ -13,7 +13,7 @@ linear_issue: none yet (milestone "Overload 2.0 — A4b Native Plan Builder")
 
 # Overload 2.0 A4b — Native Plan Builder — Spec
 
-> **Status (2026-12-08): approved by the owner (OVE-345).** The upstream amendments are made (CLAUDE.md, the PRD, the pitch and mobile roadmaps, the architecture docs and the `overload-cross-platform` skill). Implementation waits only for the UI preview (`preview.tsx`) and the spec reconciled with it.
+> **Status (2026-12-08): approved by the owner (OVE-345).** The upstream amendments are made (CLAUDE.md, the PRD, the pitch and mobile roadmaps, the architecture docs and the `overload-cross-platform` skill). The preview (`preview.tsx`) is in and this spec is reconciled with it (RD-18 to RD-36). Implementation is next: server and API (PR 1), then the iPhone screens (PR 2).
 
 ## 1. Summary
 
@@ -477,11 +477,30 @@ Interaction checks can't be automated on this Mac and are reported as unverified
 | RD-15 | Four icon map entries are added (`moreActions`, `moveUp`, `moveDown`, `add`). | A1 rule: never use an icon outside the map. |
 | RD-16 | No app-config kill switch for the builder. | The server rules are authoritative and identical to the web's; there is nothing phone-specific to switch off (judgment). |
 | RD-17 | Proposed placement: an Overload 2.0 slice "A4b", after OVE-341, before the 2.0 Production promotion. | The owner said "required before Production"; README RD-1 slice layout. |
+| RD-18 | `preview.tsx` (36 iPhone frames, light and dark) is the visual contract; this spec is reconciled with it. | CLAUDE.md artifact order |
+| RD-19 | Edit block is a labelled capsule in the Plan tab's title row next to Share, not inside the Strength Block card. | OD-2: don't change the approved card |
+| RD-20 | P1's no-plan message becomes "Build a block, or add one a friend shares. Activate it, and Today and History follow it here." | "Build a block on the web" is no longer true once A4b ships |
+| RD-21 | B1's header has no ⋯ menu; every block action is in the screen body. | Avoids a duplicate, unspecified menu (judgment) |
+| RD-22 | Readiness problems and the deload-length warning are `attention` text with no glyph. | Neither "!" nor "⚠" is in the icon map (A1 rule) |
+| RD-23 | On the active block a taken day is never offered (C1 disables it). If a race still answers `conflict`, the app shows `activeDayTaken(day, occupiedBy)` with no Replace, and refreshes the days. | Nothing replaces silently; active sessions can't move (RD-2) |
+| RD-24 | E1's Add enables when every field has a value; parser errors show under the fields on Add. | The 21f form pattern |
+| RD-25 | E1 opens from X1 as the next root modal; its Cancel returns to the picker. | `/plan-exercise` is a root modal (RD-11) |
+| RD-26 | S1 shows a long session name as a wrapping title at the top; the navigation title truncates. | Long names stay readable (Dynamic Type) |
+| RD-27 | Reorder mode hides Share session and Add exercise until Done. | One mode at a time, so no accidental add while reordering |
+| RD-28 | An archived slot shows a neutral Archived tag with "Replace or remove it." in `attention`; B1's "N archived" tag is `attention`. | `attention` marks only what needs the lifter |
+| RD-29 | D1's start-date action sheet shows the current value in its message ("Now: no start date"). | iOS action sheets have no checkmark |
+| RD-30 | A1's confirm is "Add"; PC1's removal is "Remove from plan". | Plain authoring words (RD-12) |
+| RD-31 | Selection (chips, start-date chips, the chosen structure row, picker rows) is `accentSoft` with `accentEdge`; in-session picker rows are `textSecondary` with "In this session", never an opacity fade. `ExerciseChoiceList` changes, which also updates the workout's Swap and Add pickers. | OD-15 and the design system: no opacity for secondary text, one selection style |
+| RD-32 | The row menu icon is the map's `moreActions`: Lucide `ellipsis`, SF Symbol `ellipsis.circle`. | RD-15; the design's claim that ExerciseCard already uses it was wrong |
+| RD-33 | Block meta lines stay the shipped `blockMetaLines` output. | Shipped and owner-accepted in 27C and OVE-341; the design's sketch was approximate |
+| RD-34 | The active lock line drops its leading "Active ·" (the state note already says it): "The start date and training days are fixed while this block is active." | Avoids repeating the same words twice |
+| RD-35 | The replace confirmation uses `formatPrescription` ("3 sets · 10–12 reps"). | One prescription format across the app |
+| RD-36 | D1's active-block deload error uses the shipped `deloadCadenceMessage` text. | The server's existing words |
 
 ## Open Questions
 
 1. **Not blocking: should length and deload cadence lock on an active block?** Today the web lets both change. A cadence change re-labels which past weeks were scheduled deloads, so the suppressed reactive calls for those weeks change on read. This is the same family as the start-date lock (OVE-138). The default here is parity (editable), with no new rule. The owner decides whether to add a lock on both clients in a follow-up.
-2. **Blocking spec approval:** `preview.tsx` with iPhone frames isn't generated yet (CLAUDE.md artifact order: design → preview → spec). Generate it with `overload-ui-design` / `overload-mobile-ui`, then reconcile this spec with it.
+2. ~~**Blocking spec approval:** the preview.~~ Done: `preview.tsx` (RD-18), reconciled in RD-19 to RD-36.
 3. **Not blocking:** Linear issue identifiers are assigned when the milestone is created. None are referenced here.
 
 ## Future considerations
