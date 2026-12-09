@@ -5,7 +5,8 @@
 // Frames, each labelled with its design.md section:
 // - iPhone 390 × 844: HC1 Help home (light, dark), HC2 search with a best
 //   match and with no results, HC3 topic, HC4 article (signed in, with the
-//   lifter's own block and lift; and an Account and Pro article with no link),
+//   lifter's own block and lift; and "Check your plan and access" with the
+//   one unlinked billing sentence iPhone Help allows),
 //   CX1 the recommendation sheet over the workout, CX2 the article inside the
 //   sheet, CX3 a short contextual sheet (RIR), INV1 the 2.0 invitation on
 //   Today (light, dark), TR1 a "What moved" coach mark on You's "?".
@@ -21,8 +22,12 @@
 // RD-A5-8 the sheet repeats the engine's evidence verbatim; RD-A5-9 the
 // article opens inside the sheet in a workout; RD-A5-10 in-app web Help at
 // /you/help, public at /help; RD-A5-14 the invitation above the block card;
-// RD-A5-15 five tours; and OD-15 (a solid accent primary with no glow, halo or
-// coloured shadow; a selected item is accentSoft plus accentEdge).
+// RD-A5-15 five tours; RD-A5-12 the invitation is once per account with no
+// migration, offered until answered (Not now and ✕ record "skipped"); RD-A5-40
+// its caption "We'll only ask once."; RD-A5-43 the two billing articles are
+// web-only, so iPhone topic counts exclude them; RD-A5-47 rule counts in words
+// from config ("twice in a row"); and OD-15 (a solid accent primary with no
+// glow, halo or coloured shadow; a selected item is accentSoft plus accentEdge).
 //
 // Icons: Lucide glyphs stand in for the mapped SF Symbols on iPhone (icon map
 // in packages/shared/src/design/icons.ts; A5 additions in spec §11).
@@ -395,8 +400,13 @@ const ARTICLES: [string, TopicId, string, number, boolean?][] = [
   ["delete-your-account", "privacy", "Delete your account", 1],
 ];
 
-const countIn = (topic: TopicId) =>
-  ARTICLES.filter(([, tp]) => tp === topic).length;
+// Web-only articles (spec RD-A5-43): absent from iPhone Help, search and counts.
+const WEB_ONLY = new Set(["cancel-any-time", "subscribe-on-iphone"]);
+
+const countIn = (topic: TopicId, platform: "web" | "ios" = "web") =>
+  ARTICLES.filter(
+    ([id, tp]) => tp === topic && (platform === "web" || !WEB_ONLY.has(id)),
+  ).length;
 const inTopic = (topic: TopicId) => ARTICLES.filter(([, tp]) => tp === topic);
 
 const SUGGESTED = [
@@ -427,8 +437,11 @@ const TOURS: { title: string; meta: string; icon: LucideIcon }[] = [
 
 // Rule numbers: from packages/shared/src/progression/config.ts in the app.
 const DELOAD_SESSIONS = 2;
-const PROGRESS_SESSIONS = 2;
 const INCREMENT = 5;
+// timesInARow(PROGRESS_CONSECUTIVE_SESSIONS) and (DELOAD_CONSECUTIVE_SESSIONS):
+// the count in words, so a rule sentence needs no typed number (RD-A5-47).
+const PROGRESS_IN_A_ROW = "twice in a row";
+const DELOAD_IN_A_ROW = "twice in a row";
 
 // ---------------------------------------------------------------------------
 // Small primitives (as in the A4 preview)
@@ -1247,7 +1260,15 @@ function ToursRow({ t }: { t: Th }) {
   );
 }
 
-function TopicGrid({ t, cols = 2 }: { t: Th; cols?: number }) {
+function TopicGrid({
+  t,
+  cols = 2,
+  platform = "web",
+}: {
+  t: Th;
+  cols?: number;
+  platform?: "web" | "ios";
+}) {
   return (
     <div
       style={{
@@ -1260,7 +1281,7 @@ function TopicGrid({ t, cols = 2 }: { t: Th; cols?: number }) {
         <div
           key={tp.id}
           role="link"
-          aria-label={`${tp.title}, ${countIn(tp.id)} guides`}
+          aria-label={`${tp.title}, ${countIn(tp.id, platform)} guides`}
           style={{
             ...card(t),
             padding: 14,
@@ -1280,7 +1301,7 @@ function TopicGrid({ t, cols = 2 }: { t: Th; cols?: number }) {
                 marginTop: 2,
               }}
             >
-              {countIn(tp.id)} articles
+              {countIn(tp.id, platform)} articles
             </div>
           </div>
         </div>
@@ -1329,7 +1350,7 @@ function HelpHome({ t, web }: { t: Th; web?: boolean }) {
       <Label t={t}>Guided tours</Label>
       <ToursRow t={t} />
       <Label t={t}>Topics</Label>
-      <TopicGrid t={t} />
+      <TopicGrid t={t} platform={web ? "web" : "ios"} />
       <StillStuck t={t} email={!web} />
     </>
   );
@@ -1651,6 +1672,9 @@ function ArticleScreen({ t }: { t: Th }) {
 }
 
 function IphoneBillingArticle({ t }: { t: Th }) {
+  // "Check your plan and access" on iPhone (spec RD-A5-43): the two billing
+  // articles ("Why can't I subscribe…", "Can I cancel…") are web-only, and the
+  // only billing words iPhone Help shows are the 21j sentence, unlinked.
   return (
     <>
       <NavBar
@@ -1659,22 +1683,22 @@ function IphoneBillingArticle({ t }: { t: Th }) {
         right={<Capsule t={t} icon={Share2} label="Share this guide" />}
       />
       <h1 style={{ ...ty.title1, margin: "4px 0 6px", lineHeight: "36px" }}>
-        Why can't I subscribe in the iPhone app?
+        Check your plan and access
       </h1>
       <div style={{ ...ty.caption, color: t.textSecondary, marginBottom: 14 }}>
         1 min read · Updated for Overload 2.0
       </div>
       <p style={{ ...ty.body, margin: "0 0 14px" }}>
-        The iPhone app shows your plan, but it doesn't sell anything. Plans and
-        billing are managed on the Overload website.
+        Settings → Plan & access shows your plan and what it includes, on Free
+        or Pro.
       </p>
       <p style={{ ...ty.body, margin: "0 0 14px" }}>
-        Whatever you choose there applies to the same account here, and
-        everything you log stays yours on Free or Pro.
+        Everything you log stays yours on either plan: your history, goals and
+        export are never locked.
       </p>
-      <Callout t={t}>
-        On iPhone, Settings → Plan & access shows what your plan includes.
-      </Callout>
+      <p style={{ ...ty.body, margin: "0 0 14px", color: t.textSecondary }}>
+        Plans and billing are managed on the Overload website.
+      </p>
       <Btn t={t} icon={ArrowUpRight}>
         Open Plan & access
       </Btn>
@@ -1686,6 +1710,13 @@ function IphoneBillingArticle({ t }: { t: Th }) {
           icon={FileText}
           title="What's free and what's in Pro"
           sub="Help article · 2 min"
+          chevron
+        />
+        <Row
+          t={t}
+          icon={FileText}
+          title="What happens to my data if I go back to Free?"
+          sub="Help article · 1 min"
           chevron
         />
       </Group>
@@ -1876,8 +1907,8 @@ function RecommendationSheet({ t }: { t: Th }) {
       <p style={{ ...ty.body, margin: "12px 0 4px" }}>
         Your plan says 6–8 reps.{" "}
         <b>8 reps on every set, 2 sessions running at Northside Strength.</b>{" "}
-        Reaching the top of your planned range for {PROGRESS_SESSIONS} sessions
-        running is the signal to add weight.
+        Reaching the top of your planned range {PROGRESS_IN_A_ROW} is the signal
+        to add weight.
       </p>
       <Steps
         t={t}
@@ -1948,7 +1979,7 @@ function Invitation({ t }: { t: Th }) {
       <div style={{ flex: 1 }}>
         <div style={{ ...ty.headline }}>Overload 2.0 is here</div>
         <div style={{ ...ty.callout, color: t.textSecondary, marginTop: 4 }}>
-          See what moved in 60 seconds. Shown once.
+          See what moved in 60 seconds. We'll only ask once.
         </div>
         <div
           style={{
@@ -2450,8 +2481,8 @@ function DesktopDialogOverWorkout({ t }: { t: Th }) {
         <p style={{ ...ty.body, margin: "12px 0 4px" }}>
           Your plan says 8–10 reps.{" "}
           <b>A set below 8 reps, 2 sessions running at Northside Strength.</b>{" "}
-          Falling below the bottom of your planned range for {DELOAD_SESSIONS}{" "}
-          sessions running is the signal to back off this lift.
+          Falling below the bottom of your planned range {DELOAD_IN_A_ROW} is
+          the signal to back off this lift.
         </p>
         <Steps
           t={t}
@@ -2820,7 +2851,7 @@ export default function A5HelpLearningCenterPreview() {
 
       <Section
         title="Help & guides · iPhone"
-        note="HC1 home (p3h-help-*): search, suggested questions, Guided tours, the eight topics with their real counts, and Still stuck? (Send feedback, Email support when configured). HC2 search (p3h-helpSearch-*) and no results. HC3 topic."
+        note="HC1 home (p3h-help-*): search, suggested questions, Guided tours, the eight topics with their real iPhone counts (Account and Pro 6: two billing articles are web-only), and Still stuck? (Send feedback, Email support when configured). HC2 search (p3h-helpSearch-*) and no results. HC3 topic."
       >
         <Phone t={L} label="HC1 Help home · light" tab="You">
           <HelpHome t={L} />
@@ -2841,7 +2872,7 @@ export default function A5HelpLearningCenterPreview() {
 
       <Section
         title="Articles · iPhone"
-        note="HC4 (p3h-article-*): the answer first, numbered steps with the rule number from config, the callout with the lifter's own block, the deep link for the lift opened in context, the tour, Related. No glow (OD-15). An Account and Pro article on iPhone has no website link, price or purchase button (OD-11)."
+        note="HC4 (p3h-article-*): the answer first, numbered steps with the rule number from config, the callout with the lifter's own block, the deep link for the lift opened in context, the tour, Related. No glow (OD-15). On iPhone, Account and Pro has no billing article: 'Check your plan and access' carries only the unlinked sentence 'Plans and billing are managed on the Overload website.' (21j RD-15, OD-11, RD-A5-43)."
       >
         <Phone t={D} label="HC4 Article · signed in · dark" tab="You">
           <ArticleScreen t={D} />
@@ -2849,7 +2880,7 @@ export default function A5HelpLearningCenterPreview() {
         <Phone t={L} label="HC4 Article · signed in · light" tab="You">
           <ArticleScreen t={L} />
         </Phone>
-        <Phone t={L} label="HC4 Account and Pro article on iPhone" tab="You">
+        <Phone t={L} label="HC4 Check your plan and access · iPhone" tab="You">
           <IphoneBillingArticle t={L} />
         </Phone>
       </Section>
@@ -2886,7 +2917,7 @@ export default function A5HelpLearningCenterPreview() {
 
       <Section
         title="The 2.0 invitation and tours · iPhone"
-        note="INV1 (p3h-invite-*): once per account per platform, above the block card for its one showing, never while a workout is in progress. TR1: a 'What moved in Overload 2.0' coach mark on You's '?'."
+        note="INV1 (p3h-invite-*): once per account until answered (RD-A5-12), above the block card; showing it spends nothing; Take the tour, Not now and ✕ end it (Not now and ✕ record the tour outcome 'skipped'). Never while a workout is in progress, a tour is due or running, or a What's New dialog is waiting. Caption 'We'll only ask once.' (RD-A5-40). TR1: a 'What moved in Overload 2.0' coach mark on You's '?'."
       >
         <Phone t={D} label="INV1 Today with the invitation · dark" tab="Today">
           <TodayInvite t={D} />

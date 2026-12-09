@@ -1,6 +1,6 @@
 # Overload 2.0 · A5 — Help & Learning Center (design)
 
-**Version:** 0.1 (draft, 2026-12-09)
+**Version:** 0.2 (draft, 2026-12-09; amended after independent review, spec RD-A5-38 to RD-A5-52)
 **Pitch source:** [pitch.md](pitch.md) (the owner's brief §8 and Phase A5).
 **Focus:** a shared help catalogue with natural-phrasing search, Help screens on the web, the public web and the iPhone, contextual help sheets that never leave the workout, deep links, short replayable tours, and the one-time Overload 2.0 invitation.
 
@@ -28,7 +28,7 @@ A lifter with a question finds the answer in the words they would use, without l
 3. **Same numbers as the call.** A recommendation's help sheet repeats the call's own evidence line, and every rule number in an article comes from the progression config, so Help can never disagree with the engine.
 4. **One catalogue, three readers.** The iPhone, the web app and the public web render the same articles from `packages/shared`. Only the deep links differ by platform.
 5. **Help is never gated, and never sells.** A Free lifter reads every article. Pro features are described accurately; the iPhone shows no price and no purchase link.
-6. **Quiet.** One invitation, shown once. No badges, no completion marks on tours, no unread counts.
+6. **Quiet.** One invitation, offered once per account until it is answered. No badges, no completion marks on tours, no unread counts.
 
 ## 3. What ships today
 
@@ -73,7 +73,7 @@ Recorded from the code on `staging` (2cdf415a).
 | Matched words in a search snippet | `accentSoft` fill, `text` colour, 4 px radius (`p3h-helpSearch-*`) |
 | Call tags inside help | The shipped tags, unchanged: Progress (`progressFill`, trending-up), Deload (`deloadFill`, trending-down), Hold — trend flat (the stalled pair, minus), Deload week (the scheduled words). A plain hold has no tag here either |
 | A Pro feature in an article | A plain sentence ("This is part of Pro.") and the article's `audience` shown as a quiet "Pro" caption under the title. Never a lock, never a price on iPhone |
-| A deep link not available on this platform | The button is not shown. A web-only destination on iPhone (plan import, billing) is named in words: "on the Overload website", with no link |
+| A deep link not available on this platform | The button is not shown. A web-only destination on iPhone (plan import) is named in words: "on the Overload website", with no link. Billing articles are web-only; iPhone Help's only billing words are "Plans and billing are managed on the Overload website.", unlinked (spec RD-A5-43) |
 | Selected (desktop panes) | `accentSoft` with `accentEdge`, title in `accentText` |
 
 ## 5. Information architecture
@@ -153,7 +153,7 @@ The in-app web Help lives under You (`/you/help`) because it needs the signed-in
 - **Search field:** `surfaceInset`, 44 tall, search icon, placeholder "Search help or ask a question". Typing switches the screen to results (HC2) in place; clearing returns here. It is a search field (`type="search"`, `enterKeyHint="search"`; iPhone `returnKeyType="search"`).
 - **Suggested questions:** four chips (`surfaceRaised` pills with an `edge` ring, `callout` text): "Why did it say deload?", "What is RIR?", "Change an exercise after logging", "Swap today with another day". A chip fills the field with its phrase and shows the results, so the lifter sees the best match with its action (spec RD-A5-6).
 - **Guided tours:** cards 172 wide, `surface` card, a 36 px accent disc with the tour's icon (`onAccent` glyph), title `bodyStrong` (two lines), meta "60 sec · replay any time". The four tours in order: Your first workout (play), Fix a logged workout (pencil), Plan your week (calendar-range), Share with a friend (users). The "What moved in Overload 2.0" tour is not in this row; it is reached from the invitation and its article (§13). Tapping a card starts the tour (§13). On iPhone, Help is pushed on You, so the tour first returns to You's root (spec RD-A5-16).
-- **Topics:** a two-column grid of `surface` cards: icon tile, topic name `bodyStrong`, "N articles" `caption` (the real count from the catalogue). At accessibility text sizes the grid becomes one column.
+- **Topics:** a two-column grid of `surface` cards: icon tile, topic name `bodyStrong`, "N articles" `caption` (the real count for this platform: two billing articles are web-only, so Account and Pro shows 8 on the web and 6 on iPhone). At accessibility text sizes the grid becomes one column.
 - **Still stuck?:** the content of today's "Get help" moves here, so nothing is lost: Send feedback ("Ask us; a person reads every question", → the feedback form with Question chosen) and, when configured, Email support (opens Mail; the address as a selectable caption under the group; the shipped "Couldn't open Mail…" banner on failure).
 - **States:** the catalogue ships in the app, so there is no loading or error state for content. The only server-backed item is the support address (iPhone `app-config`, web server-side); until it arrives, the Email support row is absent, never a placeholder.
 - **Opened with `?section=tours`** (Settings → Take a tour): scrolls to GUIDED TOURS and moves VoiceOver / focus to its label.
@@ -261,10 +261,11 @@ The in-app web Help lives under You (`/you/help`) because it needs the signed-in
 - **Meta line:** reading time from the word count ("2 min read") and "Updated for Overload 2.0" while the article's last review falls in the 2.0 programme; later "Updated December 2026"-style month and year (spec §8.6).
 - **Personal facts, signed in only.** Two slots read the lifter's own data that the client already holds, and fall back to general words:
   - the deload callout: "Every **6th** week of **Strength Block 2** lightens every lift." from the active block's name and cadence; with no active block, "Every Nth week of your block, as you set it, lightens every lift.";
-  - the deep link: "See **Overhead Press** history" when the article was opened in context for a lift (the exercise page, the workout); otherwise "Open History → Exercises".
+  - the deep link: "See **Overhead Press** history" when the article was opened in context for a lift (the exercise page, the workout); otherwise the link's fallback destination, "Open History → Exercises" (spec RD-A5-45).
   The public web never personalises (§11).
-- **Pro articles:** a quiet "Pro" caption under the meta line, and the body says plainly that the feature is part of Pro. On iPhone no price, link or "upgrade"; on the web, never a price in an article (prices live on Plan & Billing and `/pricing`).
-- **Share** (iPhone header capsule, web a quiet "Copy link" / Share button in the title row): shares the article's public URL (`https://www.overloadtraining.app/help/{id}`) through the system share sheet (iPhone) or the Web Share API with a copy-link fallback (web). Public content only; nothing about the lifter.
+- **Pro articles:** a quiet "Pro" caption under the meta line, and the body says plainly that the feature is part of Pro. On iPhone no price, link, "checkout", "subscribe" or "upgrade"; on the web, never a price in an article (prices live on Plan & Billing and `/pricing`).
+- **Account and Pro on iPhone:** "Why can't I subscribe in the iPhone app?" and "Can I cancel any time?" are web-only and do not appear in iPhone Help. "Check your plan and access" carries one iPhone-only sentence, "Plans and billing are managed on the Overload website.", with no link (21j RD-15, OD-11; spec RD-A5-43).
+- **Share** (iPhone header capsule, web a quiet "Copy link" / Share button in the title row): shares the article's public URL (`PUBLIC_SITE_ORIGIN/help/{id}`, `https://www.overloadtraining.app/help/{id}`) through the system share sheet (iPhone) or the Web Share API with a copy-link fallback (web). Public content only; nothing about the lifter. Every environment shares the Production URL, so on staging a shared link 404s until Overload 2.0 is promoted (accepted, spec RD-A5-22).
 - **Unknown or removed article id** (an old link): "This guide has moved." with "Go to Help & guides". Never an error page.
 - **Large text:** the step discs grow with the text; the two buttons stack full-width; the callout's tag wraps above its text.
 
@@ -313,11 +314,11 @@ The public pages use the existing public frame (wordmark, Home · Pricing · Cha
 └ Pricing · Changelog · Help · Privacy Policy           © Overload ┘
 ```
 
-- **PW1 `/help`:** title, search (results on the same page, from `?q=` on the server and live as you type), suggested chips, the eight topics, and the **contact card at the bottom** (the shipped `SupportCard`: signed out, the address and Email support; signed in, Send feedback first). No Guided tours section: tours run inside the app.
+- **PW1 `/help`:** title, search (results on the same page, live as you type; a `?q=` link is read by the page's client island only, so the indexable HTML never carries the query, spec RD-A5-51), suggested chips, the eight topics, and the **contact card at the bottom** (the shipped `SupportCard`: signed out, the address and Email support; signed in, Send feedback first). No Guided tours section: tours run inside the app.
 - **PW2 `/help/[articleId]`:** the article (HC4) in a 680 px column with Related; deep links point at app routes, so a signed-out visitor goes through sign-in and lands there. No personal facts and no tour button. "Still stuck? Contact us" links to `/help#contact`.
 - **PW3 `/help/topic/[topicId]`:** the topic list.
 - **`/support`** permanently redirects to `/help`. Every in-product link to `/support` (login, signup, forgot and reset password, privacy page, delete account, marketing footer "Support" → "Help") moves to `/help`; in-app links move to `/you/help`.
-- **What the public pages read:** the static catalogue only, plus the session's presence for the frame's action and the contact card's variant (as `/support` does today). They never read a profile, a plan or any training data, and never print a value from the URL into the page (a `?q=` is shown only inside the search field and the "No guides match" line, escaped).
+- **What the public pages read:** the static catalogue only, plus the session's presence for the frame's action and the contact card's variant (as `/support` does today). They never read a profile, a plan or any training data, and never print a value from the URL into the server-rendered page (a `?q=` is shown only by the client island, inside the search field and the "No guides match" line, escaped).
 - **Search engines:** `/help` and every article are indexable, with the article's title and summary as the page title and description.
 
 ## 12. Contextual help
@@ -333,9 +334,9 @@ The public pages use the existing public frame (wordmark, Home · Pricing · Cha
 │ │ [↗ Progress]  Try 185 lb today (+5 lb)│ │   the call's tag and action, verbatim
 │ │ Your plan says 6–8 reps. **8 reps on  │ │   plan range + the evidence line, verbatim
 │ │ every set, 2 sessions running at      │ │
-│ │ Northside Strength.** Reaching the top│ │   the kind's explanation (catalogue,
-│ │ of your planned range for 2 sessions  │ │   numbers from config)
-│ │ running is the signal to add weight.  │ │
+│ │ Northside Strength.** Reaching the top│ │   the kind's explanation (catalogue; the
+│ │ of your planned range twice in a row  │ │   count from config, in words)
+│ │ is the signal to add weight.          │ │
 │ │ (1) Log what you actually do. If 185  │ │
 │ │     is too heavy, type the weight you │ │
 │ │     used.                             │ │
@@ -363,7 +364,7 @@ The public pages use the existing public frame (wordmark, Home · Pricing · Cha
 | Deload | "Why Deload?" | Why did Overload say Deload? |
 | Deload week (scheduled) | "Why a deload week?" | Planned deload weeks |
 
-  The +5 is the engine's increment from config; the tag, action and evidence are the call's own strings. The plan range line ("Your plan says 6–8 reps.") uses the target the card already shows and is left out when there is none.
+  The +5 is the engine's increment from config (pounds until A4c ships; then the lifter's unit, spec RD-A5-20); the tag, action and evidence are the call's own strings. The plan range line ("Your plan says 6–8 reps.") uses the target the card already shows and is left out when there is none. The explanation states the rule with the count in words from config ("twice in a row", spec RD-A5-47), so it never repeats the evidence's "2 sessions running".
 - **The article inside the sheet (CX2):** tapping the article row pushes the full article inside the same sheet (a back chevron returns to the explanation). Its deep link and tour buttons are hidden inside a workout: the sheet never leaves the workout. "Back to the set" always closes the sheet and returns focus to the "?".
 - **Detents (iPhone):** medium, expanding to large for the article. Web under 768: a bottom sheet; at 768 and wider, a centred dialog (max 560), as the A4 Change this week dialog.
 
@@ -390,7 +391,7 @@ Each is the same "?" glyph (44 hit area, labelled) opening a sheet with the arti
 
 ### CX4 Plan & Billing Questions (web)
 
-**Reference:** `p3e-dBilling-*`. Under the plan card, a "Questions" card of three disclosure rows (Radix accordion): "What happens to my data if I go back to Free?", "Can I cancel any time?", "Why can't I subscribe in the iPhone app?". Each opens to its article's summary and "Read the guide". Shown in every billing state, because the answers are true in each (spec §9). The iPhone Plan & access board has no Questions block, so none is added there.
+**Reference:** `p3e-dBilling-*`. Under the plan card, a "Questions" card of three disclosure rows (Radix accordion): "What happens to my data if I go back to Free?", "Can I cancel any time?", "Why can't I subscribe in the iPhone app?". Each opens to its article's summary and "Read the guide". Shown in every billing state, because the answers are true in each (spec §9). The last two articles are web-only. The iPhone Plan & access board has no Questions block, so none is added there.
 
 ## 13. TR1 Guided tours
 
@@ -416,26 +417,30 @@ The words for each step are in §23. Tours never write anything, never start a w
 │ ┌──────────────────────────────────────┐ │
 │ │ [✨] Overload 2.0 is here          (✕) │ │   icon tile; headline; close
 │ │      See what moved in 60 seconds.    │ │   caption
-│ │      Shown once.                      │ │
+│ │      We'll only ask once.             │ │
 │ │      [▶ Take the tour]   Not now      │ │   tinted button; quiet text button
 │ └──────────────────────────────────────┘ │
 │ ┌ STRENGTH BLOCK 2 ──────── Week 4 of 6 ┐ │   the block card, unchanged below
 ```
 
-- **Who:** accounts that existed before A5 reached their environment (on Production, before the 2.0 release). Accounts created after it never see it; they get "Your first workout" as their first-run tour.
-- **Where:** on Today, between the greeting and the block card, for its one showing (as drawn; spec RD-A5-14). Desktop: the top of Today's first column.
-- **Once per account per platform:** the web (any browser, phone or desktop) and the iPhone each show it once. It counts as shown the moment it appears; Take the tour, Not now and ✕ only close it.
-- **Never over a workout:** it is not shown while a workout is in progress (Today shows Resume), and it waits, unspent, until the next Today without one. It is not shown while the first-run tour is due or running.
-- **Take the tour** starts "What moved in Overload 2.0" from Today. **Not now** and **✕** close the card (a height collapse; a fade with Reduce Motion). No toast.
+- **Who:** accounts created before Overload 2.0 reached their environment: `Profile.createdAt` before the cutover, which is the date of A5's What's New entry (on Production, re-dated to the release day; spec §5.1). Accounts created after it never see it; they get "Your first workout" as their first-run tour.
+- **Where:** on Today, between the greeting and the block card, while it is offered (as drawn; spec RD-A5-14). Desktop: the top of Today's first column.
+- **Once per account, until answered** (spec RD-A5-12): the card appears on whichever client the lifter opens, the web (any browser) or the iPhone, and keeps appearing until it is answered on either. Showing it spends nothing. Answering it anywhere ends it everywhere.
+- **Answering it:** **Take the tour** starts "What moved in Overload 2.0" from Today, and that run's finish or skip ends the invitation. **Not now** and **✕** close the card (a height collapse; a fade with Reduce Motion) and record the tour outcome "skipped", which ends it. No toast.
+- **Any tour ends it.** A tour finished or skipped on or after the cutover, from Help, the first-run tour, or Settings in an older iPhone build, also ends the invitation: that lifter has already found the tours (spec RD-A5-39).
+- **Never over a workout or another prompt:** it is not shown while a workout is in progress (Today shows Resume), while a tour is due or running (on iPhone, a due first-run tour counts only when the server has switched the automatic tour on), or while a What's New dialog is waiting. It waits until the next Today without one.
+- **Caption:** "See what moved in 60 seconds. We'll only ask once." The board's "Shown once." would be untrue, because the card stays until answered (spec RD-A5-40).
 - **Afterwards:** Help → Getting started → "What's new in Overload 2.0" has the same tour.
-- **Failure:** if recording "shown" fails, the card still shows for this visit and may show once more later; it never blocks Today.
+- **Failure:** if recording the answer fails, the card closes for this visit and returns next time; it never blocks Today. A tour run interrupted before it finishes or is skipped leaves the card to return.
 
 ## 15. Deep links
 
 - Articles name destinations, not URLs; each destination has a web route and an iPhone route, or none on a platform. A test fails if a route does not exist in the app (spec §8.5).
+- **Pages on the Overload website:** one destination is external, the Privacy Policy ("What Overload keeps, and who can see it"): a normal link to `/privacy` on the web, and on iPhone the website in the browser, as Settings and sign-up already open it (spec RD-A5-44).
+- **Fallbacks:** a link that needs a lift ("See Overhead Press history") falls back to a general destination ("Open History → Exercises") when Help was opened with no lift in context and on the public web, so no article ends in a dead link (spec RD-A5-45).
 - **Labels** say where they go: "Open History", "See Overhead Press history", "Open Plan", "Open Settings → Profile & privacy", "Open your workout".
 - **"Open your workout"** opens the workout in progress when there is one, and Today otherwise.
-- **Web-only destinations on iPhone** (plan import, Plan & Billing's purchase controls) show no button; the article says "on the Overload website" in words.
+- **Web-only destinations on iPhone** (plan import) show no button; the article says "on the Overload website" in words. Plan & Billing's purchase controls are never a destination on iPhone, and the articles about them are web-only.
 - **On the public web,** deep links are plain links to app routes; a signed-out visitor signs in and lands there.
 - **iPhone:** a destination opens in its own tab's stack (History in History, Plan in Plan). From a contextual sheet inside a workout, deep links are not shown.
 
@@ -456,7 +461,7 @@ Desktop sidebar ─ Help & guides ─► /you/help ─ topic ─► first articl
 ## 17. Interaction details
 
 - **Keyboard (web):** `/` focuses the Help search on Help pages; arrow keys move through results; Enter opens; Escape clears the field, then closes a sheet and returns focus to its "?". Topic and article lists are links in order. The desktop panes keep focus on the chosen row while the reading pane's heading is announced. Tour popovers keep their shipped keys.
-- **Loading:** none for content (bundled). The public pages render on the server; the in-app pages render on the server with the island for live search.
+- **Loading:** none for content on Help's own screens (bundled). The public pages render on the server; the in-app pages render on the server with the island for live search. Inside a workout, the help sheet's explanation shows at once and the article text loads on demand when the sheet opens, with a one-line skeleton, so the workout itself never carries the catalogue (spec RD-A5-52).
 - **Errors:** an unknown article id shows "This guide has moved." A deep link whose screen fails loads that screen's own error state. A failed invitation "shown" write is silent (§14).
 - **Notifications:** none added. "Link copied" (web share fallback) uses the shipped toast.
 - **Destructive actions:** none.
@@ -503,8 +508,8 @@ Every new primitive is added to the A1 gallery in both themes in the same change
 | HC2 Search | `p3h-helpSearch-*` | None in structure. "Open your workout" opens Today when no workout is in progress. |
 | HC4 Article | `p3h-article-*` | No glow under the deep-link button (OD-15). The deload callout names the lifter's own block only when the client has it, otherwise general words; the public page always uses general words. |
 | HC5 Desktop | `p3w-dHelp-*` | The board draws only the article state; the home and search states are designed from it (§10). No glow. |
-| CX1 Workout help sheet | `p3t-workoutHelp-*` | The evidence is the engine's own sentence, shown as written ("8 reps on every set, 2 sessions running at Northside Strength."), instead of the board's rewording ("You got 8 on every set…"): the progression module has one wording builder and help must not paraphrase it. The rule sentence reads "for 2 sessions running" (the config value) where the board says "twice in a row". No glow under Back to the set. |
-| INV1 Invitation | `p3h-invite-*` | None. Its position above the block card is the board's, for its one showing (RD-A5-14). |
+| CX1 Workout help sheet | `p3t-workoutHelp-*` | The evidence is the engine's own sentence, shown as written ("8 reps on every set, 2 sessions running at Northside Strength."), instead of the board's rewording ("You got 8 on every set…"): the progression module has one wording builder and help must not paraphrase it. The rule sentence reads "twice in a row" as the board does, rendered from the config value in words (spec RD-A5-47). No glow under Back to the set. |
+| INV1 Invitation | `p3h-invite-*` | The caption reads "We'll only ask once." instead of "Shown once.", because the card stays until it is answered (spec RD-A5-12, RD-A5-40). Its position above the block card is the board's, while it is offered (RD-A5-14). |
 | Entry points | `p3s-me-*`, `p3w-mwYou-*`, `p3s-settings-*`, `p3x-navs-*` | None. |
 | CX4 Questions | `p3e-dBilling-*` (Questions block) | None. The board's "Shown with billing on (staging)" chip is an annotation. |
 | Today | — | `p3h-todayHelpB-*` is non-binding; Today gets no "?" (OD-4). |
@@ -532,7 +537,7 @@ Every new primitive is added to the A1 gallery in both themes in the same change
 
 ## 22. Out of scope
 
-- **Deferred to later slices:** the units article and its contextual help (A4c, once shipped); Free/Pro parity and unified feature lists (A6); help for opt-in visibility (C); Help links on the landing page and the public frame's restyle (D).
+- **Deferred to later slices:** the units article ("Use kilograms or pounds") and its contextual help, owned by A4c's guidance ticket (spec RD-A5-20); Free/Pro parity and unified feature lists (A6); help for opt-in visibility (C); Help links on the landing page and the public frame's restyle (D).
 - **Permanent:** a chatbot, AI answers or any AI coach; program generation; a paid gate on Help; a rest timer; dated goals; progression analysis of cardio; a feed, likes, comments or leaderboards; any admin view of training content.
 
 ## 23. User guidance
@@ -545,7 +550,7 @@ Decided by `overload-onboarding` and `overload-help-content`.
 | id | Title | Body | Web target | iPhone target |
 |---|---|---|---|---|
 | `today` | Today | Each day starts here. When your plan has a workout today, it shows up below; rest days and finished days say so too. | Today heading | the Today greeting |
-| `today-block` | Your block | Your block, its week and your training days sit in one card. The amber segment is the planned deload week. | the block card | the block card |
+| `today-block` | Your block | Your block, its week and your training days sit in one card, with the planned deload week marked. | the block card | the block card |
 | `logging` | Logging a workout | (shipped words) | Start / today's plan | Start / today's plan |
 | `today-call` | Calls | Each lift shows a call: add weight, stay, or back off, with the reason. In the workout, ? explains how it was decided. | the first call line | the first call line |
 | `today-schedule` | Change today | Swap day and Skip workout change this week only. Wing-It starts a workout without a plan. | the schedule actions | the schedule actions |
@@ -562,14 +567,14 @@ Decided by `overload-onboarding` and `overload-help-content`.
 | `you-profile` | You | Your profile, your friends and everything shared with you live here. | You title | the You header |
 | `friends` | Friends | Find people by username and accept requests. Being friends shares nothing about your training. | Friends row | Friends & sharing row |
 | `shared` | Shared with you | Workouts and blocks friends send arrive here. Nothing joins your plan until you confirm. | Shared row | Shared with you row |
-| `share-structure` | Sharing a workout | Share sends a workout's structure: the exercises, their order and set counts. Never what you lifted, your dates or your gyms. | note | note |
+| `share-structure` | Sharing a workout | A finished workout shares its exercises, their order and set counts. A planned workout or block shares its exercises with planned sets and reps. Never what you lifted, your dates or your gyms. | note | note |
 | `navigation` | Getting around | (shipped words; iPhone keeps its native words) | the tab bar (phone) | note |
 | `settings` | Settings | Your account, appearance and data live behind the gear on You. Take a tour in Settings opens Guided tours, where any tour replays. | gear / Take a tour row | the gear |
 | `privacy` | Profile & privacy | In Settings, Profile & privacy decides who can find you and who can send you workouts. | gear | the gear |
 | `help` | Help & guides | The ? opens Help & guides: search in your own words, short guides, and these tours any time. | Help & guides item / You "?" | the You "?" |
 
   The `goals`, `exercises`, `gyms` and `plan-billing` steps leave the registry (no tour uses them; Goals, Exercises and Gyms are reached from the tours' Training resources and Today steps, and Plan & Billing from Account and Pro articles).
-- **What's New** (one entry, not significant, because the invitation is the announcement): "Help & guides" — "Tap ? on You for Help & guides: search in your own words, short guides with links into the app, and short tours you can replay. In a workout, ? beside a call explains how it was made."
+- **What's New** (one entry, not significant, because the invitation is the announcement; it ships with the invitation, and its date is the invitation's cutover, re-dated to the Production day at promotion, spec §5.1): "Help & guides" — "Tap ? on You for Help & guides: search in your own words, short guides with links into the app, and short tours you can replay. In a workout, ? beside a call explains how it was made."
 - **The invitation** is guidance in its own right (§14).
 
 ## 24. Plan placement and client scope
@@ -581,7 +586,7 @@ Decided by `overload-onboarding` and `overload-help-content`.
 | Catalogue and search | `help/` (articles, topics, values, destinations, search, contexts, words) | none | in-app and public pages | Help screens | one catalogue (OD-10) |
 | Contextual help | `help/contextual.ts`, `recommendationHelp` | none (uses data already on screen) | `HelpButton`, `HelpSheet` | the same | help in context (architecture §6) |
 | Tours | `tour/` (tours, steps, words) | none (unchanged tour state) | engine: tour id, note step | provider: tour id | short replayable tours |
-| Invitation | `help/invitation.ts` (words, eligibility rule) | `GET /me` optional field; `POST /me/tour/invitation` | Today card, server action | Today card | once per account per platform |
+| Invitation | `help/invitation.ts` (words, cutover, eligibility and visibility rules) | `GET /me` optional computed field; spent through the shipped `PUT /me/tour/outcome` | Today card, the shipped `recordTourOutcomeAction` | Today card | once per account, no migration (spec RD-A5-12) |
 | Public Help | the same catalogue | none | `/help`, `/help/*`, `/support` redirect | — | signed-out help |
 | Plan & Billing Questions | articles | none | accordion | — | the A4-deferred board block |
 
@@ -598,4 +603,4 @@ Decided by `overload-onboarding` and `overload-help-content`.
 | Invitation | Today, above the block card | `LayeredCard`; the close capsule; `exit` motion or none with Reduce Motion | — |
 | Tours | tab roots | the 21k overlay; a tour started from Help first returns to You's root | the native tour never pops a stack the lifter left open (21k RD-5) |
 
-States on iPhone: no loading or error for content; Email support appears only when `app-config` returns an address; an older server without the invitation field shows no invitation; deep links to a screen that fails show that screen's shipped error.
+States on iPhone: no loading or error for content; Email support appears only when `app-config` returns an address; an older server without the invitation field shows no invitation; deep links to a screen that fails show that screen's shipped error; the Privacy Policy opens in the browser; Account and Pro lists six articles (the two billing articles are web-only).
