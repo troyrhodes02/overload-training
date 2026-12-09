@@ -41,8 +41,12 @@ it("the repository's RELEASE_NOTES satisfies the content contract", () => {
   expect(orderedReleaseNotes()).toEqual(RELEASE_NOTES);
 });
 
-it("the Overload 2.0 A4 entry is the spec's words, newest, and not significant (OVE-359)", () => {
-  expect(RELEASE_NOTES[0]).toEqual({
+it("the Overload 2.0 A4 entry is the spec's words, newer than A4b, and not significant (OVE-359)", () => {
+  // Found by id, not position: a later entry on top (or the re-dating at
+  // Production) must not break it (review of #492).
+  const at = (id: string) => RELEASE_NOTES.findIndex((e) => e.id === id);
+  const a4 = at("2026-12-09-every-lift-in-history");
+  expect(RELEASE_NOTES[a4]).toEqual({
     id: "2026-12-09-every-lift-in-history",
     date: "2026-12-09",
     title: "Every lift in History",
@@ -50,9 +54,9 @@ it("the Overload 2.0 A4 entry is the spec's words, newest, and not significant (
     significant: false,
     audience: "internal",
   });
-  // Same date as the A4b entry below it: file order keeps it the newer one.
-  expect(RELEASE_NOTES[1].id).toBe("2026-12-09-iphone-plan-builder-spotlight");
-  expect(orderedReleaseNotes()[0]).toBe(RELEASE_NOTES[0]);
+  // Same date as the A4b entry: file order keeps it the newer one.
+  expect(a4).toBeLessThan(at("2026-12-09-iphone-plan-builder-spotlight"));
+  expect(orderedReleaseNotes()[a4]).toBe(RELEASE_NOTES[a4]);
 });
 
 it("a valid newest-first list passes unchanged, file order kept on a shared date", () => {
