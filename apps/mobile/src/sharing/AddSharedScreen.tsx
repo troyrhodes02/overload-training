@@ -124,7 +124,7 @@ export function AddSharedScreen({
               ))}
               <ListRow
                 title={SHARE_COPY.newBlock}
-                subtitle="Finish and start it on the web"
+                subtitle="Finish and start it in Plan"
                 accessory={chosenBlock === NEW_BLOCK ? "check" : "none"}
                 selected={chosenBlock === NEW_BLOCK}
                 onPress={() => {

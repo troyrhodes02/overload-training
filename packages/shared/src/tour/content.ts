@@ -100,8 +100,10 @@ export const TOUR_NATIVE_BODIES: Partial<Record<TourStepId, string>> = {
   // Overload 2.0 A2: the phone's tabs sit along the bottom.
   navigation:
     "Use the tabs along the bottom to get around: Today, History, Plan, Goals, and You. Exercises and Gyms are in Plan; your profile, friends, and settings are under You.",
-  // The phone's plan is read-only (Pitch 21h); it is built on the web.
-  plan: "Your training plan lives here: the weeks of your mesocycle, the sessions on the days you train, and the sets and rep ranges for each exercise. You build and edit it on the web; the Plan Library here keeps your drafts and earlier blocks, and activating one always asks first.",
+  // Overload 2.0 A4b: the phone builds and edits plans too (OVE-353). It
+  // says "block" where the web says "mesocycle" (A4b spec RD-13), and names
+  // the Plan Library row on this screen.
+  plan: "Build and edit your training here: a block of weeks, sessions on the days you train, and the sets and rep ranges for each exercise. Overload follows the plan you write. Plan Library keeps your drafts and earlier blocks, and activating one always asks first.",
   // On the phone the tour stops on You itself.
   settings:
     "Your profile, friends, and settings live here in You. Come back to Take a tour to see this again any time.",
