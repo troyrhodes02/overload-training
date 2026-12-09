@@ -217,3 +217,101 @@ The new-best-set card on `p3t-summary-*` arrives with the Spotlight pull request
 ### 9.10 User guidance
 
 Decided by `overload-onboarding`. The workout has no tour step whose words change, and the tour anchors stay. There is no What's New entry until 2.0 ships as a whole (A5).
+
+## 10. Progress Spotlight (A3 Spotlight pull request, OVE-349)
+
+References:
+
+- **Pro:** `p3t-todayScroll-*`.
+- **Free:** `p3e-freeToday-*`.
+- **Desktop:** `p3w-dToday-*`, the right column.
+
+Binding rules: OD-6, option A (one featured lift, no swipe, no rotation), and phase-3-architecture §10.
+
+**Deviation from the boards:** the boards show page dots under the card. They belong to option B, which the owner didn't choose, so the card has no dots.
+
+### 10.1 Place
+
+- **Phone:** Today has a **PROGRESS** section label with "All exercises ›" on the right. It opens History → Exercises once A4 builds it (phase-3-architecture §4); until then it opens Plan → Training resources → Exercises, where each exercise opens its history. It sits under the workout card (or the rest-day card) and above Goals.
+- **Desktop web:** the top of the right column.
+- **When the section is absent:** an account with no finished workout that has a logged set has no Progress section at all. That is the thinnest state, and it needs no empty card.
+
+### 10.2 Choosing the lift (computed on the server, on read)
+
+The lift comes from the first rule that has a candidate. Within a rule, ties go to the order in today's workout (rules 1 and 3) or in the last workout (rules 2 and 4).
+
+| Rule | Candidate | Source line |
+|---|---|---|
+| 1 | A lift in today's planned workout whose call is Deload or Hold — trend flat | "In today's workout" |
+| 2 | A lift whose best set was set in the last finished workout, beating an earlier best | "From your last workout" |
+| 3 | A lift in today's planned workout whose call is Progress | "In today's workout" |
+| 4 | The most recently trained lift (the first exercise with a set in the last finished workout) | "Last trained Dec 3" |
+
+- **Free** uses rules 2 and 4 only. Rules 1 and 3 depend on the Pro call, so ranking by them would reveal it. The server never computes the call for a Free Spotlight.
+- **Nothing is stored.** Best-set detection compares the last finished workout's best set with the best before it, using the same best-set rule as Exercise history's records.
+- **Wing-It and added exercises** can win rule 2 or 4 (they are performances). They never win rules 1 or 3, because those need a call.
+
+### 10.3 Card anatomy
+
+The card is a `Card` with `topLight`. The whole card is **one link** to the lift's Exercise history.
+
+```
+PROGRESS SPOTLIGHT                      In today's workout
+Barbell Bench Press
+228 lb                                  [+18 lb since Oct 19]
+Estimated 1RM
+╭──────── sparkline (e1RM trend, last 8 points) ────────●
+[↗ Progress]  Try 185 lb today (+5 lb)
+8 reps on every set, 2 sessions running at Northside Strength
+───────────────────────────────────────────────────────────
+                                          Exercise history ›
+```
+
+- **Label row:** `label` "PROGRESS SPOTLIGHT" on the left; the source line on the right in `textSecondary`.
+- **Lift name:** `title3`, up to two lines.
+- **Value:** the estimated 1RM in `display` with a small "lb", over the caption "Estimated 1RM".
+- **Change pill:** the latest trend value minus the first point in the window, with that point's date.
+  - Up: the progress pair. Down: the deload pair. Within ±1 lb: neutral ("No change since Oct 19").
+  - It always carries a sign, so it never depends on colour alone.
+- **Sparkline:** the e1RM trend, at most the last 8 points, with no axes. Scheduled-deload points are drawn hollow and the latest point filled.
+  - **Web:** Recharts, the one web chart library.
+  - **iPhone:** `react-native-svg`, as `TrendChart` does.
+- **Call line:** the shipped tag and recommendation exactly as the workout card shows them, with the reason line under it.
+- **Footer:** "Exercise history ›" in `accentText`, on the right after a hairline.
+
+### 10.4 States
+
+| State | What changes |
+|---|---|
+| Progress | As above, with the Progress tag and suggestion. |
+| Hold — trend flat | The Hold — trend flat tag. The pill is usually neutral. The call line is the hold sentence. |
+| Deload (falling) | The Deload tag. The pill is negative in the deload pair. The call line is "Lower the weight today" with its reason. The falling trend is shown by the pill and the line; no new engine value is exposed. |
+| New best set | The New best set tag in the record pair, above the name. The value is the set itself ("205 × 8") in `display`, over "Best set · Dec 3" and "Previous best 200 × 8 · Nov 21". The pill and sparkline are shown for Pro only. |
+| Not enough history | The lift has one session. The name, then "Log it in one more session and its trend shows up here." No tag, pill or sparkline. |
+| Bodyweight lift | The value is "Most reps 15", and the pill and sparkline use the reps trend. No e1RM. |
+| **Free** (`p3e-freeToday-*`) | The name, the best set in `display` ("180 × 8") over "Best set · Dec 3", and one quiet locked line: "The e1RM trend and today's call are part of Pro." No pill, sparkline, e1RM or call. On iPhone there is no price and no link; the web uses its existing quiet Pro note. |
+| Loading | A skeleton in the card's shape: the iPhone while it loads; the web streams it in a Suspense boundary. |
+| Failed to load | The section shows one line, "Progress isn't available right now.", with Retry. The rest of Today is unaffected, and the card never appears empty. |
+
+### 10.5 Accessibility
+
+- **The card reads as one link with a full sentence**, for example:
+  - "Progress spotlight: Barbell Bench Press, estimated 1RM 228 pounds, up 18 since October 19. Progress: try 185 pounds today. Opens exercise history."
+  - Free: "Progress spotlight: Barbell Bench Press, best set 180 pounds for 8, December 3. Opens exercise history."
+- **The sparkline** is hidden from assistive technology; the sentence carries its meaning.
+- **Dynamic Type:** the name wraps, the value and caption stack, and the pill moves under the value at accessibility sizes.
+- **Motion:** the latest point appears with no animation under Reduce Motion, and the card has no motion of its own otherwise.
+
+### 10.6 Goal rings: one line at every text size
+
+The owner asked that "86%" never breaks across lines or truncates.
+
+- **The bug:** the iPhone `Ring` had a fixed 56-point box while its text followed Dynamic Type, so at large sizes the label truncated ("8…").
+- **The fix:** the ring's size grows with the font scale, so the label always fits on one line.
+  - The web ring already sets `whitespace-nowrap` and is sized in `rem`.
+  - At accessibility sizes the goal card stacks the ring above its text (phase-3-architecture §10).
+
+### 10.7 Client scope and capability
+
+- **Client scope:** both clients, plus one additive mobile API read.
+- **Capability:** the Spotlight itself is Free. The e1RM, the trend, the change and the call are `progression_insights` (Pro), and the server gates them; the client never decides.
