@@ -15,7 +15,9 @@ import {
   socialProfileDraft,
 } from "@overload/shared/social/profile-changes";
 import type { MySocialDto } from "@overload/shared/contracts/social";
+import { HELP_CONTEXTS } from "@overload/shared/help/contextual";
 import { ApiError } from "../api/errors";
+import { HelpButton } from "../help/HelpButton";
 import { useMySocial, useUpdateMySocial } from "../api/social";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
@@ -201,6 +203,24 @@ function MyProfileForm({ initial }: { initial: MySocialDto }) {
             />
           ))}
         </GroupedList>
+        {/* Overload 2.0 A5 CX3 (`settings.privacy`): the footer's "?". */}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "flex-end",
+          }}
+        >
+          <Text
+            variant="caption"
+            tone="muted"
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          >
+            {HELP_CONTEXTS["settings.privacy"].label}
+          </Text>
+          <HelpButton context="settings.privacy" place="page" />
+        </View>
       </ScrollView>
     </>
   );

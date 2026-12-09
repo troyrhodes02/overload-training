@@ -64,9 +64,13 @@ const MIN_ANGLE = Math.tan((20 * Math.PI) / 180);
 const PAGE_FRACTION = 0.35;
 const PAGE_VELOCITY = 0.5; // px per ms
 
-/** A press on any of these never starts a swipe (§8.3). */
+/**
+ * A press on any of these never starts a swipe (§8.3). A help sheet's scrim
+ * is in a portal, but React events still bubble to the card, so it is
+ * listed too (A5 PR 4 review).
+ */
 const NO_SWIPE =
-  "[data-no-swipe],input,textarea,select,button,a,[role=radio],[role=dialog]";
+  "[data-no-swipe],input,textarea,select,button,a,[role=radio],[role=dialog],[data-help-overlay]";
 
 /**
  * The workout (Overload 2.0 A3 workout, design §9). One exercise card at a

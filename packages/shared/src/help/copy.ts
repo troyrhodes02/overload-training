@@ -37,6 +37,15 @@ export const HELP_COPY = {
   shareGuide: "Share this guide",
   linkCopied: "Link copied",
   backToSet: "Back to the set",
+  /** The help sheet's way back from an article to its first page (CX2). */
+  back: "Back",
+  /** The help sheet's close capsule. */
+  close: "Close",
+  /** Closes a help sheet opened outside a workout (RD-A5-97). */
+  done: "Done",
+  /** A help sheet whose article could not load (the chunk, offline). */
+  loadFailed: "Couldn't load this guide.",
+  tryAgain: "Try again",
   takeTour: (length: string) => `Take the ${length} tour`,
   onWebsite: "on the Overload website",
   guidesFound: (n: number) =>

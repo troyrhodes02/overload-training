@@ -13,7 +13,9 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react-native";
+import { router } from "expo-router";
 import { QueryClient } from "@tanstack/react-query";
 import type { OccurrenceProgressionDto } from "@overload/shared/contracts/progression";
 import type {
@@ -536,5 +538,224 @@ describe("the weight box and the call (OVE-229)", () => {
     await screen.findByText("Couldn't load the call for this lift.");
     expect(screen.getByText("last time")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Use / })).toBeNull();
+  });
+});
+
+describe("the call's ? and the card's help (Overload 2.0 A5 CX1, CX3)", () => {
+  const callHelpButton = () => screen.queryByTestId("help-button-workout.call");
+
+  it("a Pro call has a ?; its sheet repeats the call verbatim and the logging stays put", async () => {
+    serve({ [CORE]: view(twoCards()), [FULL]: withCalls([progress()]) });
+    await open();
+    await screen.findByText("Try 260 lb today (+5 lb)");
+    const b = callHelpButton()!;
+    expect(b.props.accessibilityLabel).toBe("Why this call?");
+    const before = requested(FULL);
+    await act(async () => fireEvent.press(b));
+    const sheet = screen.getByTestId("help-sheet");
+    expect(within(sheet).getByTestId("call-help-action")).toHaveTextContent(
+      "Try 260 lb today (+5 lb)",
+    );
+    expect(within(sheet).getByTestId("call-help-evidence")).toHaveTextContent(
+      "5 reps on every set, 2 sessions running.",
+    );
+    expect(within(sheet).getByText(/Your plan says 3–5 reps\./)).toBeTruthy();
+    await act(async () =>
+      fireEvent.press(
+        within(sheet).getByRole("button", { name: "Back to the set" }),
+      ),
+    );
+    expect(screen.queryByTestId("help-sheet")).toBeNull();
+    // Nothing was requested and nothing navigated; the typed box is intact.
+    expect(requested(FULL)).toBe(before);
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Set 1 weight in pounds").props.value).toBe(
+      "255",
+    );
+  });
+
+  it("a Free account (call withheld) has no ?", async () => {
+    serve({
+      [CORE]: view(twoCards()),
+      [FULL]: withCalls([locked("le-bench"), locked("le-row")]),
+    });
+    await open();
+    await screen.findAllByText(/Pro/);
+    expect(callHelpButton()).toBeNull();
+  });
+
+  it("no call (not enough history) has no ?", async () => {
+    serve({
+      [CORE]: view(twoCards()),
+      [FULL]: withCalls([
+        progress({
+          tag: null,
+          recommendation: null,
+          suggestion: null,
+          insufficientNote: "Not enough history yet: 1 of 2 complete sessions.",
+        }),
+      ]),
+    });
+    await open();
+    await screen.findByText(/Not enough history yet/);
+    expect(callHelpButton()).toBeNull();
+  });
+
+  it("the RIR label has What is RIR?, and a machine's line has the gym-weight ?", async () => {
+    serve({ [CORE]: view(twoCards()), [FULL]: withCalls([]) });
+    await open();
+    expect(screen.getByTestId("help-button-workout.rir")).toBeTruthy();
+    // A free-weight lift keeps one weight everywhere: no gym-weight ?.
+    expect(screen.queryByTestId("help-button-workout.gymWeight")).toBeNull();
+
+    serve({
+      [CORE]: view(workout({ exercises: [card({ isGymVariable: true })] })),
+      [FULL]: withCalls([]),
+    });
+    await open();
+    expect(
+      screen.getByTestId("help-button-workout.gymWeight").props
+        .accessibilityLabel,
+    ).toBe("About gym-specific weights");
+  });
+
+  it("a deload week's banner has its ?", async () => {
+    serve({
+      [CORE]: view(workout({ ...twoCards(), scheduledDeloadWeek: true })),
+      [FULL]: withCalls([]),
+    });
+    await open();
+    expect(screen.getByTestId("help-button-workout.deloadWeek")).toBeTruthy();
+  });
+  // A5 PR 4 review (RD-A5-113): React Native's responder system follows the
+  // React tree, so a sheet rendered inside the card's swipe view would hand
+  // a pan inside the sheet to the card and page the workout under it.
+  describe("a pan inside an open sheet never pages the workout", () => {
+    /** One finger moving from (300, 400) to (x, y) at time t. */
+    const gesture = (x: number, y: number, t: number) => ({
+      nativeEvent: {
+        pageX: x,
+        pageY: y,
+        locationX: x,
+        locationY: y,
+        timestamp: t,
+        touches: [{ pageX: x, pageY: y }],
+        changedTouches: [{ pageX: x, pageY: y }],
+      },
+      touchHistory: {
+        numberActiveTouches: 1,
+        indexOfSingleActiveTouch: 0,
+        mostRecentTimeStamp: t,
+        touchBank: [
+          {
+            touchActive: true,
+            startPageX: 300,
+            startPageY: 400,
+            startTimeStamp: 0,
+            currentPageX: x,
+            currentPageY: y,
+            currentTimeStamp: t,
+            previousPageX: 300,
+            previousPageY: 400,
+            previousTimeStamp: 0,
+          },
+        ],
+      },
+    });
+    type Node = {
+      props: Record<string, unknown>;
+      parent: Node | null;
+    };
+    /**
+     * React Native's responder negotiation for one finger that touches down
+     * on `target` and moves clearly sideways. The touch-start event bubbles
+     * up the React ancestors. For the start, the capture handlers run from
+     * the root down and the bubble handlers from the target up; the first
+     * to accept becomes the responder (a button in the sheet, say). For the
+     * move, the same runs over the responder's ancestors (or the whole path
+     * when nothing took the start), and one that accepts takes the gesture
+     * over unless the responder refuses to let go. The winner gets the move
+     * and the release. Returns the view that ends up with it, or null.
+     */
+    function pan(target: Node): Node | null {
+      const path: Node[] = [];
+      for (let n: Node | null = target; n; n = n.parent) path.push(n);
+      const handler = (n: Node, name: string) =>
+        n.props[name] as ((e: unknown) => boolean | void) | undefined;
+      const negotiate = (phase: "Start" | "Move", over: Node[], e: unknown) =>
+        [...over]
+          .reverse()
+          .find((n) =>
+            handler(n, `on${phase}ShouldSetResponderCapture`)?.(e),
+          ) ??
+        over.find((n) => handler(n, `on${phase}ShouldSetResponder`)?.(e)) ??
+        null;
+      const down = gesture(300, 400, 10);
+      for (const n of path) handler(n, "onTouchStart")?.(down);
+      let responder = negotiate("Start", path, down);
+      const move = gesture(80, 402, 50);
+      const over = responder ? path.slice(path.indexOf(responder) + 1) : path;
+      const taker = negotiate("Move", over, move);
+      if (
+        taker &&
+        (!responder ||
+          handler(responder, "onResponderTerminationRequest")?.(move) !== false)
+      ) {
+        responder = taker;
+        handler(responder, "onResponderGrant")?.(move);
+        handler(responder, "onResponderMove")?.(gesture(40, 402, 60));
+        handler(responder, "onResponderRelease")?.(gesture(20, 402, 80));
+      }
+      for (const n of path) handler(n, "onTouchEnd")?.(gesture(20, 402, 80));
+      return responder;
+    }
+    /** True when `node` is `root` or inside it. */
+    const within_ = (node: Node, root: Node) => {
+      for (let n: Node | null = node; n; n = n.parent)
+        if (n === root) return true;
+      return false;
+    };
+    const position = () => screen.getByText(/^Exercise \d of \d$/);
+
+    it.each(["workout.call", "workout.rir", "workout.gymWeight"] as const)(
+      "%s: the sheet is outside the card's swipe, and a pan in it changes nothing",
+      async (context) => {
+        // A machine with a call: the call, RIR and gym-weight "?" all on it.
+        const w = workout({
+          exercises: [card({ isGymVariable: true }), twoCards().exercises[1]],
+        });
+        serve({ [CORE]: view(w), [FULL]: withCalls([progress()], w) });
+        await render(
+          <Providers>
+            <WorkoutScreen loggedSessionId={ID} />
+          </Providers>,
+        );
+        await screen.findByText("Try 260 lb today (+5 lb)");
+        expect(position()).toHaveTextContent("Exercise 1 of 2");
+        const b = await screen.findByTestId(`help-button-${context}`);
+        await act(async () => fireEvent.press(b));
+        const sheet = screen.getByTestId("help-sheet");
+        // Somewhere inside the sheet: its body text and the sheet itself.
+        const inside = [sheet, ...within(sheet).getAllByText(/./)];
+        // Whatever takes the gesture (a button in the sheet, or nothing)
+        // is inside the sheet: nothing outside it, the card least of all.
+        for (const target of inside) {
+          const taker = pan(target as unknown as Node);
+          if (taker)
+            expect(within_(taker, sheet as unknown as Node)).toBe(true);
+        }
+        await act(async () =>
+          fireEvent.press(within(sheet).getByRole("button", { name: "Close" })),
+        );
+        await act(async () => {
+          await new Promise((r) => setTimeout(r, 400));
+        });
+        expect(position()).toHaveTextContent("Exercise 1 of 2");
+        expect(
+          screen.getByRole("header", { name: "Barbell Bench Press" }),
+        ).toBeTruthy();
+      },
+    );
   });
 });

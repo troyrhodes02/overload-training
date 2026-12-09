@@ -36,6 +36,7 @@ import { TabScreen } from "../ui/TabScreen";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
 import { loggedWorkoutHref, summaryHref } from "../workout/routes";
+import { HelpButton } from "../help/HelpButton";
 import { DeloadWeekBanner } from "../insights/DeloadWeekBanner";
 import { longDateLabel, weekdayLabel } from "./date";
 import { useStartOrResume, type StartState } from "./useStartWorkout";
@@ -398,7 +399,7 @@ function DashboardBlock({
           {/* Planned recovery across the split (Pitch 21g RD-11): the server's
               flag for the day, every plan, until the day is done. */}
           {dashboard.scheduledDeloadWeek && dashboard.kind !== "complete" ? (
-            <DeloadWeekBanner />
+            <DeloadWeekBanner help="page" />
           ) : null}
           <WorkoutCard day={dashboard} calls={calls}>
             <DayActions day={dashboard} stale={stale} starter={starter} />
@@ -806,6 +807,10 @@ function MissedDayCard({
           <Text size="sm" tone="muted">
             {"Choose what happens to it. Today's workout opens after."}
           </Text>
+        </View>
+        {/* A5 CX3: what each of the three choices does. */}
+        <View style={{ margin: -spacing.sm }}>
+          <HelpButton context="today.missedDay" place="page" />
         </View>
       </View>
       <View

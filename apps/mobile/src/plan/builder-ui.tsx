@@ -13,6 +13,7 @@ import { PLAN_LIBRARY_COPY } from "@overload/shared/plan/library";
 import { icons } from "@overload/shared/design/icons";
 import { PLAN_BUILDER_COPY } from "@overload/shared/plan/builder-copy";
 import { ApiError } from "../api/errors";
+import { HelpButton } from "../help/HelpButton";
 import { Button } from "../ui/Button";
 import { LoadErrorState } from "../ui/LoadErrorState";
 import { SkeletonCard } from "../ui/Skeleton";
@@ -43,25 +44,38 @@ export function LockLine({
   const { colors, spacing } = useTheme();
   return (
     <View
-      accessible
-      accessibilityLabel={text}
       style={{
         flexDirection: "row",
-        gap: spacing.sm,
-        alignItems: "flex-start",
-        paddingHorizontal: spacing.xs,
+        gap: spacing.xs,
+        alignItems: "center",
+        paddingLeft: spacing.xs,
       }}
     >
-      <View style={{ paddingTop: 2 }}>
-        <Symbol
-          name={icons.private.sf as never}
-          size={14}
-          color={colors.textSecondary}
-        />
+      <View
+        accessible
+        accessibilityLabel={text}
+        style={{
+          flex: 1,
+          flexDirection: "row",
+          gap: spacing.sm,
+          alignItems: "flex-start",
+        }}
+      >
+        <View style={{ paddingTop: 2 }}>
+          <Symbol
+            name={icons.private.sf as never}
+            size={14}
+            color={colors.textSecondary}
+          />
+        </View>
+        <Text size="sm" tone="muted" style={{ flex: 1 }}>
+          {text}
+        </Text>
       </View>
-      <Text size="sm" tone="muted" style={{ flex: 1 }}>
-        {text}
-      </Text>
+      {/* Overload 2.0 A5 CX3: what's fixed on the active block, and why. */}
+      <View style={{ marginVertical: -spacing.sm }}>
+        <HelpButton context="plan.lockLine" place="page" />
+      </View>
     </View>
   );
 }

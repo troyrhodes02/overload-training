@@ -9,6 +9,7 @@ import { ExerciseTrend } from "@/components/exercises/history/exercise-trend";
 import { SessionHistoryList } from "@/components/exercises/history/session-history-list";
 import { CreatedToast } from "@/components/feedback/created-toast";
 import { GymSelector } from "@/components/progression/gym-selector";
+import { HelpButton } from "@/components/help/help-button";
 import { ProgressTag } from "@/components/progression/progress-tag";
 import { Recommendation } from "@/components/progression/recommendation";
 import { UpgradeNote } from "@/components/billing/upgrade-note";
@@ -88,7 +89,12 @@ export function ExerciseHistoryPage({
   // "Next time": the call, the not-enough-history line, or the per-gym note.
   // On Free the call is withheld server-side, leaving nothing to say here;
   // the section then gives way to the one upgrade invitation below.
-  const callOf = (next: HistoryNextDto | null) =>
+  const callOf = (
+    next: HistoryNextDto | null,
+    repRange: { min: number; max: number } | null,
+    /** The recurring workout's line, when there are several (its "?" names it). */
+    lineLabel: string | null = null,
+  ) =>
     next?.kind === "no_gym" ? (
       <p className="text-sm text-text-secondary">
         Calls for machines are made per gym.
@@ -96,15 +102,45 @@ export function ExerciseHistoryPage({
     ) : next?.kind === "call" && next.insufficientNote ? (
       <p className="text-sm text-text-secondary">{next.insufficientNote}</p>
     ) : next?.kind === "call" && (next.tag || next.recommendation) ? (
-      <div>
-        {next.tag ? <ProgressTag state={next.tag} /> : null}
-        <Recommendation recommendation={next.recommendation} />
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          {next.tag ? <ProgressTag state={next.tag} /> : null}
+          <Recommendation recommendation={next.recommendation} />
+        </div>
+        {/* A5 CX1: only with the call the server returned (none on Free).
+            The page's call carries no RIR qualifier, so the sheet uses the
+            general Hold and Progress words (RD-A5-96, RD-A5-109). With
+            several workouts each "?" names its line (RD-A5-112). */}
+        {next.recommendation ? (
+          <HelpButton
+            context="exercise.call"
+            className="-mt-1 -mr-2"
+            labelSuffix={lineLabel}
+            call={{
+              recommendation: next.recommendation,
+              tag: next.tag,
+              rirEffect: "unknown",
+              repTarget: repRange
+                ? formatRepTarget(repRange.min, repRange.max)
+                : null,
+              when: "next",
+              externalLoad: history.externalLoad,
+            }}
+          />
+        ) : null}
       </div>
     ) : null;
   // Two or more recurring workouts (Prescription-Aware Intelligence, design
   // Screen 4): one labeled line each, never one exercise-wide call.
   const workoutLines = history.nextByWorkout
-    .map((w) => ({ w, body: callOf(w.next) }))
+    .map((w) => ({
+      w,
+      body: callOf(
+        w.next,
+        w.repRange,
+        `${w.sessionName}, ${formatRepTarget(w.repRange.min, w.repRange.max)} reps`,
+      ),
+    }))
     .filter((x) => x.body !== null);
   const nextTime =
     history.nextByWorkout.length > 1 ? (
@@ -123,7 +159,12 @@ export function ExerciseHistoryPage({
         </div>
       ) : null
     ) : (
-      callOf(history.next)
+      callOf(
+        history.next,
+        history.nextByWorkout.length === 1
+          ? history.nextByWorkout[0].repRange
+          : null,
+      )
     );
 
   return (
@@ -159,6 +200,8 @@ export function ExerciseHistoryPage({
             </div>
           ) : null}
         </div>
+        {/* A5 CX3: what this page shows and where it comes from. */}
+        <HelpButton context="exercise.header" className="-mt-1" />
         {!exercise.isArchived && (
           <FavoriteButton
             // Remount when the server value changes (e.g. starred on another screen).

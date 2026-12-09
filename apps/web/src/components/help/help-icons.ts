@@ -2,6 +2,7 @@ import {
   ArrowUpRight,
   BookOpen,
   CalendarRange,
+  ChevronRight,
   CircleCheck,
   CirclePlay,
   CircleQuestionMark,
@@ -31,6 +32,8 @@ export const HELP_ICONS = {
   help: CircleQuestionMark,
   search: Search,
   close: X,
+  /** A row that opens an article (the sheet's article row and Related). */
+  disclosure: ChevronRight,
   share: Share2,
   feedback: MessageSquare,
   email: Mail,

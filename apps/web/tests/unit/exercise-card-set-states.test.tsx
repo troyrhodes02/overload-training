@@ -192,9 +192,11 @@ describe("mid-exercise reuse", () => {
     // 2 inputs + Log set + the logged row, plus the A3 workout editor's four
     // steppers and step chip (OD-13) and the four soft actions (Swap,
     // Correct, Didn't do, and since A3b Add exercise on every workout;
-    // design §9.5). Previous/Next are the runner's.
+    // design §9.5). Previous/Next are the runner's. Overload 2.0 A5 adds
+    // the RIR control's "What is RIR?" (design §12 CX3), which opens help
+    // and never touches the set.
     expect(inputs(html)).toHaveLength(2);
-    expect(buttons).toBe(2 + 5 + 4);
+    expect(buttons).toBe(2 + 5 + 4 + 1);
     expect(chips).toHaveLength(5);
     expect(groups).toHaveLength(1);
   });
@@ -323,7 +325,7 @@ describe("the recommendation lines (Smarter & Explainable Progression, Screen 1)
       'class="text-[15px] tabular-nums font-semibold">Try 190 lb today (+5 lb)<',
     );
     expect(html).toContain(
-      'class="text-[13px] text-text-secondary tabular-nums">8 reps on every set, 2 sessions running<',
+      'class="pr-10 text-[13px] text-text-secondary tabular-nums">8 reps on every set, 2 sessions running<',
     );
   });
 

@@ -24,6 +24,7 @@ import { fontFamily, inputTextSize } from "../ui/theme";
 import { useModalClose } from "../ui/use-modal-close";
 import { useTheme } from "../ui/ThemeProvider";
 import { changeFailureMessage } from "./messages";
+import { HelpButton } from "../help/HelpButton";
 import { headerActions } from "../ui/stackOptions";
 
 /**
@@ -110,6 +111,8 @@ export function SwapScreen({
               onPress={close}
             />
           ),
+          // A5 CX3: what this picker does, over the picker.
+          right: <HelpButton context="workout.swap" place="workout" />,
         }),
       }}
     />

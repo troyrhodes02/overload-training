@@ -62,6 +62,7 @@ import {
   type FinishItem,
 } from "./builder-model";
 import { LockLine, MoreButton, SectionCount } from "./builder-ui";
+import { HelpButton } from "../help/HelpButton";
 import { blockMetaLines, STATUS_LABEL } from "./library-model";
 import { blockHref } from "./PlanLibraryScreen";
 import { exerciseCountLabel, sessionHref } from "./plan-model";
@@ -222,7 +223,15 @@ function BlockBody({
 
       {finish.length > 0 ? (
         <View style={{ gap: spacing.xs + 2 }}>
-          <SectionCount title="To finish" count={finish.length} />
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <View style={{ flex: 1 }}>
+              <SectionCount title="To finish" count={finish.length} />
+            </View>
+            {/* Overload 2.0 A5 CX3: what each item to finish asks for. */}
+            <View style={{ marginVertical: -spacing.sm }}>
+              <HelpButton context="plan.toFinish" place="page" />
+            </View>
+          </View>
           <GroupedList>
             {finish.map((item) => (
               <ListRow

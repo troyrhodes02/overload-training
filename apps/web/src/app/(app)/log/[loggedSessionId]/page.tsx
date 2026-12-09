@@ -41,6 +41,8 @@ export default async function WorkoutPage({
       const value: CardProgression = {
         tag: occ?.tag ?? null,
         recommendation: occ?.recommendation ?? null,
+        // The gated qualifier (null on Free): only the call's help sheet reads it.
+        rirEffect: occ?.rirEffect ?? null,
         scheduledDeloadWeek: occ?.scheduledDeloadWeek ?? false,
         historyHref: occ?.historyHref ?? null,
         locked: occ?.locked != null,

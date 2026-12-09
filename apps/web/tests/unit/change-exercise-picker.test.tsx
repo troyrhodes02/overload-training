@@ -137,3 +137,12 @@ describe("Change exercise picker (OVE-319)", () => {
     expect(mockCorrect).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("A5 contextual help (design §12 CX3)", () => {
+  it("the header's ? opens Correct's article", () => {
+    act(() => root.render(<ChangeExercisePicker context={context()} />));
+    const b = host.querySelector("[data-help-context]");
+    expect(b?.getAttribute("data-help-context")).toBe("workout.correct");
+    expect(b?.getAttribute("aria-label")).toBe("About Correct");
+  });
+});

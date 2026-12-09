@@ -41,13 +41,37 @@ export function HelpText({ text }: { text: string }) {
   return <Segments segments={renderHelpText(text)} />;
 }
 
-/** The shipped call tag a callout leads with (design §4 state treatments). */
-function ToneTag({ tone }: { tone: HelpTone | undefined }) {
+/**
+ * The shipped call tag a callout or the call sheet leads with (design §4
+ * state treatments; CX1): words and icon, never colour alone.
+ */
+export function ToneTag({ tone }: { tone: HelpTone | undefined }) {
   if (tone === "progress") return <CallTag tag="progress" />;
   if (tone === "deload") return <CallTag tag="deload" />;
   if (tone === "holdFlat") return <CallTag tag="stalled" />;
   if (tone === "deloadWeek") return <Tag tone="neutral">Deload week</Tag>;
   return null;
+}
+
+/** Numbered steps on raised discs, as an ordered list (design §9, CX1). */
+export function HelpSteps({ items }: { items: readonly string[] }) {
+  return (
+    <ol role="list" className="grid list-none gap-3 p-0">
+      {items.map((item, n) => (
+        <li key={n} className="flex gap-3">
+          <span
+            aria-hidden
+            className="mt-px grid size-[26px] shrink-0 place-items-center rounded-full bg-surface-raised text-[13px] font-semibold tabular-nums ring-1 ring-edge ring-inset"
+          >
+            {n + 1}
+          </span>
+          <span className="min-w-0">
+            <HelpText text={item} />
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 /**
@@ -91,23 +115,7 @@ export function ArticleBody({
         }
         if (b.type === "steps") {
           if (!onPlatform(b, "web")) return null;
-          return (
-            <ol key={i} role="list" className="grid list-none gap-3 p-0">
-              {b.items.map((item, n) => (
-                <li key={n} className="flex gap-3">
-                  <span
-                    aria-hidden
-                    className="mt-px grid size-[26px] shrink-0 place-items-center rounded-full bg-surface-raised text-[13px] font-semibold tabular-nums ring-1 ring-edge ring-inset"
-                  >
-                    {n + 1}
-                  </span>
-                  <span className="min-w-0">
-                    <HelpText text={item} />
-                  </span>
-                </li>
-              ))}
-            </ol>
-          );
+          return <HelpSteps key={i} items={b.items} />;
         }
         const fact = b.fact === "deloadCadence" ? blockFact : null;
         return (

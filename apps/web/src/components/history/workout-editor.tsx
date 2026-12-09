@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, CirclePlus, PencilLine, Plus, Star } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { HelpButton } from "@/components/help/help-button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -278,13 +279,22 @@ export function WorkoutEditor({
         className="rounded-lg border border-border bg-card p-4"
         aria-label={`${EDIT_COPY.editing(detail.sessionName, detail.dateLabel)}. ${EDIT_COPY.nothingUntilSave}`}
       >
-        <p className="flex items-center gap-2 text-sm font-medium">
-          <PencilLine aria-hidden className="size-4" />
-          Editing {headerLine}
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {EDIT_COPY.nothingUntilSave}
-        </p>
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-2 text-sm font-medium">
+              <PencilLine aria-hidden className="size-4" />
+              Editing {headerLine}
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {EDIT_COPY.nothingUntilSave}
+            </p>
+          </div>
+          {/* A5 CX3: what Edit workout changes and what it never does. */}
+          <HelpButton
+            context="history.editWorkout"
+            className="-mt-2.5 -mr-2.5"
+          />
+        </div>
       </div>
 
       {failure ? (

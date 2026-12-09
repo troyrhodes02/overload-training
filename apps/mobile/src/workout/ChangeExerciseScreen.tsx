@@ -15,6 +15,7 @@ import { SkeletonCard } from "../ui/Skeleton";
 import { Text } from "../ui/Text";
 import { useModalClose } from "../ui/use-modal-close";
 import { useTheme } from "../ui/ThemeProvider";
+import { HelpButton } from "../help/HelpButton";
 import { headerActions } from "../ui/stackOptions";
 import { ExerciseChoiceList, type ExerciseChoice } from "./ExerciseChoiceList";
 import { changeFailureMessage } from "./messages";
@@ -93,6 +94,8 @@ export function ChangeExerciseScreen({
               onPress={close}
             />
           ),
+          // A5 CX3: what this picker does, over the picker.
+          right: <HelpButton context="workout.correct" place="workout" />,
         }),
       }}
     />

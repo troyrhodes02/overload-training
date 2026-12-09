@@ -12,7 +12,9 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react-native";
+import { HELP_CONTEXTS } from "@overload/shared/help/contextual";
 import type {
   CorrectionContextDto,
   LoggedWorkoutDetailDto,
@@ -443,5 +445,30 @@ describe("Edit workout (OVE-320)", () => {
     serve({ "/history/ls-1": detail({ kind: "planned" }) });
     await openEditor();
     expect(screen.getByRole("button", { name: "Add exercise" })).toBeTruthy();
+  });
+});
+
+describe("Edit workout help (Overload 2.0 A5 CX3)", () => {
+  it("the editing note's ? explains Edit workout and leaves the draft alone", async () => {
+    serve({ "/history/ls-1": detail() });
+    await openEditor();
+    const b = screen.getByTestId("help-button-history.editWorkout");
+    expect(b.props.accessibilityLabel).toBe(
+      HELP_CONTEXTS["history.editWorkout"].label,
+    );
+    await act(async () => fireEvent.press(b));
+    const sheet = screen.getByTestId("help-sheet");
+    await act(async () =>
+      fireEvent.press(within(sheet).getByRole("button", { name: "Close" })),
+    );
+    expect(screen.queryByTestId("help-sheet")).toBeNull();
+    expect(screen.getByText("Nothing changes until you save.")).toBeTruthy();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(
+      mockApi.request.mock.calls.filter(
+        ([, o]) => o?.method && o.method !== "GET",
+      ),
+    ).toEqual([]);
   });
 });

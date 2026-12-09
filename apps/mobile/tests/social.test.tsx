@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { AccessibilityInfo } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { HELP_CONTEXTS } from "@overload/shared/help/contextual";
 import { ApiError } from "../src/api/errors";
 import { ShareWorkoutScreen } from "../src/sharing/ShareWorkoutScreen";
 import { SendInOverloadScreen } from "../src/social/SendInOverloadScreen";
@@ -451,6 +452,23 @@ describe("My profile saves only what changed (post-TestFlight cleanup)", () => {
     // Saving again with nothing changed sends nothing to overwrite.
     await fireEvent.press(screen.getByRole("button", { name: "Save" }));
     expect(patches).toEqual([{ bio: "Lifting since 2019." }, {}]);
+  });
+
+  it("Overload 2.0 A5 CX3: the footer's ? opens Profile & privacy help and sends nothing", async () => {
+    const patches = serveProfile();
+    await render(
+      <Providers>
+        <MyProfileScreen />
+      </Providers>,
+    );
+    await screen.findByLabelText("Bio");
+    const b = screen.getByTestId("help-button-settings.privacy");
+    expect(b.props.accessibilityLabel).toBe(
+      HELP_CONTEXTS["settings.privacy"].label,
+    );
+    await fireEvent.press(b);
+    expect(screen.getByTestId("help-sheet")).toBeTruthy();
+    expect(patches).toEqual([]);
   });
 
   it("a privacy change on this screen is sent, and only it", async () => {

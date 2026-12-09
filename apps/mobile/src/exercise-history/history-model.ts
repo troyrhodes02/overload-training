@@ -248,6 +248,17 @@ export type NextLine =
       kind: "call";
       label: string | null;
       next: Extract<HistoryNextDto, { kind: "call" }>;
+      /**
+       * The planned range the call was made against, when the history names
+       * one (A5 CX1's "Your plan says 6–8 reps."); null when it doesn't.
+       */
+      repRange: { min: number; max: number } | null;
+      /**
+       * The line's label as VoiceOver says it ("Push, 6–8 reps"), which the
+       * call's "?" adds to its name when there are several lines (A5
+       * RD-A5-112); null for the only line.
+       */
+      spokenLabel: string | null;
     }
   | { kind: "no_gym"; label: string | null };
 
@@ -262,17 +273,33 @@ export function nextLines(h: ExerciseHistoryDto): NextLine[] {
     return h.nextByWorkout
       .filter((w) => usable(w.next))
       .map((w) => {
-        const label = `${w.sessionName} · ${w.repRange.min === w.repRange.max ? w.repRange.min : `${w.repRange.min}–${w.repRange.max}`} reps`;
+        const range = `${w.repRange.min === w.repRange.max ? w.repRange.min : `${w.repRange.min}–${w.repRange.max}`} reps`;
+        const label = `${w.sessionName} · ${range}`;
         return w.next.kind === "no_gym"
           ? { kind: "no_gym" as const, label }
-          : { kind: "call" as const, label, next: w.next };
+          : {
+              kind: "call" as const,
+              label,
+              next: w.next,
+              repRange: w.repRange,
+              spokenLabel: `${w.sessionName}, ${range}`,
+            };
       });
   }
   const n = h.next;
   if (!usable(n) || !n) return [];
   return n.kind === "no_gym"
     ? [{ kind: "no_gym", label: null }]
-    : [{ kind: "call", label: null, next: n }];
+    : [
+        {
+          kind: "call",
+          label: null,
+          next: n,
+          repRange:
+            h.nextByWorkout.length === 1 ? h.nextByWorkout[0].repRange : null,
+          spokenLabel: null,
+        },
+      ];
 }
 
 /** The scope chips for a machine (gym ids, "none" for legacy rows). */

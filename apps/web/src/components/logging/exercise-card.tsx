@@ -59,9 +59,11 @@ import { rirSpoken, rirSuffix } from "@overload/shared/logging/rir";
 import type {
   ProgressionTag,
   RecommendationDto,
+  RirEffect,
   SuggestedLoadDto,
 } from "@overload/shared/progression/types";
 import { UpgradeNote } from "@/components/billing/upgrade-note";
+import { HelpButton } from "@/components/help/help-button";
 
 /**
  * Derived progression shown beside the bar (OVE-28). Display-only: the tag never
@@ -74,6 +76,11 @@ import { UpgradeNote } from "@/components/billing/upgrade-note";
 export type CardProgression = {
   tag: ProgressionTag | null;
   recommendation: RecommendationDto | null;
+  /**
+   * Which RIR qualifier changed the call (the gated value: null on Free and
+   * whenever RIR changed nothing). Read only by the call's help sheet (A5).
+   */
+  rirEffect?: RirEffect;
   scheduledDeloadWeek: boolean;
   /** The exercise's history page for this card's scope, once it has any. */
   historyHref: string | null;
@@ -547,7 +554,7 @@ export function ExerciseCard({
       <LayeredCard className="space-y-3 p-4 sm:p-5">
         {header}
         {progression?.recommendation ? (
-          <Panel data-call-panel className="space-y-1.5">
+          <Panel data-call-panel className="relative space-y-1.5">
             <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <CallTag tag={progression.tag} />
               <span
@@ -561,9 +568,28 @@ export function ExerciseCard({
                 {progression.recommendation.action}
               </span>
             </p>
-            <p className="text-[13px] text-text-secondary tabular-nums">
+            <p className="pr-10 text-[13px] text-text-secondary tabular-nums">
               {progression.recommendation.evidence}
             </p>
+            {/* A5 CX1: the call's "?" exists only with the call the server
+                returned (a Free account's is withheld, so it has none). */}
+            <HelpButton
+              context="workout.call"
+              className="absolute right-1 bottom-1"
+              call={{
+                recommendation: progression.recommendation,
+                tag: progression.tag,
+                rirEffect: progression.rirEffect ?? null,
+                repTarget: openEnded
+                  ? null
+                  : formatRepTarget(
+                      exercise.plannedRepRange.min,
+                      exercise.plannedRepRange.max,
+                    ),
+                when: "today",
+                externalLoad: needsWeight,
+              }}
+            />
           </Panel>
         ) : null}
         {/* The server's not-enough-history line (Pitch 21g parity, OVE-230:
@@ -582,10 +608,14 @@ export function ExerciseCard({
             message="Progress, hold, and deload calls for this lift are part of Pro."
           />
         ) : null}
-        <p className="flex items-start gap-1.5 text-[13px] text-text-secondary tabular-nums">
+        <div className="flex items-start gap-1.5 text-[13px] text-text-secondary tabular-nums">
           <RotateCcwClock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-          <span>{contextLine}</span>
-        </p>
+          <p className="min-w-0 flex-1">{contextLine}</p>
+          {/* A5 CX3: a machine or cable keeps its weight per gym. */}
+          {exercise.isGymVariable && needsWeight ? (
+            <HelpButton context="workout.gymWeight" className="-my-3 -mr-2" />
+          ) : null}
+        </div>
         {referenceLine ? (
           <p className="rounded-lg bg-surface-raised px-3 py-2 text-[13px] text-text-secondary tabular-nums">
             {referenceLine}
@@ -895,6 +925,7 @@ export function ExerciseCard({
                   <RirPicker
                     label={`Set ${s.setNumber} RIR (reps in reserve, optional)`}
                     value={draft.rir}
+                    help
                     disabled={saving}
                     onChange={(rir) => setDraft(s.setNumber, { rir })}
                   />

@@ -58,7 +58,7 @@ export function WorkoutCard({
     >
       {day.scheduledDeloadWeek ? (
         <div className="mb-4 [grid-area:banner]">
-          <ScheduledDeloadBanner />
+          <ScheduledDeloadBanner place="page" />
         </div>
       ) : null}
       <div className="min-w-0 space-y-1 [grid-area:title]">

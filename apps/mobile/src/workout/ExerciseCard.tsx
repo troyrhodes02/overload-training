@@ -17,6 +17,7 @@ import type {
   WorkoutDto,
 } from "@overload/shared/contracts/logging";
 import { icons } from "@overload/shared/design/icons";
+import type { CallHelpInput } from "@overload/shared/help/contextual";
 import { checkLoggedReps } from "@overload/shared/logging/reps";
 import { rirSpoken } from "@overload/shared/logging/rir";
 import { formatWeight } from "@overload/shared/logging/set-entry";
@@ -51,6 +52,7 @@ import { Symbol } from "../ui/Symbol";
 import { Text } from "../ui/Text";
 import { Surface } from "../ui/Surface";
 import { AddedTag } from "./AddedTag";
+import { HelpButton } from "../help/HelpButton";
 import { InsightBlock } from "../insights/InsightBlock";
 import type { InsightView } from "./insight-model";
 import { fontFamily, roleStyle, tint } from "../ui/theme";
@@ -188,6 +190,11 @@ export function ExerciseCard({
      * withheld number can never be offered.
      */
     guidance?: { callKind: string; suggestedLbs: number | null } | null;
+    /**
+     * Overload 2.0 A5 CX1: the shown call as the help sheet explains it,
+     * built from the gated call the server returned; null with no call.
+     */
+    help?: CallHelpInput | null;
   };
   /** The weight step for − and + (RD-A3-13: chosen per exercise, kept by the screen). */
   step?: number;
@@ -600,11 +607,25 @@ export function ExerciseCard({
               >
                 {card.performedExerciseName}
               </Text>
-              <Text variant="callout" tone="muted">
-                {`${isOpenEnded(card) ? "" : "Target "}${targetLine(card)}${
-                  needsWeight ? "" : " · bodyweight, reps only"
-                }${card.isGymVariable && card.gymName ? ` · ${card.gymName}` : ""}`}
-              </Text>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: spacing.xs,
+                }}
+              >
+                <Text variant="callout" tone="muted" style={{ flexShrink: 1 }}>
+                  {`${isOpenEnded(card) ? "" : "Target "}${targetLine(card)}${
+                    needsWeight ? "" : " · bodyweight, reps only"
+                  }${card.isGymVariable && card.gymName ? ` · ${card.gymName}` : ""}`}
+                </Text>
+                {/* A5 CX3: a machine or cable keeps its weight per gym. */}
+                {card.isGymVariable && needsWeight ? (
+                  <View style={{ marginVertical: -spacing.sm }}>
+                    <HelpButton context="workout.gymWeight" place="workout" />
+                  </View>
+                ) : null}
+              </View>
               {card.swapped ? (
                 <Text size="xs" tone="muted">
                   Swapped from {card.plannedExerciseName}
@@ -690,12 +711,33 @@ export function ExerciseCard({
                     padding: spacing.md,
                   }}
                 >
-                  <InsightBlock
-                    view={insight.view}
-                    expanded={insight.expanded}
-                    onToggle={insight.onToggle}
-                    onRetry={insight.onRetry}
-                  />
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "flex-end",
+                      gap: spacing.xs,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <InsightBlock
+                        view={insight.view}
+                        expanded={insight.expanded}
+                        onToggle={insight.onToggle}
+                        onRetry={insight.onRetry}
+                      />
+                    </View>
+                    {/* A5 CX1: the call's "?" exists only beside the call the
+                        server returned (a Free account's is withheld). */}
+                    {insight.view.kind === "call" && insight.help ? (
+                      <View style={{ margin: -spacing.sm }}>
+                        <HelpButton
+                          context="workout.call"
+                          place="workout"
+                          call={insight.help}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
                 </View>
               ) : null}
 
@@ -942,6 +984,7 @@ export function ExerciseCard({
                           keyboard. It never starts selected and is never
                           carried from the set before (RD-8, RD-A3-16). */}
                       <RirPicker
+                        help
                         setNumber={s.setNumber}
                         value={draft.rir}
                         disabled={saving}

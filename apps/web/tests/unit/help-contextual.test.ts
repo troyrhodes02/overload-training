@@ -130,6 +130,38 @@ describe("callHelp (design §12 CX1)", () => {
       "progress",
     ],
     [
+      "progress on the exercise page (RIR not carried)",
+      call("progress", { rirEffect: "unknown" }),
+      "progressGeneral",
+      `Why +${PROGRESS_INCREMENT_LBS} lb next time?`,
+      "how-calls-work",
+      "progress",
+    ],
+    [
+      "bodyweight progress on the exercise page",
+      call("progress", { rirEffect: "unknown", externalLoad: false }),
+      "progressGeneral",
+      "Why make it harder next time?",
+      "how-calls-work",
+      "progress",
+    ],
+    [
+      "hold on the exercise page (RIR not carried)",
+      call("hold", { rirEffect: "unknown" }),
+      "holdGeneral",
+      "Why the same weight?",
+      "how-calls-work",
+      null,
+    ],
+    [
+      "a stalled hold on the exercise page",
+      call("hold", { rirEffect: "unknown", tag: "stalled" }),
+      "holdFlat",
+      "Why Hold — trend flat?",
+      "hold-trend-flat",
+      "holdFlat",
+    ],
+    [
       "hold",
       call("hold"),
       "hold",
@@ -247,10 +279,105 @@ describe("callHelp (design §12 CX1)", () => {
         words.title,
         words.bodyweightTitle ?? "",
         words.explanation,
+        words.bodyweightExplanation ?? "",
         ...words.steps,
+        ...(words.bodyweightSteps ?? []),
       ]) {
         expect([text, literalNumberProblems(text)]).toEqual([text, []]);
       }
+    }
+  });
+});
+
+describe("a call whose RIR qualifier the screen doesn't carry (RD-A5-109)", () => {
+  // The words that would contradict an at-limit or released-by-RIR call.
+  const PLAIN_HOLD = /Until then, the weight stays|once you reach the top/;
+  const PLAIN_PROGRESS = /Reaching the top of your planned range/;
+  const text = (h: CallHelp) =>
+    [h.explanation, ...h.steps].map((t) => plainHelpText(t)).join(" ");
+  const atLimit = {
+    recommendation: {
+      kind: "hold" as const,
+      tone: "quiet" as const,
+      action: "Stay at 185 lb next time",
+      evidence: "Top of range, but a set was at 0 RIR",
+    },
+  };
+
+  it("an exercise-page Hold held at the limit never says the plain Hold's words", () => {
+    for (const externalLoad of [true, false]) {
+      const h = callHelp(
+        call("hold", { ...atLimit, rirEffect: "unknown", externalLoad }),
+      );
+      expect(text(h)).not.toMatch(PLAIN_HOLD);
+      expect(text(h)).toContain("The line above says why.");
+    }
+  });
+
+  it("an exercise-page Progress released by RIR never says the plain Progress words", () => {
+    const h = callHelp(call("progress", { rirEffect: "unknown" }));
+    expect(text(h)).not.toMatch(PLAIN_PROGRESS);
+    expect(text(h)).toContain("The line above says why.");
+  });
+
+  it("the workout card, which carries the qualifier, keeps the precise words", () => {
+    const held = callHelp(
+      call("hold", { ...atLimit, rirEffect: "held_at_limit" }),
+    );
+    expect(plainHelpText(held.explanation)).toBe(
+      plainHelpText(CALL_HELP.holdAtLimit.explanation),
+    );
+    expect(held.articleId).toBe("rir-and-calls");
+    expect(plainHelpText(callHelp(call("hold")).explanation)).toMatch(
+      PLAIN_HOLD,
+    );
+    expect(
+      plainHelpText(
+        callHelp(call("progress", { rirEffect: "released_stall" })).explanation,
+      ),
+    ).toBe(plainHelpText(CALL_HELP.progressReleased.explanation));
+  });
+});
+
+describe("bodyweight calls speak of reps, never a weight (RD-A5-110)", () => {
+  const kinds = Object.keys(CALL_HELP) as CallHelpKind[];
+  // One bodyweight call of each recommendation kind and RIR qualifier.
+  const bodyweightCalls: CallHelpInput[] = [
+    call("progress", { externalLoad: false }),
+    call("progress", { externalLoad: false, rirEffect: "released_stall" }),
+    call("progress", { externalLoad: false, rirEffect: "unknown" }),
+    call("hold", { externalLoad: false }),
+    call("hold", { externalLoad: false, rirEffect: "held_at_limit" }),
+    call("hold", { externalLoad: false, rirEffect: "unknown" }),
+    call("hold", { externalLoad: false, tag: "stalled" }),
+    call("reassess", { externalLoad: false }),
+    call("deload", { externalLoad: false, tag: "deload" }),
+    call("scheduled_deload", { externalLoad: false }),
+  ];
+
+  it("covers every kind a bodyweight call can be", () => {
+    const covered = new Set(bodyweightCalls.map(callHelpKind));
+    // Loaded Progress is the one kind a bodyweight call never is: it is
+    // progressBodyweight instead.
+    expect(kinds.filter((k) => !covered.has(k))).toEqual(["progress"]);
+  });
+
+  it.each(bodyweightCalls.map((c) => [callHelpKind(c), c] as const))(
+    "%s: the title, explanation and steps never name a weight or a load",
+    (_kind, input) => {
+      const h = callHelp(input);
+      const all = [h.title, h.explanation, ...h.steps]
+        .map((t) => plainHelpText(t))
+        .join(" ");
+      expect(all).not.toMatch(/weight/i);
+      expect(all).not.toMatch(/\blbs?\b/);
+    },
+  );
+
+  it("the loaded words keep their weight", () => {
+    for (const kind of ["hold", "holdAtLimit", "reassess"] as const) {
+      expect(plainHelpText(CALL_HELP[kind].explanation)).toMatch(/weight/);
+      expect(CALL_HELP[kind].bodyweightExplanation).toBeDefined();
     }
   });
 });
