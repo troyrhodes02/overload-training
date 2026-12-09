@@ -4,17 +4,31 @@ import { Text } from "./Text";
 import { useTheme } from "./ThemeProvider";
 
 /**
- * The ring's box at the lifter's text size (Overload 2.0 A3, RD-A3-32): the
- * centre label follows Dynamic Type, so the box and stroke grow with the font
- * scale (never shrink below `size`) and the label always fits on one line —
- * "86%" never truncates. The label's own font size stays the base one: the
- * system scales it by the same factor as the box.
+ * The most a ring that does not grow with text may grow (OVE-352 review):
+ * the workout card's, the exercise card's and the summary's set rings keep
+ * their place in a header at accessibility sizes.
  */
-export function ringGeometry(size: number, stroke: number, fontScale: number) {
-  const scale = Math.max(1, Number.isFinite(fontScale) ? fontScale : 1);
-  const box = Math.round(size * scale);
+export const RING_FIXED_MAX_SCALE = 1.35;
+
+/**
+ * The ring's box at the lifter's text size (Overload 2.0 A3, RD-A3-32). A
+ * ring that grows with text (`growWithText`: the goal rings, whose card
+ * stacks at large sizes) grows with the font scale; every other ring grows at
+ * most to `RING_FIXED_MAX_SCALE`. Neither shrinks below `size`. The labels'
+ * text grows by the same factor as the box and no more (`scale`, their
+ * `maxFontSizeMultiplier`), so "86%" always fits on one line.
+ */
+export function ringGeometry(
+  size: number,
+  stroke: number,
+  fontScale: number,
+  opts: { growWithText?: boolean } = {},
+) {
+  const text = Math.max(1, Number.isFinite(fontScale) ? fontScale : 1);
+  const scale = opts.growWithText ? text : Math.min(text, RING_FIXED_MAX_SCALE);
   return {
-    box,
+    scale,
+    box: Math.round(size * scale),
     stroke: stroke * scale,
     labelSize: Math.max(12, Math.round(size * 0.24)),
     labelLineHeight: Math.max(16, Math.round(size * 0.3)),
@@ -35,6 +49,7 @@ export function Ring({
   sublabel,
   accessibilityLabel,
   stroke: baseStroke = 4,
+  growWithText = false,
 }: {
   /** 0–1. */
   value: number;
@@ -45,10 +60,15 @@ export function Ring({
   sublabel?: string;
   accessibilityLabel: string;
   stroke?: number;
+  /**
+   * Grow the whole ring with the lifter's text size (a goal ring, whose card
+   * stacks at large sizes). Off: the ring grows at most 1.35×.
+   */
+  growWithText?: boolean;
 }) {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
-  const g = ringGeometry(baseSize, baseStroke, fontScale);
+  const g = ringGeometry(baseSize, baseStroke, fontScale, { growWithText });
   const size = g.box;
   const stroke = g.stroke;
   const r = (size - stroke) / 2;
@@ -100,6 +120,8 @@ export function Ring({
           <Text
             variant="headline"
             numberOfLines={1}
+            maxFontSizeMultiplier={g.scale}
+            testID="ring-value"
             style={{
               fontSize: Math.max(15, Math.round(baseSize * 0.3)),
               lineHeight: Math.max(18, Math.round(baseSize * 0.34)),
@@ -111,6 +133,8 @@ export function Ring({
             variant="caption"
             tone="muted"
             numberOfLines={1}
+            maxFontSizeMultiplier={g.scale}
+            testID="ring-sublabel"
             style={{ fontSize: 11, lineHeight: 13 }}
           >
             {sublabel}
@@ -121,6 +145,7 @@ export function Ring({
           variant="bodyStrong"
           numberOfLines={1}
           adjustsFontSizeToFit={false}
+          maxFontSizeMultiplier={g.scale}
           testID="ring-label"
           style={{
             fontSize: g.labelSize,

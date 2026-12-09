@@ -241,6 +241,24 @@ describe("SpotlightCard", () => {
     expect(t).toContain("+3 reps since Oct 19");
   });
 
+  it("Free bodyweight: the locked line never mentions e1RM", () => {
+    const t = text(
+      card({
+        ...FREE,
+        exerciseName: "Pullups",
+        bodyweight: true,
+        bestSet: {
+          weightLbs: null,
+          reps: 12,
+          dateIso: "2026-12-03",
+          dateLabel: "Dec 3",
+        },
+      }),
+    );
+    expect(t).toContain("The trend and today's call are part of Pro.");
+    expect(t).not.toMatch(/e1RM/);
+  });
+
   it("Free: the best set and the quiet locked line, with no value, pill, sparkline or call", () => {
     const html = card(FREE);
     const t = text(html);

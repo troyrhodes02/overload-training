@@ -4,12 +4,18 @@
  * is a new best, the trend change and the accessible sentence. Every value is
  * derived on read from logged sets and the gated reads; nothing is stored.
  *
- * It defines no e1RM formula or best-set rule of its own: a best set is
- * `bestWorkingSet` (the one rule Exercise history's records use) and its
- * estimate is `estimateOneRepMax`.
+ * It defines no e1RM formula, best-set rule or record population of its own:
+ * a new best set is judged on Exercise history's `recordPopulation` with its
+ * `bestRecordSet`, and its estimate is `estimateOneRepMax`.
  */
 import type { SpotlightDto } from "../contracts/views";
-import { bestWorkingSet, estimateOneRepMax, loadedSets } from "./e1rm";
+import { estimateOneRepMax } from "./e1rm";
+import {
+  bestRecordSet,
+  recordPopulation,
+  type HistoryRow,
+  type RecordSet,
+} from "./history";
 import { SPOTLIGHT_COPY } from "./spotlight-display";
 import type { ProgressionTag } from "./types";
 
@@ -64,21 +70,36 @@ export function chooseSpotlight(
 export type BestSetCandidate = { weightLbs: number | null; reps: number };
 
 /**
- * One performance's (or a population's) best set, by the one best-set rule:
- * loaded, `bestWorkingSet` (highest e1RM, earliest on a tie); bodyweight, the
- * most reps (earliest on a tie), as Exercise history's records. Callers pass
- * sets in chronological order.
+ * Whether a lift's last finished workout set a new best set (RD-A3-30), on
+ * exactly the terms Exercise history's records use: the same population
+ * (`recordPopulation`: planned working sets of finished workouts outside
+ * scheduled-deload weeks) and the same best-set rule (`bestRecordSet`). The
+ * caller passes one scope's rows (one gym for a machine or cable), split into
+ * the last workout's and every earlier finished workout's.
  */
-export function bestSetOf<T extends BestSetCandidate>(
-  sets: T[],
-  opts: { bodyweight: boolean },
-): T | null {
-  if (opts.bodyweight) {
-    let most: T | null = null;
-    for (const s of sets) if (!most || s.reps > most.reps) most = s;
-    return most;
-  }
-  return bestWorkingSet(loadedSets(sets)) as T | null;
+export function newBestOf(
+  rows: { last: HistoryRow[]; prior: HistoryRow[] },
+  opts: { externalLoad: boolean },
+): {
+  newBest: boolean;
+  lastBest: RecordSet | null;
+  previousBest: RecordSet | null;
+} {
+  const lastBest = bestRecordSet(
+    recordPopulation(rows.last),
+    opts.externalLoad,
+  );
+  const previousBest = bestRecordSet(
+    recordPopulation(rows.prior),
+    opts.externalLoad,
+  );
+  return {
+    newBest: isNewBest(lastBest, previousBest, {
+      bodyweight: !opts.externalLoad,
+    }),
+    lastBest,
+    previousBest,
+  };
 }
 
 /**

@@ -1,7 +1,7 @@
 import {
-  bestSetOf,
   chooseSpotlight,
   isNewBest,
+  newBestOf,
   spotlightChange,
   spotlightSentence,
 } from "@overload/shared/progression/spotlight";
@@ -9,10 +9,17 @@ import {
   changeTone,
   spotlightCallLine,
   spotlightFigure,
+  spotlightLockedLine,
   spotlightPill,
   spotlightSourceLine,
 } from "@overload/shared/progression/spotlight-display";
 import type { SpotlightDto } from "@overload/shared/contracts/views";
+import {
+  computeRecords,
+  performanceWeek,
+  splitWorkingSets,
+  type HistoryRow,
+} from "@overload/shared/progression/history";
 
 /**
  * Overload 2.0 A3 Spotlight (OVE-352; spec §12, §16): the pure rules — which
@@ -102,7 +109,7 @@ describe("chooseSpotlight", () => {
   });
 });
 
-describe("isNewBest and bestSetOf", () => {
+describe("isNewBest", () => {
   it("a strictly higher e1RM is new; an equal one is not", () => {
     expect(
       isNewBest({ weightLbs: 205, reps: 8 }, { weightLbs: 200, reps: 8 }),
@@ -138,27 +145,197 @@ describe("isNewBest and bestSetOf", () => {
       ),
     ).toBe(false);
   });
+});
 
-  it("bestSetOf uses the one best-set rule and keeps the earliest on a tie", () => {
-    const sets = [
-      { weightLbs: 100, reps: 10, setNumber: 1 },
-      // 110 × 6 is lighter by e1RM (132) than 100 × 10 (133.3).
-      { weightLbs: 110, reps: 6, setNumber: 2 },
-      { weightLbs: 100, reps: 10, setNumber: 3 },
+describe("newBestOf: Exercise history's record rules (OVE-352 review)", () => {
+  type Set = [weightLbs: number | null, reps: number, setNumber?: number];
+  let n = 0;
+  const row = (
+    dateIso: string,
+    sets: Set[],
+    over: { finished?: boolean; scheduledDeload?: boolean } = {},
+  ): HistoryRow => ({
+    perf: {
+      loggedExerciseId: `le-${++n}`,
+      dateIso,
+      scheduledDeload: over.scheduledDeload ?? false,
+      gymId: null,
+      workingSets: sets.map(([weightLbs, reps, setNumber], i) => ({
+        setNumber: setNumber ?? i + 1,
+        weightLbs,
+        reps,
+        rir: null,
+      })),
+    },
+    finished: over.finished ?? true,
+    extraSets: [],
+  });
+
+  it("a strictly higher best set than every earlier one is new, with the previous best", () => {
+    const prior = [
+      row("2026-11-01", [[100, 6]]),
+      row("2026-11-08", [[105, 6]]),
     ];
-    expect(bestSetOf(sets, { bodyweight: false })).toBe(sets[0]);
+    const last = [
+      row("2026-11-15", [
+        [100, 6],
+        [110, 6],
+        [105, 6],
+      ]),
+    ];
+    const r = newBestOf({ last, prior }, { externalLoad: true });
+    expect(r.newBest).toBe(true);
+    expect(r.lastBest).toMatchObject({ weightLbs: 110, reps: 6, setNumber: 2 });
+    expect(r.previousBest).toMatchObject({
+      weightLbs: 105,
+      dateIso: "2026-11-08",
+    });
+  });
+
+  it("the last workout's best is the records' best set over the same rows", () => {
+    const prior = [row("2026-11-01", [[100, 6]])];
+    const last = [
+      row("2026-11-15", [
+        [100, 10],
+        [110, 6],
+        [100, 10],
+      ]),
+    ];
+    const r = newBestOf({ last, prior }, { externalLoad: true });
+    const records = computeRecords([...prior, ...last], true);
+    expect(records?.kind).toBe("loaded");
+    if (records?.kind !== "loaded") return;
+    // 100 × 10 (e1RM 133.3) beats 110 × 6 (132); the earliest on a tie.
+    expect(r.lastBest).toEqual(records.bestSet);
+    expect(r.lastBest).toMatchObject({
+      weightLbs: 100,
+      reps: 10,
+      setNumber: 1,
+    });
+  });
+
+  it("a scheduled-deload week's sets neither win nor count toward a best", () => {
+    const base = row("2026-11-01", [[100, 6]]);
+    const heavyDeload = row("2026-11-08", [[150, 6]], {
+      scheduledDeload: true,
+    });
+    // A heavy set in a deload week never wins.
     expect(
-      bestSetOf(
-        [
-          { weightLbs: null, reps: 12, setNumber: 1 },
-          { weightLbs: null, reps: 12, setNumber: 2 },
+      newBestOf({ last: [heavyDeload], prior: [base] }, { externalLoad: true }),
+    ).toMatchObject({ newBest: false, lastBest: null });
+    // Nor does it raise the bar a later set must beat.
+    const later = row("2026-11-15", [[110, 6]]);
+    expect(
+      newBestOf(
+        { last: [later], prior: [base, heavyDeload] },
+        { externalLoad: true },
+      ),
+    ).toMatchObject({
+      newBest: true,
+      previousBest: { weightLbs: 100, dateIso: "2026-11-01" },
+    });
+  });
+
+  it("an unfinished workout's sets aren't a best", () => {
+    const r = newBestOf(
+      {
+        last: [row("2026-11-15", [[110, 6]])],
+        prior: [
+          row("2026-11-01", [[100, 6]]),
+          row("2026-11-08", [[200, 6]], { finished: false }),
         ],
-        { bodyweight: true },
-      )?.setNumber,
-    ).toBe(1);
+      },
+      { externalLoad: true },
+    );
+    expect(r).toMatchObject({
+      newBest: true,
+      previousBest: { weightLbs: 100 },
+    });
+  });
+
+  it("bodyweight: strictly more reps, as the records' most reps", () => {
+    const prior = [
+      row("2026-11-01", [
+        [null, 12],
+        [null, 12],
+      ]),
+    ];
     expect(
-      bestSetOf([{ weightLbs: null, reps: 8 }], { bodyweight: false }),
-    ).toBeNull();
+      newBestOf(
+        { last: [row("2026-11-08", [[null, 12]])], prior },
+        { externalLoad: false },
+      ).newBest,
+    ).toBe(false);
+    const r = newBestOf(
+      {
+        last: [
+          row("2026-11-08", [
+            [null, 10],
+            [null, 13],
+          ]),
+        ],
+        prior,
+      },
+      { externalLoad: false },
+    );
+    expect(r.newBest).toBe(true);
+    expect(r.lastBest).toMatchObject({ reps: 13, setNumber: 2 });
+    // The earliest set on a tie, as Exercise history's most reps.
+    expect(r.previousBest).toMatchObject({ reps: 12, setNumber: 1 });
+  });
+
+  it("a first performance is never a new best", () => {
+    expect(
+      newBestOf(
+        { last: [row("2026-11-01", [[100, 6]])], prior: [] },
+        { externalLoad: true },
+      ).newBest,
+    ).toBe(false);
+  });
+});
+
+describe("the shared week and set rules (strength rows)", () => {
+  const block = { startDateIso: "2026-11-02", deloadEveryWeeks: 1 };
+  it("a planned performance in a block with no start date is week 1", () => {
+    expect(
+      performanceWeek(
+        { startDateIso: null, deloadEveryWeeks: 1 },
+        "2026-11-09",
+        { openEnded: false },
+      ),
+    ).toEqual({ week: 1, scheduledDeload: true });
+  });
+  it("an open-ended one there is never a deload week, as history reads it", () => {
+    expect(
+      performanceWeek(
+        { startDateIso: null, deloadEveryWeeks: 1 },
+        "2026-11-09",
+        { openEnded: true },
+      ).scheduledDeload,
+    ).toBe(false);
+    expect(performanceWeek(null, "2026-11-09", { openEnded: true })).toEqual({
+      week: 1,
+      scheduledDeload: false,
+    });
+  });
+  it("with a start date, both read the block's week", () => {
+    for (const openEnded of [false, true]) {
+      expect(performanceWeek(block, "2026-11-09", { openEnded })).toEqual({
+        week: 2,
+        scheduledDeload: true,
+      });
+    }
+  });
+  it("working sets are the planned ones; an open-ended performance's are all", () => {
+    const sets = [1, 2, 3, 4].map((setNumber) => ({ setNumber }));
+    expect(splitWorkingSets(sets, 3)).toEqual({
+      workingSets: sets.slice(0, 3),
+      extraSets: [sets[3]],
+    });
+    expect(splitWorkingSets(sets, null)).toEqual({
+      workingSets: sets,
+      extraSets: [],
+    });
   });
 });
 
@@ -396,6 +573,15 @@ describe("spotlightSentence (design.md §10.5)", () => {
 });
 
 describe("the shared display words", () => {
+  it("the locked line: e1RM for a loaded lift, the trend for a bodyweight one", () => {
+    expect(spotlightLockedLine({ bodyweight: false })).toBe(
+      "The e1RM trend and today's call are part of Pro.",
+    );
+    expect(spotlightLockedLine({ bodyweight: true })).toBe(
+      "The trend and today's call are part of Pro.",
+    );
+  });
+
   it("source lines per rule", () => {
     expect(spotlightSourceLine(dto({}))).toBe("In today's workout");
     expect(

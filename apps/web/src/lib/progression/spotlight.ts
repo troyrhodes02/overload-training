@@ -7,19 +7,18 @@ import {
 } from "@/lib/entitlements/resolve";
 import { getExerciseHistory } from "./history-queries";
 import { exerciseHistoryHref } from "./history-href";
+import { strengthFactsOf } from "./strength-rows";
 import { isGymVariable } from "@overload/shared/exercises/gym-variable";
 import { requiresExternalWeight } from "@overload/shared/exercises/loading-mode";
 import type { EquipmentValue } from "@overload/shared/exercises/taxonomy";
+import { formatMonthDay, toIsoDate } from "@overload/shared/plan/calendar";
+import type {
+  HistoryRow,
+  RecordSet,
+} from "@overload/shared/progression/history";
 import {
-  formatMonthDay,
-  mesocycleWeekForDate,
-  toIsoDate,
-} from "@overload/shared/plan/calendar";
-import { isScheduledDeloadWeek } from "@overload/shared/progression/deload";
-import {
-  bestSetOf,
   chooseSpotlight,
-  isNewBest,
+  newBestOf,
   SPOTLIGHT_POINTS,
   spotlightChange,
   spotlightSentence,
@@ -55,15 +54,6 @@ import type {
 
 type Planned = TodayDto["plannedProgression"];
 
-type WorkingSet = {
-  weightLbs: number | null;
-  reps: number;
-  setNumber: number;
-};
-
-/** A best set and when it was lifted (its workout's date, as records use). */
-type DatedSet = WorkingSet & { dateIso: string };
-
 type LastExercise = {
   exerciseId: string;
   name: string;
@@ -71,7 +61,8 @@ type LastExercise = {
   gymVariable: boolean;
   bodyweight: boolean;
   newBest: boolean;
-  previousBest: DatedSet | null;
+  /** The best set before the last workout, dated as records date it. */
+  previousBest: RecordSet | null;
   /** Finished performances with a set, in this lift's scope. */
   finishedCount: number;
 };
@@ -329,8 +320,10 @@ function callFor(
  * For each lift of the last workout (first card per exercise), whether its
  * best set there beats every earlier finished performance's, in the same
  * scope Exercise history keeps its records in (one gym for a machine or
- * cable) and over the same population: planned working sets of finished
- * workouts outside scheduled-deload weeks (`recordPopulation`).
+ * cable), from the same rows (`strengthFactsOf`, the mapping the history's
+ * own gatherers use) and over the same population and best-set rule
+ * (`newBestOf`: `recordPopulation` and `bestRecordSet`). These are the
+ * lifter's own logged sets, which Free keeps; no call or trend is read.
  */
 async function bestSetFlags(
   account: Account,
@@ -356,11 +349,15 @@ async function bestSetFlags(
       sets: { some: {} },
     },
     select: {
+      id: true,
       exerciseId: true,
       gymId: true,
       plannedSets: true,
       loggedSessionId: true,
-      sets: { select: { setNumber: true, weightLbs: true, reps: true } },
+      sets: {
+        orderBy: { setNumber: "asc" },
+        select: { setNumber: true, weightLbs: true, reps: true, rir: true },
+      },
       loggedSession: {
         select: {
           scheduledFor: true,
@@ -369,63 +366,35 @@ async function bestSetFlags(
       },
     },
   });
+  // Finished workouts only (the where above), as the records' population.
+  const toRow = (r: (typeof rows)[number]): HistoryRow => {
+    const { perf, extraSets } = strengthFactsOf(r);
+    return { perf, finished: true, extraSets };
+  };
 
   return lifts.map((lift) => {
     const gymVariable = isGymVariable(lift.exercise);
-    const bodyweight = !requiresExternalWeight(lift.exercise);
+    const externalLoad = requiresExternalWeight(lift.exercise);
     const inScope = rows.filter(
       (r) =>
         r.exerciseId === lift.exerciseId &&
         (!gymVariable || r.gymId === lift.gymId),
     );
-    const lastSets: DatedSet[] = [];
-    const priorSets: DatedSet[] = [];
-    for (const r of inScope) {
-      const dateIso = toIsoDate(r.loggedSession.scheduledFor);
-      const meso = r.loggedSession.mesocycle;
-      // The week rule gatherRows uses: no start date reads as week 1.
-      const week = meso?.startDate
-        ? (mesocycleWeekForDate(toIsoDate(meso.startDate), dateIso) ?? 1)
-        : 1;
-      const deload = meso
-        ? isScheduledDeloadWeek(week, meso.deloadEveryWeeks)
-        : false;
-      if (deload) continue;
-      // Planned working sets (extras never hold a record); an open-ended
-      // exercise (Wing-It, added) has no plan, so all its sets are working.
-      const working = r.sets
-        .filter(
-          (s) =>
-            r.plannedSets === null ||
-            (s.setNumber >= 1 && s.setNumber <= r.plannedSets),
-        )
-        .map((s) => ({
-          setNumber: s.setNumber,
-          weightLbs: s.weightLbs === null ? null : Number(s.weightLbs),
-          reps: s.reps,
-          dateIso,
-        }));
-      (r.loggedSessionId === last.id ? lastSets : priorSets).push(...working);
-    }
-    // Chronological, then by set number: ties keep the earliest set.
-    priorSets.sort((a, b) =>
-      a.dateIso !== b.dateIso
-        ? a.dateIso < b.dateIso
-          ? -1
-          : 1
-        : a.setNumber - b.setNumber,
+    const best = newBestOf(
+      {
+        last: inScope.filter((r) => r.loggedSessionId === last.id).map(toRow),
+        prior: inScope.filter((r) => r.loggedSessionId !== last.id).map(toRow),
+      },
+      { externalLoad },
     );
-    lastSets.sort((a, b) => a.setNumber - b.setNumber);
-    const lastBest = bestSetOf(lastSets, { bodyweight });
-    const priorBest = bestSetOf(priorSets, { bodyweight });
     return {
       exerciseId: lift.exerciseId,
       name: lift.exercise.name,
       gymId: lift.gymId,
       gymVariable,
-      bodyweight,
-      newBest: isNewBest(lastBest, priorBest, { bodyweight }),
-      previousBest: priorBest,
+      bodyweight: !externalLoad,
+      newBest: best.newBest,
+      previousBest: best.previousBest,
       finishedCount: new Set(inScope.map((r) => r.loggedSessionId)).size,
     };
   });

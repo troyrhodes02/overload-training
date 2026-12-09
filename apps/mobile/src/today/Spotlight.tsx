@@ -15,6 +15,7 @@ import {
   SPOTLIGHT_COPY,
   spotlightCallLine,
   spotlightFigure,
+  spotlightLockedLine,
   spotlightPill,
   spotlightSourceLine,
 } from "@overload/shared/progression/spotlight-display";
@@ -166,7 +167,7 @@ function TopLight() {
 }
 
 function RecordTag() {
-  const { colors, spacing } = useTheme();
+  const { colors, spacing, radius } = useTheme();
   return (
     <View
       style={{
@@ -174,9 +175,9 @@ function RecordTag() {
         flexDirection: "row",
         alignItems: "center",
         gap: spacing.xs,
-        minHeight: 24,
+        minHeight: spacing.xl,
         paddingHorizontal: spacing.sm,
-        borderRadius: 999,
+        borderRadius: radius.full,
         backgroundColor: colors.recordFill,
       }}
     >
@@ -193,6 +194,18 @@ function RecordTag() {
   );
 }
 
+/**
+ * The card's pressed state, the design system's (overload-design-system:
+ * `surfaceInset` is pressed states): the face turns `surfaceInset`; nothing
+ * fades.
+ */
+export function spotlightPressedFace(
+  pressed: boolean,
+  colors: { surfaceInset: string },
+): { backgroundColor: string } | null {
+  return pressed ? { backgroundColor: colors.surfaceInset } : null;
+}
+
 export function SpotlightCard({ spotlight }: { spotlight: SpotlightDto }) {
   const s = spotlight;
   const { colors, spacing, radius } = useTheme();
@@ -207,148 +220,152 @@ export function SpotlightCard({ spotlight }: { spotlight: SpotlightDto }) {
       accessibilityRole="link"
       accessibilityLabel={s.accessibilityLabel}
       onPress={() => router.push(spotlightRoute(s))}
-      style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
     >
-      <Surface style={{ gap: spacing.sm }}>
-        <TopLight />
-        <View
-          style={{
-            flexDirection: stacked ? "column" : "row",
-            justifyContent: "space-between",
-            gap: stacked ? spacing.xxs : spacing.md,
-          }}
+      {({ pressed }) => (
+        <Surface
+          testID="spotlight-surface"
+          style={[{ gap: spacing.sm }, spotlightPressedFace(pressed, colors)]}
         >
-          <Text variant="label" tone="muted">
-            {SPOTLIGHT_COPY.label}
-          </Text>
-          <Text variant="caption" tone="muted">
-            {spotlightSourceLine(s)}
-          </Text>
-        </View>
-        {s.state === "new_best" ? <RecordTag /> : null}
-        <Text variant="title2" numberOfLines={stacked ? undefined : 2}>
-          {s.exerciseName}
-        </Text>
-
-        {s.state === "insufficient" ? (
-          <Text variant="body" tone="muted">
-            {SPOTLIGHT_COPY.insufficient}
-          </Text>
-        ) : null}
-
-        {figure ? (
+          <TopLight />
           <View
             style={{
               flexDirection: stacked ? "column" : "row",
-              alignItems: "flex-start",
               justifyContent: "space-between",
-              gap: stacked ? spacing.sm : spacing.md,
+              gap: stacked ? spacing.xxs : spacing.md,
             }}
           >
-            <View style={{ gap: spacing.xxs, flexShrink: 1 }}>
-              <Text variant="display" testID="spotlight-figure">
-                {figure.big}
-                {figure.unit ? (
-                  <Text variant="body" tone="muted">
-                    {` ${figure.unit}`}
+            <Text variant="label" tone="muted">
+              {SPOTLIGHT_COPY.label}
+            </Text>
+            <Text variant="caption" tone="muted">
+              {spotlightSourceLine(s)}
+            </Text>
+          </View>
+          {s.state === "new_best" ? <RecordTag /> : null}
+          <Text variant="title2" numberOfLines={stacked ? undefined : 2}>
+            {s.exerciseName}
+          </Text>
+
+          {s.state === "insufficient" ? (
+            <Text variant="body" tone="muted">
+              {SPOTLIGHT_COPY.insufficient}
+            </Text>
+          ) : null}
+
+          {figure ? (
+            <View
+              style={{
+                flexDirection: stacked ? "column" : "row",
+                alignItems: "flex-start",
+                justifyContent: "space-between",
+                gap: stacked ? spacing.sm : spacing.md,
+              }}
+            >
+              <View style={{ gap: spacing.xxs, flexShrink: 1 }}>
+                <Text variant="display" testID="spotlight-figure">
+                  {figure.big}
+                  {figure.unit ? (
+                    <Text variant="body" tone="muted">
+                      {` ${figure.unit}`}
+                    </Text>
+                  ) : null}
+                </Text>
+                <Text variant="caption" tone="muted">
+                  {figure.caption}
+                </Text>
+                {figure.previous ? (
+                  <Text variant="caption" tone="muted">
+                    {figure.previous}
                   </Text>
                 ) : null}
-              </Text>
-              <Text variant="caption" tone="muted">
-                {figure.caption}
-              </Text>
-              {figure.previous ? (
-                <Text variant="caption" tone="muted">
-                  {figure.previous}
+              </View>
+              {pill ? (
+                <View
+                  testID="spotlight-pill"
+                  style={{ marginTop: stacked ? 0 : spacing.sm }}
+                >
+                  <Chip
+                    label={pill.text}
+                    tone={
+                      pill.tone === "up"
+                        ? "progress"
+                        : pill.tone === "down"
+                          ? "deload"
+                          : "muted"
+                    }
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          {s.sparkline && s.sparkline.length >= 2 ? (
+            <Sparkline points={s.sparkline} />
+          ) : null}
+
+          {call ? (
+            <View testID="spotlight-call" style={{ gap: spacing.xs }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  gap: spacing.sm,
+                }}
+              >
+                <ProgressChip chip={chipFor(call.tag)} />
+                <Text variant="headline">{call.action}</Text>
+              </View>
+              {call.reason ? (
+                <Text variant="callout" tone="muted">
+                  {call.reason}
                 </Text>
               ) : null}
             </View>
-            {pill ? (
-              <View
-                testID="spotlight-pill"
-                style={{ marginTop: stacked ? 0 : spacing.sm }}
-              >
-                <Chip
-                  label={pill.text}
-                  tone={
-                    pill.tone === "up"
-                      ? "progress"
-                      : pill.tone === "down"
-                        ? "deload"
-                        : "muted"
-                  }
-                />
-              </View>
-            ) : null}
-          </View>
-        ) : null}
+          ) : null}
 
-        {s.sparkline && s.sparkline.length >= 2 ? (
-          <Sparkline points={s.sparkline} />
-        ) : null}
-
-        {call ? (
-          <View testID="spotlight-call" style={{ gap: spacing.xs }}>
+          {s.locked ? (
             <View
+              testID="spotlight-locked"
               style={{
                 flexDirection: "row",
-                flexWrap: "wrap",
-                alignItems: "center",
+                alignItems: "flex-start",
                 gap: spacing.sm,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm,
+                borderRadius: radius.lg,
+                borderWidth: 1,
+                borderColor: colors.edge,
+                backgroundColor: colors.surfaceRaised,
               }}
             >
-              <ProgressChip chip={chipFor(call.tag)} />
-              <Text variant="headline">{call.action}</Text>
-            </View>
-            {call.reason ? (
-              <Text variant="callout" tone="muted">
-                {call.reason}
+              <Symbol
+                name={icons.proNote.sf}
+                size={15}
+                color={colors.accentText}
+              />
+              <Text variant="callout" tone="muted" style={{ flex: 1 }}>
+                {spotlightLockedLine(s)}
               </Text>
-            ) : null}
-          </View>
-        ) : null}
+            </View>
+          ) : null}
 
-        {s.locked ? (
           <View
-            testID="spotlight-locked"
             style={{
-              flexDirection: "row",
-              alignItems: "flex-start",
-              gap: spacing.sm,
-              paddingHorizontal: spacing.md,
-              paddingVertical: spacing.sm,
-              borderRadius: radius.lg,
-              borderWidth: 1,
-              borderColor: colors.edge,
-              backgroundColor: colors.surfaceRaised,
+              borderTopWidth: 1,
+              borderTopColor: colors.edge,
+              paddingTop: spacing.sm,
+              minHeight: 34,
+              alignItems: "flex-end",
+              justifyContent: "center",
             }}
           >
-            <Symbol
-              name={icons.proNote.sf}
-              size={15}
-              color={colors.accentText}
-            />
-            <Text variant="callout" tone="muted" style={{ flex: 1 }}>
-              {SPOTLIGHT_COPY.locked}
+            <Text variant="bodyStrong" tone="primary">
+              {`${SPOTLIGHT_COPY.footer} ›`}
             </Text>
           </View>
-        ) : null}
-
-        <View
-          style={{
-            borderTopWidth: 1,
-            borderTopColor: colors.edge,
-            paddingTop: spacing.sm,
-            minHeight: 34,
-            alignItems: "flex-end",
-            justifyContent: "center",
-          }}
-        >
-          <Text variant="bodyStrong" tone="primary">
-            {`${SPOTLIGHT_COPY.footer} ›`}
-          </Text>
-        </View>
-      </Surface>
+        </Surface>
+      )}
     </Pressable>
   );
 }

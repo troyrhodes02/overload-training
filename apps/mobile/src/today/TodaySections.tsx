@@ -79,6 +79,7 @@ export function TodayGoals() {
               }}
             >
               <Ring
+                growWithText
                 value={(g.percent ?? 0) / 100}
                 label={g.percent === null ? "—" : `${g.percent}%`}
                 accessibilityLabel={

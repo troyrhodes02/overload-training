@@ -26,6 +26,7 @@ import { SessionGoalRows } from "@/components/goals/session-goal-rows";
 import { dashboardShowsGoals } from "@overload/shared/goals/dashboard";
 import { CardioCards, CardioFocal } from "@/components/cardio/cardio-today";
 import { requireAccount } from "@/lib/data/account";
+import { resolveRequestEntitlement } from "@/lib/entitlements/resolve";
 import { getTodaySpotlight, getTodayView } from "@/lib/views/today";
 import { getThisWeek } from "@/lib/logging/this-week";
 import { ThisWeekStrip } from "@/components/logging/this-week-strip";
@@ -166,14 +167,19 @@ export default async function TodayPage() {
   // read (Goals R54) — exactly what GET /api/mobile/v1/today returns.
   // This week's strip (OVE-240): the same effective schedule, read alongside.
   // The Spotlight (Overload 2.0 A3) streams in its own Suspense boundary, so
-  // the view leaves it out and the page starts its read right after.
+  // the view leaves it out and the page starts its read right after, on the
+  // request's one entitlement.
+  const now = new Date();
+  const entitlement = resolveRequestEntitlement(account, now);
   const [view, week] = await Promise.all([
-    getTodayView(account, { spotlight: false }),
+    getTodayView(account, { now, spotlight: false, entitlement }),
     getThisWeek(account),
   ]);
   // Only with a finished workout: without one there is nothing to feature.
   const spotlight =
-    (view.recent ?? []).length > 0 ? getTodaySpotlight(account, view) : null;
+    (view.recent ?? []).length > 0
+      ? getTodaySpotlight(account, view, entitlement)
+      : null;
   const dash = view.dashboard;
   // Today's own block sits under the week strip; another selected day shows
   // its preview there instead. No strip with no active block week.

@@ -5,6 +5,7 @@ import {
   SPOTLIGHT_COPY,
   spotlightCallLine,
   spotlightFigure,
+  spotlightLockedLine,
   spotlightPill,
   spotlightSourceLine,
   type ChangeTone,
@@ -131,7 +132,7 @@ export function SpotlightCard({ spotlight }: { spotlight: SpotlightDto }) {
               strokeWidth={2}
               className="mt-0.5 size-4 shrink-0 text-accent-text"
             />
-            {SPOTLIGHT_COPY.locked}
+            {spotlightLockedLine(s)}
           </span>
         ) : null}
 

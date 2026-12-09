@@ -9,6 +9,10 @@
  *   `locked` set, through getTodayView and through the mobile GET /today.
  * - A scheduled deload week suppresses the reactive call, so rule 1 never
  *   fires from it.
+ * - Record rules (the review of #483): a new best set is judged on Exercise
+ *   history's own rows, population and best-set rule — per gym for a
+ *   machine, never from a scheduled-deload week, strictly more reps for a
+ *   bodyweight lift — and rule 2's card shows the last workout's best set.
  * - Isolation: another account's workouts never affect or appear in it.
  * - `?fields=core` leaves it out; a read failure answers null and Today
  *   still loads.
@@ -35,7 +39,8 @@ import {
   addExerciseToWorkout,
   startWingItWorkout,
 } from "@/lib/logging/wing-it";
-import { addDays } from "@overload/shared/plan/calendar";
+import { addDays, toIsoDate } from "@overload/shared/plan/calendar";
+import { bestWorkingSet, loadedSets } from "@overload/shared/progression/e1rm";
 import type { SpotlightDto, TodayDto } from "@overload/shared/contracts/views";
 import { createTestAccount } from "./support/accounts";
 import { getTestPrisma } from "./support/db";
@@ -112,16 +117,20 @@ async function block(
   };
 }
 
-/** Three sets of `weight × reps` per lift id, on the occurrence `date`, finished. */
+/**
+ * Three sets of `weight × reps` per lift id (null weight: bodyweight), on the
+ * occurrence `date`, finished, at the fixture's gym or `gymId`.
+ */
 async function logDay(
   f: Fixture,
   date: string,
-  sets: Record<string, [number, number]>,
+  sets: Record<string, [number | null, number]>,
+  gymId: string = f.gymId,
 ) {
   const { loggedSessionId } = await startOrResumeWorkout(f.account, {
     sessionId: f.sessionId,
     scheduledFor: date,
-    gymId: f.gymId,
+    gymId,
   });
   const les = await db().loggedExercise.findMany({
     where: { loggedSessionId },
@@ -146,7 +155,7 @@ async function logDay(
  * Two finished weeks before today: Progress Lift at the top of its range both
  * times (a Progress call), New Best Lift 100 → 110 × 6 (a new best set in the
  * last workout), Deload Lift short of the minimum both times (a Deload call)
- * or inside the range (`deload: false`, a hold).
+ * or inside the range (`deload: false`, a hold). Returns the last workout.
  */
 async function history(
   f: Fixture,
@@ -161,12 +170,46 @@ async function history(
     [newBest.id]: [100, 6],
     [deload.id]: [100, deloadReps],
   });
-  await logDay(f, dates[1], {
+  // The last workout's id, for the rule-2 best-set check.
+  return logDay(f, dates[1], {
     [progress.id]: [105, 8],
     [newBest.id]: [opts.newBest === false ? 100 : 110, 6],
     [deload.id]: [100, deloadReps],
   });
-  return dates;
+}
+
+/**
+ * Rule 2's card shows the last workout's own best set: the best working set
+ * (the one best-set rule) of that workout's sets of the lift, on its date.
+ */
+async function expectBestFromLastWorkout(
+  s: SpotlightDto,
+  loggedSessionId: string,
+) {
+  expect(s.rule).toBe(2);
+  const les = await db().loggedExercise.findMany({
+    where: { loggedSessionId, exerciseId: s.exerciseId },
+    select: {
+      sets: { select: { setNumber: true, weightLbs: true, reps: true } },
+      loggedSession: { select: { scheduledFor: true } },
+    },
+  });
+  expect(les.length).toBeGreaterThan(0);
+  const sets = les
+    .flatMap((le) => le.sets)
+    .sort((a, b) => a.setNumber - b.setNumber)
+    .map((x) => ({
+      weightLbs: x.weightLbs === null ? null : Number(x.weightLbs),
+      reps: x.reps,
+    }));
+  const best = s.bodyweight
+    ? sets.reduce((m, x) => (x.reps > m.reps ? x : m))
+    : bestWorkingSet(loadedSets(sets));
+  expect(s.bestSet).toMatchObject({
+    weightLbs: best?.weightLbs ?? null,
+    reps: best?.reps,
+    dateIso: toIsoDate(les[0].loggedSession.scheduledFor),
+  });
 }
 
 async function spotlightOf(account: Account): Promise<SpotlightDto> {
@@ -241,7 +284,7 @@ describe("Pro ranking", () => {
   it("a new best set beats a progress lift (rule 2), with the previous best", async () => {
     const a = await createTestAccount();
     const f = await block(a);
-    await history(f, { deload: false });
+    const lastId = await history(f, { deload: false });
     const view = await getTodayView(a);
     // The Progress lift really has its Progress call today.
     const progressCall = view.plannedProgression.find(
@@ -254,6 +297,7 @@ describe("Pro ranking", () => {
     expect(s.state).toBe("new_best");
     expect(s.source.kind).toBe("last_workout");
     expect(s.bestSet).toMatchObject({ weightLbs: 110, reps: 6 });
+    await expectBestFromLastWorkout(s, lastId);
     expect(s.previousBest).toMatchObject({
       weightLbs: 100,
       reps: 6,
@@ -282,7 +326,7 @@ describe("Pro ranking", () => {
     const f = await block(a, { restOffset: 1 });
     await history(f, { restOffset: 1 });
     // Yesterday's occurrence, logged too, so today is a plain rest day.
-    await logDay(f, addDays(today(), -1), {
+    const yesterday = await logDay(f, addDays(today(), -1), {
       [f.lifts.progress.id]: [105, 8],
       [f.lifts.newBest.id]: [120, 6],
       [f.lifts.deload.id]: [100, 4],
@@ -296,6 +340,7 @@ describe("Pro ranking", () => {
       kind: "last_workout",
       dateIso: addDays(today(), -1),
     });
+    await expectBestFromLastWorkout(s, yesterday);
 
     const b = await createTestAccount();
     const g = await block(b, { restOffset: 1 });
@@ -350,6 +395,7 @@ describe("Pro ranking", () => {
         });
       }
       await completeWorkout(a, { loggedSessionId });
+      return loggedSessionId;
     };
 
     // Rule 4: a first performance is never a new best.
@@ -363,12 +409,13 @@ describe("Pro ranking", () => {
     );
 
     // Rule 2: a Wing-It set beats the planned best (100 × 6).
-    await wingIt([
+    const wingItId = await wingIt([
       [fresh.id, 60, 10],
       [f.lifts.newBest.id, 115, 6],
     ]);
     const r2 = await spotlightOf(a);
     expect(r2).toMatchObject({ rule: 2, exerciseId: f.lifts.newBest.id });
+    await expectBestFromLastWorkout(r2, wingItId);
     expect(r2.previousBest).toMatchObject({ weightLbs: 100, reps: 6 });
   });
 
@@ -425,6 +472,7 @@ describe("Pro ranking", () => {
         reps: extra[1],
       });
       await completeWorkout(a, { loggedSessionId });
+      return loggedSessionId;
     };
 
     // Rule 4: only the added exercise trained, a first performance.
@@ -437,7 +485,7 @@ describe("Pro ranking", () => {
 
     // Rule 2: a week on, the planned lifts trained for the first time (no
     // best to beat) and the added exercise beating its 60 x 10.
-    await plannedDay(
+    const addedDay = await plannedDay(
       addDays(today(), -1),
       {
         [f.lifts.progress.id]: [105, 8],
@@ -453,6 +501,7 @@ describe("Pro ranking", () => {
       dateIso: addDays(today(), -1),
     });
     expect(r2.bestSet).toMatchObject({ weightLbs: 70, reps: 10 });
+    await expectBestFromLastWorkout(r2, addedDay);
     expect(r2.previousBest).toMatchObject({
       weightLbs: 60,
       reps: 10,
@@ -491,12 +540,13 @@ describe("Free", () => {
       entitlement: "none",
     });
     const f = await block(free);
-    await history(f);
+    const lastId = await history(f);
     const s = await spotlightOf(free);
     expect(s.rule).toBe(2);
     expect(s.exerciseId).toBe(f.lifts.newBest.id);
     expect(s.state).toBe("new_best");
     expect(s.bestSet).toMatchObject({ weightLbs: 110, reps: 6 });
+    await expectBestFromLastWorkout(s, lastId);
     expect(s.previousBest).toMatchObject({ weightLbs: 100, reps: 6 });
     expect(s.locked).toBe("progression_insights");
     expectNoProValue(s);
@@ -535,6 +585,181 @@ describe("Free", () => {
     const s = await spotlightOf(free);
     expect(s).toMatchObject({ rule: 4, state: "insufficient", locked: null });
     expectNoProValue(s);
+  });
+});
+
+describe("record rules: the same as Exercise history's (OVE-352 review)", () => {
+  it("a machine lift wins rule 2 on its own gym's records, and its link carries ?gym=", async () => {
+    const a = await createTestAccount();
+    const machine = await createTestExercise({
+      userId: a.userId,
+      name: "Chest Press Machine",
+      equipmentType: "machine",
+    });
+    const f = await block(a, {
+      weeks: 3,
+      library: { id: machine.id, name: machine.name },
+    });
+    const eastside = await db().gym.create({
+      data: { userId: a.userId, name: "Eastside" },
+    });
+    // Another gym's machine, much heavier: a different scope (R5).
+    await logDay(
+      f,
+      addDays(today(), -21),
+      { [machine.id]: [200, 7] },
+      eastside.id,
+    );
+    await logDay(f, addDays(today(), -14), { [machine.id]: [100, 7] });
+    const lastId = await logDay(f, addDays(today(), -7), {
+      [machine.id]: [110, 7],
+    });
+
+    const s = (await getTodayView(a)).spotlight as SpotlightDto;
+    expect(s).toMatchObject({
+      rule: 2,
+      exerciseId: machine.id,
+      state: "new_best",
+    });
+    expect(s.historyHref).toBe(`/exercises/${machine.id}?gym=${f.gymId}`);
+    // Northside's records: its own best and previous best, never Eastside's.
+    expect(s.bestSet).toMatchObject({ weightLbs: 110, reps: 7 });
+    await expectBestFromLastWorkout(s, lastId);
+    expect(s.previousBest).toMatchObject({
+      weightLbs: 100,
+      reps: 7,
+      dateIso: addDays(today(), -14),
+    });
+    // Its trend is Northside's two sessions only.
+    expect(s.sparkline).toHaveLength(2);
+    expect(s.change?.sinceDateIso).toBe(addDays(today(), -14));
+  });
+
+  it("a heavy set in a scheduled-deload week never wins a new best", async () => {
+    const a = await createTestAccount();
+    // Today is week 6; a week ago was week 5, a deload week (every 5).
+    const f = await block(a, { weeks: 5 });
+    const lift = f.lifts.newBest.id;
+    await logDay(f, addDays(today(), -14), { [lift]: [100, 7] });
+    await logDay(f, addDays(today(), -7), { [lift]: [150, 7] });
+    const s = await spotlightOf(a);
+    expect(s.rule).toBe(4);
+    expect(s.exerciseId).toBe(lift);
+    expect(s.state).not.toBe("new_best");
+    expect(s.previousBest).toBeNull();
+    // Exercise history's records agree: the deload week holds no record.
+    expect(s.bestSet).toMatchObject({
+      weightLbs: 100,
+      reps: 7,
+      dateIso: addDays(today(), -14),
+    });
+  });
+
+  it("nor does it raise the bar a later best must beat", async () => {
+    const a = await createTestAccount();
+    // Occurrences at -22 (week 4), -15 (week 5, deload), -1 (week 7).
+    const f = await block(a, { weeks: 6, restOffset: 1 });
+    const lift = f.lifts.newBest.id;
+    await logDay(f, addDays(today(), -22), { [lift]: [100, 7] });
+    await logDay(f, addDays(today(), -15), { [lift]: [150, 7] });
+    const lastId = await logDay(f, addDays(today(), -1), { [lift]: [110, 7] });
+    const s = await spotlightOf(a);
+    expect(s).toMatchObject({ rule: 2, exerciseId: lift, state: "new_best" });
+    expect(s.previousBest).toMatchObject({
+      weightLbs: 100,
+      reps: 7,
+      dateIso: addDays(today(), -22),
+    });
+    await expectBestFromLastWorkout(s, lastId);
+  });
+
+  it("a bodyweight lift's new best is strictly more reps", async () => {
+    const a = await createTestAccount();
+    const pullUp = await createTestExercise({
+      userId: a.userId,
+      name: "Pull Up",
+      primaryMuscle: "back",
+      equipmentType: "bodyweight",
+    });
+    const f = await block(a, { library: { id: pullUp.id, name: pullUp.name } });
+    await logDay(f, addDays(today(), -14), { [pullUp.id]: [null, 6] });
+    const lastId = await logDay(f, addDays(today(), -7), {
+      [pullUp.id]: [null, 7],
+    });
+    const s = await spotlightOf(a);
+    expect(s).toMatchObject({
+      rule: 2,
+      exerciseId: pullUp.id,
+      state: "new_best",
+      bodyweight: true,
+    });
+    expect(s.bestSet).toMatchObject({ weightLbs: null, reps: 7 });
+    await expectBestFromLastWorkout(s, lastId);
+    expect(s.previousBest).toMatchObject({
+      weightLbs: null,
+      reps: 6,
+      dateIso: addDays(today(), -14),
+    });
+    expect(s.value).toEqual({ amount: 7, unit: "reps", caption: "Most reps" });
+    expect(s.change).toMatchObject({ amount: 1 });
+
+    // Equal reps are not a new best.
+    const b = await createTestAccount();
+    const pullUpB = await createTestExercise({
+      userId: b.userId,
+      name: "Pull Up",
+      primaryMuscle: "back",
+      equipmentType: "bodyweight",
+    });
+    const g = await block(b, {
+      library: { id: pullUpB.id, name: pullUpB.name },
+    });
+    await logDay(g, addDays(today(), -14), { [pullUpB.id]: [null, 7] });
+    await logDay(g, addDays(today(), -7), { [pullUpB.id]: [null, 7] });
+    const eq = await spotlightOf(b);
+    expect(eq).toMatchObject({ rule: 4, exerciseId: pullUpB.id });
+    expect(eq.previousBest).toBeNull();
+  });
+
+  it("a Free bodyweight lift: no reps trend, value, change, sparkline or call", async () => {
+    const free = await createTestAccount("UTC", undefined, {
+      entitlement: "none",
+    });
+    const pullUp = await createTestExercise({
+      userId: free.userId,
+      name: "Pull Up",
+      primaryMuscle: "back",
+      equipmentType: "bodyweight",
+    });
+    const f = await block(free, {
+      library: { id: pullUp.id, name: pullUp.name },
+    });
+    await logDay(f, addDays(today(), -14), { [pullUp.id]: [null, 6] });
+    const lastId = await logDay(f, addDays(today(), -7), {
+      [pullUp.id]: [null, 7],
+    });
+    const s = await spotlightOf(free);
+    expect(s).toMatchObject({
+      rule: 2,
+      exerciseId: pullUp.id,
+      state: "new_best",
+      bodyweight: true,
+      locked: "progression_insights",
+    });
+    // The Free record: the lifter's own most reps, and the one before.
+    expect(s.bestSet).toMatchObject({ weightLbs: null, reps: 7 });
+    await expectBestFromLastWorkout(s, lastId);
+    expect(s.previousBest).toMatchObject({ weightLbs: null, reps: 6 });
+    expectNoProValue(s);
+    expect(s.accessibilityLabel).not.toMatch(/Most reps|reps since/i);
+
+    // A direct API call gets no reps trend either.
+    const { body, text } = await mobileToday(free);
+    expect(body.spotlight).toEqual(s);
+    expectNoProValue(body.spotlight as SpotlightDto);
+    expect(text).not.toMatch(
+      /"unit":"reps"|Most reps|"sparkline":\[|"tag":"(progress|deload|stalled)"/,
+    );
   });
 });
 
@@ -622,7 +847,7 @@ describe("isolation", () => {
     });
     const a = await createTestAccount();
     const fa = await block(a, { library: { id: lib.id, name: lib.name } });
-    await history(fa, { deload: false });
+    const aLast = await history(fa, { deload: false });
 
     const b = await createTestAccount();
     // Before B trains anything: nothing, and nothing of A's.
@@ -635,6 +860,7 @@ describe("isolation", () => {
     expect(sa).toMatchObject({ rule: 2, exerciseId: lib.id });
     expect(sa.previousBest).toMatchObject({ weightLbs: 100, reps: 6 });
     expect(sa.bestSet).toMatchObject({ weightLbs: 110, reps: 6 });
+    await expectBestFromLastWorkout(sa, aLast);
 
     const sb = await spotlightOf(b);
     // B's own lift and B's own sets: never A's exercises, sets or names.

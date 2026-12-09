@@ -20,10 +20,21 @@ export const SPOTLIGHT_COPY = {
   insufficient: "Log it in one more session and its trend shows up here.",
   /** The quiet locked line: the existing upgrade note's words. */
   locked: "The e1RM trend and today's call are part of Pro.",
+  /** The same line for a bodyweight lift, which has no e1RM. */
+  lockedBodyweight: "The trend and today's call are part of Pro.",
   failed: "Progress isn't available right now.",
   retry: "Retry",
   loading: "Loading progress",
 } as const;
+
+/** The quiet locked line: a bodyweight lift has a reps trend, not an e1RM. */
+export function spotlightLockedLine(
+  dto: Pick<SpotlightDto, "bodyweight">,
+): string {
+  return dto.bodyweight
+    ? SPOTLIGHT_COPY.lockedBodyweight
+    : SPOTLIGHT_COPY.locked;
+}
 
 /** The label row's right side: which rule chose the lift. */
 export function spotlightSourceLine(dto: Pick<SpotlightDto, "source">): string {
