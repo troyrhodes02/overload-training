@@ -50,6 +50,7 @@ export function Ring({
   accessibilityLabel,
   stroke: baseStroke = 4,
   growWithText = false,
+  unmeasured = false,
 }: {
   /** 0–1. */
   value: number;
@@ -65,6 +66,11 @@ export function Ring({
    * stacks at large sizes). Off: the ring grows at most 1.35×.
    */
   growWithText?: boolean;
+  /**
+   * Nothing measured yet (a goal with no performance): no value is announced,
+   * so VoiceOver never says "0 percent" (the "never 0%" rule).
+   */
+  unmeasured?: boolean;
 }) {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
@@ -79,7 +85,9 @@ export function Ring({
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(v * 100) }}
+      accessibilityValue={
+        unmeasured ? undefined : { min: 0, max: 100, now: Math.round(v * 100) }
+      }
       testID="ring"
       style={{
         width: size,

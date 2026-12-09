@@ -303,6 +303,10 @@ describe("G2 goal detail ring", () => {
       </Providers>,
     );
     expect(await screen.findByTestId("ring-label")).toHaveTextContent("—");
+    // Never "0 percent" in speech (review of #488): no value is announced.
+    const ring = screen.getByTestId("ring");
+    expect(ring.props.accessibilityLabel).toBe("No performance recorded yet");
+    expect(ring.props.accessibilityValue).toBeUndefined();
     expect(
       screen.getByText("No performance recorded yet at Northside."),
     ).toBeTruthy();

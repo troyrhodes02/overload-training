@@ -12,6 +12,7 @@ export function Ring({
   ariaLabel,
   size = 56,
   stroke = 4,
+  unmeasured = false,
 }: {
   /** 0–1. */
   value: number;
@@ -21,6 +22,11 @@ export function Ring({
   ariaLabel: string;
   size?: number;
   stroke?: number;
+  /**
+   * Nothing measured yet (a goal with no performance): no value is announced,
+   * so a screen reader never says "0 percent" (the "never 0%" rule).
+   */
+  unmeasured?: boolean;
 }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -29,9 +35,9 @@ export function Ring({
     <div
       role="progressbar"
       aria-label={ariaLabel}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(v * 100)}
+      aria-valuemin={unmeasured ? undefined : 0}
+      aria-valuemax={unmeasured ? undefined : 100}
+      aria-valuenow={unmeasured ? undefined : Math.round(v * 100)}
       className="relative inline-grid shrink-0 place-items-center"
       style={{ width: size, height: size }}
     >

@@ -37,6 +37,7 @@ export function GoalCard({ goal: g }: { goal: ActiveGoalDto }) {
           value={goalRingValue(g.percent)}
           label={goalRingLabel(g.percent)}
           ariaLabel={goalRingSpoken(g.percent)}
+          unmeasured={g.percent === null}
         />
         <span className="min-w-0 flex-1 space-y-0.5">
           <span className="block truncate text-xs leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase">

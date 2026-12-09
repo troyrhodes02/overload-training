@@ -63,6 +63,7 @@ export function GoalCard({
           value={goalRingValue(g.percent)}
           label={goalRingLabel(g.percent)}
           accessibilityLabel={goalRingSpoken(g.percent)}
+          unmeasured={g.percent === null}
         />
         <View style={stacked ? { gap: 2 } : { flex: 1, gap: 2 }}>
           <Text

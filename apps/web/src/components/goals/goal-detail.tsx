@@ -96,6 +96,7 @@ function ActiveGoal({
             value={goalRingValue(goal.percent)}
             label={goalRingLabel(goal.percent)}
             ariaLabel={goalRingSpoken(goal.percent)}
+            unmeasured={goal.percent === null}
             size={DETAIL_RING.size}
             stroke={DETAIL_RING.stroke}
           />

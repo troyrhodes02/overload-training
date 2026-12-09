@@ -158,6 +158,8 @@ describe("GoalCard (RD-A4-14)", () => {
     expect(text).toContain("No performance recorded yet · Northside Strength");
     const ring = host.querySelector('[role="progressbar"]')!;
     expect(ring.getAttribute("aria-label")).toBe("No performance recorded yet");
+    // Never "0 percent" in speech either (review of #488).
+    expect(ring.hasAttribute("aria-valuenow")).toBe(false);
     // The track only: no arc is drawn.
     expect(ring.querySelectorAll("circle")).toHaveLength(1);
   });
@@ -281,6 +283,10 @@ describe("G2 Goal detail", () => {
       "No performance recorded yet at Northside Strength.",
     );
     expect(text).not.toContain("Best");
+    // The detail ring is focused alone: it announces no value (review of #488).
+    const ring = host.querySelector('[role="progressbar"]')!;
+    expect(ring.getAttribute("aria-label")).toBe("No performance recorded yet");
+    expect(ring.hasAttribute("aria-valuenow")).toBe(false);
     expect(
       host.querySelector('a[href="/history/exercises/ex-chest?gym=gym-north"]'),
     ).not.toBeNull();
