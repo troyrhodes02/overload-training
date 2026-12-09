@@ -28,6 +28,7 @@ export function HelpButton({
   context,
   call = null,
   place,
+  labelSuffix = null,
   className,
 }: {
   context: HelpContextId;
@@ -35,6 +36,11 @@ export function HelpButton({
   call?: CallHelpInput | null;
   /** Inside a workout the sheet closes with "Back to the set". */
   place?: HelpPlace;
+  /**
+   * Names which of several alike "?" this is ("Why this call? Push, 6–8
+   * reps"), so a screen reader's list of buttons tells them apart.
+   */
+  labelSuffix?: string | null;
   className?: string;
 }) {
   const ctx = HELP_CONTEXTS[context];
@@ -53,7 +59,7 @@ export function HelpButton({
       <DialogPrimitive.Trigger asChild>
         <button
           type="button"
-          aria-label={ctx.label}
+          aria-label={labelSuffix ? `${ctx.label} ${labelSuffix}` : ctx.label}
           data-help-context={context}
           data-no-swipe
           className={cn(
@@ -64,7 +70,9 @@ export function HelpButton({
           <HELP_ICONS.help aria-hidden className="size-6" strokeWidth={1.75} />
         </button>
       </DialogPrimitive.Trigger>
-      {open ? <HelpSheet context={context} call={call} place={where} /> : null}
+      {/* Always rendered: Radix mounts the sheet only while open and keeps
+          it through its exit animation (RD-A5-111). */}
+      <HelpSheet context={context} call={call} place={where} />
     </DialogPrimitive.Root>
   );
 }

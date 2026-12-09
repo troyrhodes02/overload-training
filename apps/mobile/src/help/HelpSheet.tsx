@@ -249,6 +249,8 @@ export function HelpSheet({
           }}
         >
           {openId ? (
+            // The shared icon map has no back concept; this is the SF
+            // Symbol the iPhone's other backs draw (PlanScreen's week pager).
             <Capsule
               symbol="chevron.left"
               label={HELP_COPY.back}

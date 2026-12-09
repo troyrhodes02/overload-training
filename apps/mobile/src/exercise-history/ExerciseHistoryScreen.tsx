@@ -381,15 +381,19 @@ function HistoryBody({
                     </View>
                     {/* A5 CX1: only beside the call the server returned
                         (withheld on Free). The page's call has no RIR
-                        qualifier in its answer, so none is named (RD-A5-96). */}
+                        qualifier in its answer, so the sheet uses the
+                        general Hold and Progress words (RD-A5-96,
+                        RD-A5-109); with several lines each "?" names its
+                        own (RD-A5-112). */}
                     <View style={{ margin: -spacing.sm }}>
                       <HelpButton
                         context="exercise.call"
                         place="page"
+                        labelSuffix={line.spokenLabel}
                         call={{
                           recommendation: line.next.recommendation,
                           tag: line.next.tag,
-                          rirEffect: null,
+                          rirEffect: "unknown",
                           repTarget: line.repRange
                             ? formatRepTarget(
                                 line.repRange.min,

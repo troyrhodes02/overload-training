@@ -10,6 +10,7 @@ import { Symbol } from "../ui/Symbol";
 import { tint } from "../ui/theme";
 import { useTheme } from "../ui/ThemeProvider";
 import { HelpSheet, type HelpPlace } from "./HelpSheet";
+import { useHelpSheetHost } from "./HelpSheetHost";
 import { HELP_PLATFORM } from "./platform";
 
 /**
@@ -23,19 +24,30 @@ import { HELP_PLATFORM } from "./platform";
  * Free account (whose call is withheld) and a lift with no call have no "?"
  * at all. Nothing here computes a call. A context not offered on iPhone
  * renders nothing. When the sheet has gone, VoiceOver focus returns here.
+ *
+ * Inside a `HelpSheetHost` (the workout) the host renders the sheet beside
+ * the screen, outside the card's swipe responder (RD-A5-113); elsewhere the
+ * "?" renders its own.
  */
 export function HelpButton({
   context,
   call = null,
   place,
+  labelSuffix = null,
 }: {
   context: HelpContextId;
   /** The call exactly as the screen shows it; required by a call's context. */
   call?: CallHelpInput | null;
   /** Inside a workout the sheet closes with "Back to the set". */
   place?: HelpPlace;
+  /**
+   * Names which of several alike "?" this is ("Why this call? Push, 6–8
+   * reps"), so VoiceOver tells them apart (RD-A5-112).
+   */
+  labelSuffix?: string | null;
 }) {
   const { colors, controlHeight, radius } = useTheme();
+  const host = useHelpSheetHost();
   const [open, setOpen] = useState(false);
   // The sheet stays mounted until iOS reports it gone, so its `onDismiss`
   // (which returns VoiceOver focus to this "?") runs after the slide.
@@ -45,15 +57,25 @@ export function HelpButton({
   if (!ctx.platforms.includes(HELP_PLATFORM)) return null;
   if (ctx.byCall && !call) return null;
   const where = place ?? (context.startsWith("workout.") ? "workout" : "page");
+  const focusBack = () => {
+    if (ref.current)
+      AccessibilityInfo.sendAccessibilityEvent(ref.current, "focus");
+  };
   return (
     <>
       <Pressable
         ref={ref}
         testID={`help-button-${context}`}
         accessibilityRole="button"
-        accessibilityLabel={ctx.label}
+        accessibilityLabel={
+          labelSuffix ? `${ctx.label} ${labelSuffix}` : ctx.label
+        }
         accessibilityHint="Opens help here"
         onPress={() => {
+          if (host) {
+            host({ context, call, place: where, onDismiss: focusBack });
+            return;
+          }
           setMounted(true);
           setOpen(true);
         }}
@@ -75,7 +97,7 @@ export function HelpButton({
           color={colors.textSecondary}
         />
       </Pressable>
-      {mounted ? (
+      {!host && mounted ? (
         <HelpSheet
           visible={open}
           context={context}
@@ -84,8 +106,7 @@ export function HelpButton({
           onClose={() => setOpen(false)}
           onDismiss={() => {
             setMounted(false);
-            if (ref.current)
-              AccessibilityInfo.sendAccessibilityEvent(ref.current, "focus");
+            focusBack();
           }}
         />
       ) : null}

@@ -17,6 +17,10 @@ import { useTheme } from "../ui/ThemeProvider";
  *
  * A chip is a Pressable, not an input, so pressing one never takes focus from
  * the weight or reps field and the keyboard stays where it is.
+ *
+ * With the A5 "What is RIR?" (`help`), the label and its "?" sit on a line of
+ * their own above the chips, so the "?" never widens the chip row and the
+ * five chips stay on one line at the standard text size (RD-A5-108).
  */
 export function RirPicker({
   value,
@@ -40,70 +44,89 @@ export function RirPicker({
   help?: boolean;
 }) {
   const { colors, radius, spacing } = useTheme();
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        flexWrap: "wrap",
-        gap: spacing.sm,
-      }}
-    >
-      {showLabel ? (
+  const chips = RIR_VALUES.map((r) => {
+    const selected = value === r;
+    return (
+      <Pressable
+        key={r}
+        accessibilityRole="button"
+        accessibilityLabel={`Set ${setNumber} RIR ${rirAccessibleName(r)}`}
+        accessibilityHint={
+          selected
+            ? "Reps in reserve. Tap to clear."
+            : "Reps in reserve, optional."
+        }
+        accessibilityState={{ selected, disabled }}
+        disabled={disabled}
+        onPress={() => onChange(selected ? null : r)}
+        style={({ pressed }) => ({
+          minWidth: 44,
+          minHeight: 44,
+          paddingHorizontal: spacing.sm,
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: radius.lg,
+          borderWidth: selected ? 2 : 1,
+          borderColor: selected ? colors.foreground : colors.input,
+          backgroundColor: selected ? colors.accent : colors.card,
+          opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
+        })}
+      >
+        <Text weight="medium" tone={selected ? "default" : "muted"}>
+          {formatRir(r)}
+        </Text>
+      </Pressable>
+    );
+  });
+  const row = {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  } as const;
+  if (showLabel && help) {
+    return (
+      <View testID="rir-picker" style={{ gap: spacing.xxs }}>
         <View
+          testID="rir-label-row"
           style={{
             flexDirection: "row",
             alignItems: "center",
-            minWidth: 48,
-            marginVertical: help ? -spacing.sm : 0,
+            marginVertical: -spacing.sm,
           }}
         >
           <Text
             size="sm"
             tone="muted"
-            style={help ? undefined : { width: 48 }}
             accessibilityElementsHidden
             importantForAccessibility="no"
           >
             RIR
           </Text>
-          {help ? <HelpButton context="workout.rir" place="workout" /> : null}
+          <HelpButton context="workout.rir" place="workout" />
+        </View>
+        <View testID="rir-chips" style={row}>
+          {chips}
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View testID="rir-picker" style={row}>
+      {showLabel ? (
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <Text
+            size="sm"
+            tone="muted"
+            style={{ width: 48 }}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          >
+            RIR
+          </Text>
         </View>
       ) : null}
-      {RIR_VALUES.map((r) => {
-        const selected = value === r;
-        return (
-          <Pressable
-            key={r}
-            accessibilityRole="button"
-            accessibilityLabel={`Set ${setNumber} RIR ${rirAccessibleName(r)}`}
-            accessibilityHint={
-              selected
-                ? "Reps in reserve. Tap to clear."
-                : "Reps in reserve, optional."
-            }
-            accessibilityState={{ selected, disabled }}
-            disabled={disabled}
-            onPress={() => onChange(selected ? null : r)}
-            style={({ pressed }) => ({
-              minWidth: 44,
-              minHeight: 44,
-              paddingHorizontal: spacing.sm,
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: radius.lg,
-              borderWidth: selected ? 2 : 1,
-              borderColor: selected ? colors.foreground : colors.input,
-              backgroundColor: selected ? colors.accent : colors.card,
-              opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
-            })}
-          >
-            <Text weight="medium" tone={selected ? "default" : "muted"}>
-              {formatRir(r)}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {chips}
     </View>
   );
 }

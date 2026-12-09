@@ -126,13 +126,22 @@ export const HELP_CONTEXTS: Readonly<Record<HelpContextId, HelpContext>> = {
 
 export const HELP_CONTEXT_IDS = Object.keys(HELP_CONTEXTS) as HelpContextId[];
 
+/**
+ * The call's RIR qualifier as the screen knows it. `null` (RirEffect's own
+ * "none") means the payload says RIR changed nothing; "unknown" means the
+ * screen's payload doesn't carry the qualifier at all (the exercise page's
+ * `HistoryNextDto`, RD-A5-96 as amended by RD-A5-109), so the sheet uses the
+ * general Hold and Progress words that are true whatever RIR did.
+ */
+export type CallHelpRirEffect = RirEffect | "unknown";
+
 /** What the call sheet is given: the call exactly as the card shows it. */
 export type CallHelpInput = {
   /** The call's own kind, action and evidence. */
   recommendation: RecommendationDto;
   /** "stalled" marks Hold — trend flat. */
   tag: ProgressionTag | null;
-  rirEffect: RirEffect;
+  rirEffect: CallHelpRirEffect;
   /** "6–8" as the card shows it, or null. */
   repTarget: string | null;
   when: "today" | "next";
@@ -162,8 +171,10 @@ export type CallHelpKind =
   | "progress"
   | "progressBodyweight"
   | "progressReleased"
+  | "progressGeneral"
   | "hold"
   | "holdAtLimit"
+  | "holdGeneral"
   | "holdFlat"
   | "reassess"
   | "deload"
@@ -176,7 +187,14 @@ type KindWords = {
   bodyweightTitle?: HelpText;
   tag: CallHelp["tag"];
   explanation: HelpText;
+  /**
+   * The bodyweight explanation, where the loaded one speaks of a weight: a
+   * reps-only lift has no weight to add, keep or look at (RD-A5-110).
+   */
+  bodyweightExplanation?: HelpText;
   steps: readonly HelpText[];
+  /** The bodyweight steps, where a loaded step speaks of a weight. */
+  bodyweightSteps?: readonly HelpText[];
   articleId: string;
 };
 
@@ -184,6 +202,10 @@ const LOG_WHAT_YOU_DO =
   "Log what you actually do. The call is a suggestion; your plan doesn't change.";
 const NEXT_CALL =
   "The next call updates from your logged sets. Nothing changes your plan for you.";
+const LOG_NEW_WEIGHT =
+  "Log what you actually do. If the new weight is too heavy, type the weight you used.";
+const LOG_HARDER =
+  "Log what you actually do: more reps than your range, or a harder version of the lift.";
 
 /**
  * Explanations use placeholders only and never repeat a count the evidence
@@ -196,10 +218,7 @@ export const CALL_HELP: Readonly<Record<CallHelpKind, KindWords>> = {
     tag: "progress",
     explanation:
       "Reaching the top of your planned range on every set in {{progressSessionsInARow}} is the signal to add weight.",
-    steps: [
-      "Log what you actually do. If the new weight is too heavy, type the weight you used.",
-      NEXT_CALL,
-    ],
+    steps: [LOG_NEW_WEIGHT, NEXT_CALL],
     articleId: "how-calls-work",
   },
   progressBodyweight: {
@@ -207,23 +226,38 @@ export const CALL_HELP: Readonly<Record<CallHelpKind, KindWords>> = {
     tag: "progress",
     explanation:
       "Reaching the top of your planned range on every set in {{progressSessionsInARow}} is the signal to make the lift harder.",
-    steps: [
-      "Log what you actually do: more reps than your range, or a harder version of the lift.",
-      NEXT_CALL,
-    ],
+    steps: [LOG_HARDER, NEXT_CALL],
     articleId: "how-calls-work",
   },
+  // A bodyweight lift has no e1RM, so the engine never stalls or releases
+  // one (engine.ts: "No external load → no e1RM → no stall gate"); its
+  // bodyweight words exist so no sheet can ever name a weight it lacks.
   progressReleased: {
     title: "Why +{{progressIncrementLb}} lb {when}?",
     bodyweightTitle: "Why make it harder {when}?",
     tag: "progress",
     explanation:
       "When the e1RM trend is exactly flat and every set had reps to spare, the same weight was repeated, not stalled, so the call goes back to Progress.",
-    steps: [
-      "Log what you actually do. If the new weight is too heavy, type the weight you used.",
-      NEXT_CALL,
-    ],
+    bodyweightExplanation:
+      "When the trend is exactly flat and every set had reps to spare, the same effort was repeated, not stalled, so the call goes back to Progress.",
+    steps: [LOG_NEW_WEIGHT, NEXT_CALL],
+    bodyweightSteps: [LOG_HARDER, NEXT_CALL],
     articleId: "rir-and-calls",
+  },
+  // The exercise page's call carries no RIR qualifier (RD-A5-96, RD-A5-109):
+  // a Progress there may be plain or released by RIR, so its words are true
+  // of both and leave the reason to the evidence line above.
+  progressGeneral: {
+    title: "Why +{{progressIncrementLb}} lb {when}?",
+    bodyweightTitle: "Why make it harder {when}?",
+    tag: "progress",
+    explanation:
+      "Your recent sessions show this lift is ready for more weight. The line above says why.",
+    bodyweightExplanation:
+      "Your recent sessions show this lift is ready to be made harder. The line above says why.",
+    steps: [LOG_NEW_WEIGHT, NEXT_CALL],
+    bodyweightSteps: [LOG_HARDER, NEXT_CALL],
+    articleId: "how-calls-work",
   },
   hold: {
     title: "Why the same weight?",
@@ -231,6 +265,8 @@ export const CALL_HELP: Readonly<Record<CallHelpKind, KindWords>> = {
     tag: null,
     explanation:
       "Overload adds weight once you reach the top of your planned range on every set in {{progressSessionsInARow}}. Until then, the weight stays where it is.",
+    bodyweightExplanation:
+      "Overload calls for more once you reach the top of your planned range on every set in {{progressSessionsInARow}}. Until then, hold steady.",
     steps: [NEXT_CALL],
     articleId: "how-calls-work",
   },
@@ -240,17 +276,37 @@ export const CALL_HELP: Readonly<Record<CallHelpKind, KindWords>> = {
     tag: null,
     explanation:
       "You reached the top of your range, but a set was logged at your limit, with nothing left in reserve, so the weight stays for now.",
+    bodyweightExplanation:
+      "You reached the top of your range, but a set was logged at your limit, with nothing left in reserve, so hold steady for now.",
     steps: [
       "Reps in reserve is optional. Log it when you know it; a set without it never holds the weight.",
       NEXT_CALL,
     ],
+    bodyweightSteps: [
+      "Reps in reserve is optional. Log it when you know it; a set without it never holds a lift back.",
+      NEXT_CALL,
+    ],
     articleId: "rir-and-calls",
+  },
+  // A Hold on the exercise page may be plain or held at the limit (RD-A5-109).
+  holdGeneral: {
+    title: "Why the same weight?",
+    bodyweightTitle: "Why hold steady?",
+    tag: null,
+    explanation:
+      "Overload keeps the weight while this lift's sets don't yet show it's time to add. The line above says why.",
+    bodyweightExplanation:
+      "Overload holds steady while this lift's sets don't yet show it's time to make it harder. The line above says why.",
+    steps: [NEXT_CALL],
+    articleId: "how-calls-work",
   },
   holdFlat: {
     title: "Why Hold — trend flat?",
     tag: "holdFlat",
     explanation:
       "You've reached the top of your range, but your estimated one-rep max (e1RM) hasn't gone up, so Overload holds the weight instead of adding more.",
+    bodyweightExplanation:
+      "You've reached the top of your range, but your estimated one-rep max (e1RM) hasn't gone up, so Overload holds steady instead of calling for more.",
     steps: [
       "Log what you actually do, with your reps in reserve if you know them.",
       NEXT_CALL,
@@ -263,6 +319,8 @@ export const CALL_HELP: Readonly<Record<CallHelpKind, KindWords>> = {
     tag: null,
     explanation:
       "A set landed below the bottom of your planned range, so Overload asks you to look at the weight again rather than stay at it. If it keeps happening, the call becomes Deload.",
+    bodyweightExplanation:
+      "A set landed below the bottom of your planned range, so Overload asks you to look at how hard the lift is rather than stay as you are. If it keeps happening, the call becomes Deload.",
     steps: [LOG_WHAT_YOU_DO, "The next call updates from your logged sets."],
     articleId: "how-calls-work",
   },
@@ -302,10 +360,12 @@ export function callHelpKind(input: CallHelpInput): CallHelpKind {
       return "reassess";
     case "progress":
       if (rirEffect === "released_stall") return "progressReleased";
+      if (rirEffect === "unknown") return "progressGeneral";
       return externalLoad ? "progress" : "progressBodyweight";
     case "hold":
       if (tag === "stalled") return "holdFlat";
       if (rirEffect === "held_at_limit") return "holdAtLimit";
+      if (rirEffect === "unknown") return "holdGeneral";
       return "hold";
   }
 }
@@ -321,10 +381,9 @@ function withFullStop(s: string): string {
  */
 export function callHelp(input: CallHelpInput): CallHelp {
   const words = CALL_HELP[callHelpKind(input)];
+  const bodyweight = !input.externalLoad;
   const template =
-    !input.externalLoad && words.bodyweightTitle
-      ? words.bodyweightTitle
-      : words.title;
+    bodyweight && words.bodyweightTitle ? words.bodyweightTitle : words.title;
   const when = input.when === "today" ? "today" : "next time";
   return {
     title: plainHelpText(template.replace("{when}", when), HELP_VALUES),
@@ -334,8 +393,12 @@ export function callHelp(input: CallHelpInput): CallHelp {
       ? `Your plan says ${input.repTarget} reps.`
       : null,
     evidence: withFullStop(input.recommendation.evidence),
-    explanation: words.explanation,
-    steps: words.steps,
+    explanation:
+      bodyweight && words.bodyweightExplanation
+        ? words.bodyweightExplanation
+        : words.explanation,
+    steps:
+      bodyweight && words.bodyweightSteps ? words.bodyweightSteps : words.steps,
     articleId: words.articleId,
   };
 }

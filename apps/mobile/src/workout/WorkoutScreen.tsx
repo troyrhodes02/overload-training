@@ -40,6 +40,7 @@ import {
   useWorkoutInsights,
 } from "../api/training";
 import { pickGymFromSheet } from "../today/useStartWorkout";
+import { HelpSheetHost } from "../help/HelpSheetHost";
 import { DeloadWeekBanner } from "../insights/DeloadWeekBanner";
 import { useReduceMotion } from "../tour/TourOverlay";
 import { Banner } from "../ui/Banner";
@@ -424,7 +425,9 @@ export function WorkoutScreen({
     steps[card.loggedExerciseId] ?? weightSteps(card.equipmentType).suggested;
 
   return (
-    <>
+    // The card's "?" open their sheets here, beside the screen and outside
+    // the card's swipe responder (RD-A5-113).
+    <HelpSheetHost>
       <Stack.Screen
         options={{
           title: workout.sessionName,
@@ -658,7 +661,7 @@ export function WorkoutScreen({
         }}
         onFinish={() => requestFinish(true)}
       />
-    </>
+    </HelpSheetHost>
   );
 }
 

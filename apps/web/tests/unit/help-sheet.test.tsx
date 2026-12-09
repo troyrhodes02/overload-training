@@ -98,7 +98,20 @@ const CALLS: Record<CallHelpKind, CallHelpInput> = {
     "Flat trend, but every set had 2+ in reserve",
     { tag: "progress", rirEffect: "released_stall" },
   ),
+  // The exercise page's call carries no RIR qualifier (RD-A5-109).
+  progressGeneral: input(
+    "progress",
+    "Try 190 lb next time (+5 lb)",
+    "8 reps on every set, 2 sessions running",
+    { tag: "progress", rirEffect: "unknown", when: "next" },
+  ),
   hold: input("hold", "Stay at 185 lb today", "7 reps on the last set", {}),
+  holdGeneral: input(
+    "hold",
+    "Stay at 185 lb next time",
+    "Top of range, but a set was at 0 RIR",
+    { rirEffect: "unknown", when: "next" },
+  ),
   holdAtLimit: input(
     "hold",
     "Stay at 185 lb today",
@@ -437,5 +450,145 @@ describe("the catalogue loads on demand (RD-A5-52)", () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe("review fixes (A5 PR 4 independent review)", () => {
+  it("the sheet stays inside its dialog root; a closed sheet reopens at its first page (RD-A5-111)", async () => {
+    act(() =>
+      root.render(<HelpButton context="workout.call" call={CALLS.deload} />),
+    );
+    expect(sheet()).toBeNull();
+    await open();
+    await act(async () =>
+      sheet()!
+        .querySelector<HTMLButtonElement>("[data-help-article-row]")!
+        .click(),
+    );
+    await settle();
+    expect(sheet()!.querySelector("[data-help-sheet-article]")).not.toBeNull();
+    await act(async () => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    await settle();
+    expect(sheet()).toBeNull();
+    expect(document.querySelector("[data-help-overlay]")).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+    await open();
+    expect(sheet()!.querySelector("[data-call-help]")).not.toBeNull();
+    expect(sheet()!.querySelector("[data-help-sheet-article]")).toBeNull();
+  });
+
+  it("labelSuffix names which ? this is", () => {
+    act(() =>
+      root.render(
+        <HelpButton
+          context="exercise.call"
+          call={CALLS.holdGeneral}
+          labelSuffix="Push A, 6–8 reps"
+        />,
+      ),
+    );
+    expect(trigger()!.getAttribute("aria-label")).toBe(
+      "Why this call? Push A, 6–8 reps",
+    );
+  });
+
+  it("the article row's chevron is the icon map's disclosure", async () => {
+    const { HELP_ICONS } = await import("@/components/help/help-icons");
+    expect(HELP_ICONS.disclosure.displayName).toBe("ChevronRight");
+  });
+
+  it("Related never lists a billing article in any sheet, however deep (RD-A5-98)", async () => {
+    const { APP_SHELL_HIDDEN_HELP, webRelatedArticles } =
+      await import("@/lib/help/web-catalog");
+    // The filter is load-bearing: the billing articles list each other.
+    const cancel = helpArticle("cancel-any-time", "web")!;
+    expect(webRelatedArticles(cancel, false).map((a) => a.id)).toContain(
+      "subscribe-on-iphone",
+    );
+    expect(webRelatedArticles(cancel, true).map((a) => a.id)).not.toContain(
+      "subscribe-on-iphone",
+    );
+
+    const hidden: readonly string[] = APP_SHELL_HIDDEN_HELP;
+    const seen = new Set<string>();
+    const rows = new Set<string>();
+    const articleId = () =>
+      sheet()!
+        .querySelector("[data-help-sheet-article]")!
+        .getAttribute("data-help-sheet-article")!;
+    const relatedIds = () =>
+      [
+        ...sheet()!.querySelectorAll(
+          "[data-help-sheet-article] [data-help-article-row]",
+        ),
+      ].map((r) => r.getAttribute("data-help-article-row")!);
+    // Every Related row of the open article, then each unseen one in turn.
+    async function walk(): Promise<void> {
+      const here = articleId();
+      seen.add(here);
+      for (const id of relatedIds()) rows.add(id);
+      for (const id of relatedIds()) {
+        if (seen.has(id)) continue;
+        await act(async () =>
+          sheet()!
+            .querySelector<HTMLButtonElement>(
+              `[data-help-sheet-article] [data-help-article-row="${id}"]`,
+            )!
+            .click(),
+        );
+        await settle();
+        await walk();
+        await act(async () =>
+          sheet()!
+            .querySelector<HTMLButtonElement>(
+              `button[aria-label="${HELP_COPY.back}"]`,
+            )!
+            .click(),
+        );
+        await settle();
+        expect(articleId()).toBe(here);
+      }
+    }
+    const starts: [string, CallHelpInput | null][] = [
+      ...HELP_CONTEXT_IDS.filter(
+        (id) =>
+          !HELP_CONTEXTS[id].byCall &&
+          HELP_CONTEXTS[id].platforms.includes("web"),
+      ).map((id) => [id, null] as [string, null]),
+      ...Object.values(CALLS).map(
+        (c) => ["workout.call", c] as [string, CallHelpInput],
+      ),
+    ];
+    for (const [context, call] of starts) {
+      act(() =>
+        root.render(
+          <HelpButton
+            key={`${context}-${call?.recommendation.action ?? ""}`}
+            context={context as never}
+            call={call}
+          />,
+        ),
+      );
+      await open();
+      const first = sheet()!.querySelector<HTMLButtonElement>(
+        call ? "[data-help-article-row]" : "[data-help-read-full]",
+      )!;
+      await act(async () => first.click());
+      await settle();
+      await walk();
+      await act(async () => {
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+      });
+      await settle();
+    }
+    expect(seen.size).toBeGreaterThan(20);
+    expect([...rows].filter((id) => hidden.includes(id))).toEqual([]);
+    expect([...seen].filter((id) => hidden.includes(id))).toEqual([]);
   });
 });

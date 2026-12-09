@@ -92,6 +92,8 @@ export function ExerciseHistoryPage({
   const callOf = (
     next: HistoryNextDto | null,
     repRange: { min: number; max: number } | null,
+    /** The recurring workout's line, when there are several (its "?" names it). */
+    lineLabel: string | null = null,
   ) =>
     next?.kind === "no_gym" ? (
       <p className="text-sm text-text-secondary">
@@ -106,16 +108,18 @@ export function ExerciseHistoryPage({
           <Recommendation recommendation={next.recommendation} />
         </div>
         {/* A5 CX1: only with the call the server returned (none on Free).
-            The page's call carries no RIR qualifier, so the sheet explains
-            the call's kind (RD-A5-96). */}
+            The page's call carries no RIR qualifier, so the sheet uses the
+            general Hold and Progress words (RD-A5-96, RD-A5-109). With
+            several workouts each "?" names its line (RD-A5-112). */}
         {next.recommendation ? (
           <HelpButton
             context="exercise.call"
             className="-mt-1 -mr-2"
+            labelSuffix={lineLabel}
             call={{
               recommendation: next.recommendation,
               tag: next.tag,
-              rirEffect: null,
+              rirEffect: "unknown",
               repTarget: repRange
                 ? formatRepTarget(repRange.min, repRange.max)
                 : null,
@@ -129,7 +133,14 @@ export function ExerciseHistoryPage({
   // Two or more recurring workouts (Prescription-Aware Intelligence, design
   // Screen 4): one labeled line each, never one exercise-wide call.
   const workoutLines = history.nextByWorkout
-    .map((w) => ({ w, body: callOf(w.next, w.repRange) }))
+    .map((w) => ({
+      w,
+      body: callOf(
+        w.next,
+        w.repRange,
+        `${w.sessionName}, ${formatRepTarget(w.repRange.min, w.repRange.max)} reps`,
+      ),
+    }))
     .filter((x) => x.body !== null);
   const nextTime =
     history.nextByWorkout.length > 1 ? (

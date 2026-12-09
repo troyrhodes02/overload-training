@@ -628,4 +628,134 @@ describe("the call's ? and the card's help (Overload 2.0 A5 CX1, CX3)", () => {
     await open();
     expect(screen.getByTestId("help-button-workout.deloadWeek")).toBeTruthy();
   });
+  // A5 PR 4 review (RD-A5-113): React Native's responder system follows the
+  // React tree, so a sheet rendered inside the card's swipe view would hand
+  // a pan inside the sheet to the card and page the workout under it.
+  describe("a pan inside an open sheet never pages the workout", () => {
+    /** One finger moving from (300, 400) to (x, y) at time t. */
+    const gesture = (x: number, y: number, t: number) => ({
+      nativeEvent: {
+        pageX: x,
+        pageY: y,
+        locationX: x,
+        locationY: y,
+        timestamp: t,
+        touches: [{ pageX: x, pageY: y }],
+        changedTouches: [{ pageX: x, pageY: y }],
+      },
+      touchHistory: {
+        numberActiveTouches: 1,
+        indexOfSingleActiveTouch: 0,
+        mostRecentTimeStamp: t,
+        touchBank: [
+          {
+            touchActive: true,
+            startPageX: 300,
+            startPageY: 400,
+            startTimeStamp: 0,
+            currentPageX: x,
+            currentPageY: y,
+            currentTimeStamp: t,
+            previousPageX: 300,
+            previousPageY: 400,
+            previousTimeStamp: 0,
+          },
+        ],
+      },
+    });
+    type Node = {
+      props: Record<string, unknown>;
+      parent: Node | null;
+    };
+    /**
+     * React Native's responder negotiation for one finger that touches down
+     * on `target` and moves clearly sideways. The touch-start event bubbles
+     * up the React ancestors. For the start, the capture handlers run from
+     * the root down and the bubble handlers from the target up; the first
+     * to accept becomes the responder (a button in the sheet, say). For the
+     * move, the same runs over the responder's ancestors (or the whole path
+     * when nothing took the start), and one that accepts takes the gesture
+     * over unless the responder refuses to let go. The winner gets the move
+     * and the release. Returns the view that ends up with it, or null.
+     */
+    function pan(target: Node): Node | null {
+      const path: Node[] = [];
+      for (let n: Node | null = target; n; n = n.parent) path.push(n);
+      const handler = (n: Node, name: string) =>
+        n.props[name] as ((e: unknown) => boolean | void) | undefined;
+      const negotiate = (phase: "Start" | "Move", over: Node[], e: unknown) =>
+        [...over]
+          .reverse()
+          .find((n) =>
+            handler(n, `on${phase}ShouldSetResponderCapture`)?.(e),
+          ) ??
+        over.find((n) => handler(n, `on${phase}ShouldSetResponder`)?.(e)) ??
+        null;
+      const down = gesture(300, 400, 10);
+      for (const n of path) handler(n, "onTouchStart")?.(down);
+      let responder = negotiate("Start", path, down);
+      const move = gesture(80, 402, 50);
+      const over = responder ? path.slice(path.indexOf(responder) + 1) : path;
+      const taker = negotiate("Move", over, move);
+      if (
+        taker &&
+        (!responder ||
+          handler(responder, "onResponderTerminationRequest")?.(move) !== false)
+      ) {
+        responder = taker;
+        handler(responder, "onResponderGrant")?.(move);
+        handler(responder, "onResponderMove")?.(gesture(40, 402, 60));
+        handler(responder, "onResponderRelease")?.(gesture(20, 402, 80));
+      }
+      for (const n of path) handler(n, "onTouchEnd")?.(gesture(20, 402, 80));
+      return responder;
+    }
+    /** True when `node` is `root` or inside it. */
+    const within_ = (node: Node, root: Node) => {
+      for (let n: Node | null = node; n; n = n.parent)
+        if (n === root) return true;
+      return false;
+    };
+    const position = () => screen.getByText(/^Exercise \d of \d$/);
+
+    it.each(["workout.call", "workout.rir", "workout.gymWeight"] as const)(
+      "%s: the sheet is outside the card's swipe, and a pan in it changes nothing",
+      async (context) => {
+        // A machine with a call: the call, RIR and gym-weight "?" all on it.
+        const w = workout({
+          exercises: [card({ isGymVariable: true }), twoCards().exercises[1]],
+        });
+        serve({ [CORE]: view(w), [FULL]: withCalls([progress()], w) });
+        await render(
+          <Providers>
+            <WorkoutScreen loggedSessionId={ID} />
+          </Providers>,
+        );
+        await screen.findByText("Try 260 lb today (+5 lb)");
+        expect(position()).toHaveTextContent("Exercise 1 of 2");
+        const b = await screen.findByTestId(`help-button-${context}`);
+        await act(async () => fireEvent.press(b));
+        const sheet = screen.getByTestId("help-sheet");
+        // Somewhere inside the sheet: its body text and the sheet itself.
+        const inside = [sheet, ...within(sheet).getAllByText(/./)];
+        // Whatever takes the gesture (a button in the sheet, or nothing)
+        // is inside the sheet: nothing outside it, the card least of all.
+        for (const target of inside) {
+          const taker = pan(target as unknown as Node);
+          if (taker)
+            expect(within_(taker, sheet as unknown as Node)).toBe(true);
+        }
+        await act(async () =>
+          fireEvent.press(within(sheet).getByRole("button", { name: "Close" })),
+        );
+        await act(async () => {
+          await new Promise((r) => setTimeout(r, 400));
+        });
+        expect(position()).toHaveTextContent("Exercise 1 of 2");
+        expect(
+          screen.getByRole("header", { name: "Barbell Bench Press" }),
+        ).toBeTruthy();
+      },
+    );
+  });
 });

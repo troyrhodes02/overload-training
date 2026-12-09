@@ -23,6 +23,10 @@ import {
  *
  * Below 360px the "RIR" label sits above the chips and the chips share the
  * row, so each stays a 44px target without the row overflowing (R30).
+ *
+ * With the A5 "What is RIR?" (`help`), the label and its "?" always take a
+ * line of their own above the chips, so the "?" never widens the chip row
+ * and the five chips stay on one line at 375px (RD-A5-108).
  */
 export function RirPicker({
   value,
@@ -45,14 +49,28 @@ export function RirPicker({
   help?: boolean;
   disabled?: boolean;
 }) {
+  const labelRow = showLabel && help;
   return (
-    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-      {showLabel ? (
+    <div
+      data-rir-picker=""
+      className={
+        labelRow
+          ? "grid justify-items-start gap-y-1"
+          : "flex flex-wrap items-center gap-x-1.5 gap-y-1"
+      }
+    >
+      {labelRow ? (
+        <span data-rir-label-row="" className="-my-2 flex items-center">
+          <span aria-hidden className="text-xs text-muted-foreground">
+            RIR
+          </span>
+          <HelpButton context="workout.rir" className="-ml-1" />
+        </span>
+      ) : showLabel ? (
         <span className="mr-1 flex items-center max-[359px]:basis-full">
           <span aria-hidden className="text-xs text-muted-foreground">
             RIR
           </span>
-          {help ? <HelpButton context="workout.rir" className="-my-2" /> : null}
         </span>
       ) : null}
       <ToggleGroupPrimitive.Root
@@ -62,6 +80,7 @@ export function RirPicker({
         value={value === null ? "" : String(value)}
         onValueChange={(v) => onChange(v === "" ? null : Number(v))}
         disabled={disabled}
+        data-rir-chips=""
         className="flex items-center gap-1.5 max-[359px]:w-full max-[359px]:gap-1"
       >
         {RIR_VALUES.map((r) => (

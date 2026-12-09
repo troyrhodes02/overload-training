@@ -1,7 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+// The shared icon map has no back concept; the sheet's Back draws Lucide's
+// ChevronLeft directly, as Help's BackLink and the A4 sub-page header do.
+import { ChevronLeft } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { HELP_COPY } from "@overload/shared/help/copy";
 import {
@@ -148,7 +156,7 @@ function ArticleRow({
           {sub}
         </span>
       </span>
-      <ChevronRight
+      <HELP_ICONS.disclosure
         aria-hidden
         className="size-4 shrink-0 text-text-secondary"
         strokeWidth={2}
@@ -199,6 +207,12 @@ const TITLE =
  * once; article text comes from the catalogue, loaded on demand with a
  * one-line skeleton (RD-A5-52). Reduce Motion: it fades instead of sliding
  * or scaling; the surface is solid, so Reduce Transparency changes nothing.
+ *
+ * It is rendered inside its Dialog.Root at all times, as the Layered dialog
+ * is: Radix mounts the overlay and content only while open and keeps them
+ * through the exit animation. The pages (their stack and the catalogue
+ * load) live inside the content, so they start fresh on every open and the
+ * catalogue is still requested only when a sheet opens (RD-A5-111).
  */
 export function HelpSheet({
   context,
@@ -210,9 +224,59 @@ export function HelpSheet({
   call: CallHelpInput | null;
   place: HelpPlace;
 }) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  return (
+    <DialogPrimitive.Portal>
+      {/* A drag that starts on the scrim never pages the workout's card
+          (the runner's NO_SWIPE list; React events bubble from a portal). */}
+      <DialogPrimitive.Overlay
+        data-help-overlay=""
+        className="fixed inset-0 z-50 bg-scrim duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0"
+      />
+      <DialogPrimitive.Content
+        aria-describedby={undefined}
+        data-help-sheet={context}
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          titleRef.current?.focus();
+        }}
+        className={cn(
+          "fixed z-50 grid max-h-[90dvh] w-full content-start gap-4 overflow-y-auto bg-glass-solid text-foreground layered-float outline-none",
+          // Under 768: a bottom sheet with a grabber.
+          "inset-x-0 bottom-0 rounded-t-sheet px-5 pt-2.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))]",
+          // From 768: a centred dialog, 560 wide.
+          "md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:max-h-[85dvh] md:w-[560px] md:max-w-[calc(100%-2rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[24px] md:p-6",
+          // Standard motion; Reduce Motion keeps only the fade.
+          "duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+          "motion-safe:max-md:data-[state=closed]:slide-out-to-bottom-8 motion-safe:max-md:data-[state=open]:slide-in-from-bottom-8",
+          "motion-safe:md:data-[state=closed]:zoom-out-95 motion-safe:md:data-[state=open]:zoom-in-95",
+        )}
+      >
+        <SheetPages
+          context={context}
+          call={call}
+          place={place}
+          titleRef={titleRef}
+        />
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+  );
+}
+
+/** The sheet's pages: mounted only while the content is (RD-A5-111). */
+function SheetPages({
+  context,
+  call,
+  place,
+  titleRef,
+}: {
+  context: HelpContextId;
+  call: CallHelpInput | null;
+  place: HelpPlace;
+  titleRef: RefObject<HTMLHeadingElement | null>;
+}) {
   const { mod, failed, retry } = useHelpCatalog();
   const [stack, setStack] = useState<string[]>([]);
-  const titleRef = useRef<HTMLHeadingElement>(null);
   const model = call ? callHelp(call) : null;
   const firstArticleId = model?.articleId ?? HELP_CONTEXTS[context].articleId;
   const openId = stack.length > 0 ? stack[stack.length - 1] : null;
@@ -226,7 +290,7 @@ export function HelpSheet({
       return;
     }
     titleRef.current?.focus();
-  }, [depth]);
+  }, [depth, titleRef]);
 
   const push = (id: string) => setStack((s) => [...s, id]);
   const pop = () => setStack((s) => s.slice(0, -1));
@@ -319,46 +383,25 @@ export function HelpSheet({
   }
 
   return (
-    <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
-      <DialogPrimitive.Content
-        aria-describedby={undefined}
-        data-help-sheet={context}
-        onOpenAutoFocus={(e) => {
-          e.preventDefault();
-          titleRef.current?.focus();
-        }}
-        className={cn(
-          "fixed z-50 grid max-h-[90dvh] w-full content-start gap-4 overflow-y-auto bg-glass-solid text-foreground layered-float outline-none",
-          // Under 768: a bottom sheet with a grabber.
-          "inset-x-0 bottom-0 rounded-t-sheet px-5 pt-2.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))]",
-          // From 768: a centred dialog, 560 wide.
-          "md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:max-h-[85dvh] md:w-[560px] md:max-w-[calc(100%-2rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[24px] md:p-6",
-          // Standard motion; Reduce Motion keeps only the fade.
-          "duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
-          "motion-safe:max-md:data-[state=closed]:slide-out-to-bottom-8 motion-safe:max-md:data-[state=open]:slide-in-from-bottom-8",
-          "motion-safe:md:data-[state=closed]:zoom-out-95 motion-safe:md:data-[state=open]:zoom-in-95",
-        )}
-      >
-        <div
-          aria-hidden
-          className="mx-auto h-[5px] w-10 rounded-full bg-surface-strong md:hidden"
-        />
-        <div className="flex items-start gap-2">
-          {openId ? (
-            <Capsule label={HELP_COPY.back} onClick={pop}>
-              <ChevronLeft strokeWidth={2} />
-            </Capsule>
-          ) : null}
-          <DialogPrimitive.Title ref={titleRef} tabIndex={-1} className={TITLE}>
-            {title}
-          </DialogPrimitive.Title>
-          <Capsule label={HELP_COPY.close} asClose>
-            <HELP_ICONS.close strokeWidth={2} />
+    <>
+      <div
+        aria-hidden
+        className="mx-auto h-[5px] w-10 rounded-full bg-surface-strong md:hidden"
+      />
+      <div className="flex items-start gap-2">
+        {openId ? (
+          <Capsule label={HELP_COPY.back} onClick={pop}>
+            <ChevronLeft strokeWidth={2} />
           </Capsule>
-        </div>
-        {body}
-      </DialogPrimitive.Content>
-    </DialogPrimitive.Portal>
+        ) : null}
+        <DialogPrimitive.Title ref={titleRef} tabIndex={-1} className={TITLE}>
+          {title}
+        </DialogPrimitive.Title>
+        <Capsule label={HELP_COPY.close} asClose>
+          <HELP_ICONS.close strokeWidth={2} />
+        </Capsule>
+      </div>
+      {body}
+    </>
   );
 }

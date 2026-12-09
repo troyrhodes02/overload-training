@@ -9,7 +9,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { AccessibilityInfo, Linking } from "react-native";
+import { AccessibilityInfo, Linking, View } from "react-native";
 import {
   act,
   fireEvent,
@@ -18,7 +18,7 @@ import {
   within,
 } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { helpArticle } from "@overload/shared/help/catalog";
+import { articlesFor, helpArticle } from "@overload/shared/help/catalog";
 import { HELP_COPY } from "@overload/shared/help/copy";
 import {
   HELP_CONTEXTS,
@@ -32,6 +32,8 @@ import {
 import { sheetSteps } from "@overload/shared/help/sheet";
 import { plainHelpText } from "@overload/shared/help/values";
 import { HelpButton } from "../src/help/HelpButton";
+import { HelpSheetHost } from "../src/help/HelpSheetHost";
+import { iosRelated } from "../src/help/help-model";
 import { DeloadWeekBanner } from "../src/insights/DeloadWeekBanner";
 import { LockLine } from "../src/plan/builder-ui";
 import { RirPicker } from "../src/workout/RirPicker";
@@ -106,7 +108,20 @@ const CALLS: Record<CallHelpKind, CallHelpInput> = {
     "Flat trend, but every set had 2+ in reserve",
     { tag: "progress", rirEffect: "released_stall" },
   ),
+  // The exercise page's call carries no RIR qualifier (RD-A5-109).
+  progressGeneral: input(
+    "progress",
+    "Try 190 lb next time (+5 lb)",
+    "8 reps on every set, 2 sessions running",
+    { tag: "progress", rirEffect: "unknown", when: "next" },
+  ),
   hold: input("hold", "Stay at 185 lb today", "7 reps on the last set", {}),
+  holdGeneral: input(
+    "hold",
+    "Stay at 185 lb next time",
+    "Top of range, but a set was at 0 RIR",
+    { rirEffect: "unknown", when: "next" },
+  ),
   holdAtLimit: input(
     "hold",
     "Stay at 185 lb today",
@@ -376,6 +391,42 @@ describe("the article inside the sheet (CX2, RD-A5-9)", () => {
     expectNoNavigation();
   });
 
+  it("inside a HelpSheetHost the sheet renders beside the content, not inside the ?'s parent (RD-A5-113)", async () => {
+    await show(
+      <HelpSheetHost>
+        <View testID="card">
+          <HelpButton context="workout.call" call={CALLS.hold} />
+        </View>
+      </HelpSheetHost>,
+    );
+    const sheet = await openSheet("workout.call");
+    expect(
+      within(screen.getByTestId("card")).queryByTestId("help-sheet"),
+    ).toBeNull();
+    type Up = { parent: Up | null };
+    let n: Up | null = sheet as unknown as Up;
+    const card = screen.getByTestId("card");
+    while (n) {
+      expect(n).not.toBe(card);
+      n = n.parent;
+    }
+    await act(async () =>
+      fireEvent.press(
+        within(sheet).getByRole("button", { name: HELP_COPY.backToSet }),
+      ),
+    );
+    expect(screen.queryByTestId("help-sheet")).toBeNull();
+    // The focus still goes back to the "?" once iOS reports the sheet gone.
+    await act(async () => modal().props.onDismiss());
+    expect(focusEvent).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByTestId("help-sheet-modal", { includeHiddenElements: true }),
+    ).toBeNull();
+    // A second open starts again at its first page.
+    await openSheet("workout.call");
+    expect(screen.getByTestId("call-help-action")).toBeTruthy();
+  });
+
   it("the close capsule and a swipe down close it too", async () => {
     await show(<HelpButton context="workout.swap" />);
     await openSheet("workout.swap");
@@ -514,11 +565,53 @@ describe("components that carry a ? (CX3)", () => {
     expect(helpButton("workout.rir")).toBeNull();
   });
 
+  it("the RIR ? sits on the label's own line; the chip row holds only the chips (RD-A5-108)", async () => {
+    await show(
+      <RirPicker help value={null} setNumber={1} onChange={() => {}} />,
+    );
+    const picker = screen.getByTestId("rir-picker");
+    const labelRow = within(picker).getByTestId("rir-label-row");
+    const chips = within(picker).getByTestId("rir-chips");
+    // Stacked rows: the picker is a column of the label row and the chips.
+    expect(picker.children).toEqual([labelRow, chips]);
+    expect(picker.props.style).not.toMatchObject({ flexDirection: "row" });
+    expect(
+      within(labelRow).getByTestId("help-button-workout.rir"),
+    ).toBeTruthy();
+    expect(within(chips).queryByTestId("help-button-workout.rir")).toBeNull();
+    expect(
+      within(chips)
+        .getAllByRole("button")
+        .map((b) => b.props.accessibilityLabel),
+    ).toEqual([
+      "Set 1 RIR 0",
+      "Set 1 RIR 1",
+      "Set 1 RIR 2",
+      "Set 1 RIR 3",
+      "Set 1 RIR 4 or more",
+    ]);
+  });
+
   it("the active block's lock line", async () => {
     await show(<LockLine />);
     expect(helpButton("plan.lockLine")!.props.accessibilityLabel).toBe(
       HELP_CONTEXTS["plan.lockLine"].label,
     );
+  });
+});
+
+describe("Related in a sheet never lists a billing article (RD-A5-98)", () => {
+  it("no iPhone article's Related, nor any iPhone article, is a billing one", () => {
+    const billing = ["subscribe-on-iphone", "cancel-any-time"];
+    for (const id of billing) expect(helpArticle(id, "ios")).toBeNull();
+    const all = articlesFor("ios");
+    expect(all.length).toBeGreaterThan(50);
+    for (const a of all) {
+      expect([
+        a.id,
+        iosRelated(a).filter((r) => billing.includes(r.id)),
+      ]).toEqual([a.id, []]);
+    }
   });
 });
 
@@ -532,6 +625,7 @@ describe("the sheet's static imports (RD-A5-52)", () => {
     for (const f of [
       "HelpButton.tsx",
       "HelpSheet.tsx",
+      "HelpSheetHost.tsx",
       "CallHelpView.tsx",
       "ArticleBody.tsx",
       "HelpActionButton.tsx",

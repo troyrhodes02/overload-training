@@ -14,6 +14,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react-native";
+import { CALL_HELP } from "@overload/shared/help/contextual";
+import { plainHelpText } from "@overload/shared/help/values";
 import type {
   ExerciseHistoryDto,
   ExerciseHistoryViewDto,
@@ -848,5 +850,63 @@ describe("the page's ? (Overload 2.0 A5 CX1, CX3)", () => {
     expect(line.kind === "call" && line.repRange).toEqual({ min: 6, max: 8 });
     const [plain] = nextLines(PRO);
     expect(plain.kind === "call" && plain.repRange).toBeNull();
+  });
+
+  // A5 PR 4 review (RD-A5-109): the page's call carries no RIR qualifier,
+  // so a Hold held at the limit must not get the plain Hold's words.
+  const HELD_AT_LIMIT = {
+    kind: "call" as const,
+    tag: null,
+    recommendation: {
+      kind: "hold",
+      tone: "quiet",
+      action: "Stay at 185 lb next time",
+      evidence: "Top of range, but a set was at 0 RIR",
+    } as never,
+    insufficientNote: null,
+  };
+
+  it("a Hold held at the limit gets the general words, never the plain Hold's", async () => {
+    await openPage({ ...PRO, next: HELD_AT_LIMIT });
+    await screen.findByText("Stay at 185 lb next time");
+    await act(async () =>
+      fireEvent.press(screen.getByTestId("help-button-exercise.call")),
+    );
+    const sheet = screen.getByTestId("help-sheet");
+    expect(sheet).toHaveTextContent(
+      plainHelpText(CALL_HELP.holdGeneral.explanation),
+      { exact: false },
+    );
+    expect(sheet).not.toHaveTextContent(
+      /Until then, the weight stays|once you reach the top/,
+    );
+  });
+
+  it("with several recurring workouts each ? names its own line (RD-A5-112)", async () => {
+    await openPage({
+      ...PRO,
+      next: null,
+      nextByWorkout: [
+        {
+          sessionName: "Push",
+          repRange: { min: 6, max: 8 },
+          next: HELD_AT_LIMIT,
+        },
+        {
+          sessionName: "Upper",
+          repRange: { min: 5, max: 5 },
+          next: HELD_AT_LIMIT,
+        },
+      ],
+    });
+    await screen.findAllByText("Stay at 185 lb next time");
+    expect(
+      screen
+        .getAllByTestId("help-button-exercise.call")
+        .map((b) => b.props.accessibilityLabel),
+    ).toEqual([
+      "Why this call? Push, 6–8 reps",
+      "Why this call? Upper, 5 reps",
+    ]);
   });
 });
