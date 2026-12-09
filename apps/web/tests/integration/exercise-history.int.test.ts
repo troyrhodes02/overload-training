@@ -672,7 +672,9 @@ describe("history links on the other surfaces (R4)", () => {
       account,
       done.loggedExerciseId,
     ))!;
-    expect(occ.historyHref).toBe(`/exercises/${machine.id}?gym=${downtown.id}`);
+    expect(occ.historyHref).toBe(
+      `/history/exercises/${machine.id}?gym=${downtown.id}`,
+    );
     const summary = (await getSessionProgressionSummary(
       account,
       done.loggedSessionId,
@@ -709,7 +711,7 @@ describe("history links on the other surfaces (R4)", () => {
       scheduledFor: "2026-11-04",
       sets: three(90, 10, 10, 10),
     });
-    const legacyHref = `/exercises/${machine.id}?gym=none`;
+    const legacyHref = `/history/exercises/${machine.id}?gym=none`;
     expect(
       (await getOccurrenceProgression(account, legacy.loggedExerciseId))!
         .historyHref,

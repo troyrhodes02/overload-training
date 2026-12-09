@@ -15,6 +15,7 @@ import { requiresExternalWeight } from "@overload/shared/exercises/loading-mode"
 import { isScheduledDeloadWeek } from "@overload/shared/progression/deload";
 import { cardWeightContext, type CardHistoryRow } from "./card-context";
 import { exerciseHistoryHref } from "@/lib/progression/history-href";
+import { newBestSetsFor } from "@/lib/progression/logged-exercise-list";
 import {
   isMuscleGroup,
   muscleGroupLabel,
@@ -53,6 +54,7 @@ import type {
   WeekDayDto,
   WeekScheduleDto,
   LoggedWorkoutDetailDto,
+  NewBestSetDto,
 } from "@overload/shared/contracts/logging";
 export type {
   DashboardExercisePreview,
@@ -1123,6 +1125,12 @@ export async function getLoggedWorkoutDetail(
     : null;
   const dateIso = toIsoDate(move ? ls.performedOn : ls.scheduledFor);
   const wingIt = ls.kind === "wing_it";
+  // Overload 2.0 A4 (spec §6.4): a finished workout's new best sets, on the
+  // records' rule; computed on read, Free.
+  const newBest =
+    ls.status === "complete"
+      ? ((await newBestSetsFor(account, [ls.id])).get(ls.id) ?? null)
+      : null;
 
   return {
     loggedSessionId: ls.id,
@@ -1161,6 +1169,9 @@ export async function getLoggedWorkoutDetail(
         added: le.addedAt !== null,
         // Additive (OVE-320): where Edit workout's picker starts.
         primaryMuscle: le.exercise.primaryMuscle,
+        ...(newBest?.has(le.id)
+          ? { newBestSet: newBest.get(le.id) as NewBestSetDto }
+          : {}),
         sets: le.sets.map((s) => ({
           loggedSetId: s.id,
           setNumber: s.setNumber,

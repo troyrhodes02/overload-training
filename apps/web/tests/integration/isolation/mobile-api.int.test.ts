@@ -97,6 +97,8 @@ import { POST as completeWorkoutRoute } from "@/app/api/mobile/v1/workouts/[logg
 import { GET as historyWeekRoute } from "@/app/api/mobile/v1/history/route";
 import { GET as historyMonthRoute } from "@/app/api/mobile/v1/history/calendar/route";
 import { GET as historyWorkoutRoute } from "@/app/api/mobile/v1/history/[loggedSessionId]/route";
+import { GET as historyExercisesRoute } from "@/app/api/mobile/v1/history/exercises/route";
+import type { LoggedExerciseListDto } from "@overload/shared/contracts/exercise-history";
 import type {
   HistoryMonthDto,
   HistoryWeekDto,
@@ -738,6 +740,45 @@ const WORKOUT_CASES: Record<string, () => void> = {
             state: "complete",
           }),
         ]);
+      });
+    });
+  },
+
+  "GET api/mobile/v1/history/exercises": () => {
+    accountEndpointMatrix(
+      "GET /history/exercises",
+      historyExercisesRoute as Handler,
+    );
+    describe("GET /history/exercises: isolation", () => {
+      it("B's list holds none of A's lifts, custom exercises, gyms or dates", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const aIds = (
+          await getTestPrisma().loggedExercise.findMany({
+            where: { userId: a.userId },
+            select: { id: true, exerciseId: true, loggedSessionId: true },
+          })
+        ).flatMap((r) => [r.id, r.loggedSessionId]);
+        expect(aIds.length).toBeGreaterThan(0);
+        const r = await call(historyExercisesRoute as Handler, {
+          token: tokenFor(b.userId),
+        });
+        expect(r.status).toBe(200);
+        const list = r.body as LoggedExerciseListDto;
+        expect(list.exercises).toEqual([]);
+        for (const marker of [...aMarkers(a, plan), ...aIds])
+          expect(r.text).not.toContain(marker);
+      });
+
+      it("A reads its own lifts, with links into History", async () => {
+        const { a } = await twoAccounts(lib);
+        const r = await call(historyExercisesRoute as Handler, {
+          token: tokenFor(a.userId),
+        });
+        expect(r.status).toBe(200);
+        const list = r.body as LoggedExerciseListDto;
+        expect(list.exercises.length).toBeGreaterThan(0);
+        for (const e of list.exercises)
+          expect(e.historyHref.startsWith("/history/exercises/")).toBe(true);
       });
     });
   },

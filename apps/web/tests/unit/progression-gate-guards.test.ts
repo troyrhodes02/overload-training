@@ -78,3 +78,29 @@ it("the Today Spotlight reads only the gated readers (Overload 2.0 A3, OVE-352)"
   expect(today).toMatch(/\bgetSpotlight\(/);
   expect(today).not.toMatch(UNGATED);
 });
+
+it("History → Exercises reads only the gated readers (Overload 2.0 A4, OVE-354)", () => {
+  // spec §6.2, §10: the list and the new-best facts are Free values from the
+  // lifter's own sets; the only Pro value, the call tag, comes from the gated
+  // getExerciseListCalls, which checks the capability by name and reads calls
+  // through the gated occurrence reader. No ungated builder anywhere.
+  const list = code(path.join(SRC, "lib/progression/logged-exercise-list.ts"));
+  const calls = code(path.join(SRC, "lib/progression/list-calls.ts"));
+  const route = code(
+    path.join(SRC, "app/api/mobile/v1/history/exercises/route.ts"),
+  );
+  for (const file of [list, calls, route]) {
+    expect(file).not.toMatch(UNGATED);
+    expect(file).not.toMatch(
+      /\b(gatherOpenEndedRows|getQualifyingSessionE1rms|computeExerciseHistory|computePlannedProgression|computeOccurrenceProgression|evaluateReactiveDecision)\b/,
+    );
+    expect(file).not.toMatch(/from\s+["']@\/lib\/db["']/);
+    expect(file).not.toMatch(/\bplan\s*===|"pro"|'pro'/);
+  }
+  expect(calls).toMatch(/can\(resolved, "progression_insights"\)/);
+  expect(calls).toMatch(/\bgetOccurrenceProgression\(/);
+  // The list's only call source is the gated batch read.
+  expect(list).toMatch(/\bgetExerciseListCalls\(/);
+  expect(list).not.toMatch(/\bgetOccurrenceProgression\b/);
+  expect(route).toMatch(/\blistLoggedExercises\(/);
+});

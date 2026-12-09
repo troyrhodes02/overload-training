@@ -275,7 +275,7 @@ describe("Pro ranking", () => {
     });
     expect(s.sparkline).toHaveLength(2);
     expect(s.locked).toBeNull();
-    expect(s.historyHref).toBe(`/exercises/${f.lifts.deload.id}`);
+    expect(s.historyHref).toBe(`/history/exercises/${f.lifts.deload.id}`);
     expect(s.accessibilityLabel).toMatch(
       /^Progress spotlight: Deload Lift, estimated 1RM \d+ pounds, .*Deload: .*Opens exercise history\.$/,
     );
@@ -621,7 +621,9 @@ describe("record rules: the same as Exercise history's (OVE-352 review)", () => 
       exerciseId: machine.id,
       state: "new_best",
     });
-    expect(s.historyHref).toBe(`/exercises/${machine.id}?gym=${f.gymId}`);
+    expect(s.historyHref).toBe(
+      `/history/exercises/${machine.id}?gym=${f.gymId}`,
+    );
     // Northside's records: its own best and previous best, never Eastside's.
     expect(s.bestSet).toMatchObject({ weightLbs: 110, reps: 7 });
     await expectBestFromLastWorkout(s, lastId);

@@ -2,6 +2,10 @@ import { randomUUID } from "node:crypto";
 import type { Account } from "@/lib/data/account";
 import { getExerciseGoals } from "@/lib/goals/queries";
 import { getExerciseHistory } from "@/lib/progression/history-queries";
+import {
+  listLoggedExercises,
+  newBestSetsFor,
+} from "@/lib/progression/logged-exercise-list";
 import { getTestPrisma } from "../support/db";
 import { createTestAccount } from "../support/accounts";
 import { expectForeignLikeMissing, snapshotAccount } from "./support";
@@ -157,6 +161,44 @@ describe("exercise history across accounts", () => {
     await getExerciseHistory(b, libraryId, { scope: gymId, allSessions: true });
     await getExerciseHistory(b, customId);
     await getExerciseGoals(b, libraryId);
+    expect(await snapshotAccount(a.userId)).toEqual(before);
+  });
+});
+
+describe("History → Exercises and new best sets across accounts (Overload 2.0 A4)", () => {
+  it("B's logged-exercise list never holds A's lifts, custom exercise, gym, dates or flags", async () => {
+    const mine = await listLoggedExercises(a);
+    expect(mine.exercises.map((e) => e.exerciseId).sort()).toEqual(
+      [libraryId, customId].sort(),
+    );
+    // A's machine: a new best at Downtown Gym (140 → 145).
+    expect(
+      mine.exercises.find((e) => e.exerciseId === libraryId),
+    ).toMatchObject({ newBest: true, machine: { gymId } });
+
+    const theirs = await listLoggedExercises(b);
+    expect(theirs.exercises).toEqual([]);
+    const text = JSON.stringify(theirs);
+    for (const marker of [libraryId, customId, gymId, "Downtown", "2026-11-0"])
+      expect(text).not.toContain(marker);
+  });
+
+  it("B's new-best read of A's workouts finds nothing, like missing ids", async () => {
+    const ids = (
+      await db().loggedSession.findMany({
+        where: { userId: a.userId },
+        select: { id: true },
+      })
+    ).map((r) => r.id);
+    expect((await newBestSetsFor(a, ids)).size).toBeGreaterThan(0);
+    expect((await newBestSetsFor(b, ids)).size).toBe(0);
+    expect((await newBestSetsFor(b, [randomUUID()])).size).toBe(0);
+  });
+
+  it("B's reads change nothing of A's", async () => {
+    const before = await snapshotAccount(a.userId);
+    await listLoggedExercises(b);
+    await newBestSetsFor(b, [randomUUID()]);
     expect(await snapshotAccount(a.userId)).toEqual(before);
   });
 });

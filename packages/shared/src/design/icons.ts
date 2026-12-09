@@ -73,6 +73,10 @@ export const icons = {
   moveDown: { lucide: "chevron-down", sf: "chevron.down" },
   /** Add a new item (a block, a session; A4b RD-15). */
   add: { lucide: "plus", sf: "plus" },
+  /** Sort a list (A4 §8.3: History → Exercises' Recent / A–Z). */
+  sort: { lucide: "arrow-up-down", sf: "arrow.up.arrow.down" },
+  /** A Pro value withheld: the locked tile or segment (A4 §4 Locked). */
+  locked: { lucide: "lock", sf: "lock" },
 } as const satisfies Record<string, IconSpec>;
 
 export type IconConcept = keyof typeof icons;

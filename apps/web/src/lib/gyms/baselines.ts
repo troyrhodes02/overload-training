@@ -114,3 +114,25 @@ export async function applyBaselineOnCompletion(
     });
   }
 }
+
+/**
+ * The stored working weight for each requested (gym, exercise) pair, for
+ * display only (Overload 2.0 A4, RD-A4-3: History → Exercises shows a
+ * machine's working weight at its last gym). One scoped read of exactly
+ * those pairs: it never reads another gym's row, never recomputes, and is
+ * never a progression, offer or deload number (Prescription-Aware
+ * Intelligence RD-9). Keyed `${gymId}|${exerciseId}`.
+ */
+export async function readWorkingWeights(
+  account: Account,
+  pairs: { gymId: string; exerciseId: string }[],
+): Promise<Map<string, number>> {
+  if (pairs.length === 0) return new Map();
+  const rows = await account.db.gymExerciseBaseline.findMany({
+    where: { OR: pairs },
+    select: { gymId: true, exerciseId: true, weightLbs: true },
+  });
+  return new Map(
+    rows.map((b) => [`${b.gymId}|${b.exerciseId}`, Number(b.weightLbs)]),
+  );
+}

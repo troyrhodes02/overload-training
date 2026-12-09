@@ -24,6 +24,12 @@
  * exercise-history.int.test.ts proves another account sees none of the
  * acting account's sessions, records, calls, scopes, or goals on a shared
  * library exercise, and that its custom exercise and gym ids read as missing.
+ * Overload 2.0 A4 (History → Exercises): no new owned model; new read paths
+ * only. exercise-history.int.test.ts proves listLoggedExercises and
+ * newBestSetsFor return nothing of another account's lifts, custom
+ * exercises, gyms, dates or new-best flags; history-row-facts.int.test.ts
+ * proves the week's rowFacts and the record's newBestSet never mention
+ * another account's sets; mobile-api.int.test.ts covers GET /history/exercises.
  * Admin Center & Feedback (Pitch 17): feedback.int.test.ts proves another
  * account can't read, count, change, or detect an account's Feedback, and
  * that the admin-only AdminAuditEntry is unreachable through account.db.
