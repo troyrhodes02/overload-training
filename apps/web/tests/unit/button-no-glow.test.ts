@@ -50,8 +50,15 @@ describe("buttons have no glow (OD-15)", () => {
   it("no source file uses a glow utility or a colored box-shadow", () => {
     const offenders = sources(WEB_SRC).filter((f) => {
       const text = fs.readFileSync(f, "utf8");
-      return /glow-(primary|current)|shadow-primary|shadow-\[[^\]]*(#|rgb|primary|accent)/.test(
-        text,
+      return (
+        // A glow utility, a shadow in a brand or palette color, an arbitrary
+        // colored shadow, or an inline colored box-shadow.
+        /glow-(primary|current)|shadow-(primary|accent|destructive|blue|sky|indigo|cyan)\b|shadow-\[[^\]]*(#|rgb|hsl|primary|accent)/.test(
+          text,
+        ) ||
+        /boxShadow:\s*["'`][^"'`]*(#|rgb|hsl|var\(--(primary|accent))/.test(
+          text,
+        )
       );
     });
     expect(offenders.map((f) => path.relative(WEB_SRC, f))).toEqual([]);

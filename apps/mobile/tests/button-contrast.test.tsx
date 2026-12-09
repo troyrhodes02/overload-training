@@ -74,6 +74,7 @@ function surfaces(scheme: Scheme) {
 const VARIANTS: ButtonVariant[] = [
   "primary",
   "secondary",
+  "destructive",
   "text",
   "destructive-text",
 ];
@@ -164,7 +165,9 @@ describe.each(SCHEMES)("button contrast (%s)", (scheme) => {
       expect(off.opacity).toBe(1);
       expect(off.label).toBe(c.textSecondary);
       expect(off.background).toBe(
-        v === "primary" || v === "secondary" ? c.surfaceInset : "transparent",
+        v === "primary" || v === "secondary" || v === "destructive"
+          ? c.surfaceInset
+          : "transparent",
       );
       expect(off).toEqual(buttonAppearance(theme, v, { disabled: true }));
     }

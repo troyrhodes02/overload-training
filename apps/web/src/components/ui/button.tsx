@@ -9,9 +9,10 @@ import { cn } from "@/lib/utils";
  * primary label, a solid accent fill for the one primary action (no glow:
  * OD-15, OVE-347), a raised surface with an edge for secondary, and no fill
  * for quiet and text actions. Hover and press deepen a filled button a
- * little (the label gains contrast); press also scales by 0.98 within the
- * tap preset, and not at all with reduced motion. Disabled is `surfaceInset`
- * with `textSecondary` (A1-16), never a fade. Sizes: sm 36 (keep a 44 hit
+ * little (a brightness filter: the white label stays above 4.5:1 in both
+ * themes); press also scales by 0.98 within the tap preset, and not at all
+ * with reduced motion. Disabled filled and secondary buttons are
+ * `surfaceInset` with `textSecondary` (A1-16), never a fade, as on iPhone. Sizes: sm 36 (keep a 44 hit
  * area around it), default 44, lg 48 (the desktop primary), xl 52 (the phone
  * primary).
  */
@@ -25,9 +26,9 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive font-semibold text-destructive-foreground hover:brightness-95 active:brightness-90 disabled:bg-surface-inset",
         outline:
-          "border border-edge-strong bg-surface-raised text-foreground hover:bg-surface-inset",
+          "border border-edge-strong bg-surface-raised text-foreground hover:bg-surface-inset disabled:bg-surface-inset",
         secondary:
-          "border border-edge-strong bg-surface-raised text-foreground hover:bg-surface-inset",
+          "border border-edge-strong bg-surface-raised text-foreground hover:bg-surface-inset disabled:bg-surface-inset",
         quiet: "text-foreground hover:bg-surface-raised",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-accent-text underline-offset-4 hover:underline",
