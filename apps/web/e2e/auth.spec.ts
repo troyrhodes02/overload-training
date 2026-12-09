@@ -40,10 +40,10 @@ test.describe("authentication boundary", () => {
     await expect(
       page.getByRole("link", { name: "Create an account" }),
     ).toHaveAttribute("href", "/signup");
-    // And a quiet "Need help?" link to support.
+    // And a quiet "Need help?" link to Help & guides (Overload 2.0 A5).
     await expect(
       page.getByRole("link", { name: /need help/i }),
-    ).toHaveAttribute("href", "/support");
+    ).toHaveAttribute("href", "/help");
   });
 
   test("the password-updated notice renders on login", async ({ page }) => {

@@ -179,7 +179,7 @@ export function DeleteAccountBillingNote() {
     <p className="text-sm text-muted-foreground">
       If you have a Pro subscription, it&apos;s canceled immediately and you
       won&apos;t be charged again. For questions about a refund,{" "}
-      <Link href="/support" className="underline underline-offset-4">
+      <Link href="/help" className="underline underline-offset-4">
         contact support
       </Link>
       .

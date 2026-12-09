@@ -42,7 +42,7 @@ export default async function LoginPage({ searchParams }: PageProps) {
           </p>
           <p>
             <Link
-              href="/support"
+              href="/help"
               className="font-medium text-muted-foreground underline-offset-4 hover:underline"
             >
               Need help?

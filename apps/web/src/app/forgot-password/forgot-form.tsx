@@ -80,7 +80,7 @@ export function ForgotPasswordForm({
 
   const needHelp = (
     <Link
-      href="/support"
+      href="/help"
       className="font-medium text-muted-foreground underline-offset-4 hover:underline"
     >
       Need help?

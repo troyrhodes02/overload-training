@@ -93,6 +93,8 @@ export function Row({
   tone = "default",
   disabled = false,
   data,
+  prefetch,
+  current,
 }: {
   href?: string;
   /** A row that opens something in place (a sheet): a button, not a link. */
@@ -119,6 +121,17 @@ export function Row({
   disabled?: boolean;
   /** Data attributes for the interactive element (a tour anchor). */
   data?: Record<`data-${string}`, string>;
+  /**
+   * The link's prefetch (next/link's default when omitted). `false` for a
+   * link whose URL must not be requested before a click.
+   */
+  prefetch?: boolean;
+  /**
+   * Overrides the `aria-current` that `selected` implies: `"true"` for a
+   * selected row whose page is not the one shown (a topic while one of its
+   * articles is open).
+   */
+  current?: "page" | "true" | "location";
 }) {
   const body = (
     <>
@@ -191,14 +204,13 @@ export function Row({
           {...(external
             ? { target: "_blank", rel: "noopener noreferrer" }
             : {})}
+          {...(prefetch === undefined ? {} : { prefetch })}
           {...data}
           aria-label={label}
           aria-current={
-            selected === true
-              ? "page"
-              : selected === "wide"
-                ? "true"
-                : undefined
+            !selected
+              ? undefined
+              : (current ?? (selected === true ? "page" : "true"))
           }
           className={cn(
             shell,

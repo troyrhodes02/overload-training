@@ -16,6 +16,7 @@ import { LayeredCard, Panel } from "@/components/layered/card";
 import { SectionLabel } from "@/components/layered/section-label";
 import { Button } from "@/components/ui/button";
 import { CopyCode } from "@/components/marketing/copy-code";
+import { BillingQuestions } from "@/components/settings/billing-questions";
 import {
   checkoutOutcomeAction,
   createCheckoutSessionAction,
@@ -413,6 +414,10 @@ export function PlanBilling({
             </div>
           </LayeredCard>
         ) : null}
+        {/* Overload 2.0 A5 CX4 (`p3e-dBilling-*`; RD-A5-27): under the plan
+            card in every billing state. Not inside an app shell, which shows
+            no purchase words (RD-A5-43, OVE-112). */}
+        {screen.inAppShell ? null : <BillingQuestions />}
       </section>
 
       <section className="grid min-w-0 gap-3">

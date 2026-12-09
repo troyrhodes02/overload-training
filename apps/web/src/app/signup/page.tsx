@@ -72,7 +72,7 @@ export default async function SignupPage() {
           <p>Already have an account? {signInLink}</p>
           <p className="flex flex-wrap justify-center gap-x-4 gap-y-1">
             <Link
-              href="/support"
+              href="/help"
               className="font-medium text-muted-foreground underline-offset-4 hover:underline"
             >
               Need help?

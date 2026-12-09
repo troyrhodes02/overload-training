@@ -14,12 +14,16 @@ export { PUBLIC_SITE_ORIGIN };
 export const SITE_DESCRIPTION =
   "A strength training log that tells you, per lift, whether to progress, hold, or deload.";
 
-/** The indexable public pages, in sitemap order. Legal pages join once published. */
+/**
+ * The indexable public pages, in sitemap order. Legal pages join once
+ * published. Help & guides replaced `/support` (Overload 2.0 A5, RD-A5-11);
+ * the sitemap adds every help topic and article under `/help`.
+ */
 export const INDEXABLE_PUBLIC_PATHS = [
   "/",
   "/pricing",
   "/changelog",
-  "/support",
+  "/help",
   "/privacy",
 ] as const;
 

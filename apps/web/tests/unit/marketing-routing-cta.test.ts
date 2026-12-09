@@ -280,7 +280,7 @@ describe("robots.txt (RD-15)", () => {
       "/$",
       "/pricing",
       "/changelog",
-      "/support",
+      "/help", // Overload 2.0 A5: Help & guides replaced /support
       "/privacy", // OVE-265
       // Assets public pages need (review finding 1): JS/CSS, social card,
       // icons, brand images, and the landing screenshots.
@@ -304,8 +304,36 @@ describe("robots.txt (RD-15)", () => {
 
   it("sitemap lists the indexable pages on the canonical origin", async () => {
     const { default: sitemap } = await import("@/app/sitemap");
-    expect(sitemap().map((e) => e.url)).toEqual(
+    const urls = sitemap().map((e) => e.url);
+    expect(urls.slice(0, INDEXABLE_PUBLIC_PATHS.length)).toEqual(
       INDEXABLE_PUBLIC_PATHS.map(canonicalUrl),
     );
+  });
+
+  // Overload 2.0 A5 (spec §10.1, RD-A5-23): every public Help topic and web
+  // article follows, on the canonical origin; never /support or /you/help.
+  it("sitemap adds every public Help topic and web article", async () => {
+    const { default: sitemap } = await import("@/app/sitemap");
+    const { articlesFor } = await import("@overload/shared/help/catalog");
+    const { HELP_TOPICS } = await import("@overload/shared/help/topics");
+    const urls = sitemap().map((e) => e.url);
+    expect(urls).toContain("https://www.overloadtraining.app/help");
+    for (const t of HELP_TOPICS) {
+      expect(urls).toContain(
+        `https://www.overloadtraining.app/help/topic/${t.id}`,
+      );
+    }
+    for (const a of articlesFor("web")) {
+      expect(urls).toContain(`https://www.overloadtraining.app/help/${a.id}`);
+    }
+    // The two web-only billing articles are on the web, so they are listed.
+    expect(urls).toContain(
+      "https://www.overloadtraining.app/help/subscribe-on-iphone",
+    );
+    expect(urls).toHaveLength(
+      INDEXABLE_PUBLIC_PATHS.length + HELP_TOPICS.length + 62,
+    );
+    expect(new Set(urls).size).toBe(urls.length);
+    expect(urls.some((u) => /\/support|\/you\//.test(u))).toBe(false);
   });
 });

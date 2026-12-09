@@ -25,12 +25,15 @@ export const SIGNED_OUT_DOORS = ["/login", "/signup"] as const;
  * alike; a signed-in visitor sees "Open Overload" instead of a signup action.
  * `/welcome` is the landing page that signed-out `/` is rewritten to.
  * `/privacy` is the privacy policy (OVE-265), for the website and the app.
+ * `/help` is the public Help & guides (Overload 2.0 A5, spec §10.1): its
+ * topics and articles under it are matched as sub-paths.
  */
 export const MARKETING_PATHS = [
   "/welcome",
   "/pricing",
   "/changelog",
   "/privacy",
+  "/help",
 ] as const;
 
 /** Next's metadata file routes: crawlers and browsers fetch them signed out. */
@@ -51,6 +54,8 @@ const SIGNED_IN_SAFE_PUBLIC = [
   DESIGN_GALLERY,
   "/forgot-password",
   "/reset-password",
+  // Only the permanent redirect to /help (next.config.ts) answers here now
+  // (A5 RD-A5-11); it stays public so a signed-out visitor reaches it.
   "/support",
   "/auth/confirm",
   "/verify-email",

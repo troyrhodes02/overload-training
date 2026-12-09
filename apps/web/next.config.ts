@@ -60,6 +60,12 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: WORKSPACE_ROOT,
   },
+  // Overload 2.0 A5 (spec §10.1, RD-A5-11): the public Help & guides replaced
+  // the old support page. A permanent (308) redirect keeps every old link and
+  // bookmark working; the contact card now sits at /help#contact.
+  async redirects() {
+    return [{ source: "/support", destination: "/help", permanent: true }];
+  },
 };
 
 export default nextConfig;

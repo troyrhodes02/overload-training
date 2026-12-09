@@ -64,7 +64,7 @@ const HREFS = {
   timeZone: "/settings/account#time-zone",
   plan: "/settings/billing",
   whatsNew: "/settings/whats-new",
-  help: "/support",
+  help: "/you/help",
   feedback: "/feedback",
   privacyPolicy: "/privacy",
   admin: "/admin",

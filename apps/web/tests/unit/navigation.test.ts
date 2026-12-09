@@ -60,7 +60,7 @@ describe("the five destinations", () => {
   });
 
   it("the sidebar's bottom links: Help, What's New, Settings, and Admin", () => {
-    expect(HELP_LINK.href).toBe("/support");
+    expect(HELP_LINK.href).toBe("/you/help");
     expect(WHATS_NEW_LINK.href).toBe("/settings/whats-new");
     expect(SETTINGS_LINK.href).toBe("/settings");
     expect(ADMIN_LINK.href).toBe("/admin");
@@ -99,6 +99,7 @@ describe("every route belongs to exactly one destination", () => {
   it("a page outside the five (Admin, Help) marks none", () => {
     expect(destinationFor("/admin")).toBeNull();
     expect(destinationFor("/support")).toBeNull();
+    expect(destinationFor("/help")).toBeNull();
   });
 
   it("prefixes match whole segments only", () => {
@@ -190,7 +191,7 @@ describe("the pages the old sheet held stay reachable (design.md §1)", () => {
     for (const href of [
       "/settings/billing",
       "/settings/whats-new",
-      "/support",
+      "/you/help",
       "/feedback",
       "/admin",
     ]) {
@@ -205,7 +206,7 @@ describe("the pages the old sheet held stay reachable (design.md §1)", () => {
 
   it("You has Help, Settings, Friends and Shared; Plan lists Exercises and Gyms", () => {
     const you = read("app/(app)/you/page.tsx");
-    expect(you).toMatch(/href="\/support"/);
+    expect(you).toMatch(/href="\/you\/help"/);
     expect(you).toMatch(/href="\/settings"/);
     expect(you).toContain('href: "/people"');
     expect(you).toContain('href: "/shared"');

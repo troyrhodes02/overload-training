@@ -31,7 +31,7 @@ export default async function ResetPasswordPage() {
     <AuthCard
       footer={
         <Link
-          href="/support"
+          href="/help"
           className="font-medium text-muted-foreground underline-offset-4 hover:underline"
         >
           Need help?
