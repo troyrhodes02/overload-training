@@ -33,7 +33,7 @@ Each pitch's documents live in `docs/pitches/<docs folder>/<NN-pitch-name>/`.
 
 - The mobile app is React Native with Expo, iOS only for now. It lives in the same repository as the web app, with a shared package, so one run can change both clients. No wrapper, no SwiftUI rewrite, and Android later.
 - Mobile talks to the backend only through a secure, versioned mobile API over the existing business logic. It never reads the database directly. Web stays server-first and unchanged.
-- Parity means equivalent user capability, not identical screens. Native screens should feel native. Web-only for now: admin, billing and checkout, public pages, the plan builder, and plan import. Sign-in, sign-up, and the password-reset request are built natively, and the reset itself completes on the web through the email link.
+- Parity means equivalent user capability, not identical screens. Native screens should feel native. Web-only for now: admin, billing and checkout, public pages, and plan import (the plan builder comes to iPhone in Overload 2.0 slice A4b, planned). Sign-in, sign-up, and the password-reset request are built natively, and the reset itself completes on the web through the email link.
 - The mobile app is online-only. Offline logging is not planned.
 - Signup is open to everyone, so the mobile app includes sign-up and the password-reset request, with the bot challenge decided in slice 21d. The reset itself completes on the web through the email link.
 - History is all-time: any earlier week can be browsed, and the mobile history reuses the same account-scoped query.
@@ -230,7 +230,7 @@ Each pitch's documents live in `docs/pitches/<docs folder>/<NN-pitch-name>/`.
   - A secure, versioned mobile API in the existing backend over the same business logic: token authentication, the acting account taken from the token, capability enforcement, retry-safe writes, a minimum-supported-version check with a force-update screen, and the cross-account isolation suite extended to every endpoint.
   - Native screens designed with `overload-mobile-ui` that give equivalent capability, not identical screens.
   - The rebuild order, sizing, and gates in `docs/planning/mobile-roadmap.md`, finalized from the audit. Each slice is reviewed on a device before the next begins.
-  - Web-only for now: admin, billing and checkout, public pages, the plan builder, and plan import. Sign-in, sign-up, and the password-reset request are built natively, and the reset itself completes on the web through the email link.
+  - Web-only for now: admin, billing and checkout, public pages, and plan import (the plan builder comes to iPhone in Overload 2.0 slice A4b, planned). Sign-in, sign-up, and the password-reset request are built natively, and the reset itself completes on the web through the email link.
   - Online-only operation. A development build against staging, and a build against Production for the friends. Over-the-air updates through an Expo staging channel for review.
   - No purchase flow and no in-app purchase. The app shows an account's access read-only.
 - **Human steps (in the runbooks):** set up Expo and EAS accounts and the staging update token, enroll in the Apple Developer Program as an individual, register the iPhone, create the App Store Connect record, review each slice on the device, and invite the friends.

@@ -1,6 +1,6 @@
 # Overload 2.0 A4b — Native Plan Builder — Design Document
 
-> **Status (2026-12-07): draft for owner review (OVE-345).** Implementation waits for the upstream amendments named in the spec and for the UI preview (`preview.tsx`), which CLAUDE.md requires before a spec is final.
+> **Status (2026-12-08): approved by the owner (OVE-345).** The upstream amendments are made (CLAUDE.md, the PRD, the pitch and mobile roadmaps, the architecture docs and the `overload-cross-platform` skill). Implementation waits only for the UI preview (`preview.tsx`) and the spec reconciled with it.
 
 **Version:** 0.1 (draft)
 **Pitch source:** Overload 2.0 A4b — Native Plan Builder (`pitch.md`); the builder it brings to iPhone is the Split & Mesocycle Builder (`docs/pitches/mvp-1-core-training/03-split-mesocycle-builder/`).
