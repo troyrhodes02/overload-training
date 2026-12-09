@@ -28,11 +28,11 @@ export const ACCOUNT_ARTICLES: readonly HelpArticle[] = [
     body: [
       h("Free"),
       p(
-        "Plans and blocks, logging every set, all-time History and the calendar, goals, best sets and records, exercises and gyms, friends and sharing, progress cards, and your data export. Free has no ads, ever.",
+        "Plans and blocks, logging every set, all-time History and the calendar, goals, each lift's best set, exercises and gyms, friends and sharing, progress cards, and your data export. Free has no ads, ever.",
       ),
       h("Pro"),
       p(
-        "Progress, Hold and Deload calls with their reasons and suggested weights, Hold — trend flat and RIR in the calls, e1RM trends, the calls in each lift's history, and importing a plan on the website.",
+        "Progress, Hold and Deload calls with their reasons and suggested weights, Hold — trend flat and RIR in the calls, e1RM trends, the best-e1RM and rep records, and the calls in each lift's history.",
       ),
       p(
         "Everything you enter stays yours on either plan, and going back to Free never deletes or locks anything. A new account usually starts with a {{trialDays}}-day Pro trial, with no card needed.",
@@ -90,10 +90,10 @@ export const ACCOUNT_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["downgrade", "trial ends", "lose data", "keep my data"],
     body: [
       p(
-        "Nothing you entered is deleted or locked. Your plans, workouts, sets, goals, records, History and export all stay, and you keep logging as before.",
+        "Nothing you entered is deleted or locked. Your plans, workouts, sets, goals, best sets, History and export all stay, and you keep logging as before.",
       ),
       p(
-        "What stops is Pro's reading of your training: the Progress, Hold and Deload calls, the e1RM trends and plan import.",
+        "What stops is Pro's reading of your training: the Progress, Hold and Deload calls, the e1RM trends, and the best-e1RM and rep records.",
       ),
       p(
         "Calls are always worked out from your logged sets and never stored, so if you have Pro again they're back straight away, built from your whole history.",
@@ -182,7 +182,7 @@ export const ACCOUNT_ARTICLES: readonly HelpArticle[] = [
         "Open **Settings → Account details** to change your first and last name, your username and your time zone, then save.",
       ),
       p(
-        "Your **time zone** decides when your day starts: Today's workout, the greeting and missed days all follow it. The Time zone row in Settings opens it directly.",
+        "Your **time zone** decides when your day starts: Today's workout, the greeting and missed days all follow it. The Time zone row in Settings opens Account details too, where the time zone is saved with the rest.",
       ),
       p(
         "Your first and last name are never shown to other people. Your username is how friends find you.",
@@ -218,7 +218,9 @@ export const ACCOUNT_ARTICLES: readonly HelpArticle[] = [
       p(
         "You get the same message whether or not the email has an account, so no one can use it to check who has signed up. Setting a new password signs you out everywhere, including on iPhone.",
       ),
-      p("To change a password you know, follow the same steps."),
+      p(
+        "To change a password you know, sign out first, then follow the same steps from the sign-in screen.",
+      ),
     ],
     deepLinks: [],
     related: ["account-details", "send-feedback"],

@@ -29,7 +29,7 @@ export const PROGRESS_ARTICLES: readonly HelpArticle[] = [
         "Each call is about one lift and comes only from the sets you logged against your plan's rep range. It suggests; it never changes your plan or your weights.",
       ),
       callout(
-        "Every planned set reaches the top of your rep range {{progressSessionsInARow}}. Overload suggests +{{progressIncrementLb}} lb, or more reps or a harder version for a bodyweight lift.",
+        "Every planned set reaches the top of your rep range in {{progressSessionsInARow}}. Overload suggests +{{progressIncrementLb}} lb, or more reps or a harder version for a bodyweight lift.",
         { tone: "progress", lead: "Progress." },
       ),
       callout(
@@ -37,11 +37,11 @@ export const PROGRESS_ARTICLES: readonly HelpArticle[] = [
         { lead: "Hold." },
       ),
       callout(
-        "A set lands below the bottom of your range {{deloadSessionsInARow}}, and Overload suggests backing off that lift. After a single short session it asks you to reassess the weight instead.",
+        "A set lands below the bottom of your range in {{deloadSessionsInARow}}, and Overload suggests backing off that lift. Short of that, a finished workout with a set below your range, complete or cut short, asks you to reassess the weight instead.",
         { tone: "deload", lead: "Deload." },
       ),
       p(
-        "Two things can change a call: a flat e1RM trend can turn Progress into **Hold — trend flat**, and reps in reserve can hold or release a call. A lift needs {{minSessions}} complete sessions before its first call, and planned deload weeks pause the calls.",
+        "Only complete sessions, with every planned set logged, count toward these, and a planned deload week never does. A lift needs {{minSessions}} complete sessions before its first call. A flat e1RM trend can turn Progress into **Hold — trend flat**, and reps in reserve can hold or release a call.",
       ),
       p(
         "Calls are part of Pro. Edit a past set and every call built on it updates straight away.",
@@ -78,7 +78,7 @@ export const PROGRESS_ARTICLES: readonly HelpArticle[] = [
       h("How the call is made"),
       steps([
         "Overload reads the sets you logged for the lift. For a machine or cable, it reads them at the gym you logged them.",
-        "If a set lands below the bottom of your planned rep range **{{deloadSessionsInARow}}**, the call is Deload.",
+        "If a set lands below the bottom of your planned rep range in **{{deloadSessionsInARow}}**, the call is Deload. Only complete sessions count, never one in a planned deload week.",
         "Edit a past set and the call updates straight away.",
       ]),
       callout(
@@ -114,13 +114,13 @@ export const PROGRESS_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["stall", "plateau", "flat", "stuck", "e1rm"],
     body: [
       p(
-        "Normally, reaching the top of your rep range {{progressSessionsInARow}} means Progress. Overload also watches the lift's **e1RM trend**, an estimate of your one-rep max from each session's best set.",
+        "Normally, reaching the top of your rep range in {{progressSessionsInARow}} means Progress. Overload also watches the lift's **e1RM trend**, an estimate of your one-rep max from each session's best set.",
       ),
       p(
         "If the trend hasn't gone up over the last {{stallWindow}} sessions, adding weight may only repeat the same result, so the call is **Hold — trend flat** instead of Progress.",
       ),
       callout(
-        "If every planned set of the latest session had {{rirToSpare}} or more reps in reserve, a flat trend means you repeated a weight that was easy, and the call goes back to Progress.",
+        "If the trend is exactly flat and every planned set of the latest session had {{rirToSpare}} or more reps in reserve, you repeated a weight that was easy, and the call goes back to Progress. A trend that went down is never released.",
         { tone: "holdFlat", lead: "Reps in reserve can release it." },
       ),
       p(
@@ -167,7 +167,7 @@ export const PROGRESS_ARTICLES: readonly HelpArticle[] = [
         "You choose the cadence when you build the block. By default it's week {{defaultDeloadEvery}}, then every {{defaultDeloadEvery}} weeks after that.",
       ),
       p(
-        "During the week, the per-lift calls pause and resume when it ends. With Pro, the workout suggests about {{deloadWeekPercent}}% of your usual working weight, rounded down to {{loadStepLb}} lb.",
+        "During the week, the per-lift calls pause and resume when it ends. With Pro, the workout suggests about {{deloadWeekPercent}}% of your usual working weight, rounded down to the nearest {{loadStepLb}} lb.",
       ),
     ],
     deepLinks: [{ destination: "plan" }],
@@ -193,7 +193,7 @@ export const PROGRESS_ARTICLES: readonly HelpArticle[] = [
         "A call compares sessions, so a lift needs history first. It gets its first call once you've logged {{minSessions}} complete sessions of it against your plan; until then its page says how many it has so far.",
       ),
       p(
-        "Only complete sessions count: the lift's planned sets, logged. Sessions in a planned deload week and Wing-It workouts don't count.",
+        "Only complete sessions count: the lift's planned sets, logged. Sessions in a planned deload week, Wing-It workouts and exercises you added to a workout don't count.",
       ),
       p(
         "For a machine or cable, history is kept per gym, so the lift starts again at a new gym.",
@@ -227,7 +227,7 @@ export const PROGRESS_ARTICLES: readonly HelpArticle[] = [
         { lead: "At your limit, the weight holds." },
       ),
       callout(
-        "If every planned set of the latest session had {{rirToSpare}} or more in reserve, a flat e1RM trend means the weight was easy, not that you've stalled, so Hold — trend flat goes back to Progress. A single set without RIR means no release.",
+        "If the e1RM trend is exactly flat and every planned set of the latest session had {{rirToSpare}} or more in reserve, the weight was easy, not stalled, so Hold — trend flat goes back to Progress. A trend that went down is never released, and a single set without RIR means no release.",
         { tone: "progress", lead: "With reps to spare, a flat trend lets go." },
       ),
       p(

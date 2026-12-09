@@ -14,7 +14,7 @@ import {
   ordinal,
   plainHelpText,
   renderHelpText,
-  timesInARow,
+  sessionsInARow,
 } from "@overload/shared/help/values";
 import { TRIAL_DURATION_DAYS } from "@overload/shared/billing/plans";
 import {
@@ -67,8 +67,8 @@ describe("placeholders equal their sources", () => {
     ["rirToSpare", String(RIR_TO_SPARE_MIN)],
     ["defaultDeloadEvery", String(DEFAULT_DELOAD_EVERY_WEEKS)],
     ["trialDays", String(TRIAL_DURATION_DAYS)],
-    ["progressSessionsInARow", timesInARow(PROGRESS_CONSECUTIVE_SESSIONS)],
-    ["deloadSessionsInARow", timesInARow(DELOAD_CONSECUTIVE_SESSIONS)],
+    ["progressSessionsInARow", sessionsInARow(PROGRESS_CONSECUTIVE_SESSIONS)],
+    ["deloadSessionsInARow", sessionsInARow(DELOAD_CONSECUTIVE_SESSIONS)],
     ["barStepLb", formatStep(weightSteps("barbell").suggested)],
     ["barStepOptionsLb", list("barbell")],
     ["dumbbellStepLb", formatStep(weightSteps("dumbbell").suggested)],
@@ -96,7 +96,7 @@ describe("placeholders equal their sources", () => {
       weightSteps: () => ({ options: [1, 2], suggested: 2 }),
       formatStep: (s) => `${s}!`,
     });
-    expect(values.progressSessionsInARow).toBe("three times in a row");
+    expect(values.progressSessionsInARow).toBe("three sessions in a row");
     expect(values.progressIncrementLb).toBe("7.5");
     expect(values.deloadWeekPercent).toBe("85");
     expect(values.barStepLb).toBe("2!");
@@ -113,15 +113,15 @@ describe("placeholders equal their sources", () => {
   });
 });
 
-describe("timesInARow (RD-A5-47)", () => {
+describe("sessionsInARow (RD-A5-47, RD-A5-66)", () => {
   it.each<[number, string]>([
-    [1, "once"],
-    [2, "twice in a row"],
-    [3, "three times in a row"],
-    [10, "ten times in a row"],
-    [11, "11 times in a row"],
+    [1, "one session"],
+    [2, "two sessions in a row"],
+    [3, "three sessions in a row"],
+    [10, "ten sessions in a row"],
+    [11, "11 sessions in a row"],
   ])("%i → %s", (n, words) => {
-    expect(timesInARow(n)).toBe(words);
+    expect(sessionsInARow(n)).toBe(words);
   });
 });
 
@@ -175,6 +175,20 @@ describe("the literal-number guard (spec §8.2, RD-A5-46)", () => {
     "once in a row",
     "done thrice",
     "5 lbs",
+    // RD-A5-67: a digit with one word between it and its unit, a week or RIR
+    // number, a hyphenated length, a percent in words, days and workouts.
+    "after 2 complete sessions",
+    "every 5 weeks",
+    "week 5",
+    "RIR 0",
+    "RIR of 2",
+    "a 14-day trial",
+    "fourteen days",
+    "90 percent",
+    "ninety percent",
+    "2 workouts in a row",
+    "a 5-lb jump",
+    "swap two days",
   ])("refuses %j", (text) => {
     expect(literalNumberProblems(text).length).toBeGreaterThan(0);
   });
@@ -186,6 +200,12 @@ describe("the literal-number guard (spec §8.2, RD-A5-46)", () => {
     "A single rep counts as the weight itself.",
     "What's new in Overload 2.0",
     "{{progressSessionsInARow}} is the signal.",
+    "in {{deloadSessionsInARow}}, the call is Deload.",
+    "By default it's week {{defaultDeloadEvery}}.",
+    "a set at RIR {{rirAtLimit}}",
+    "a {{trialDays}}-day Pro trial",
+    "after {{minSessions}} complete sessions",
+    "like 3 × 8–10, or a single target",
     "+{{progressIncrementLb}} lb",
     "about {{deloadWeekPercent}}% of your weight",
     "Every Nth week of your block lightens every lift.",

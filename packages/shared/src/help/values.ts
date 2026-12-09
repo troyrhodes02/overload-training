@@ -118,14 +118,15 @@ const NUMBER_WORDS = [
 ] as const;
 
 /**
- * A count as a rule sentence says it (RD-A5-47): 1 → "once", 2 → "twice in
- * a row", 3 to 10 → "three times in a row", above 10 → "11 times in a row".
+ * A run of sessions as a rule sentence says it (RD-A5-47, RD-A5-66): 1 →
+ * "one session", 2 to 10 → "two sessions in a row", above 10 → "11 sessions
+ * in a row". The unit is part of the words, so "in {{deloadSessionsInARow}}"
+ * can never read as a count of sets.
  */
-export function timesInARow(n: number): string {
-  if (n === 1) return "once";
-  if (n === 2) return "twice in a row";
-  if (n >= 3 && n <= 10) return `${NUMBER_WORDS[n]} times in a row`;
-  return `${n} times in a row`;
+export function sessionsInARow(n: number): string {
+  if (n === 1) return "one session";
+  const count = n >= 2 && n <= 10 ? NUMBER_WORDS[n] : String(n);
+  return `${count} sessions in a row`;
 }
 
 /** "2.5, 5 or 10": a step list as a sentence says it. */
@@ -158,8 +159,8 @@ export function buildHelpValues(
     rirToSpare: String(sources.rirToSpare),
     defaultDeloadEvery: String(sources.defaultDeloadEvery),
     trialDays: String(sources.trialDays),
-    progressSessionsInARow: timesInARow(sources.progressSessions),
-    deloadSessionsInARow: timesInARow(sources.deloadSessions),
+    progressSessionsInARow: sessionsInARow(sources.progressSessions),
+    deloadSessionsInARow: sessionsInARow(sources.deloadSessions),
     barStepLb: step("barbell"),
     barStepOptionsLb: options("barbell"),
     dumbbellStepLb: step("dumbbell"),
@@ -258,20 +259,29 @@ export function deloadCadenceSegments(fact: {
 }
 
 const NUMBER_WORD =
-  "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve";
+  "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|" +
+  "thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|" +
+  "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred";
 const ORDINAL_WORD =
   "second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth";
 const RULE_NOUN =
-  "sessions?|weeks?|sets?|reps?|times?|lbs?|pounds?|percent|in a row|running";
+  "sessions?|weeks?|days?|workouts?|sets?|reps?|times?|lbs?|pounds?|percent|in a row|running";
 
 /**
- * The literal-number guard (spec §8.2, RD-A5-46): what article source text
- * may not contain outside a placeholder. Each entry names the rule it breaks.
+ * The literal-number guard (spec §8.2, RD-A5-46, RD-A5-67): what article
+ * source text may not contain outside a placeholder. Each entry names the
+ * rule it breaks.
  */
 const LITERAL_NUMBER_RULES: readonly { name: string; re: RegExp }[] = [
-  { name: "a number of sessions", re: /\b\d+\s+sessions?\b/i },
+  {
+    name: "a number before a rule noun",
+    re: new RegExp(`\\b\\d+\\s+(\\S+\\s+)?(${RULE_NOUN})\\b`, "i"),
+  },
+  { name: "a typed week number", re: /\bweek\s+\d/i },
+  { name: "a typed RIR", re: /\bRIR\s+(of\s+)?\d/i },
+  { name: "a typed length", re: /\b\d+-(days?|lbs?|weeks?)\b/i },
   { name: "a typed increment", re: /\+\s?\d+(\.\d+)?\s?lb\b/i },
-  { name: "a typed percentage", re: /\b\d+\s?%/ },
+  { name: "a typed percentage", re: /\b\d+\s?(%|percent\b)/i },
   { name: "a typed cadence", re: /\bevery\s+\d+(st|nd|rd|th)\b/i },
   { name: "a typed weight", re: /\b\d+(\.\d+)?\s?(lb|lbs|pounds?|kg)\b/i },
   { name: "a decimal number", re: /\b\d+\.\d+\b/ },

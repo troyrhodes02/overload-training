@@ -32,11 +32,14 @@ export const callout = (
   opts: { tone?: HelpTone; lead?: HelpText; fact?: "deloadCadence" } = {},
 ): HelpBlock => ({ type: "callout", text, ...opts });
 
-/** "Open your workout": the workout in progress, else Today (design §15). */
+/**
+ * "Open your workout": the workout in progress, else Today (design §15),
+ * labelled as what it opens ("Open Today"), never as a workout that isn't
+ * there (RD-A5-73).
+ */
 export const WORKOUT_LINK: HelpDeepLink = {
   destination: "workout",
   fallbackDestination: "today",
-  fallbackLabel: "Open your workout",
 };
 
 /** A lift's own history when one is in context, else History → Exercises. */

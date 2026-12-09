@@ -28,7 +28,7 @@ export const GETTING_STARTED_ARTICLES: readonly HelpArticle[] = [
       ),
       h("Free and Pro"),
       p(
-        "Planning, logging, History, goals, records and your data export are free. Pro adds the calls, e1RM trends and plan import.",
+        "Planning, logging, History, goals, each lift's best set and your data export are free. Pro adds the calls, e1RM trends, and the best-e1RM and rep records.",
       ),
     ],
     deepLinks: [{ destination: "today" }],
@@ -210,14 +210,17 @@ export const GETTING_STARTED_ARTICLES: readonly HelpArticle[] = [
       p(
         "The iPhone app is in a private beta for invited testers through TestFlight. On any phone you can also use Overload in the browser, with the same tabs as the app.",
       ),
-      p("Importing a plan you wrote is on the Overload website."),
       p("Plans and billing are managed on the Overload website."),
       p(
         "Overload needs a connection to save a set. If the gym has no signal, note your sets and log them when you're back online.",
       ),
     ],
     deepLinks: [],
-    related: ["check-your-plan", "import-a-plan", "find-your-way-around"],
+    related: [
+      "check-your-plan",
+      "find-your-way-around",
+      "build-a-block-on-iphone",
+    ],
     audience: "all",
     lastReviewed: REVIEWED,
   },

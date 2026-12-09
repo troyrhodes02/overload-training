@@ -1,6 +1,15 @@
 /** Help topic "Logging workouts" (spec §9), in display order. */
 import type { HelpArticle } from "../types";
-import { REVIEWED, WORKOUT_LINK, callout, h, p, steps } from "./blocks";
+import {
+  IOS,
+  REVIEWED,
+  WEB,
+  WORKOUT_LINK,
+  callout,
+  h,
+  p,
+  steps,
+} from "./blocks";
 
 export const LOGGING_ARTICLES: readonly HelpArticle[] = [
   {
@@ -31,7 +40,7 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
         "Reps in reserve is optional; skip it and nothing changes. Tap a logged set to fix a typo.",
       ),
       callout(
-        "Exercises you didn't log are marked as not done, and the summary shows your sets, your time and, with Pro, next time's calls.",
+        "Exercises you didn't log are marked as not done, and the summary shows your gym, the date and your sets and, with Pro, next time's calls.",
         { lead: "Finish always asks first." },
       ),
     ],
@@ -120,7 +129,7 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
     id: "move-between-exercises",
     title: "Move between exercises",
     summary:
-      "Swipe the exercise card, open All exercises to jump to any lift, or use Previous and Next.",
+      "Swipe the exercise card, or open All exercises to jump to any lift.",
     topic: "logging",
     questions: [
       "how do i go to the next exercise",
@@ -137,14 +146,19 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
       "order",
     ],
     body: [
-      p(
-        "In a workout, each exercise has its own card. You can move between them in three ways:",
-      ),
+      p("In a workout, each exercise has its own card. To move between them:"),
       steps([
         "**Swipe** the card left or right. Start the swipe on the card itself, not on the buttons or the number boxes.",
         "Open **All exercises** to see every exercise with its sets, jump to any of them, add an exercise or finish.",
-        "Use **Previous** and **Next**, which also work with VoiceOver and the keyboard.",
       ]),
+      p(
+        "On the website, **Previous** and **Next** buttons also move between cards, and they work with the keyboard.",
+        WEB,
+      ),
+      p(
+        "With VoiceOver, the card offers **Previous exercise** and **Next exercise** as actions.",
+        IOS,
+      ),
       p(
         "You can log the exercises in any order. Nothing is lost when you move.",
       ),
@@ -187,7 +201,10 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
         "Choose the exercise. The card now logs to it.",
       ]),
       p(
-        "Once a set is logged, Swap becomes **Correct**, the pencil, because the sets you logged have to move with the change.",
+        "**Correct**, the pencil, sits beside Swap. Once a set is logged, Swap is greyed out and Correct is the one to use, because the sets you logged have to move with the change.",
+      ),
+      p(
+        "In a Wing-It workout, Swap stays greyed out: remove the exercise and add the one you're doing instead.",
       ),
     ],
     deepLinks: [],
@@ -217,7 +234,7 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
         "If you logged sets under the wrong exercise, **Correct** moves them to the right one. Nothing about the sets changes: the weights, reps, RIR and times stay exactly as you logged them.",
       ),
       steps([
-        "In the workout, tap the **pencil** under the exercise card.",
+        "In the workout, tap **Correct**, the pencil, under the exercise card.",
         "Choose the exercise you actually did.",
         "Confirm. The message names both exercises and how many sets move.",
       ]),
@@ -252,7 +269,7 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["swap missing", "locked", "pencil", "correct"],
     body: [
       p(
-        "A swap only changes which exercise this workout uses. Once a set exists, it already belongs to an exercise, and changing the exercise has to move the set with it.",
+        "A swap only changes which exercise this workout uses. Once a set exists, it already belongs to an exercise, and changing the exercise has to move the set with it. So Swap stays under the card, greyed out, and **Correct** beside it is the one to use.",
       ),
       p(
         "That's what **Correct** does. It asks first, names both exercises and the number of sets that move, and keeps every value exactly as logged, so the history of both lifts stays accurate, and so do the calls built on it.",
@@ -281,10 +298,10 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
         "Tap **Didn't do** under an exercise you're not doing today. The card stays in the workout, marked as not done, and you can undo it from the same card while the workout is open.",
       ),
       p(
-        "It's there only until a set of that exercise is logged. When you finish, any exercise without a logged set is marked as not done for you.",
+        "It works only until a set of that exercise is logged; after that it's greyed out. When you finish, any exercise without a logged set is marked as not done for you.",
       ),
       p(
-        "Nothing is guessed: the workout records no sets for it, and your plan stays the same. In a Wing-It workout the same button reads **Remove from workout**.",
+        "Nothing is guessed: the workout records no sets for it, and your plan stays the same. In a Wing-It workout the same button reads **Remove**.",
       ),
     ],
     deepLinks: [],
@@ -321,7 +338,9 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
       p(
         "In a planned workout the exercise is tagged **Added**. It belongs to that workout only: your plan stays the same, and next time it isn't there unless you add it again.",
       ),
-      p("Its sets count in the lift's history and records."),
+      p(
+        "Its sets count in the lift's history and records, but not toward its calls, which follow your plan.",
+      ),
     ],
     deepLinks: [WORKOUT_LINK],
     related: ["swap-an-exercise", "wing-it-workouts", "move-between-exercises"],
@@ -355,7 +374,7 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
       steps([
         "Open **History** and choose the workout.",
         "Tap **Edit workout**.",
-        "Change weights or reps, add a set you missed, or correct an exercise logged under the wrong name. In a Wing-It workout you can also add an exercise.",
+        "Change weights or reps, add a set you missed, add an exercise, or correct an exercise logged under the wrong name.",
         "Save your changes.",
       ]),
       p(
@@ -414,7 +433,7 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
     id: "log-cardio",
     title: "Log cardio",
     summary:
-      "Log cardio from Today with its type and how long it took; it's kept as a record and never gets a call.",
+      "Cardio you planned on a weekday of your block shows on Today, where you log its type and how long it took; it never gets a call.",
     topic: "logging",
     questions: [
       "log cardio",
@@ -425,10 +444,13 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["conditioning", "treadmill", "duration", "walk", "swim"],
     body: [
       p(
-        "From **Today**, choose **Log cardio**, pick the type and enter how long it took. It's saved on that day and shows in History.",
+        "Cardio is logged against your plan. First plan it: in **Plan**, add cardio to a weekday of your block, with its type and how long.",
       ),
       p(
-        "You can also plan cardio on a session when you build your block, so it appears with that day's workout.",
+        "On that day, **Today** shows **Log cardio**. Tap it, check the type and enter how long it took. It's saved on that day and shows in History.",
+      ),
+      p(
+        "Only cardio planned on a weekday of your active block can be logged, so with no plan, or on a day without planned cardio, there's nothing to log.",
       ),
       p(
         "Cardio is a record only: Overload doesn't make calls, trends or goals from it.",

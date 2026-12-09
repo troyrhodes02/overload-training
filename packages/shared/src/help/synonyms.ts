@@ -69,7 +69,9 @@ export const HELP_SYNONYMS: readonly HelpSynonymGroup[] = [
   { id: "swap", terms: ["swap", "replace", "switch", "substitute"] },
   {
     id: "correct",
-    terms: ["correct", "fix", "wrong exercise", "pencil", "mistake"],
+    // Not "fix" alone: it also means a typo, a draft's items and what's
+    // fixed on an active block, so it tied those with Correct (RD-A5-72).
+    terms: ["correct", "wrong exercise", "pencil", "mistake"],
   },
   {
     id: "e1rm",

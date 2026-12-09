@@ -19,10 +19,12 @@ export const GOALS_ARTICLES: readonly HelpArticle[] = [
     body: [
       steps([
         "Open **Goals** and start a new goal.",
-        "Choose the exercise.",
+        "Choose the exercise. For a machine or cable, also choose the gym the goal is measured at.",
         "Enter the target weight and reps, and save.",
       ]),
-      p("Each lift can have one active goal at a time."),
+      p(
+        "Each lift can have one active goal at a time. A goal needs a weight, so a bodyweight-only lift can't have one.",
+      ),
       p(
         "Goals have no date. Overload doesn't set deadlines for strength, because a deadline can push you to lift past what you're ready for.",
       ),
@@ -54,7 +56,7 @@ export const GOALS_ARTICLES: readonly HelpArticle[] = [
         "A goal and your best set rarely use the same reps, so Overload compares them as estimated one-rep maxes, with the same **e1RM** formula as the trend.",
       ),
       p(
-        "Progress is your best set's estimate as a share of the goal's estimate. The best set counts across all your gyms.",
+        "Progress is your best set's estimate as a share of the goal's estimate. Sets from finished workouts count, but not those in a planned deload week. For a machine or cable, only sets at the goal's gym count; for any other lift, a set at any gym does.",
       ),
       p(
         "It moves only when you log a better set, and editing a past set updates it straight away. Reaching the full target marks the goal reached.",
@@ -119,10 +121,10 @@ export const GOALS_ARTICLES: readonly HelpArticle[] = [
         "Open **History** and choose **Exercises**. Every lift you've logged is listed with its best set and when you last did it, and you can sort or search the list.",
       ),
       p(
-        "Open a lift to see every session of it, with its best set and records. Machines and cables keep their records per gym.",
+        "Open a lift to see every session of it and its best set. Machines and cables keep their records per gym.",
       ),
       p(
-        "With Pro, the page adds the e1RM trend, the call each session led to, and the next call with its reason.",
+        "With Pro, the page adds the e1RM trend, the best-e1RM and rep records, the call each session led to, and the next call with its reason.",
       ),
       p(
         "A lift's page also opens from the Progress Spotlight, a goal and the workout summary.",
@@ -137,7 +139,7 @@ export const GOALS_ARTICLES: readonly HelpArticle[] = [
     id: "new-best-set",
     title: "What counts as a new best set",
     summary:
-      "A new best set beats every earlier set of that lift by estimated one-rep max, so a heavier set with fewer reps can count.",
+      "A new best set beats every earlier set of that lift by estimated one-rep max, or by reps for a bodyweight lift, so a heavier set with fewer reps can count.",
     topic: "goals",
     questions: [
       "what counts as a new best set",
@@ -148,13 +150,13 @@ export const GOALS_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["new best", "personal record", "trophy"],
     body: [
       p(
-        "For each lift, Overload picks your **best set** by its estimated one-rep max (e1RM), with the same formula as goals and the trend. That way a lighter set of more reps can beat a heavy single, and the other way round.",
+        "For each lift, Overload picks your **best set** by its estimated one-rep max (e1RM), with the same formula as goals and the trend. That way a lighter set of more reps can beat a heavy single, and the other way round. For a bodyweight lift, the best set is the one with the most reps.",
       ),
       p(
-        "When a set beats every earlier one, it's tagged **New best** in History and on the workout summary.",
+        "When a set beats every earlier one, it's tagged **New best** in History and on the workout summary. The first time you log a lift is never a new best.",
       ),
       p(
-        "Only loaded working sets count, and machines and cables are compared at the same gym.",
+        "Only working sets of finished workouts count, never sets in a planned deload week, and machines and cables are compared at the same gym.",
       ),
       p("From a new best set you can make a progress card."),
     ],

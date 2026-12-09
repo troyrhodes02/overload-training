@@ -223,12 +223,22 @@ describe("callHelp (design §12 CX1)", () => {
     expect(h.planLine).toBeNull();
   });
 
-  it("the Progress and Deload explanations say the count in words, never the evidence's", () => {
+  it("the Progress and Deload explanations say the count in words, with its unit, never the evidence's", () => {
     for (const kind of ["progress", "deload"] as const) {
       const text = plainHelpText(callHelp(call(kind)).explanation);
-      expect(text).toContain("twice in a row");
-      expect(text).not.toMatch(/sessions running/);
+      // RD-A5-66: sessions, never a bare "twice" that reads as two sets.
+      expect(text).toContain("in two sessions in a row");
+      expect(text).not.toMatch(/twice|sessions running/);
     }
+  });
+
+  it("Hold — trend flat says the e1RM hasn't gone up and promises no RIR release (R33)", () => {
+    const words = CALL_HELP.holdFlat;
+    const all = [words.explanation, ...words.steps]
+      .map((t) => plainHelpText(t))
+      .join(" ");
+    expect(all).toContain("hasn't gone up");
+    expect(all).not.toMatch(/stayed flat|no longer holds|releases?/);
   });
 
   it("no sheet text types a rule number", () => {

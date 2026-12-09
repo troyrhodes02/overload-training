@@ -63,7 +63,6 @@ export type HelpDestinationId =
   | "plan"
   | "planChangeWeek"
   | "planLibrary"
-  | "planImport"
   | "exercises"
   | "gyms"
   | "goals"

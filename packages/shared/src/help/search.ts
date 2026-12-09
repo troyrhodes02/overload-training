@@ -29,7 +29,10 @@ export const HELP_MATCH_PREFIX = 0.8;
 export const HELP_MATCH_TYPO = 0.6;
 /** The shortest last token that matches as a prefix while typing. */
 export const HELP_PREFIX_MIN = 3;
-/** Added when the whole query appears in the title or one question. */
+/**
+ * Added when the whole query appears in the title or one question, as whole
+ * words ("log" earns it from "log a set", never from "logging"; RD-A5-72).
+ */
 export const HELP_PHRASE_BONUS = 8;
 /** The lowest score a result may have (step 6). */
 export const HELP_MIN_SCORE = 3;
@@ -50,7 +53,9 @@ function decompose(s: string): string {
 /**
  * Step 1: accents stripped, lower-case, curly quotes made straight and then
  * apostrophes dropped ("can't" → "cant"), "&" → "and", everything outside
- * a–z, 0–9 and "+" a space, spaces collapsed.
+ * a–z, 0–9 and "+" a space, spaces collapsed. A point between two digits
+ * stays, so a decimal is one token ("Overload 2.0" is "2.0", never a "2"
+ * that a query like "2 sessions" would match; RD-A5-72).
  */
 export function normalizeHelpText(text: string): string {
   return decompose(text)
@@ -60,9 +65,22 @@ export function normalizeHelpText(text: string): string {
     .replace(/[“”]/g, '"')
     .replace(/'/g, "")
     .replace(/&/g, " and ")
-    .replace(/[^a-z0-9+]+/g, " ")
+    .replace(/[^a-z0-9+.]+/g, " ")
+    .replace(/(^|[^0-9])\.+|\.+(?=[^0-9]|$)/g, "$1 ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/**
+ * True when `phrase` holds `query` as whole words, except that the last word
+ * may still be being typed: like a prefix match (step 5), it may be the start
+ * of a word once it has HELP_PREFIX_MIN letters ("corre" earns the bonus from
+ * "correct an exercise"; "2" never does from "overload 2.0"; RD-A5-72).
+ */
+export function helpPhraseContains(phrase: string, query: string): boolean {
+  if (` ${phrase} `.includes(` ${query} `)) return true;
+  const last = query.slice(query.lastIndexOf(" ") + 1);
+  return last.length >= HELP_PREFIX_MIN && ` ${phrase}`.includes(` ${query}`);
 }
 
 const VOWELS = new Set(["a", "e", "i", "o", "u"]);
@@ -341,7 +359,7 @@ export function searchHelp(query: string, index: HelpIndex): HelpSearchResult {
     let score = sum * (0.5 + 0.5 * coverage);
     if (
       normalized.length >= HELP_PREFIX_MIN &&
-      entry.phrases.some((p) => p.includes(normalized))
+      entry.phrases.some((p) => helpPhraseContains(p, normalized))
     ) {
       score += HELP_PHRASE_BONUS;
     }

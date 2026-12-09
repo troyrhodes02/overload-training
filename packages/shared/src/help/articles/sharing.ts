@@ -114,7 +114,7 @@ export const SHARING_ARTICLES: readonly HelpArticle[] = [
     id: "open-a-shared-workout",
     title: "Open a shared workout, link or code",
     summary:
-      "Open a share sent to you from You → Shared, or a link or code from Plan, then review it and add your own copy.",
+      "Open a share sent to you from You → Shared with me, or a link or code from Plan, then review it and add your own copy.",
     topic: "sharing",
     questions: [
       "open a shared workout",
@@ -125,7 +125,7 @@ export const SHARING_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["shared with me", "code", "link", "inbox", "received"],
     body: [
       p(
-        "Workouts and blocks sent to you by username arrive in **You → Shared**. For a link or code, use **Open a link or code** in Plan.",
+        "Workouts and blocks sent to you by username arrive in **You → Shared with me**. For a link or code, use **Open a shared workout** in Plan.",
       ),
       steps([
         "Open the share and look it over.",
@@ -180,7 +180,7 @@ export const SHARING_ARTICLES: readonly HelpArticle[] = [
     id: "progress-card-from-a-new-best-set",
     title: "Make a progress card from a new best set",
     summary:
-      "When a set is a new best, the shortcut beside it opens the card maker with that set already chosen.",
+      "When a set is a new best, the shortcut beside it on the summary or the finished workout opens the card maker with that set already chosen.",
     topic: "sharing",
     questions: [
       "card from a new best set",
@@ -191,13 +191,13 @@ export const SHARING_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["pr card", "shortcut", "best set card"],
     body: [
       p(
-        "A set that beats every earlier one is tagged **New best**: in History → Exercises, on the lift's page and on the workout summary.",
+        "A set that beats every earlier one is tagged **New best** in History, in History → Exercises, on the finished workout and on the workout summary.",
       ),
       p(
-        "Beside it, **Make a progress card** opens the card maker with that set chosen. The rest works like any card: pick a template and a background, then share.",
+        "On the workout summary, and on the finished workout when you open it from History, **Make a progress card** beside it opens the card maker with that set chosen. The rest works like any card: pick a template and a background, then share.",
       ),
     ],
-    deepLinks: [{ destination: "historyExercises" }],
+    deepLinks: [{ destination: "history" }],
     related: ["make-a-progress-card", "new-best-set"],
     audience: "all",
     lastReviewed: REVIEWED,

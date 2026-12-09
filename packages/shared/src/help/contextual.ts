@@ -7,7 +7,7 @@
  *
  * This module refers to articles by id only and never imports the catalogue
  * (catalog.ts or articles/*), so the workout carries the sheet's words without
- * the 63 articles; the article text loads on demand (RD-A5-52, pinned by a
+ * the 62 articles; the article text loads on demand (RD-A5-52, pinned by a
  * test). It never computes or adds a value the call did not carry, and it is
  * only ever given a call the server already returned, which a Free account
  * never receives.
@@ -187,15 +187,15 @@ const NEXT_CALL =
 
 /**
  * Explanations use placeholders only and never repeat a count the evidence
- * line already states (RD-A5-47): "twice in a row" is the config value in
- * words, never the evidence's "2 sessions running".
+ * line already states (RD-A5-47, RD-A5-66): "two sessions in a row" is the
+ * config value in words, with its unit, never the evidence's own wording.
  */
 export const CALL_HELP: Readonly<Record<CallHelpKind, KindWords>> = {
   progress: {
     title: "Why +{{progressIncrementLb}} lb {when}?",
     tag: "progress",
     explanation:
-      "Reaching the top of your planned range on every set {{progressSessionsInARow}} is the signal to add weight.",
+      "Reaching the top of your planned range on every set in {{progressSessionsInARow}} is the signal to add weight.",
     steps: [
       "Log what you actually do. If the new weight is too heavy, type the weight you used.",
       NEXT_CALL,
@@ -206,7 +206,7 @@ export const CALL_HELP: Readonly<Record<CallHelpKind, KindWords>> = {
     title: "Why make it harder {when}?",
     tag: "progress",
     explanation:
-      "Reaching the top of your planned range on every set {{progressSessionsInARow}} is the signal to make the lift harder.",
+      "Reaching the top of your planned range on every set in {{progressSessionsInARow}} is the signal to make the lift harder.",
     steps: [
       "Log what you actually do: more reps than your range, or a harder version of the lift.",
       NEXT_CALL,
@@ -218,7 +218,7 @@ export const CALL_HELP: Readonly<Record<CallHelpKind, KindWords>> = {
     bodyweightTitle: "Why make it harder {when}?",
     tag: "progress",
     explanation:
-      "When every set had reps to spare, a flat e1RM trend means the same weight was repeated, not that the lift has stalled, so the call goes back to Progress.",
+      "When the e1RM trend is exactly flat and every set had reps to spare, the same weight was repeated, not stalled, so the call goes back to Progress.",
     steps: [
       "Log what you actually do. If the new weight is too heavy, type the weight you used.",
       NEXT_CALL,
@@ -230,7 +230,7 @@ export const CALL_HELP: Readonly<Record<CallHelpKind, KindWords>> = {
     bodyweightTitle: "Why hold steady?",
     tag: null,
     explanation:
-      "Overload adds weight once you reach the top of your planned range on every set, {{progressSessionsInARow}}. Until then, the weight stays where it is.",
+      "Overload adds weight once you reach the top of your planned range on every set in {{progressSessionsInARow}}. Until then, the weight stays where it is.",
     steps: [NEXT_CALL],
     articleId: "how-calls-work",
   },
@@ -250,9 +250,9 @@ export const CALL_HELP: Readonly<Record<CallHelpKind, KindWords>> = {
     title: "Why Hold — trend flat?",
     tag: "holdFlat",
     explanation:
-      "You've reached the top of your range, but your estimated one-rep max (e1RM) has stayed flat, so Overload holds the weight instead of adding more.",
+      "You've reached the top of your range, but your estimated one-rep max (e1RM) hasn't gone up, so Overload holds the weight instead of adding more.",
     steps: [
-      "If every set has reps to spare, log your reps in reserve: a flat trend then no longer holds the weight.",
+      "Log what you actually do, with your reps in reserve if you know them.",
       NEXT_CALL,
     ],
     articleId: "hold-trend-flat",
@@ -270,7 +270,7 @@ export const CALL_HELP: Readonly<Record<CallHelpKind, KindWords>> = {
     title: "Why Deload?",
     tag: "deload",
     explanation:
-      "Falling below the bottom of your planned range {{deloadSessionsInARow}} is the signal to back off this lift.",
+      "A set below the bottom of your planned range in {{deloadSessionsInARow}} is the signal to back off this lift.",
     steps: [
       LOG_WHAT_YOU_DO,
       "A planned deload week is different: it lightens every lift on a schedule.",

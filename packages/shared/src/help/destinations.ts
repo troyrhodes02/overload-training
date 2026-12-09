@@ -84,12 +84,6 @@ export const HELP_DESTINATIONS: Readonly<
     web: "/plan",
     ios: "/plan/library",
   },
-  planImport: {
-    kind: "route",
-    label: "Import a plan",
-    web: "/plan/import",
-    ios: null,
-  },
   exercises: {
     kind: "route",
     label: "Open Exercises",
@@ -119,7 +113,7 @@ export const HELP_DESTINATIONS: Readonly<
   },
   openShared: {
     kind: "route",
-    label: "Open a link or code",
+    label: "Open a shared workout",
     web: "/share",
     ios: "/plan/open-share",
   },

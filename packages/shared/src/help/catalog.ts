@@ -1,6 +1,6 @@
 /**
  * The Help catalogue (Overload 2.0 A5, spec §7.2, §8.3, §9; RD-A5-1, RD-A5-2,
- * RD-A5-43). The 63 articles in topic order, the per-platform views every
+ * RD-A5-43). The 62 articles in topic order, the per-platform views every
  * client reads (an article absent on a platform is out of its catalogue,
  * search, topic counts, Related lists and contexts), the suggested
  * questions, and `validateHelpCatalog`, which a unit test runs.
@@ -147,7 +147,12 @@ export const HELP_FORBIDDEN: readonly { name: string; re: RegExp }[] = [
   { name: "coach", re: /\bcoach/i },
 ];
 
-/** What an iPhone reader may never see (RD-A5-43; 21j RD-15, OD-11). */
+/**
+ * What an iPhone reader may never see (RD-A5-43, RD-A5-70; 21j RD-15, OD-11):
+ * a price, a checkout, or any purchase prompt, by stem so every form of the
+ * word is caught ("upgrade", "upgrading", "purchases", "pricing", "buying").
+ * "No card needed" stays allowed: it describes the trial, not a purchase.
+ */
 export const IPHONE_BILLING_FORBIDDEN: readonly { name: string; re: RegExp }[] =
   [
     {
@@ -156,6 +161,10 @@ export const IPHONE_BILLING_FORBIDDEN: readonly { name: string; re: RegExp }[] =
     },
     { name: "checkout", re: /check\s?out/i },
     { name: "subscribe", re: /subscrib(e|es|ed|ing)\b/i },
+    { name: "upgrade", re: /\bupgrad/i },
+    { name: "purchase", re: /\bpurchas/i },
+    { name: "pricing", re: /\bpric/i },
+    { name: "buy", re: /\bbuy/i },
   ];
 
 /** Route fragments that would be a purchase path. */

@@ -8,6 +8,7 @@ import {
   HELP_MAX_RESULTS,
   buildHelpIndex,
   editDistance,
+  helpPhraseContains,
   helpTokens,
   normalizeHelpText,
   searchHelp,
@@ -97,6 +98,34 @@ describe("forgiving matches", () => {
 
   it("a prefix finds results while typing", () => {
     expect(best("corre")).toBe("correct-an-exercise");
+  });
+
+  it("the phrase bonus needs whole words (RD-A5-72)", () => {
+    // "Overload 2.0" is one token: "2 sessions" never reaches the 2.0 article.
+    expect(normalizeHelpText("What's new in Overload 2.0?")).toBe(
+      "whats new in overload 2.0",
+    );
+    expect(normalizeHelpText("2.5 lb. Done.")).toBe("2.5 lb done");
+    expect(ids("2 sessions")).not.toContain("whats-new-in-overload-2");
+    expect(ids("2 sessions", ios)).not.toContain("whats-new-in-overload-2");
+    expect(best("what changed in overload 2.0")).toBe(
+      "whats-new-in-overload-2",
+    );
+    const has = helpPhraseContains;
+    expect(has("log a set", "log a set")).toBe(true);
+    expect(has("how do i log a set", "log a")).toBe(true);
+    // The last word may still be being typed (three letters or more)…
+    expect(has("correct an exercise after logging", "corre")).toBe(true);
+    // …but never starts inside a word, and an earlier word must be whole.
+    expect(has("correct an exercise after logging", "orrect an")).toBe(false);
+    expect(has("whats new in overload 2.0", "2")).toBe(false);
+    expect(has("logging a set", "log a set")).toBe(false);
+    expect(has("catalog", "log")).toBe(false);
+  });
+
+  it('"fix wrong exercise" leads to Correct (RD-A5-72)', () => {
+    expect(best("fix wrong exercise")).toBe("correct-an-exercise");
+    expect(best("fix wrong exercise", ios)).toBe("correct-an-exercise");
   });
 
   it.each<[string, string]>([

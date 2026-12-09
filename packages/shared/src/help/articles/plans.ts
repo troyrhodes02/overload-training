@@ -1,6 +1,6 @@
 /** Help topic "Plans and blocks" (spec §9), in display order. */
 import type { HelpArticle } from "../types";
-import { REVIEWED, callout, h, p, steps } from "./blocks";
+import { IOS, REVIEWED, WEB, callout, h, p, steps } from "./blocks";
 
 export const PLANS_ARTICLES: readonly HelpArticle[] = [
   {
@@ -28,7 +28,7 @@ export const PLANS_ARTICLES: readonly HelpArticle[] = [
         "Activate it when it's ready.",
       ]),
       p(
-        "You can also plan cardio on a session. A draft stays off your schedule until you activate it, and activating asks before replacing the block you're training.",
+        "You can also plan cardio on a weekday of the block. A draft stays off your schedule until you activate it, and activating asks before replacing the block you're training.",
       ),
     ],
     deepLinks: [{ destination: "plan" }],
@@ -61,13 +61,12 @@ export const PLANS_ARTICLES: readonly HelpArticle[] = [
       steps([
         "In **Plan**, create a block and give it a name, a length and a deload cadence.",
         "Add sessions and choose their days.",
-        "Add exercises in your order, each with its sets and reps, and any planned cardio.",
-        "Set the start date and activate it.",
+        "Add exercises in your order, each with its sets and reps, and any cardio on the weekdays you want it.",
+        "Tap **Activate** and choose the start date.",
       ]),
       p(
         "On a draft, putting a session on a day that's taken asks first: **Replace** moves the other session to Not on the schedule, and nothing is deleted.",
       ),
-      p("Importing a plan you wrote is on the Overload website."),
     ],
     deepLinks: [{ destination: "plan" }],
     related: [
@@ -122,7 +121,7 @@ export const PLANS_ARTICLES: readonly HelpArticle[] = [
     id: "fix-the-items-to-finish",
     title: "Fix the items to finish",
     summary:
-      "A draft lists what it still needs under To finish, and it can be activated once each item is fixed.",
+      "A draft lists what it still needs before it can be activated, and each item opens its fix.",
     topic: "plans",
     questions: [
       "what does to finish mean",
@@ -133,12 +132,16 @@ export const PLANS_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["draft", "activate", "incomplete", "missing"],
     body: [
       p(
-        "Before a draft can be activated, it needs everything a schedule needs. Each missing piece is listed under **To finish**, and tapping it takes you to the fix.",
+        "Before a draft can be activated, it needs everything a schedule needs: a name, a length with its deload cadence inside it, at least a scheduled session, and an exercise in every scheduled session. An archived exercise, or sets and reps that aren't complete, also has to be fixed.",
       ),
       p(
-        "A draft needs a name and a start date, a length with its deload cadence inside it, at least a scheduled session, and an exercise in every scheduled session. An archived exercise, or sets and reps that aren't complete, also has to be fixed.",
+        "On iPhone, what's missing is listed under **To finish**, and tapping an item takes you to the fix. Until the list is empty, Activate says how many items are left. You choose the start date when you activate.",
+        IOS,
       ),
-      p("Activate says how many items are left until the list is empty."),
+      p(
+        "On the website, what's missing is listed under **Before you can activate**, with a link to each fix, including a missing start date. You can also choose the start date in Activate. When nothing is left, the block shows **Ready to activate**.",
+        WEB,
+      ),
     ],
     deepLinks: [{ destination: "planLibrary" }],
     related: [
@@ -153,7 +156,7 @@ export const PLANS_ARTICLES: readonly HelpArticle[] = [
     id: "swap-or-skip-a-day",
     title: "Swap a day or skip a workout",
     summary:
-      "From Today you can skip a workout ahead of time, train a later one today, or swap two days, and only this week changes.",
+      "From Today you can skip a workout ahead of time, train a later one today, or swap a day with another, and only this week changes.",
     topic: "plans",
     questions: [
       "swap today with another day",
@@ -173,7 +176,9 @@ export const PLANS_ARTICLES: readonly HelpArticle[] = [
       p(
         "Workouts sometimes need to move. Today lets you change **this week only**; your plan and next week stay as they are.",
       ),
-      p("**Swap day** swaps two days of this week, including with a rest day."),
+      p(
+        "**Swap day** swaps a day of this week with another, including a rest day.",
+      ),
       p("**Skip workout** skips a planned workout ahead of time."),
       p(
         "On a rest day, Today offers a later workout from this week to train today.",
@@ -293,38 +298,6 @@ export const PLANS_ARTICLES: readonly HelpArticle[] = [
     lastReviewed: REVIEWED,
   },
   {
-    id: "import-a-plan",
-    title: "Import a plan you wrote",
-    summary:
-      "On the Overload website, Import a plan reads a plan you wrote and turns it into a draft block for you to check before anything is saved.",
-    topic: "plans",
-    questions: [
-      "import my existing program",
-      "paste my plan from a spreadsheet",
-      "upload a workout plan",
-      "can i bring in a plan i already have",
-    ],
-    synonyms: ["import", "paste", "upload", "spreadsheet", "existing program"],
-    body: [
-      p(
-        "If you already have a plan written down, you don't have to type it in again. On the Overload website, **Import a plan** in Plan reads it for you. It's part of Pro.",
-      ),
-      steps([
-        "Paste the plan's text, or upload a file.",
-        "Overload reads it and shows the sessions, exercises, sets and reps it found, each matched to an exercise in the library.",
-        "Check it. Exercises it couldn't match, or wasn't sure about, are shown for you to choose.",
-        "Save it. It arrives as a draft in Plan Library, and your current plan doesn't change.",
-      ]),
-      p(
-        "It only reads what you wrote: it never adds an exercise, a set or a weight that isn't in your plan. If you don't see Import a plan, it isn't available on your account right now.",
-      ),
-    ],
-    deepLinks: [{ destination: "planImport" }],
-    related: ["plan-library", "build-a-block-on-the-web", "free-and-pro"],
-    audience: "pro",
-    lastReviewed: REVIEWED,
-  },
-  {
     id: "exercise-library",
     title: "Find an exercise or add your own",
     summary:
@@ -369,26 +342,24 @@ export const PLANS_ARTICLES: readonly HelpArticle[] = [
   },
   {
     id: "manage-gyms",
-    title: "Add, rename or archive a gym",
+    title: "Add or archive a gym",
     summary:
       "Plan → Gyms keeps the places you train, so workouts and machine weights are recorded at the right gym.",
     topic: "plans",
     questions: [
       "add a gym",
-      "rename my gym",
+      "remove a gym from my list",
       "delete a gym",
       "archive a gym i dont go to anymore",
     ],
-    synonyms: ["rename", "archive", "home gym", "location"],
+    synonyms: ["archive", "home gym", "location", "undo"],
     body: [
-      p(
-        "Open **Plan → Gyms** to add a gym, rename one, or archive one you no longer use.",
-      ),
+      p("Open **Plan → Gyms** to add a gym, or archive one you no longer use."),
       p(
         "You choose a gym when you start a workout. For machines and cables, the gym decides which weights Overload offers, because each gym is kept separately.",
       ),
       p(
-        "Archiving takes a gym out of the list you pick from. Workouts logged there keep it, so History and records stay as they were; that's why gyms are archived rather than deleted.",
+        "Archiving takes a gym out of the list you pick from. Workouts logged there keep it, so History and records stay as they were; that's why gyms are archived rather than deleted. Right after you archive a gym, **Undo** brings it back.",
       ),
     ],
     deepLinks: [{ destination: "gyms" }],

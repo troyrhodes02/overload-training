@@ -20,8 +20,8 @@ import { readingMinutes, updatedLabel } from "@overload/shared/help/reading";
 
 /**
  * Overload 2.0 A5 (spec §8.3, §9, §15 `help-catalog.test.ts`; RD-A5-2,
- * RD-A5-24, RD-A5-43): the catalogue is valid, holds exactly the 63 articles
- * of spec §9 in the eight topics, and an iPhone reader never sees a price, a
+ * RD-A5-24, RD-A5-43, RD-A5-69): the catalogue is valid, holds exactly the
+ * 62 articles of spec §9 in the eight topics, and an iPhone reader never sees a price, a
  * purchase word or a purchase link.
  */
 
@@ -69,9 +69,8 @@ const SPEC_ARTICLES: Record<string, [string, string][]> = {
     ["change-this-week", "Change this week from Plan"],
     ["missed-days", "Missed a day: log it late, shift or skip"],
     ["plan-library", "Plan Library: drafts, earlier blocks and activating"],
-    ["import-a-plan", "Import a plan you wrote"],
     ["exercise-library", "Find an exercise or add your own"],
-    ["manage-gyms", "Add, rename or archive a gym"],
+    ["manage-gyms", "Add or archive a gym"],
   ],
   goals: [
     ["set-a-goal", "Set a goal"],
@@ -154,7 +153,7 @@ describe("validateHelpCatalog", () => {
     [
       "a typed rule number",
       { body: [{ type: "p", text: "After 2 sessions running." }] },
-      /a number of sessions/,
+      /a number before a rule noun/,
     ],
     [
       "a price",
@@ -185,6 +184,11 @@ describe("validateHelpCatalog", () => {
       "subscribe on iPhone",
       { body: [{ type: "p", text: "Subscribe on the website." }] },
       /iPhone text contains subscribe/,
+    ],
+    [
+      "upgrade on iPhone",
+      { body: [{ type: "p", text: "Upgrading unlocks the calls." }] },
+      /iPhone text contains upgrade/,
     ],
   ])("reports %s", (_name, patch, problem) => {
     expect(check(patch).join("\n")).toMatch(problem);
@@ -218,9 +222,9 @@ describe("the catalogue's shape (spec §9)", () => {
     ]);
   });
 
-  it("holds the 63 articles of spec §9, in order, with their titles", () => {
+  it("holds the 62 articles of spec §9, in order, with their titles", () => {
     const expected = Object.values(SPEC_ARTICLES).flat();
-    expect(HELP_ARTICLES).toHaveLength(63);
+    expect(HELP_ARTICLES).toHaveLength(62);
     expect(HELP_ARTICLES.map((a) => [a.id, a.title])).toEqual(expected);
     for (const [topic, list] of Object.entries(SPEC_ARTICLES)) {
       expect(articlesInTopic(topic as never, "web").map((a) => a.id)).toEqual(
@@ -236,13 +240,13 @@ describe("the catalogue's shape (spec §9)", () => {
     }
   });
 
-  it("counts per platform: 63 on the web, 61 on iPhone; Account and Pro 8 and 6", () => {
+  it("counts per platform: 62 on the web, 60 on iPhone; Account and Pro 8 and 6", () => {
     const counts = (pl: "web" | "ios") =>
       HELP_TOPICS.map((t) => articlesInTopic(t.id, pl).length);
-    expect(counts("web")).toEqual([6, 12, 9, 11, 6, 7, 8, 4]);
-    expect(counts("ios")).toEqual([6, 12, 9, 11, 6, 7, 6, 4]);
-    expect(articlesFor("web")).toHaveLength(63);
-    expect(articlesFor("ios")).toHaveLength(61);
+    expect(counts("web")).toEqual([6, 12, 9, 10, 6, 7, 8, 4]);
+    expect(counts("ios")).toEqual([6, 12, 9, 10, 6, 7, 6, 4]);
+    expect(articlesFor("web")).toHaveLength(62);
+    expect(articlesFor("ios")).toHaveLength(60);
   });
 
   it("includes every article an earlier slice deferred to A5 (A2, A3b, A4b, A4)", () => {
@@ -300,7 +304,7 @@ describe("the iPhone billing guard (spec §8.3, RD-A5-43)", () => {
     }
   });
 
-  it("no iPhone-visible text has a price, $, checkout or any form of subscribe", () => {
+  it("no iPhone-visible text has a price, $, checkout, or any form of subscribe, upgrade, purchase, price or buy", () => {
     for (const a of articlesFor("ios")) {
       for (const text of visibleTexts(a, "ios")) {
         for (const f of IPHONE_BILLING_FORBIDDEN) {
@@ -327,10 +331,22 @@ describe("the iPhone billing guard (spec §8.3, RD-A5-43)", () => {
       "subscribes",
       "subscribed",
       "subscribing",
+      "Upgrade to Pro",
+      "upgrading",
+      "an in-app purchase",
+      "Purchases",
+      "See the price",
+      "pricing",
+      "Buy Pro",
+      "buying",
     ]) {
       expect([t, hit(t)]).toEqual([t, true]);
     }
     expect(hit(IPHONE_BILLING_SENTENCE)).toBe(false);
+    // The trial's own words are not a purchase prompt (RD-A5-70).
+    expect(
+      hit("A new account starts with a Pro trial, with no card needed."),
+    ).toBe(false);
   });
 
   it("check-your-plan carries the 21j sentence on iPhone only, unlinked", () => {

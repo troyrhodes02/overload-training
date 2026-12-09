@@ -14,6 +14,7 @@ import {
   resolveDeepLink,
   resolveDestination,
 } from "@overload/shared/help/destinations";
+import { PLAN_ROOT_COPY } from "@overload/shared/plan/plan-root";
 import { onPlatform } from "@overload/shared/help/types";
 import type { HelpPlatform } from "@overload/shared/help/types";
 import {
@@ -138,8 +139,18 @@ describe("route destinations (spec §8.5)", () => {
     }
   });
 
-  it("web-only destinations have no iPhone route", () => {
-    expect(HELP_DESTINATIONS.planImport.ios).toBeNull();
+  it("a destination with no iPhone route resolves to nothing there", () => {
+    // None is web-only since plan import left the catalogue (RD-A5-69); the
+    // rule stays pinned for the next one.
+    for (const id of HELP_DESTINATION_IDS) {
+      if (HELP_DESTINATIONS[id].ios !== null) continue;
+      expect([id, resolveDestination(id, "ios")]).toEqual([id, null]);
+    }
+  });
+
+  it("the shared-workout row keeps its shipped name on both clients", () => {
+    expect(HELP_DESTINATIONS.openShared.label).toBe(PLAN_ROOT_COPY.openShared);
+    expect(PLAN_ROOT_COPY.openShared).toBe("Open a shared workout");
   });
 
   it("parameters appear in both templates as {param}", () => {
@@ -247,11 +258,14 @@ describe("article links (RD-A5-45)", () => {
         external: true,
       });
     }
+    // The fallback is labelled as what it opens, never "Open your workout"
+    // when there is none (RD-A5-73).
     expect(
       first("log-your-first-workout", "web", { public: true }),
     ).toMatchObject({
       destination: "today",
       href: "/",
+      label: "Open Today",
     });
     expect(
       first("log-your-first-workout", "ios", { workoutId: "w1" }),

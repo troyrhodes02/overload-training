@@ -23,7 +23,7 @@ export const PRIVACY_ARTICLES: readonly HelpArticle[] = [
     body: [
       p("Two choices, both in **Settings → Profile & privacy**:"),
       p(
-        "**People can find me by username.** When it's off, only friends and people you've sent requests to can open your profile.",
+        "**People can find me by username.** When it's off, you're hidden from search, and only these people can open your profile: friends, anyone with a friend request waiting between you (sent or received), anyone you've sent a workout to, and anyone who blocked you, so they can undo it.",
       ),
       p(
         "**Who can send me workouts:** Anyone, Friends only or Nobody. Anyone means people who can find you or already know you. Blocked people never can.",
