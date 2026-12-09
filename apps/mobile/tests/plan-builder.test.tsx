@@ -15,6 +15,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
+import { HELP_CONTEXTS } from "@overload/shared/help/contextual";
 import type {
   MesocycleWeekDto,
   PlanLibraryBlockDto,
@@ -419,6 +420,24 @@ describe("B1 Block", () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith(
       "/plan/session/s-up?mesocycleId=m1",
     );
+    expect(writes()).toEqual([]);
+  });
+
+  it("Overload 2.0 A5 CX3: a draft's To finish and the active lock line have their ?", async () => {
+    await renderBlock(block());
+    expect(
+      screen.getByTestId("help-button-plan.toFinish").props.accessibilityLabel,
+    ).toBe(HELP_CONTEXTS["plan.toFinish"].label);
+    expect(screen.queryByTestId("help-button-plan.lockLine")).toBeNull();
+    await fireEvent.press(screen.getByTestId("help-button-plan.toFinish"));
+    expect(screen.getByTestId("help-sheet")).toBeTruthy();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+
+    await renderBlock(activeBlock());
+    expect(
+      screen.getByTestId("help-button-plan.lockLine").props.accessibilityLabel,
+    ).toBe(HELP_CONTEXTS["plan.lockLine"].label);
+    expect(screen.queryByTestId("help-button-plan.toFinish")).toBeNull();
     expect(writes()).toEqual([]);
   });
 

@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Star } from "lucide-react";
+import { HelpButton } from "@/components/help/help-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -80,11 +81,15 @@ export function SwapPicker({
 
   return (
     <section className="space-y-3">
-      <div>
-        <p className="font-medium">Swap: {context.plannedExerciseName}</p>
-        <p className="text-sm text-muted-foreground">
-          Planned: {context.primaryMuscleLabel}
-        </p>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">Swap: {context.plannedExerciseName}</p>
+          <p className="text-sm text-muted-foreground">
+            Planned: {context.primaryMuscleLabel}
+          </p>
+        </div>
+        {/* A5 CX3: what Swap does, before a set is logged. */}
+        <HelpButton context="workout.swap" className="-mt-2 -mr-2" />
       </div>
 
       {context.swapLocked ? (

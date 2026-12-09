@@ -16,7 +16,7 @@ import { Chip } from "../ui/Surface";
 import { Text } from "../ui/Text";
 import { fontFamily } from "../ui/theme";
 import { useTheme } from "../ui/ThemeProvider";
-import { HELP_PLATFORM, type HelpBlockFact } from "./help-model";
+import { HELP_PLATFORM, type HelpBlockFact } from "./platform";
 
 /** Reading text: the `body` role at a 24-point line (design §4). */
 const READING = { lineHeight: 24 } as const;
@@ -54,13 +54,56 @@ export function HelpText({ text }: { text: string }) {
 }
 
 /** The shipped call tag a callout leads with (design §4); words, not color. */
-function toneChip(tone: HelpTone | undefined) {
+export function toneChip(tone: HelpTone | undefined) {
   if (tone === "progress") return chipFor("progress");
   if (tone === "deload") return chipFor("deload");
   if (tone === "holdFlat") return chipFor("stalled");
   if (tone === "deloadWeek")
     return { label: "Deload week", tone: "muted" as const };
   return null;
+}
+
+/**
+ * Numbered steps on raised discs that grow with the text (design §9; CX1):
+ * each step is one VoiceOver element, "Step 1 of 2: …".
+ */
+export function HelpSteps({ items }: { items: readonly string[] }) {
+  const { colors, radius, spacing } = useTheme();
+  return (
+    <View testID="help-steps" style={{ gap: spacing.md }}>
+      {items.map((item, n) => (
+        <View
+          key={n}
+          accessible
+          accessibilityLabel={`Step ${n + 1} of ${items.length}: ${plainHelpText(item)}`}
+          style={{ flexDirection: "row", gap: spacing.md }}
+        >
+          <View
+            testID="help-step-disc"
+            style={{
+              minWidth: 26,
+              minHeight: 26,
+              paddingHorizontal: spacing.xs,
+              borderRadius: radius.full,
+              borderWidth: 1,
+              borderColor: colors.edge,
+              backgroundColor: colors.surfaceRaised,
+              alignItems: "center",
+              justifyContent: "center",
+              alignSelf: "flex-start",
+            }}
+          >
+            <Text variant="caption" style={{ fontFamily: fontFamily.semibold }}>
+              {n + 1}
+            </Text>
+          </View>
+          <Text variant="body" style={[READING, { flex: 1 }]}>
+            <HelpText text={item} />
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 /**
@@ -103,44 +146,7 @@ export function ArticleBody({
         }
         if (b.type === "steps") {
           if (!onPlatform(b, HELP_PLATFORM)) return null;
-          return (
-            <View key={i} testID="help-steps" style={{ gap: spacing.md }}>
-              {b.items.map((item, n) => (
-                <View
-                  key={n}
-                  accessible
-                  accessibilityLabel={`Step ${n + 1} of ${b.items.length}: ${plainHelpText(item)}`}
-                  style={{ flexDirection: "row", gap: spacing.md }}
-                >
-                  <View
-                    testID="help-step-disc"
-                    style={{
-                      minWidth: 26,
-                      minHeight: 26,
-                      paddingHorizontal: spacing.xs,
-                      borderRadius: radius.full,
-                      borderWidth: 1,
-                      borderColor: colors.edge,
-                      backgroundColor: colors.surfaceRaised,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      alignSelf: "flex-start",
-                    }}
-                  >
-                    <Text
-                      variant="caption"
-                      style={{ fontFamily: fontFamily.semibold }}
-                    >
-                      {n + 1}
-                    </Text>
-                  </View>
-                  <Text variant="body" style={[READING, { flex: 1 }]}>
-                    <HelpText text={item} />
-                  </Text>
-                </View>
-              ))}
-            </View>
-          );
+          return <HelpSteps key={i} items={b.items} />;
         }
         const fact = b.fact === "deloadCadence" ? blockFact : null;
         const chip = toneChip(b.tone);

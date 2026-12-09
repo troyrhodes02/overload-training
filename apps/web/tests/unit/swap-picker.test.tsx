@@ -62,3 +62,10 @@ describe("SwapPicker", () => {
     expect(html).not.toContain('id="swap-muscle"');
   });
 });
+
+describe("A5 contextual help (design §12 CX3)", () => {
+  it("the header's ? opens Swap's article", () => {
+    expect(render(base)).toContain('data-help-context="workout.swap"');
+    expect(render(base)).toContain('aria-label="About Swap"');
+  });
+});

@@ -7,10 +7,12 @@
  */
 import { ActionSheetIOS } from "react-native";
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react-native";
 import type {
   ExerciseHistoryDto,
@@ -764,5 +766,87 @@ describe("X2 Exercise history", () => {
     expect(await screen.findByText("No sets logged yet.")).toBeTruthy();
     expect(screen.queryByText(/^Trend/)).toBeNull();
     expect(screen.getByText("Set a goal")).toBeTruthy();
+  });
+});
+
+describe("the page's ? (Overload 2.0 A5 CX1, CX3)", () => {
+  async function openPage(history: ExerciseHistoryDto) {
+    serve({
+      "/exercises/ex-bench": EXERCISE,
+      "/exercises/ex-bench/history": view(history),
+    });
+    await render(
+      <Providers>
+        <ExerciseHistoryScreen
+          exerciseId="ex-bench"
+          initialScope={null}
+          stack="more"
+        />
+      </Providers>,
+    );
+    await screen.findAllByText("Barbell Bench Press");
+  }
+
+  it("Pro: Next time's call has a ? that explains it as next time's call", async () => {
+    await openPage(PRO);
+    await screen.findByText("Try 190 lb next time (+5 lb)");
+    const b = screen.getByTestId("help-button-exercise.call");
+    expect(b.props.accessibilityLabel).toBe("Why this call?");
+    await act(async () => fireEvent.press(b));
+    const sheet = within(screen.getByTestId("help-sheet"));
+    expect(sheet.getByTestId("call-help-action")).toHaveTextContent(
+      "Try 190 lb next time (+5 lb)",
+    );
+    expect(sheet.getByTestId("call-help-evidence")).toHaveTextContent(
+      "Top of 6–8 two sessions running.",
+    );
+    // Off the workout the sheet closes with Done, and nothing navigates.
+    await act(async () =>
+      fireEvent.press(sheet.getByRole("button", { name: "Done" })),
+    );
+    expect(screen.queryByTestId("help-sheet")).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it("Free: no call, so no call ?; the page and trend ? remain", async () => {
+    await openPage(FREE);
+    await screen.findByTestId("pro-note");
+    expect(screen.queryByTestId("help-button-exercise.call")).toBeNull();
+    expect(screen.getByTestId("help-button-exercise.header")).toBeTruthy();
+    expect(screen.getByTestId("help-button-exercise.trend")).toBeTruthy();
+  });
+
+  it("the header and the trend open their own articles", async () => {
+    await openPage(PRO);
+    expect(
+      screen.getByTestId("help-button-exercise.header").props
+        .accessibilityLabel,
+    ).toBe("About this page");
+    expect(
+      screen.getByTestId("help-button-exercise.trend").props.accessibilityLabel,
+    ).toBe("How e1RM is estimated");
+  });
+
+  it("a bodyweight lift's Reps trend has no e1RM ?", async () => {
+    await openPage(BODYWEIGHT);
+    await screen.findByLabelText("Most reps in a set, 12 reps, Nov 18");
+    expect(screen.queryByTestId("help-button-exercise.trend")).toBeNull();
+  });
+
+  it("a single recurring workout's call names its plan range", () => {
+    const one = {
+      ...PRO,
+      nextByWorkout: [
+        {
+          sessionName: "Push",
+          repRange: { min: 6, max: 8 },
+          next: PRO.next!,
+        },
+      ],
+    } as unknown as ExerciseHistoryDto;
+    const [line] = nextLines(one);
+    expect(line.kind === "call" && line.repRange).toEqual({ min: 6, max: 8 });
+    const [plain] = nextLines(PRO);
+    expect(plain.kind === "call" && plain.repRange).toBeNull();
   });
 });

@@ -8,6 +8,7 @@ import type {
 } from "@overload/shared/contracts/exercise-history";
 import type { ExerciseGoalsDto } from "@overload/shared/contracts/goals";
 import { icons } from "@overload/shared/design/icons";
+import { formatRepTarget } from "@overload/shared/plan/rep-target";
 import { formatLoad } from "@overload/shared/progression/history-format";
 import { useExerciseHistory } from "../api/goals";
 import { ApiError } from "../api/errors";
@@ -35,6 +36,7 @@ import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
 import { callView } from "../workout/insight-model";
 import { TrendChart } from "./TrendChart";
+import { HelpButton } from "../help/HelpButton";
 import { TrendCard } from "./TrendCard";
 import {
   exerciseDetailHrefIn,
@@ -152,13 +154,26 @@ export function ExerciseHistoryScreen({
           />
         ) : null}
         <View style={{ gap: spacing.xs, paddingHorizontal: spacing.xs }}>
-          <Text
-            variant="title2"
-            tone={e?.isArchived ? "muted" : "default"}
-            accessibilityRole="header"
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "flex-start",
+              gap: spacing.xs,
+            }}
           >
-            {e?.name ?? " "}
-          </Text>
+            <Text
+              variant="title2"
+              tone={e?.isArchived ? "muted" : "default"}
+              accessibilityRole="header"
+              style={{ flex: 1 }}
+            >
+              {e?.name ?? " "}
+            </Text>
+            {/* A5 CX3: how this page reads (records, trend, the call). */}
+            <View style={{ marginVertical: -spacing.sm }}>
+              <HelpButton context="exercise.header" place="page" />
+            </View>
+          </View>
           {e ? (
             <Text variant="caption" tone="muted">
               {classificationLine(e)}
@@ -344,15 +359,49 @@ function HistoryBody({
                     Calls for machines are made per gym.
                   </Text>
                 ) : line.next.recommendation ? (
-                  <InsightBlock
-                    view={{
-                      kind: "call",
-                      ...callView(line.next.recommendation, line.next.tag),
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "flex-end",
+                      gap: spacing.xs,
                     }}
-                    expanded={expanded === i}
-                    onToggle={() => setExpanded((x) => (x === i ? null : i))}
-                    onRetry={() => {}}
-                  />
+                  >
+                    <View style={{ flex: 1 }}>
+                      <InsightBlock
+                        view={{
+                          kind: "call",
+                          ...callView(line.next.recommendation, line.next.tag),
+                        }}
+                        expanded={expanded === i}
+                        onToggle={() =>
+                          setExpanded((x) => (x === i ? null : i))
+                        }
+                        onRetry={() => {}}
+                      />
+                    </View>
+                    {/* A5 CX1: only beside the call the server returned
+                        (withheld on Free). The page's call has no RIR
+                        qualifier in its answer, so none is named (RD-A5-96). */}
+                    <View style={{ margin: -spacing.sm }}>
+                      <HelpButton
+                        context="exercise.call"
+                        place="page"
+                        call={{
+                          recommendation: line.next.recommendation,
+                          tag: line.next.tag,
+                          rirEffect: null,
+                          repTarget: line.repRange
+                            ? formatRepTarget(
+                                line.repRange.min,
+                                line.repRange.max,
+                              )
+                            : null,
+                          when: "next",
+                          externalLoad: h.externalLoad,
+                        }}
+                      />
+                    </View>
+                  </View>
                 ) : line.next.insufficientNote ? (
                   <Text variant="callout" tone="muted">
                     {line.next.insufficientNote}

@@ -248,6 +248,11 @@ export type NextLine =
       kind: "call";
       label: string | null;
       next: Extract<HistoryNextDto, { kind: "call" }>;
+      /**
+       * The planned range the call was made against, when the history names
+       * one (A5 CX1's "Your plan says 6–8 reps."); null when it doesn't.
+       */
+      repRange: { min: number; max: number } | null;
     }
   | { kind: "no_gym"; label: string | null };
 
@@ -265,14 +270,27 @@ export function nextLines(h: ExerciseHistoryDto): NextLine[] {
         const label = `${w.sessionName} · ${w.repRange.min === w.repRange.max ? w.repRange.min : `${w.repRange.min}–${w.repRange.max}`} reps`;
         return w.next.kind === "no_gym"
           ? { kind: "no_gym" as const, label }
-          : { kind: "call" as const, label, next: w.next };
+          : {
+              kind: "call" as const,
+              label,
+              next: w.next,
+              repRange: w.repRange,
+            };
       });
   }
   const n = h.next;
   if (!usable(n) || !n) return [];
   return n.kind === "no_gym"
     ? [{ kind: "no_gym", label: null }]
-    : [{ kind: "call", label: null, next: n }];
+    : [
+        {
+          kind: "call",
+          label: null,
+          next: n,
+          repRange:
+            h.nextByWorkout.length === 1 ? h.nextByWorkout[0].repRange : null,
+        },
+      ];
 }
 
 /** The scope chips for a machine (gym ids, "none" for legacy rows). */

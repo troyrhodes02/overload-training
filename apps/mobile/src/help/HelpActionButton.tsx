@@ -23,8 +23,8 @@ export function HelpActionButton({
   accessibilityHint,
 }: {
   label: string;
-  /** The mapped SF Symbol (from the shared icon map). */
-  symbol: string;
+  /** The mapped SF Symbol (from the shared icon map); none for a plain label. */
+  symbol?: string;
   kind: HelpActionKind;
   onPress: () => void;
   /** Full width (large text stacks the buttons, design §9). */
@@ -87,7 +87,9 @@ export function HelpActionButton({
               gap: spacing.sm,
             }}
           >
-            <Symbol name={symbol as never} size={16} color={l.label} />
+            {symbol ? (
+              <Symbol name={symbol as never} size={16} color={l.label} />
+            ) : null}
             <Text
               variant="bodyStrong"
               style={{ color: l.label, flexShrink: 1 }}

@@ -18,6 +18,8 @@ import { Stack, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { WorkoutDto } from "@overload/shared/contracts/logging";
 import { icons } from "@overload/shared/design/icons";
+import type { CallHelpInput } from "@overload/shared/help/contextual";
+import { formatRepTarget } from "@overload/shared/plan/rep-target";
 import { formatPlanDate } from "@overload/shared/plan/calendar";
 import { weightSteps } from "@overload/shared/logging/increments";
 import {
@@ -53,6 +55,7 @@ import { useTheme } from "../ui/ThemeProvider";
 import {
   canFinish,
   initialExerciseIndex,
+  isOpenEnded,
   isWingIt,
   unfinishedExercises,
   visibleExercises,
@@ -308,6 +311,24 @@ export function WorkoutScreen({
           suggestedLbs: currentCall.suggestion?.lbs ?? null,
         }
       : null;
+  // A5 CX1: the help sheet explains the call exactly as the card shows it,
+  // from the gated call the server returned (none on Free: no "?").
+  const currentHelp: CallHelpInput | null =
+    current && currentView?.kind === "call" && currentCall?.recommendation
+      ? {
+          recommendation: currentCall.recommendation,
+          tag: currentCall.tag,
+          rirEffect: currentCall.rirEffect ?? null,
+          repTarget: isOpenEnded(current)
+            ? null
+            : formatRepTarget(
+                current.plannedRepRange.min,
+                current.plannedRepRange.max,
+              ),
+          when: "today",
+          externalLoad: current.requiresExternalWeight,
+        }
+      : null;
   const finishable = canFinish(workout);
   const upNext = wingIt ? null : upNextIndex(exercises, i);
   const end = endOfWorkout(exercises, i, wingIt);
@@ -449,7 +470,9 @@ export function WorkoutScreen({
           >
             {/* The server says this workout's date is in a scheduled-deload
                 week (Pitch 21g RD-11); every plan sees it. */}
-            {workout.scheduledDeloadWeek ? <DeloadWeekBanner /> : null}
+            {workout.scheduledDeloadWeek ? (
+              <DeloadWeekBanner help="workout" />
+            ) : null}
             {exercises.length > 0 ? (
               <Pager
                 exercises={exercises}
@@ -507,6 +530,7 @@ export function WorkoutScreen({
                 insight={{
                   view: currentView ?? { kind: "none" },
                   guidance: currentGuidance,
+                  help: currentHelp,
                   expanded: expanded[current.loggedExerciseId] === true,
                   onToggle: () =>
                     setExpanded((e) => ({

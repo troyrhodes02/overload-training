@@ -399,3 +399,12 @@ describe("Edit workout (OVE-320)", () => {
     expect(button("Add exercise")).toBeDefined();
   });
 });
+
+describe("A5 contextual help (design §12 CX3)", () => {
+  it("the header's ? opens Edit workout's article", () => {
+    render();
+    const b = host.querySelector("[data-help-context]");
+    expect(b?.getAttribute("data-help-context")).toBe("history.editWorkout");
+    expect(b?.getAttribute("aria-label")).toBe("About Edit workout");
+  });
+});

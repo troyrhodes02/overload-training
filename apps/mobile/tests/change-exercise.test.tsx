@@ -12,7 +12,10 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react-native";
+import { helpArticle } from "@overload/shared/help/catalog";
+import { HELP_CONTEXTS } from "@overload/shared/help/contextual";
 import type { CorrectionContextDto } from "@overload/shared/contracts/logging";
 import { ApiError } from "../src/api/errors";
 import { ChangeExerciseScreen } from "../src/workout/ChangeExerciseScreen";
@@ -23,8 +26,24 @@ import { card, view, workout } from "./fixtures/workout";
 const mockApi = { request: jest.fn() };
 jest.mock("../src/api/ApiProvider", () => ({ useApi: () => mockApi }));
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+// The header's right item, kept for the A5 "?" checks (still drawn as nothing).
+let mockHeaderRight: React.ReactNode = null;
 jest.mock("expo-router", () => ({
-  Stack: { Screen: () => null },
+  Stack: {
+    Screen: ({
+      options,
+    }: {
+      options?: {
+        unstable_headerRightItems?: (
+          p: object,
+        ) => { element?: React.ReactNode }[];
+      };
+    }) => {
+      mockHeaderRight =
+        options?.unstable_headerRightItems?.({})[0]?.element ?? null;
+      return null;
+    },
+  },
   get router() {
     return mockRouter;
   },
@@ -238,5 +257,38 @@ describe("Change exercise (OVE-319)", () => {
     );
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     expect(alert).not.toHaveBeenCalled();
+  });
+});
+
+describe("Change exercise help (Overload 2.0 A5 CX3)", () => {
+  it("the header's ? explains Correct over the picker", async () => {
+    serve({ [CANDIDATES]: context() });
+    await openChange();
+    await screen.findByText("Instead of Barbell Bench Press");
+    const header = mockHeaderRight;
+    expect(header).toBeTruthy();
+    await render(<Providers>{header}</Providers>);
+    const b = screen.getByTestId("help-button-workout.correct");
+    expect(b.props.accessibilityLabel).toBe(
+      HELP_CONTEXTS["workout.correct"].label,
+    );
+    await act(async () => fireEvent.press(b));
+    const sheet = within(screen.getByTestId("help-sheet"));
+    await act(async () => {
+      for (let i = 0; i < 5; i += 1) await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(
+      sheet.getByRole("header", {
+        name: helpArticle(HELP_CONTEXTS["workout.correct"].articleId, "ios")!
+          .title,
+      }),
+    ).toBeTruthy();
+    expect(
+      sheet.getByRole("button", { name: "Read the full guide" }),
+    ).toBeTruthy();
+    expect(sheet.getByRole("button", { name: "Close" })).toBeTruthy();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.back).not.toHaveBeenCalled();
   });
 });

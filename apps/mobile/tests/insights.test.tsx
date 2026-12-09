@@ -13,7 +13,9 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react-native";
+import { router } from "expo-router";
 import { QueryClient } from "@tanstack/react-query";
 import type { OccurrenceProgressionDto } from "@overload/shared/contracts/progression";
 import type {
@@ -536,5 +538,94 @@ describe("the weight box and the call (OVE-229)", () => {
     await screen.findByText("Couldn't load the call for this lift.");
     expect(screen.getByText("last time")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Use / })).toBeNull();
+  });
+});
+
+describe("the call's ? and the card's help (Overload 2.0 A5 CX1, CX3)", () => {
+  const callHelpButton = () => screen.queryByTestId("help-button-workout.call");
+
+  it("a Pro call has a ?; its sheet repeats the call verbatim and the logging stays put", async () => {
+    serve({ [CORE]: view(twoCards()), [FULL]: withCalls([progress()]) });
+    await open();
+    await screen.findByText("Try 260 lb today (+5 lb)");
+    const b = callHelpButton()!;
+    expect(b.props.accessibilityLabel).toBe("Why this call?");
+    const before = requested(FULL);
+    await act(async () => fireEvent.press(b));
+    const sheet = screen.getByTestId("help-sheet");
+    expect(within(sheet).getByTestId("call-help-action")).toHaveTextContent(
+      "Try 260 lb today (+5 lb)",
+    );
+    expect(within(sheet).getByTestId("call-help-evidence")).toHaveTextContent(
+      "5 reps on every set, 2 sessions running.",
+    );
+    expect(within(sheet).getByText(/Your plan says 3–5 reps\./)).toBeTruthy();
+    await act(async () =>
+      fireEvent.press(
+        within(sheet).getByRole("button", { name: "Back to the set" }),
+      ),
+    );
+    expect(screen.queryByTestId("help-sheet")).toBeNull();
+    // Nothing was requested and nothing navigated; the typed box is intact.
+    expect(requested(FULL)).toBe(before);
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Set 1 weight in pounds").props.value).toBe(
+      "255",
+    );
+  });
+
+  it("a Free account (call withheld) has no ?", async () => {
+    serve({
+      [CORE]: view(twoCards()),
+      [FULL]: withCalls([locked("le-bench"), locked("le-row")]),
+    });
+    await open();
+    await screen.findAllByText(/Pro/);
+    expect(callHelpButton()).toBeNull();
+  });
+
+  it("no call (not enough history) has no ?", async () => {
+    serve({
+      [CORE]: view(twoCards()),
+      [FULL]: withCalls([
+        progress({
+          tag: null,
+          recommendation: null,
+          suggestion: null,
+          insufficientNote: "Not enough history yet: 1 of 2 complete sessions.",
+        }),
+      ]),
+    });
+    await open();
+    await screen.findByText(/Not enough history yet/);
+    expect(callHelpButton()).toBeNull();
+  });
+
+  it("the RIR label has What is RIR?, and a machine's line has the gym-weight ?", async () => {
+    serve({ [CORE]: view(twoCards()), [FULL]: withCalls([]) });
+    await open();
+    expect(screen.getByTestId("help-button-workout.rir")).toBeTruthy();
+    // A free-weight lift keeps one weight everywhere: no gym-weight ?.
+    expect(screen.queryByTestId("help-button-workout.gymWeight")).toBeNull();
+
+    serve({
+      [CORE]: view(workout({ exercises: [card({ isGymVariable: true })] })),
+      [FULL]: withCalls([]),
+    });
+    await open();
+    expect(
+      screen.getByTestId("help-button-workout.gymWeight").props
+        .accessibilityLabel,
+    ).toBe("About gym-specific weights");
+  });
+
+  it("a deload week's banner has its ?", async () => {
+    serve({
+      [CORE]: view(workout({ ...twoCards(), scheduledDeloadWeek: true })),
+      [FULL]: withCalls([]),
+    });
+    await open();
+    expect(screen.getByTestId("help-button-workout.deloadWeek")).toBeTruthy();
   });
 });

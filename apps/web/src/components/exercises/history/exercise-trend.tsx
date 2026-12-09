@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Sparkles } from "lucide-react";
+import { HelpButton } from "@/components/help/help-button";
 import { SegmentedControl } from "@/components/layered/segmented-control";
 import { Toggle } from "@/components/ui/toggle";
 import type { TrendDto } from "@overload/shared/progression/history-types";
@@ -107,13 +108,18 @@ export function ExerciseTrend({
       views={views}
       initial={open[0].key}
       heading={
-        <h2
-          id="trend-heading"
-          className="px-1 text-xs leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase"
-        >
-          Trend
-          {scopeName ? <span> · {scopeName}</span> : null}
-        </h2>
+        <div className="-my-2 flex items-center gap-1">
+          <h2
+            id="trend-heading"
+            className="px-1 text-xs leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase"
+          >
+            Trend
+            {scopeName ? <span> · {scopeName}</span> : null}
+          </h2>
+          {/* A5 CX3: how the estimate behind the trend is made; a
+              bodyweight lift's trend is reps, with no estimate (RD-A5-104). */}
+          {loaded ? <HelpButton context="exercise.trend" /> : null}
+        </div>
       }
     />
   );

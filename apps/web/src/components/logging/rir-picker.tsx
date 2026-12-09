@@ -1,6 +1,7 @@
 "use client";
 
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui";
+import { HelpButton } from "@/components/help/help-button";
 import { toggleVariants } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 import {
@@ -29,6 +30,7 @@ export function RirPicker({
   label,
   labelledBy,
   showLabel = true,
+  help = false,
   disabled = false,
 }: {
   value: number | null;
@@ -39,16 +41,18 @@ export function RirPicker({
   labelledBy?: string;
   /** The muted "RIR" prefix on the card; the dialog uses its own label. */
   showLabel?: boolean;
+  /** A5 CX3: "What is RIR?" beside the label (the workout's card). */
+  help?: boolean;
   disabled?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
       {showLabel ? (
-        <span
-          aria-hidden
-          className="mr-1 text-xs text-muted-foreground max-[359px]:basis-full"
-        >
-          RIR
+        <span className="mr-1 flex items-center max-[359px]:basis-full">
+          <span aria-hidden className="text-xs text-muted-foreground">
+            RIR
+          </span>
+          {help ? <HelpButton context="workout.rir" className="-my-2" /> : null}
         </span>
       ) : null}
       <ToggleGroupPrimitive.Root

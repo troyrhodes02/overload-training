@@ -4,6 +4,7 @@ import {
   formatRir,
   rirAccessibleName,
 } from "@overload/shared/logging/rir";
+import { HelpButton } from "../help/HelpButton";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
 
@@ -23,6 +24,7 @@ export function RirPicker({
   setNumber,
   showLabel = true,
   disabled = false,
+  help = false,
 }: {
   value: number | null;
   onChange: (value: number | null) => void;
@@ -31,6 +33,11 @@ export function RirPicker({
   /** The muted "RIR" prefix on the card; the edit sheet has its own heading. */
   showLabel?: boolean;
   disabled?: boolean;
+  /**
+   * Overload 2.0 A5 CX3: the label's "What is RIR?" on the workout card. It
+   * opens help over the workout and never touches the set.
+   */
+  help?: boolean;
 }) {
   const { colors, radius, spacing } = useTheme();
   return (
@@ -43,15 +50,25 @@ export function RirPicker({
       }}
     >
       {showLabel ? (
-        <Text
-          size="sm"
-          tone="muted"
-          style={{ width: 48 }}
-          accessibilityElementsHidden
-          importantForAccessibility="no"
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            minWidth: 48,
+            marginVertical: help ? -spacing.sm : 0,
+          }}
         >
-          RIR
-        </Text>
+          <Text
+            size="sm"
+            tone="muted"
+            style={help ? undefined : { width: 48 }}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          >
+            RIR
+          </Text>
+          {help ? <HelpButton context="workout.rir" place="workout" /> : null}
+        </View>
       ) : null}
       {RIR_VALUES.map((r) => {
         const selected = value === r;

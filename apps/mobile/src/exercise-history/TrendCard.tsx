@@ -3,6 +3,7 @@ import { View } from "react-native";
 import type { ExerciseHistoryDto } from "@overload/shared/contracts/exercise-history";
 import { Button } from "../ui/Button";
 import { GroupedList, ListRow } from "../ui/GroupedList";
+import { HelpButton } from "../help/HelpButton";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Surface } from "../ui/Surface";
@@ -49,7 +50,20 @@ export function TrendCard({
   const sentence = view ? trendSentence(view) : null;
   return (
     <View style={{ gap: spacing.sm }}>
-      <SectionLabel>Trend</SectionLabel>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          marginVertical: -spacing.sm,
+        }}
+      >
+        <SectionLabel>Trend</SectionLabel>
+        {/* A5 CX3: how the estimate behind the trend is made; a bodyweight
+            lift's trend is reps, with no estimate (RD-A5-104). */}
+        {model.segments.some((s) => s.key === "e1rm") ? (
+          <HelpButton context="exercise.trend" place="page" />
+        ) : null}
+      </View>
       <Surface testID="trend-card" style={{ gap: spacing.md }}>
         {model.segments.length > 1 ? (
           <SegmentedControl

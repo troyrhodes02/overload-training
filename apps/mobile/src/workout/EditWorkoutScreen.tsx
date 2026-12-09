@@ -41,6 +41,7 @@ import { Text } from "../ui/Text";
 import { fontFamily, inputTextSize } from "../ui/theme";
 import { useModalClose } from "../ui/use-modal-close";
 import { useTheme } from "../ui/ThemeProvider";
+import { HelpButton } from "../help/HelpButton";
 import { headerActions } from "../ui/stackOptions";
 import { ADD_CHIPS } from "./AddExerciseScreen";
 import { ExerciseChoiceList, type ExerciseChoice } from "./ExerciseChoiceList";
@@ -351,25 +352,38 @@ function Editor({
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
       >
         <Surface
-          accessible
-          accessibilityLabel={`${EDIT_COPY.editing(detail.sessionName, longDateLabel(detail.dateIso))}. ${EDIT_COPY.nothingUntilSave}`}
-          style={{ gap: spacing.xxs, backgroundColor: colors.muted }}
+          style={{
+            flexDirection: "row",
+            alignItems: "flex-start",
+            gap: spacing.xs,
+            backgroundColor: colors.muted,
+          }}
         >
           <View
-            style={{
-              flexDirection: "row",
-              gap: spacing.sm,
-              alignItems: "center",
-            }}
+            accessible
+            accessibilityLabel={`${EDIT_COPY.editing(detail.sessionName, longDateLabel(detail.dateIso))}. ${EDIT_COPY.nothingUntilSave}`}
+            style={{ flex: 1, gap: spacing.xxs }}
           >
-            <Symbol name="pencil" size={14} color={colors.foreground} />
-            <Text weight="medium" style={{ flexShrink: 1 }}>
-              Editing {dateLine}
+            <View
+              style={{
+                flexDirection: "row",
+                gap: spacing.sm,
+                alignItems: "center",
+              }}
+            >
+              <Symbol name="pencil" size={14} color={colors.foreground} />
+              <Text weight="medium" style={{ flexShrink: 1 }}>
+                Editing {dateLine}
+              </Text>
+            </View>
+            <Text size="sm" tone="muted">
+              {EDIT_COPY.nothingUntilSave}
             </Text>
           </View>
-          <Text size="sm" tone="muted">
-            {EDIT_COPY.nothingUntilSave}
-          </Text>
+          {/* A5 CX3: what Edit workout changes and what it never does. */}
+          <View style={{ margin: -spacing.sm }}>
+            <HelpButton context="history.editWorkout" place="page" />
+          </View>
         </Surface>
 
         {failure ? (

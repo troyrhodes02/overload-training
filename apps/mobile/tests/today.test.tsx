@@ -10,7 +10,9 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react-native";
+import { HELP_CONTEXTS } from "@overload/shared/help/contextual";
 import type {
   DashboardDto,
   DashboardTodayDto,
@@ -435,6 +437,25 @@ describe("Missed day: log it late, shift, skip (Checkpoint A, RD-23)", () => {
     );
     await screen.findByText("Legs was missed on Wednesday");
   }
+
+  it("Overload 2.0 A5 CX3: the prompt's ? explains the three choices and settles nothing", async () => {
+    serveMissed(() => ({}));
+    await renderToday();
+    const b = screen.getByTestId("help-button-today.missedDay");
+    expect(b.props.accessibilityLabel).toBe(
+      HELP_CONTEXTS["today.missedDay"].label,
+    );
+    await fireEvent.press(b);
+    const sheet = screen.getByTestId("help-sheet");
+    await fireEvent.press(within(sheet).getByRole("button", { name: "Close" }));
+    expect(screen.queryByTestId("help-sheet")).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(
+      mockApi.request.mock.calls.filter(
+        ([, o]) => o?.method && o.method !== "GET",
+      ),
+    ).toEqual([]);
+  });
 
   it("offers the web's three choices with their wording", async () => {
     serveMissed(() => ({}));

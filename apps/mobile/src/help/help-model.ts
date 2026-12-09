@@ -19,13 +19,10 @@ import {
   searchHelp,
   type HelpSearchResult,
 } from "@overload/shared/help/search";
-import type {
-  HelpArticle,
-  HelpPlatform,
-  HelpTopicId,
-} from "@overload/shared/help/types";
+import type { HelpArticle, HelpTopicId } from "@overload/shared/help/types";
 import { PUBLIC_SITE_ORIGIN } from "@overload/shared/site/origin";
 import { RESOURCE_KEYS } from "../api/resources";
+import { HELP_PLATFORM, type HelpBlockFact } from "./platform";
 
 /**
  * The iPhone Help & guides rules (Overload 2.0 A5, spec §11; design §6–§9,
@@ -35,8 +32,7 @@ import { RESOURCE_KEYS } from "../api/resources";
  * web-only billing articles never appear (RD-A5-43).
  */
 
-/** Help is read on iPhone as the "ios" platform everywhere. */
-export const HELP_PLATFORM: HelpPlatform = "ios";
+export { HELP_PLATFORM, type HelpBlockFact };
 
 /** Help home: the You stack's `more/help` (the route every build knows). */
 export const HELP_HOME = "/more/help";
@@ -131,9 +127,6 @@ export function articleLinks(
 export function publicArticleUrl(id: string): string {
   return `${PUBLIC_SITE_ORIGIN}/help/${id}`;
 }
-
-/** The deload callout's personal fact (spec §8.7, RD-A5-21). */
-export type HelpBlockFact = { everyWeeks: number; blockName: string };
 
 /**
  * The active block's name and cadence from the plan the app already holds

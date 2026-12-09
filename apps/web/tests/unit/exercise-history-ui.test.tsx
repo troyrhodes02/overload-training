@@ -359,7 +359,10 @@ describe("ExerciseTrend", () => {
     expect(t).toContain(
       "One session so far: e1RM 234 lb. The trend starts at two.",
     );
-    expect(html).not.toContain("<svg");
+    // No chart: the only drawing is the heading's help "?" (A5 CX3).
+    expect(html.slice(html.indexOf('role="tabpanel"'))).not.toContain("<svg");
+    expect(html.match(/<svg/g)).toHaveLength(1);
+    expect(html).toContain('data-help-context="exercise.trend"');
   });
 
   it("two or more points: the latest value and the footnote", () => {
