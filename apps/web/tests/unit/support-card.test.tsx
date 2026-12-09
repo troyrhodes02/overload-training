@@ -2,23 +2,24 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SupportCard } from "@/components/auth/support-card";
 
 /**
- * The /support contact card (Public Accounts design Screen 9, D5; spec §6, R10).
- * Static markup only (no effects run), which is all these need: the signed-out
- * variant is a `mailto:` affordance with "Back to sign in" and NO form/action
- * (no DB write), and the signed-in variant routes to Send feedback.
+ * The contact card (Public Accounts design Screen 9, D5; spec §6, R10), at
+ * `/help#contact` since Overload 2.0 A5 (RD-A5-11, RD-A5-36). Static markup
+ * only (no effects run), which is all these need: the signed-out variant is
+ * a `mailto:` affordance with NO form/action (no DB write), and the
+ * signed-in variant routes to Send feedback. A heading under the page's h1.
  */
 const ADDRESS = "support@overload.test";
 
-describe("SupportCard (design Screen 9, D5)", () => {
-  it("signed out: shows the address, a mailto button, and back to sign in — and writes nothing", () => {
+describe("SupportCard (design Screen 9, D5; A5 /help#contact)", () => {
+  it("signed out: shows the address and a mailto button — and writes nothing", () => {
     const html = renderToStaticMarkup(
       <SupportCard signedIn={false} supportAddress={ADDRESS} />,
     );
     expect(html).toContain(ADDRESS);
     expect(html).toContain(`mailto:${ADDRESS}`);
     expect(html).toContain("Email support");
-    expect(html).toContain("Back to sign in");
-    expect(html).toContain('href="/login"');
+    expect(html).toContain("<h2");
+    expect(html).not.toContain("<h1");
     // D5: no database-writing form on the signed-out contact surface.
     expect(html).not.toContain("<form");
     expect(html).not.toContain("/feedback");

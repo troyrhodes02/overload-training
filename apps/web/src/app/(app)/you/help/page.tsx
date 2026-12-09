@@ -1,0 +1,67 @@
+import { HELP_SUGGESTED, helpArticle } from "@overload/shared/help/catalog";
+import { HELP_COPY } from "@overload/shared/help/copy";
+import type { HelpArticle } from "@overload/shared/help/types";
+import { HelpSearch } from "@/components/help/help-search";
+import {
+  ArticleList,
+  BackLink,
+  HelpLabel,
+  StillStuck,
+  TopicGrid,
+  TopicPane,
+} from "@/components/help/help-panes";
+import { HELP_PAGE } from "@/components/help/help-page";
+import { supportEmail } from "@/lib/accounts/support-email";
+import { requireAccount } from "@/lib/data/account";
+import { getHelpBlockFact } from "@/lib/help/personal";
+
+export const metadata = { title: "Help & guides · Overload" };
+
+/**
+ * HC1 Help & guides, signed in (Overload 2.0 A5, spec §10.1; design §6, §10;
+ * `p3h-help-*`, `p3w-dHelp-*`): search, the suggested questions, the eight
+ * topics with their real counts, and Still stuck?. From 1024 it is three
+ * panes: topics, Suggested, and Still stuck in the reading pane (RD-A5-34).
+ * Reached from You's "?", the sidebar and rail, and Settings. Guided tours
+ * join in A5 PR 5 (RD-A5-75). Free: Help is never gated.
+ */
+export default async function HelpHomePage() {
+  const account = await requireAccount();
+  const blockFact = await getHelpBlockFact(account);
+  const suggested = HELP_SUGGESTED.map((s) =>
+    helpArticle(s.articleId, "web"),
+  ).filter((a): a is HelpArticle => a !== null);
+
+  return (
+    <section data-wide-page className={HELP_PAGE}>
+      <HelpSearch
+        surface="app"
+        base="/you/help"
+        panes
+        headingAs="h1"
+        back={<BackLink href="/you">You</BackLink>}
+        fieldOnPhone
+        chips
+        topics={<TopicPane />}
+        middle={
+          <>
+            <div className="grid gap-2 lg:hidden">
+              <HelpLabel>{HELP_COPY.topics}</HelpLabel>
+              <TopicGrid base="/you/help" />
+            </div>
+            <div className="hidden gap-2 lg:grid">
+              <HelpLabel>{HELP_COPY.suggested}</HelpLabel>
+              <ArticleList
+                base="/you/help"
+                articles={suggested}
+                label={HELP_COPY.suggested}
+              />
+            </div>
+          </>
+        }
+        reading={<StillStuck supportAddress={supportEmail()} />}
+        blockFact={blockFact}
+      />
+    </section>
+  );
+}

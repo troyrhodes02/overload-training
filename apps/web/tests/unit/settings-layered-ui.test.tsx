@@ -143,7 +143,7 @@ describe("S1 Settings, web (RD-A4-17)", () => {
       ["Time zone", "/settings/account#time-zone"],
       ["Plan & Billing", "/settings/billing"],
       ["What's New", "/settings/whats-new"],
-      ["Help & guides", "/support"],
+      ["Help & guides", "/you/help"],
       ["Send feedback", "/feedback"],
       ["Privacy Policy", "/privacy"],
       ["Delete account", "/settings/delete-account"],
@@ -319,14 +319,19 @@ describe("S2 Plan & Billing, restyled (RD-A4-21)", () => {
 
   it("the plan card, the shipped Subscribe choice, and the plan lists beside it", async () => {
     await mount(<PlanBilling screen={screenDto()} status={null} />);
+    // Overload 2.0 A5 CX4: the Questions block sits under the plan card.
     expect([...host.querySelectorAll("h2")].map(text)).toEqual([
       "Your plan",
+      "Questions",
       "Compare plans",
     ]);
     expect(host.textContent).toContain("Pro — trial · 9 days left");
     expect(button("Monthly — $4.99/mo")).toBeDefined();
     expect(button("Annual — $39.99/yr")).toBeDefined();
-    expect([...host.querySelectorAll("h3")].map(text)).toEqual(["Free", "Pro"]);
+    // The plan lists' headings (the Questions rows are h3 in the first column).
+    expect(
+      [...host.querySelectorAll("section + section h3")].map(text),
+    ).toEqual(["Free", "Pro"]);
     // The side column from 1024 (p3e-dBilling-*).
     expect(host.firstElementChild?.className).toMatch(
       /lg:grid-cols-\[minmax\(0,1fr\)_360px\]/,
@@ -389,5 +394,69 @@ describe("S2 Plan & Billing, restyled (RD-A4-21)", () => {
     await act(async () => button("Manage billing")!.click());
     expect(mockPortal).toHaveBeenCalledTimes(1);
     expect(host.textContent).toContain("Couldn't open billing.");
+  });
+
+  // Overload 2.0 A5 CX4 (p3e-dBilling-*; RD-A5-27, RD-A5-43): the Questions
+  // block is informational and true in every billing state, so it shows in
+  // each; an app shell, which shows no purchase words, has none.
+  const STATES = [
+    "free",
+    "included",
+    "trial",
+    "paid_monthly",
+    "paid_annual",
+    "comp",
+    "canceling",
+    "grace",
+  ] as const;
+
+  it.each(STATES)(
+    "Questions shows its three rows when the state is %s",
+    async (displayState) => {
+      await mount(
+        <PlanBilling
+          screen={screenDto({
+            displayState,
+            canSubscribe: displayState === "free",
+            canManage:
+              displayState.startsWith("paid") ||
+              displayState === "canceling" ||
+              displayState === "grace",
+            problem: displayState === "grace",
+          })}
+          status={null}
+        />,
+      );
+      const block = host.querySelector("[data-billing-questions]");
+      expect(block).not.toBeNull();
+      expect(text(block?.querySelector("h2"))).toBe("Questions");
+      expect([...block!.querySelectorAll("h3 button")].map(text)).toEqual([
+        "What happens to my data if I go back to Free?",
+        "Can I cancel any time?",
+        "Why can't I subscribe in the iPhone app?",
+      ]);
+      // No price and no action inside it.
+      expect(block!.textContent).not.toMatch(/\$|Subscribe now|Manage billing/);
+    },
+  );
+
+  it("a question opens to its summary and Read the guide in the app's Help", async () => {
+    await mount(<PlanBilling screen={screenDto()} status={null} />);
+    const block = host.querySelector("[data-billing-questions]")!;
+    const trigger = block.querySelector<HTMLButtonElement>("h3 button")!;
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => trigger.click());
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    const link = [...block.querySelectorAll("a")].find((a) =>
+      text(a).startsWith("Read the guide"),
+    );
+    expect(link?.getAttribute("href")).toBe("/you/help/back-to-free");
+  });
+
+  it("an app shell has no Questions block (purchase-free, OVE-112)", async () => {
+    await mount(
+      <PlanBilling screen={screenDto({ inAppShell: true })} status={null} />,
+    );
+    expect(host.querySelector("[data-billing-questions]")).toBeNull();
   });
 });

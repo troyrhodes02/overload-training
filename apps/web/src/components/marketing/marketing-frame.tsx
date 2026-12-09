@@ -41,7 +41,7 @@ export function MarketingHeader() {
 const FOOTER_LINKS = [
   { href: "/pricing", label: "Pricing" },
   { href: "/changelog", label: "Changelog" },
-  { href: "/support", label: "Support" },
+  { href: "/help", label: "Help" },
   { href: PRIVACY_POLICY_PATH, label: "Privacy Policy" },
 ] as const;
 

@@ -64,7 +64,7 @@ export default async function YouPage() {
         </h1>
         <div className="flex gap-2">
           <Link
-            href="/support"
+            href="/you/help"
             aria-label="Help"
             title="Help"
             className="grid size-11 place-items-center rounded-full border border-edge-strong bg-card text-text-secondary hover:text-foreground"

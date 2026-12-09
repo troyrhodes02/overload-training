@@ -99,10 +99,12 @@ export const DESTINATIONS: readonly Destination[] = [
   },
 ];
 
-/** The desktop sidebar's bottom links (design.md §4). */
+/**
+ * The desktop sidebar's bottom links (design.md §4). Help & guides opens the
+ * in-app Help & Learning Center (Overload 2.0 A5, spec §10.1).
+ */
 export const HELP_LINK: NavLink = {
-  // Until the Help & Learning Center (A5), the existing help page.
-  href: "/support",
+  href: "/you/help",
   label: "Help & guides",
   icon: CircleQuestionMark,
 };
@@ -127,6 +129,15 @@ function under(pathname: string, prefix: string): boolean {
   return prefix === "/"
     ? pathname === "/"
     : pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+/**
+ * Whether a page is the in-app Help & guides (A5 spec §10.1): the sidebar and
+ * rail mark Help & guides active there and no destination, while the phone
+ * tab bar marks You, which owns `/you`.
+ */
+export function isHelpPath(pathname: string): boolean {
+  return under(pathname, HELP_LINK.href);
 }
 
 /** The destination the current page belongs to (exactly one, or none). */

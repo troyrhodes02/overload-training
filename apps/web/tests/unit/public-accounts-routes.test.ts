@@ -71,6 +71,7 @@ describe("public paths (PA3 / R9)", () => {
     "/pricing",
     "/changelog",
     "/privacy", // OVE-265
+    "/help", // Overload 2.0 A5: the public Help & guides
     "/robots.txt",
     "/sitemap.xml",
     "/manifest.webmanifest",
@@ -96,13 +97,20 @@ describe("public paths (PA3 / R9)", () => {
 
   // "/" is not a public path: signed out it is REWRITTEN to the landing page
   // (routeRewrite), signed in it is Today. See marketing-routing.test.ts.
-  it.each(["/settings", "/plan", "/goals", "/you", "/admin", "/loginx"])(
-    "%s still requires an auth session",
-    (path) => {
-      expect(isPublicPath(path)).toBe(false);
-      expect(routeRedirect(path, false)).toBe("/login");
-    },
-  );
+  it.each([
+    "/settings",
+    "/plan",
+    "/goals",
+    "/you",
+    "/you/help", // Overload 2.0 A5: the signed-in Help & guides
+    "/you/help/why-deload",
+    "/admin",
+    "/loginx",
+    "/helpful",
+  ])("%s still requires an auth session", (path) => {
+    expect(isPublicPath(path)).toBe(false);
+    expect(routeRedirect(path, false)).toBe("/login");
+  });
 
   it("still bounces a signed-in visitor off the sign-in doors only", () => {
     expect(routeRedirect("/login", true)).toBe("/");
@@ -116,6 +124,17 @@ describe("public paths (PA3 / R9)", () => {
       expect(routeRedirect(path, true)).toBeNull();
     }
   });
+
+  // Overload 2.0 A5 (spec §10.1): the public Help & guides renders the same
+  // for signed-in and signed-out visitors, and its topics and articles too.
+  it.each(["/help", "/help/why-deload", "/help/topic/progress"])(
+    "%s is public and never bounces either visitor",
+    (path) => {
+      expect(isPublicPath(path)).toBe(true);
+      expect(routeRedirect(path, false)).toBeNull();
+      expect(routeRedirect(path, true)).toBeNull();
+    },
+  );
 
   it("matches sub-paths too (startsWith segment boundary)", () => {
     expect(isPublicPath("/auth/confirm/extra")).toBe(true);

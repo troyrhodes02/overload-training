@@ -12,6 +12,7 @@ import {
   FEEDBACK_CATEGORY_LABELS,
   FEEDBACK_MESSAGE_MAX,
 } from "@overload/shared/feedback/validation";
+import type { FeedbackPrefill } from "@/lib/feedback/prefill";
 import { ScreenshotPicker } from "@/components/send-feedback/screenshot-picker";
 import { StickyActions } from "@/components/plan/plan-bits";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -32,21 +33,40 @@ const FORM_ERRORS = {
  * confirmation. Every failure keeps the draft. "Send something else" starts a
  * fresh form by remounting it.
  */
-export function SendFeedback() {
+export function SendFeedback({
+  prefill,
+}: {
+  /** From Help (A5 RD-A5-7): the first form only; "Send something else" starts empty. */
+  prefill?: FeedbackPrefill;
+} = {}) {
   const [round, setRound] = useState(0);
   return (
-    <SendFeedbackForm key={round} onAnother={() => setRound((r) => r + 1)} />
+    <SendFeedbackForm
+      key={round}
+      prefill={round === 0 ? prefill : undefined}
+      onAnother={() => setRound((r) => r + 1)}
+    />
   );
 }
 
-function SendFeedbackForm({ onAnother }: { onAnother: () => void }) {
+function SendFeedbackForm({
+  prefill,
+  onAnother,
+}: {
+  prefill?: FeedbackPrefill;
+  onAnother: () => void;
+}) {
   const [state, formAction, isPending] = useActionState<
     SubmitFeedbackState,
     FormData
   >(submitFeedbackAction, { status: "idle" });
   const draft = state.status === "error" ? state.draft : null;
-  const [category, setCategory] = useState(draft?.category ?? "");
-  const [message, setMessage] = useState(draft?.message ?? "");
+  const [category, setCategory] = useState<string>(
+    draft?.category ?? prefill?.category ?? "",
+  );
+  const [message, setMessage] = useState(
+    draft?.message ?? prefill?.message ?? "",
+  );
   const sentRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {

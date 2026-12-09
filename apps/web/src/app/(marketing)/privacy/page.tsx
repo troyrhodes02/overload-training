@@ -625,10 +625,10 @@ export default function PrivacyPolicyPage() {
           message from Overload: Send feedback on the website or More &rarr;
           Send feedback in the app. More help is on the{" "}
           <Link
-            href="/support"
+            href="/help"
             className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
           >
-            support page
+            Help &amp; guides page
           </Link>
           .
         </P>

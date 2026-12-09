@@ -15,6 +15,7 @@ import {
   SETTINGS_LINK,
   WHATS_NEW_LINK,
   destinationFor,
+  isHelpPath,
   isSubActive,
   navCount,
   type NavLink,
@@ -56,7 +57,8 @@ export function AppNav({
   isAdmin: boolean;
 }) {
   const pathname = usePathname();
-  const current = destinationFor(pathname);
+  // On Help & guides the footer item is the active one, not You (A5 §10.1).
+  const current = isHelpPath(pathname) ? null : destinationFor(pathname);
   const footer: NavLink[] = [
     HELP_LINK,
     WHATS_NEW_LINK,
@@ -156,7 +158,10 @@ export function AppNav({
       <div className="space-y-1 border-t border-edge p-3">
         {footer.map((l) => {
           const Icon = l.icon;
-          const on = pathname === l.href || pathname.startsWith(`${l.href}/`);
+          const on =
+            l === HELP_LINK
+              ? isHelpPath(pathname)
+              : pathname === l.href || pathname.startsWith(`${l.href}/`);
           return (
             <Link
               key={l.href}
@@ -166,7 +171,7 @@ export function AppNav({
               className={cn(
                 "flex min-h-11 items-center justify-center gap-3 rounded-control px-3 text-[14px] lg:justify-start",
                 on
-                  ? "text-foreground"
+                  ? "bg-accent-soft font-medium text-accent-text"
                   : "text-text-secondary hover:bg-surface-raised hover:text-foreground",
                 // The rail shows Help only; the sidebar shows them all.
                 l !== HELP_LINK && "hidden lg:flex",

@@ -1,6 +1,7 @@
 /**
- * The public support address shown on `/support` (Public Accounts spec §11, R3;
- * design doc Screen 9). This is the SUPPORT sender identity, distinct from the
+ * The public support address shown in the contact card at `/help#contact`
+ * (Public Accounts spec §11, R3; design doc Screen 9; moved from `/support` by
+ * Overload 2.0 A5, RD-A5-11). This is the SUPPORT sender identity, distinct from the
  * authentication identity (`no-reply@<auth domain>`) that recovery and
  * verification mail come from. It is not a sending integration here — it is a
  * `mailto:` target rendered in the UI by PA6.

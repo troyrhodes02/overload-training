@@ -14,6 +14,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { GoalCard } from "@/components/goals/goal-card";
 import type { ActiveGoalDto } from "@overload/shared/contracts/goals";
+import { helpArticle, helpIndexFor } from "@overload/shared/help/catalog";
+import { searchHelp } from "@overload/shared/help/search";
+import { ArticleView } from "@/components/help/article-view";
+import { BestMatchCard, SuggestionChips } from "@/components/help/help-search";
+import { StillStuck, TopicGrid } from "@/components/help/help-panes";
+import { BillingQuestions } from "@/components/settings/billing-questions";
 
 /**
  * The Layered component gallery (Overload 2.0 A1, RD-8): every shared web
@@ -319,6 +325,8 @@ export default function DesignSystemPage() {
         </div>
       </Section>
 
+      <HelpGallery />
+
       <Section title="Glass (floating chrome only)">
         <div className="rounded-card bg-linear-to-br from-primary/40 via-canvas to-progress-fill p-6">
           <GlassSurface className="mx-auto flex h-16 max-w-sm items-center justify-around px-3">
@@ -359,6 +367,55 @@ export default function DesignSystemPage() {
         </div>
       </Section>
     </main>
+  );
+}
+
+/**
+ * The Help & Learning Center's primitives (Overload 2.0 A5, spec §10.2):
+ * suggested questions, the topic grid, a best match with its highlights, an
+ * article with the personal facts a signed-in reader sees, Still stuck? and
+ * the Plan & Billing Questions. Static: the catalogue and mock facts only.
+ */
+function HelpGallery() {
+  const best = searchHelp(
+    "change exercise after logging",
+    helpIndexFor("web"),
+  ).best;
+  const article = helpArticle("why-deload", "web");
+  return (
+    <Section title="Help & guides (A5)">
+      <div className="grid gap-8 lg:grid-cols-2">
+        <div className="grid content-start gap-5">
+          <SuggestionChips />
+          <TopicGrid base="/help" />
+          {best ? (
+            <BestMatchCard
+              article={best.article}
+              highlights={best.highlights}
+              base="/help"
+              surface="app"
+            />
+          ) : null}
+          <StillStuck supportAddress="help@overloadtraining.app" />
+          <BillingQuestions />
+        </div>
+        {article ? (
+          <LayeredCard className="px-7 py-6">
+            <ArticleView
+              article={article}
+              surface="app"
+              base="/you/help"
+              headingLevel={2}
+              blockFact={{ everyWeeks: 6, blockName: "Strength Block 2" }}
+              exercise={{
+                exerciseId: "00000000-0000-4000-8000-000000000001",
+                exerciseName: "Overhead Press",
+              }}
+            />
+          </LayeredCard>
+        ) : null}
+      </div>
+    </Section>
   );
 }
 

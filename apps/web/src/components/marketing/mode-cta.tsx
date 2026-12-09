@@ -89,7 +89,7 @@ async function ModeCtaInner({ placement }: { placement: CtaPlacement }) {
             <>
               {" "}
               <Link
-                href="/support"
+                href="/help#contact"
                 className="text-primary underline-offset-4 hover:underline"
               >
                 Contact support

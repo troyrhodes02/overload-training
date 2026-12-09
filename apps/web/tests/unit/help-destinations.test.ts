@@ -36,9 +36,10 @@ const MOBILE_APP = join(ROOT, "apps", "mobile", "src", "app");
 
 /**
  * Web routes Help names that a later A5 PR adds (RD-A5-56). Each must not
- * exist yet; the PR that adds it removes it from this list.
+ * exist yet; the PR that adds it removes it from this list. A5 PR 2 added
+ * `/you/help` (used by `helpTours`), so none is planned now.
  */
-const PLANNED_WEB_ROUTES = ["/you/help"];
+const PLANNED_WEB_ROUTES: string[] = [];
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
