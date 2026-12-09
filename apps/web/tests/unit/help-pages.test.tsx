@@ -18,6 +18,10 @@ jest.mock("@/lib/help/personal", () => ({
   getHelpBlockFact: (...a: unknown[]) => mockBlockFact(...a),
   getHelpExercise: (...a: unknown[]) => mockExercise(...a),
 }));
+const mockInAppShell = jest.fn<Promise<boolean>, []>();
+jest.mock("@/lib/platform/request", () => ({
+  isAppShellRequest: () => mockInAppShell(),
+}));
 const mockContext = jest.fn<Promise<MarketingContext>, []>();
 jest.mock("@/lib/marketing/context", () => ({
   getMarketingContext: () => mockContext(),
@@ -74,6 +78,7 @@ beforeEach(() => {
   mockRequireAccount.mockResolvedValue(ACCOUNT);
   mockBlockFact.mockResolvedValue(FACT);
   mockExercise.mockResolvedValue(LIFT);
+  mockInAppShell.mockResolvedValue(false);
   mockContext.mockResolvedValue({
     signedIn: false,
     signupMode: "public",
@@ -171,6 +176,74 @@ describe("signed in: /you/help", () => {
     expect(mockExercise).toHaveBeenCalledWith(ACCOUNT, undefined);
     expect(text(html)).toContain("Every Nth week of your block");
     expect(html).toContain('href="/history/exercises"');
+  });
+
+  it("the topics pane marks the topic as the page on a topic, and as selected only on its article", async () => {
+    const { default: Topic } =
+      await import("@/app/(app)/you/help/topic/[topicId]/page");
+    const { default: Article } =
+      await import("@/app/(app)/you/help/[articleId]/page");
+    // The topics pane's row (the phone back link also points at the topic).
+    const topicRow = (html: string) =>
+      [...html.matchAll(/<a[^>]*href="\/you\/help\/topic\/progress"[^>]*>/g)]
+        .map((m) => m[0])
+        .find((a) => a.includes("aria-current")) ?? "";
+    const onTopic = await renderHtml(
+      await Topic(params({ topicId: "progress" })),
+    );
+    expect(topicRow(onTopic)).toContain('aria-current="page"');
+    const onArticle = await renderHtml(
+      await Article({
+        ...params({ articleId: "why-deload" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    expect(topicRow(onArticle)).toContain('aria-current="true"');
+    expect(topicRow(onArticle)).not.toContain('aria-current="page"');
+    // The article's own row is the page.
+    expect(onArticle).toMatch(
+      /<a[^>]*href="\/you\/help\/why-deload"[^>]*aria-current="page"/,
+    );
+  });
+
+  it("in the app shell, the web-only billing articles are left out everywhere (RD-A5-86)", async () => {
+    mockInAppShell.mockResolvedValue(true);
+    const HIDDEN = ["cancel-any-time", "subscribe-on-iphone"];
+    const { default: Home } = await import("@/app/(app)/you/help/page");
+    const { default: Topic } =
+      await import("@/app/(app)/you/help/topic/[topicId]/page");
+    const { default: Article } =
+      await import("@/app/(app)/you/help/[articleId]/page");
+
+    // Counts: the Account topic shows two fewer than the web catalogue.
+    const home = text(await renderHtml(await Home()));
+    const account = HELP_TOPICS.find((t) => t.id === "account")!;
+    const webCount = articlesInTopic("account", "web").length;
+    expect(home).toContain(
+      `${account.title} ${HELP_COPY.articleCount(webCount - HIDDEN.length)}`,
+    );
+
+    // The topic list.
+    const topic = await renderHtml(await Topic(params({ topicId: "account" })));
+    for (const id of HIDDEN) expect(topic).not.toContain(`/you/help/${id}"`);
+
+    // The article page itself has moved.
+    for (const id of HIDDEN) {
+      const html = text(
+        await renderHtml(
+          await Article({
+            ...params({ articleId: id }),
+            searchParams: Promise.resolve({}),
+          }),
+        ),
+      );
+      expect(html).toContain("This guide has moved.");
+    }
+
+    // Outside the shell they are all there.
+    mockInAppShell.mockResolvedValue(false);
+    const web = await renderHtml(await Topic(params({ topicId: "account" })));
+    for (const id of HIDDEN) expect(web).toContain(`/you/help/${id}"`);
   });
 
   it("an unknown article shows This guide has moved., not an error", async () => {

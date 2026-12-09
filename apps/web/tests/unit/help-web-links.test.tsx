@@ -12,7 +12,11 @@ import { icons } from "@overload/shared/design/icons";
 import { helpArticle } from "@overload/shared/help/catalog";
 import { HELP_TOPICS } from "@overload/shared/help/topics";
 import nextConfig from "../../next.config";
-import { feedbackPrefill } from "@/lib/feedback/prefill";
+import {
+  feedbackHashMessage,
+  feedbackPrefill,
+  feedbackQuestionHref,
+} from "@/lib/feedback/prefill";
 import { HELP_ICONS, TOPIC_ICONS } from "@/components/help/help-icons";
 import {
   BILLING_QUESTIONS,
@@ -21,6 +25,10 @@ import {
 
 jest.mock("@/app/(app)/feedback/actions", () => ({
   submitFeedbackAction: jest.fn(),
+}));
+const mockRequireAccount = jest.fn();
+jest.mock("@/lib/data/account", () => ({
+  requireAccount: () => mockRequireAccount(),
 }));
 import { SendFeedback } from "@/components/send-feedback/send-feedback-form";
 
@@ -57,35 +65,66 @@ describe("/support moved to /help (RD-A5-11)", () => {
   });
 });
 
-describe("/feedback pre-fill from Help (RD-A5-7)", () => {
-  it("accepts a shared category and the words, trimmed to the shipped limit", () => {
-    expect(
-      feedbackPrefill({ category: "question", message: "  how?  " }),
-    ).toEqual({ category: "question", message: "how?" });
-    expect(feedbackPrefill({ message: "x".repeat(2500) }).message).toHaveLength(
-      2000,
-    );
+describe("/feedback pre-fill from Help (RD-A5-7, RD-A5-85)", () => {
+  it("accepts a shared category only; the query never carries a message", () => {
+    expect(feedbackPrefill({ category: "question" })).toEqual({
+      category: "question",
+    });
+    expect(feedbackPrefill({ category: "admin" })).toEqual({ category: "" });
+    expect(feedbackPrefill({ category: ["question", "bug"] })).toEqual({
+      category: "",
+    });
+    expect(feedbackPrefill({})).toEqual({ category: "" });
   });
 
-  it("ignores an unknown category, repeated values and nothing at all", () => {
-    expect(feedbackPrefill({ category: "admin", message: ["a", "b"] })).toEqual(
-      {
-        category: "",
-        message: "",
-      },
-    );
-    expect(feedbackPrefill({})).toEqual({ category: "", message: "" });
+  it("Help's link keeps the words in the hash, never in the path or query", () => {
+    expect(feedbackQuestionHref("")).toBe("/feedback?category=question");
+    expect(feedbackQuestionHref("   ")).toBe("/feedback?category=question");
+    const href = feedbackQuestionHref("  rest timer? & more  ");
+    const [beforeHash, hash] = href.split("#");
+    expect(beforeHash).toBe("/feedback?category=question");
+    expect(new URL(href, "https://x.test").search).toBe("?category=question");
+    expect(hash).toBe(`message=${encodeURIComponent("rest timer? & more")}`);
+    expect(beforeHash).not.toMatch(/rest|timer|more/);
   });
 
-  it("the form opens with Question chosen and the words in the message, not sent", () => {
+  it("the form's hash reader trims to the shipped limit and ignores repeats and nothing", () => {
+    const words = "  how do I add a set?  ";
+    expect(feedbackHashMessage(`#message=${encodeURIComponent(words)}`)).toBe(
+      "how do I add a set?",
+    );
+    const long = feedbackQuestionHref("x".repeat(2500));
+    expect(feedbackHashMessage(`#${long.split("#")[1]}`)).toHaveLength(2000);
+    expect(feedbackHashMessage("#message=a&message=b")).toBe("");
+    expect(feedbackHashMessage("")).toBe("");
+    expect(feedbackHashMessage("#other=1")).toBe("");
+    // Round trip through Help's link.
+    const href = feedbackQuestionHref("100% sure + 1");
+    expect(feedbackHashMessage(`#${href.split("#")[1]}`)).toBe("100% sure + 1");
+  });
+
+  it("the server render opens with Question chosen and an empty message (the words are read in the browser)", () => {
     const html = renderToStaticMarkup(
-      <SendFeedback
-        prefill={{ category: "question", message: "rest timer?" }}
-      />,
+      <SendFeedback prefill={{ category: "question" }} />,
     );
     expect(html).toMatch(/aria-checked="true"[^>]*id="fb-category-question"/);
-    expect(html).toContain("rest timer?");
+    expect(html).toMatch(/<textarea[^>]*><\/textarea>/);
     expect(html).not.toContain("Sent. Thanks");
+  });
+
+  it("the server-rendered /feedback page never holds the words, even if ?message= is sent", async () => {
+    const { default: FeedbackPage } = await import("@/app/(app)/feedback/page");
+    const html = renderToStaticMarkup(
+      await FeedbackPage({
+        searchParams: Promise.resolve({
+          category: "question",
+          message: "secret words",
+        } as { category: string }),
+      }),
+    );
+    expect(mockRequireAccount).toHaveBeenCalledTimes(1);
+    expect(html).toMatch(/aria-checked="true"[^>]*id="fb-category-question"/);
+    expect(html).not.toContain("secret words");
   });
 });
 

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { relatedArticles } from "@overload/shared/help/catalog";
 import { HELP_COPY } from "@overload/shared/help/copy";
 import {
   resolveDeepLink,
@@ -12,6 +11,7 @@ import { helpTopic } from "@overload/shared/help/topics";
 import type { HelpArticle } from "@overload/shared/help/types";
 import { GroupedList, IconTile, Row } from "@/components/layered/grouped-list";
 import { Button } from "@/components/ui/button";
+import { webRelatedArticles } from "@/lib/help/web-catalog";
 import { cn } from "@/lib/utils";
 import { ArticleBody, type HelpBlockFact } from "./article-body";
 import { ArticleShare } from "./article-share";
@@ -63,6 +63,7 @@ export function ArticleView({
   exercise = null,
   share = false,
   eyebrow = "always",
+  inAppShell = false,
 }: {
   article: HelpArticle;
   surface: HelpSurface;
@@ -75,11 +76,13 @@ export function ArticleView({
   share?: boolean;
   /** The topic above the title: always, or only from 1024 (a phone's back link names it). */
   eyebrow?: "always" | "wide";
+  /** In the app shell, Related leaves out the web-only billing articles (RD-A5-86). */
+  inAppShell?: boolean;
 }) {
   const personal = surface === "app";
   const topic = helpTopic(article.topic);
   const links = articleLinks(article, surface, personal ? exercise : null);
-  const related = relatedArticles(article, "web");
+  const related = webRelatedArticles(article, inAppShell);
   const H = headingLevel === 1 ? "h1" : "h2";
   const meta = [
     HELP_COPY.minRead(readingMinutes(article, "web")),

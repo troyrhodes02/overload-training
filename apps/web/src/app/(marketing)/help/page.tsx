@@ -20,7 +20,7 @@ export const metadata = publicPageMetadata({
  * PW1 The public Help & guides (Overload 2.0 A5, spec §10.1, §14; design §11;
  * RD-A5-10, RD-A5-11, RD-A5-23, RD-A5-51): search, the suggested questions,
  * the eight topics with their web counts, and the contact card at the bottom
- * (`#contact`, which `/support` now redirects to). Static and indexable: it
+ * (`#contact`). `/support` now redirects to `/help`. Static and indexable: it
  * reads the shared catalogue only, and the same HTML serves every visitor.
  * Only the contact card's variant reads the session's presence (never
  * account data), behind its own Suspense boundary, as `/support` did. No

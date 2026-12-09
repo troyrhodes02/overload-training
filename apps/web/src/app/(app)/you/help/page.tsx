@@ -14,6 +14,7 @@ import { HELP_PAGE } from "@/components/help/help-page";
 import { supportEmail } from "@/lib/accounts/support-email";
 import { requireAccount } from "@/lib/data/account";
 import { getHelpBlockFact } from "@/lib/help/personal";
+import { isAppShellRequest } from "@/lib/platform/request";
 
 export const metadata = { title: "Help & guides · Overload" };
 
@@ -23,11 +24,15 @@ export const metadata = { title: "Help & guides · Overload" };
  * topics with their real counts, and Still stuck?. From 1024 it is three
  * panes: topics, Suggested, and Still stuck in the reading pane (RD-A5-34).
  * Reached from You's "?", the sidebar and rail, and Settings. Guided tours
- * join in A5 PR 5 (RD-A5-75). Free: Help is never gated.
+ * join in A5 PR 5 (RD-A5-75). Free: Help is never gated. In the app shell
+ * the web-only billing articles are left out (RD-A5-86).
  */
 export default async function HelpHomePage() {
   const account = await requireAccount();
-  const blockFact = await getHelpBlockFact(account);
+  const [blockFact, inAppShell] = await Promise.all([
+    getHelpBlockFact(account),
+    isAppShellRequest(),
+  ]);
   const suggested = HELP_SUGGESTED.map((s) =>
     helpArticle(s.articleId, "web"),
   ).filter((a): a is HelpArticle => a !== null);
@@ -47,7 +52,7 @@ export default async function HelpHomePage() {
           <>
             <div className="grid gap-2 lg:hidden">
               <HelpLabel>{HELP_COPY.topics}</HelpLabel>
-              <TopicGrid base="/you/help" />
+              <TopicGrid base="/you/help" inAppShell={inAppShell} />
             </div>
             <div className="hidden gap-2 lg:grid">
               <HelpLabel>{HELP_COPY.suggested}</HelpLabel>
@@ -61,6 +66,7 @@ export default async function HelpHomePage() {
         }
         reading={<StillStuck supportAddress={supportEmail()} />}
         blockFact={blockFact}
+        inAppShell={inAppShell}
       />
     </section>
   );

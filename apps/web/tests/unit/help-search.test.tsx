@@ -21,9 +21,24 @@ jest.mock("next/link", () => {
     default: ({
       href,
       children,
+      prefetch,
       ...rest
-    }: { href: string; children: React.ReactNode } & Record<string, unknown>) =>
-      createElement("a", { href, ...rest }, children),
+    }: {
+      href: string;
+      children: React.ReactNode;
+      prefetch?: boolean;
+    } & Record<string, unknown>) =>
+      createElement(
+        "a",
+        {
+          href,
+          ...(prefetch === undefined
+            ? {}
+            : { "data-prefetch": String(prefetch) }),
+          ...rest,
+        },
+        children,
+      ),
   };
 });
 jest.mock("sonner", () => ({
@@ -100,8 +115,11 @@ describe("the search field", () => {
   });
 
   it("server HTML never holds the query, even with ?q= in the address (RD-A5-51)", () => {
+    window.history.replaceState(null, "", "/you/help?q=zzsecret%20rir");
+    expect(window.location.search).toBe("?q=zzsecret%20rir");
     const html = renderToStaticMarkup(<HelpSearch {...appProps()} />);
     expect(html).not.toContain("data-help-result");
+    expect(html).not.toMatch(/zzsecret/i);
     expect(html).toMatch(/value=""/);
   });
 
@@ -171,8 +189,25 @@ describe("results", () => {
     expect(lists).toHaveLength(2);
     expect(lists[0].querySelectorAll("button")).toHaveLength(4);
     expect(host.innerHTML).toContain(
-      'href="/feedback?category=question&amp;message=zzqqxx"',
+      'href="/feedback?category=question#message=zzqqxx"',
     );
+  });
+
+  it("Not what you need? is never prefetched, and its words are only in the hash (RD-A5-85)", () => {
+    mount(appProps());
+    type("my secret question");
+    const links = [...host.querySelectorAll("a")].filter((a) =>
+      a.textContent?.includes("Not what you need?"),
+    );
+    expect(links.length).toBeGreaterThan(0);
+    for (const a of links) {
+      expect(a.getAttribute("data-prefetch")).toBe("false");
+      const href = a.getAttribute("href")!;
+      const [beforeHash, hash] = href.split("#");
+      expect(beforeHash).toBe("/feedback?category=question");
+      expect(beforeHash).not.toMatch(/secret|question%20/);
+      expect(decodeURIComponent(hash)).toBe("message=my secret question");
+    }
   });
 
   it("several matches with no clear lead: More results only, no Best match", () => {
@@ -227,17 +262,152 @@ describe("results", () => {
   });
 });
 
-describe("Not what you need? (RD-A5-7)", () => {
-  it("in the app: Send feedback with Question and the words, trimmed to the limit", () => {
+describe("Not what you need? (RD-A5-7, RD-A5-85)", () => {
+  it("in the app: Send feedback with Question and the words in the hash, trimmed to the limit", () => {
     expect(notWhatYouNeedHref("app", "")).toBe("/feedback?category=question");
     expect(notWhatYouNeedHref("app", "  a b ")).toBe(
-      "/feedback?category=question&message=a%20b",
+      "/feedback?category=question#message=a%20b",
     );
     const long = notWhatYouNeedHref("app", "x".repeat(3000));
-    expect(decodeURIComponent(long.split("message=")[1]).length).toBe(2000);
+    expect(long.split("#")[0]).toBe("/feedback?category=question");
+    expect(decodeURIComponent(long.split("#message=")[1]).length).toBe(2000);
   });
 
   it("public: the contact card", () => {
     expect(notWhatYouNeedHref("public", "anything")).toBe("/help#contact");
+  });
+});
+
+const bareHidden = /(^|\s)hidden(\s|$)/;
+
+describe("a topic or article page: search from 1024 only (RD-A5-87)", () => {
+  const topicProps = (over: Partial<Props> = {}) =>
+    appProps({
+      headingAs: "p",
+      headingWideOnly: true,
+      fieldOnPhone: false,
+      chips: false,
+      pageHeadingIn: "middle",
+      ...over,
+    });
+
+  it("below 1024 a ?q= changes nothing: the list and reading stay, no phone results", () => {
+    window.history.replaceState(null, "", "/you/help/topic/progress?q=rir");
+    mount(topicProps());
+    expect(input().value).toBe("rir");
+    // The field is shown from 1024 only…
+    expect(input().closest("div.hidden")?.className).toMatch(/\blg:block\b/);
+    // …so below 1024 the page's own content stays, hidden from 1024 only.
+    expect(slot("middle").className).not.toMatch(bareHidden);
+    expect(slot("middle").className).toMatch(/\blg:hidden\b/);
+    expect(slot("reading").className).not.toMatch(bareHidden);
+    expect(slot("reading").className).not.toMatch(/max-lg:hidden/);
+    // No phone-layout results at all: only the desktop pane, shown from 1024.
+    const results = host.querySelectorAll("[data-help-result]");
+    expect(results.length).toBeGreaterThan(0);
+    for (const r of results) {
+      expect(r.closest(".hidden.lg\\:block")).not.toBeNull();
+    }
+  });
+
+  it("Help home still searches at every width", () => {
+    window.history.replaceState(null, "", "/you/help?q=rir");
+    mount(appProps());
+    expect(slot("middle").className).toMatch(bareHidden);
+    expect(
+      host.querySelector(".lg\\:hidden [data-help-result]"),
+    ).not.toBeNull();
+  });
+
+  it("below 1024 the count is not announced on a page with no field there", () => {
+    const matchMedia = jest.fn().mockReturnValue({ matches: false });
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: matchMedia,
+    });
+    try {
+      window.history.replaceState(null, "", "/you/help/topic/progress?q=rir");
+      mount(topicProps());
+      act(() => jest.advanceTimersByTime(500));
+      expect(matchMedia).toHaveBeenCalledWith("(min-width: 1024px)");
+      expect(live().textContent).toBe("");
+      matchMedia.mockReturnValue({ matches: true });
+      type("rir again");
+      act(() => jest.advanceTimersByTime(500));
+      expect(live().textContent).toMatch(/guides? found|No guides/i);
+    } finally {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    }
+  });
+});
+
+describe("a page h1 while searching (RD-A5-88)", () => {
+  const h1s = () => [...host.querySelectorAll("h1")];
+
+  it("a topic: Help & guides becomes the h1 once results hide the list", () => {
+    mount(
+      appProps({
+        headingAs: "p",
+        headingWideOnly: true,
+        fieldOnPhone: false,
+        chips: false,
+        pageHeadingIn: "middle",
+        middle: (
+          <div data-testid="middle">
+            <h1>Progress and deloads</h1>
+          </div>
+        ),
+      }),
+    );
+    expect(h1s().map((h) => h.textContent)).toEqual(["Progress and deloads"]);
+    type("rir");
+    const promoted = h1s().find((h) => h.textContent === "Help & guides");
+    expect(promoted).toBeDefined();
+    // Shown from 1024, where the list (and its h1) is hidden.
+    expect(promoted!.className).toMatch(/\blg:block\b/);
+    expect(slot("middle").className).toMatch(/\blg:hidden\b/);
+  });
+
+  it("an article: Help & guides is the h1 only while a result fills the reading pane", () => {
+    mount(
+      appProps({
+        headingAs: "p",
+        headingWideOnly: true,
+        fieldOnPhone: false,
+        chips: false,
+        pageHeadingIn: "reading",
+        reading: (
+          <div data-testid="reading">
+            <h1>What is RIR?</h1>
+          </div>
+        ),
+      }),
+    );
+    type("rir");
+    expect(h1s().some((h) => h.textContent === "Help & guides")).toBe(true);
+    type("zzqqxx");
+    // No results: the article (and its h1) stays in the reading pane.
+    expect(h1s().map((h) => h.textContent)).toEqual(["What is RIR?"]);
+  });
+
+  it("Help home keeps its one h1 while searching", () => {
+    mount(appProps());
+    type("rir");
+    expect(h1s().map((h) => h.textContent)).toEqual(["Help & guides"]);
+  });
+});
+
+describe("the app shell (RD-A5-86)", () => {
+  it("search leaves out the web-only billing articles", () => {
+    mount(appProps({ inAppShell: true }));
+    type("cancel my subscription");
+    expect(host.innerHTML).not.toMatch(
+      /\/you\/help\/(cancel-any-time|subscribe-on-iphone)"/,
+    );
+    act(() => root.unmount());
+    root = createRoot(host);
+    mount(appProps());
+    type("cancel my subscription");
+    expect(host.innerHTML).toMatch(/\/you\/help\/cancel-any-time"/);
   });
 });

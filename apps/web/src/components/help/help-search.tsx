@@ -11,7 +11,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { HELP_SUGGESTED, helpIndexFor } from "@overload/shared/help/catalog";
+import { HELP_SUGGESTED } from "@overload/shared/help/catalog";
 import { HELP_COPY } from "@overload/shared/help/copy";
 import {
   searchHelp,
@@ -20,9 +20,10 @@ import {
 } from "@overload/shared/help/search";
 import { helpTopic } from "@overload/shared/help/topics";
 import type { HelpArticle } from "@overload/shared/help/types";
-import { FEEDBACK_MESSAGE_MAX } from "@overload/shared/feedback/validation";
 import { GroupedList, IconTile, Row } from "@/components/layered/grouped-list";
 import { Button } from "@/components/ui/button";
+import { feedbackQuestionHref } from "@/lib/feedback/prefill";
+import { webHelpIndex } from "@/lib/help/web-catalog";
 import { cn } from "@/lib/utils";
 import type { HelpBlockFact } from "./article-body";
 import { ArticleView, articleLinks, type HelpSurface } from "./article-view";
@@ -39,6 +40,8 @@ import {
 const QUERY_MAX = 200;
 /** How long typing pauses before the count is announced and the URL kept. */
 const SETTLE_MS = 400;
+/** Tailwind's `lg`: the width from which every Help page has the search field. */
+const WIDE_QUERY = "(min-width: 1024px)";
 
 /** `?q=` from the address bar: read on the client only (RD-A5-51). */
 function urlQuery(): string {
@@ -56,16 +59,17 @@ function keepQueryInUrl(query: string) {
   }
 }
 
-/** "Not what you need?": a person reads it (RD-A5-7); never sent by itself. */
+/**
+ * "Not what you need?": a person reads it (RD-A5-7); never sent by itself.
+ * In the app the search words ride in the URL hash (RD-A5-85), so neither a
+ * prefetch nor the click sends them to the server.
+ */
 export function notWhatYouNeedHref(
   surface: HelpSurface,
   query: string,
 ): string {
   if (surface === "public") return "/help#contact";
-  const words = query.trim().slice(0, FEEDBACK_MESSAGE_MAX);
-  return words
-    ? `/feedback?category=question&message=${encodeURIComponent(words)}`
-    : "/feedback?category=question";
+  return feedbackQuestionHref(query);
 }
 
 /** The best match's summary with the matched words marked (RD-A5-37). */
@@ -271,6 +275,8 @@ function NotWhatYouNeed({ href }: { href: string }) {
         title={HELP_COPY.notWhatYouNeed}
         subtitle={HELP_COPY.askUs}
         data={{ "data-help-result": "" }}
+        // Never requested before a click (RD-A5-85).
+        prefetch={false}
       />
     </GroupedList>
   );
@@ -457,6 +463,11 @@ function PaneResults({
  * `panes` is the signed-in desktop layout from 1024: topics | the page's
  * list | the reading pane. Below 1024 (and on the public page) it is one
  * column, where results replace the page's own content.
+ *
+ * A page with no search field below 1024 (`fieldOnPhone={false}`: a topic or
+ * an article) searches from 1024 only: below it a `?q=` changes nothing, so
+ * results never appear where they can't be cleared (RD-A5-87). While results
+ * hide the page's own h1, "Help & guides" becomes the h1 (RD-A5-88).
  */
 export function HelpSearch({
   surface,
@@ -471,6 +482,8 @@ export function HelpSearch({
   middle,
   reading,
   blockFact = null,
+  pageHeadingIn,
+  inAppShell = false,
 }: {
   surface: HelpSurface;
   base: HelpBase;
@@ -492,6 +505,14 @@ export function HelpSearch({
   /** The page's reading content: after the list below 1024, the reading pane from 1024. */
   reading: ReactNode;
   blockFact?: HelpBlockFact | null;
+  /**
+   * Where the page's own h1 is, when it isn't "Help & guides": in the list
+   * (a topic) or the reading content (an article). Results that hide it from
+   * 1024 make "Help & guides" the h1 instead (RD-A5-88).
+   */
+  pageHeadingIn?: "middle" | "reading";
+  /** The purchase-free app shell: no web-only billing articles (RD-A5-86). */
+  inAppShell?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [announced, setAnnounced] = useState("");
@@ -528,20 +549,27 @@ export function HelpSearch({
   const result = useMemo<HelpSearchResult>(
     () =>
       searching
-        ? searchHelp(query, helpIndexFor("web"))
+        ? searchHelp(query, webHelpIndex(inAppShell))
         : { hits: [], best: null },
-    [query, searching],
+    [query, searching, inAppShell],
   );
   const hits = result.hits.length;
+  // The field exists below 1024 on Help home only (RD-A5-87).
+  const wideOnly = !fieldOnPhone;
 
   // Once typing pauses: announce the count politely and keep ?q= in the URL.
+  // A page searching from 1024 only says nothing below it, where no results show.
   useEffect(() => {
     const t = setTimeout(() => {
-      setAnnounced(searching ? HELP_COPY.guidesFound(hits) : "");
+      const shown =
+        !wideOnly ||
+        typeof window.matchMedia !== "function" ||
+        window.matchMedia(WIDE_QUERY).matches;
+      setAnnounced(searching && shown ? HELP_COPY.guidesFound(hits) : "");
       keepQueryInUrl(query);
     }, SETTLE_MS);
     return () => clearTimeout(t);
-  }, [query, searching, hits]);
+  }, [query, searching, hits, wideOnly]);
 
   const pick = (phrase: string) => {
     setQuery(phrase);
@@ -555,11 +583,17 @@ export function HelpSearch({
     }
   };
 
-  const Heading = headingAs;
   const readingArticle =
     searching && hits > 0
       ? (result.best?.article ?? result.hits[0].article)
       : null;
+  // From 1024, results hide the list while searching, and the reading content
+  // when a result fills the reading pane: then "Help & guides" is the h1.
+  const pageHeadingHidden =
+    searching &&
+    (pageHeadingIn === "middle" ||
+      (pageHeadingIn === "reading" && readingArticle !== null));
+  const Heading = headingAs === "h1" || pageHeadingHidden ? "h1" : "p";
 
   return (
     <div className="grid gap-5">
@@ -612,19 +646,33 @@ export function HelpSearch({
           <div className="hidden lg:block">{topics}</div>
         ) : null}
 
-        <div className={cn("min-w-0", searching && "hidden")}>{middle}</div>
+        <div
+          className={cn(
+            "min-w-0",
+            searching && (wideOnly ? "lg:hidden" : "hidden"),
+          )}
+        >
+          {middle}
+        </div>
 
         {searching ? (
           <div ref={resultsRef} onKeyDown={onResultsKey} className="min-w-0">
-            <div className={cn(panes && "lg:hidden")}>
-              <ColumnResults
-                result={result}
-                query={query}
-                base={base}
-                surface={surface}
-                onPick={pick}
-              />
-            </div>
+            {panes && wideOnly ? null : (
+              <div
+                className={cn(
+                  panes && "lg:hidden",
+                  !panes && wideOnly && "hidden lg:block",
+                )}
+              >
+                <ColumnResults
+                  result={result}
+                  query={query}
+                  base={base}
+                  surface={surface}
+                  onPick={pick}
+                />
+              </div>
+            )}
             {panes ? (
               <div className="hidden lg:block">
                 <PaneResults
@@ -643,11 +691,17 @@ export function HelpSearch({
           className={cn(
             "min-w-0",
             // Searching: the public page keeps its contact card; in the app
-            // the results replace the page below 1024, and from 1024 the
-            // reading pane shows the best match (or stays, with no results).
+            // the results replace the page below 1024 (on Help home; a page
+            // searching from 1024 only stays as it is there), and from 1024
+            // the reading pane shows the best match (or stays, with no
+            // results).
             searching &&
               surface === "app" &&
-              (readingArticle ? "hidden" : "max-lg:hidden"),
+              (wideOnly
+                ? readingArticle && "lg:hidden"
+                : readingArticle
+                  ? "hidden"
+                  : "max-lg:hidden"),
           )}
         >
           {reading}
@@ -661,6 +715,7 @@ export function HelpSearch({
               base={base}
               headingLevel={2}
               blockFact={blockFact}
+              inAppShell={inAppShell}
             />
           </div>
         ) : null}

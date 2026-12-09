@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { articlesInTopic } from "@overload/shared/help/catalog";
 import { HELP_COPY } from "@overload/shared/help/copy";
 import { helpTopic } from "@overload/shared/help/topics";
 import { ArticleView } from "@/components/help/article-view";
@@ -14,6 +13,8 @@ import {
 import { HELP_PAGE, READING_PANE } from "@/components/help/help-page";
 import { requireAccount } from "@/lib/data/account";
 import { getHelpBlockFact } from "@/lib/help/personal";
+import { webArticlesInTopic } from "@/lib/help/web-catalog";
+import { isAppShellRequest } from "@/lib/platform/request";
 import { cn } from "@/lib/utils";
 
 type Params = { params: Promise<{ topicId: string }> };
@@ -34,7 +35,8 @@ export default async function HelpTopicPage({ params }: Params) {
   const account = await requireAccount();
   const topic = helpTopic((await params).topicId);
   if (!topic) notFound();
-  const articles = articlesInTopic(topic.id, "web");
+  const inAppShell = await isAppShellRequest();
+  const articles = webArticlesInTopic(topic.id, inAppShell);
   const first = articles[0] ?? null;
   const blockFact = first ? await getHelpBlockFact(account) : null;
 
@@ -49,7 +51,7 @@ export default async function HelpTopicPage({ params }: Params) {
         back={<BackLink href="/you/help">{HELP_COPY.title}</BackLink>}
         fieldOnPhone={false}
         chips={false}
-        topics={<TopicPane selected={topic.id} />}
+        topics={<TopicPane selected={topic.id} onTopicPage />}
         middle={
           <div className="grid gap-4">
             <div className="grid gap-1.5 lg:sr-only">
@@ -75,11 +77,14 @@ export default async function HelpTopicPage({ params }: Params) {
                 base="/you/help"
                 headingLevel={2}
                 blockFact={blockFact}
+                inAppShell={inAppShell}
               />
             </div>
           ) : null
         }
         blockFact={blockFact}
+        pageHeadingIn="middle"
+        inAppShell={inAppShell}
       />
     </section>
   );

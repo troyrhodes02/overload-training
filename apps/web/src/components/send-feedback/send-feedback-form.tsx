@@ -12,7 +12,10 @@ import {
   FEEDBACK_CATEGORY_LABELS,
   FEEDBACK_MESSAGE_MAX,
 } from "@overload/shared/feedback/validation";
-import type { FeedbackPrefill } from "@/lib/feedback/prefill";
+import {
+  feedbackHashMessage,
+  type FeedbackPrefill,
+} from "@/lib/feedback/prefill";
 import { ScreenshotPicker } from "@/components/send-feedback/screenshot-picker";
 import { StickyActions } from "@/components/plan/plan-bits";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -40,10 +43,12 @@ export function SendFeedback({
   prefill?: FeedbackPrefill;
 } = {}) {
   const [round, setRound] = useState(0);
+  const first = round === 0;
   return (
     <SendFeedbackForm
       key={round}
-      prefill={round === 0 ? prefill : undefined}
+      prefill={first ? prefill : undefined}
+      readHash={first}
       onAnother={() => setRound((r) => r + 1)}
     />
   );
@@ -51,9 +56,12 @@ export function SendFeedback({
 
 function SendFeedbackForm({
   prefill,
+  readHash,
   onAnother,
 }: {
   prefill?: FeedbackPrefill;
+  /** The first form takes Help's words from `#message=` (RD-A5-85). */
+  readHash: boolean;
   onAnother: () => void;
 }) {
   const [state, formAction, isPending] = useActionState<
@@ -64,10 +72,17 @@ function SendFeedbackForm({
   const [category, setCategory] = useState<string>(
     draft?.category ?? prefill?.category ?? "",
   );
-  const [message, setMessage] = useState(
-    draft?.message ?? prefill?.message ?? "",
-  );
+  const [message, setMessage] = useState(draft?.message ?? "");
   const sentRef = useRef<HTMLHeadingElement>(null);
+
+  // Help's search words ride in the URL hash, which never reaches the server
+  // (RD-A5-85), so they are read here, once the form is in the browser.
+  useEffect(() => {
+    if (!readHash) return;
+    const words = feedbackHashMessage(window.location.hash);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (words) setMessage((current) => current || words);
+  }, [readHash]);
 
   useEffect(() => {
     if (state.status === "sent") sentRef.current?.focus();

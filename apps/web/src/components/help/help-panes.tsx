@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowUpRight, ChevronLeft } from "lucide-react";
-import { articlesInTopic } from "@overload/shared/help/catalog";
 import { HELP_COPY } from "@overload/shared/help/copy";
 import { readingMinutes } from "@overload/shared/help/reading";
 import { HELP_TOPICS } from "@overload/shared/help/topics";
 import type { HelpArticle, HelpTopicId } from "@overload/shared/help/types";
 import { GroupedList, IconTile, Row } from "@/components/layered/grouped-list";
 import { SectionLabel } from "@/components/layered/section-label";
+import { webArticlesInTopic } from "@/lib/help/web-catalog";
 import { cn } from "@/lib/utils";
 import { HELP_ICONS, TOPIC_ICONS } from "./help-icons";
 
@@ -29,7 +29,11 @@ export const topicHref = (base: HelpBase, id: HelpTopicId) =>
 export const HELP_TITLE =
   "text-[28px] leading-[34px] font-semibold tracking-[-0.02em] text-foreground";
 
-/** The way back on a phone (the A4 sub-page pattern). */
+/**
+ * The way back on a phone (the A4 sub-page pattern). The shared icon map has
+ * no back concept, so this draws Lucide's ChevronLeft directly, as the A4
+ * sub-page header does (`settings-subpage.tsx`).
+ */
 export function BackLink({
   href,
   children,
@@ -62,15 +66,18 @@ export function articleMeta(article: HelpArticle): string {
 /**
  * HC1/PW1 Topics: a grid of cards, each with the topic's icon, name and its
  * real article count on the web (two columns on phones; four on the public
- * page from 1024).
+ * page from 1024). In the app shell the count leaves out the web-only
+ * billing articles (RD-A5-86).
  */
 export function TopicGrid({
   base,
   wide = false,
+  inAppShell = false,
 }: {
   base: HelpBase;
   /** Four columns from 1024 (the public page). */
   wide?: boolean;
+  inAppShell?: boolean;
 }) {
   return (
     <ul
@@ -80,7 +87,7 @@ export function TopicGrid({
       )}
     >
       {HELP_TOPICS.map((t) => {
-        const count = articlesInTopic(t.id, "web").length;
+        const count = webArticlesInTopic(t.id, inAppShell).length;
         return (
           <li key={t.id} className="grid">
             <Link
@@ -105,8 +112,19 @@ export function TopicGrid({
   );
 }
 
-/** HC5 the desktop topics pane (240): every topic, the chosen one marked. */
-export function TopicPane({ selected }: { selected?: HelpTopicId }) {
+/**
+ * HC5 the desktop topics pane (240): every topic, the chosen one marked. On
+ * the topic's own page it is the current page; on one of its articles it is
+ * only the selected topic (`aria-current="true"`).
+ */
+export function TopicPane({
+  selected,
+  onTopicPage = false,
+}: {
+  selected?: HelpTopicId;
+  /** Whether this page is the selected topic itself (not one of its articles). */
+  onTopicPage?: boolean;
+}) {
   return (
     <nav aria-label={HELP_COPY.topics}>
       <GroupedList>
@@ -119,6 +137,7 @@ export function TopicPane({ selected }: { selected?: HelpTopicId }) {
             titleClassName="text-[15px] font-medium"
             chevron={false}
             selected={t.id === selected}
+            current={onTopicPage ? "page" : "true"}
           />
         ))}
       </GroupedList>

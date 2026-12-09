@@ -23,7 +23,28 @@ for (const [name, path, heading] of PAGES) {
   });
 }
 
-test("public help: /support redirects to /help", async ({ page }) => {
-  await page.goto("/support");
-  await expect(page).toHaveURL(/\/help$/);
+/**
+ * The redirect is the same at every width and appearance, so one project
+ * checks it (the gallery's projects are width × scheme).
+ */
+const REDIRECT_PROJECT = "1440-light";
+
+test.describe("public help: /support moved to /help (RD-A5-11)", () => {
+  test.beforeEach(() => {
+    test.skip(
+      test.info().project.name !== REDIRECT_PROJECT,
+      `The redirect is checked once, in ${REDIRECT_PROJECT}.`,
+    );
+  });
+
+  test("/support answers 308 with location /help", async ({ request }) => {
+    const res = await request.get("/support", { maxRedirects: 0 });
+    expect(res.status()).toBe(308);
+    expect(res.headers()["location"]).toBe("/help");
+  });
+
+  test("a browser on /support lands on /help", async ({ page }) => {
+    await page.goto("/support");
+    await expect(page).toHaveURL(/\/help$/);
+  });
 });

@@ -30,13 +30,15 @@ const ACCOUNT = {
   email: "ana@x.test",
 };
 
-function current(pathname: string): string[] {
+function current(pathname: string, value = "page"): string[] {
   mockPath = pathname;
   const html = renderToStaticMarkup(
     <AppNav account={ACCOUNT} isAdmin={false} />,
   );
   return [
-    ...html.matchAll(/<a[^>]*href="([^"]+)"[^>]*aria-current="page"/g),
+    ...html.matchAll(
+      new RegExp(`<a[^>]*href="([^"]+)"[^>]*aria-current="${value}"`, "g"),
+    ),
   ].map((m) => m[1]);
 }
 
@@ -56,13 +58,34 @@ describe("Help & guides in the navigation (A5)", () => {
   });
 
   it("the sidebar marks Help & guides, not You, on every Help page", () => {
-    for (const p of [
-      "/you/help",
-      "/you/help/topic/plans",
-      "/you/help/what-is-rir",
-    ]) {
-      expect(current(p)).toEqual(["/you/help"]);
+    // Help home is the page itself…
+    expect(current("/you/help")).toEqual(["/you/help"]);
+    // …and below it Help & guides is the current section ("true"), not the page.
+    for (const p of ["/you/help/topic/plans", "/you/help/what-is-rir"]) {
+      expect(current(p)).toEqual([]);
+      expect(current(p, "true")).toEqual(["/you/help"]);
     }
+  });
+
+  it("Help & guides takes the accent fill; What's New, when current, does not", () => {
+    const footerLink = (html: string, href: string) =>
+      html.match(new RegExp(`<a[^>]*href="${href}"[^>]*>`))?.[0] ?? "";
+    mockPath = "/you/help";
+    const onHelp = renderToStaticMarkup(
+      <AppNav account={ACCOUNT} isAdmin={false} />,
+    );
+    expect(footerLink(onHelp, "/you/help")).toContain("bg-accent-soft");
+
+    mockPath = "/settings/whats-new";
+    const onWhatsNew = renderToStaticMarkup(
+      <AppNav account={ACCOUNT} isAdmin={false} />,
+    );
+    const whatsNew = footerLink(onWhatsNew, "/settings/whats-new");
+    expect(whatsNew).toContain('aria-current="page"');
+    expect(whatsNew).not.toContain("bg-accent-soft");
+    expect(whatsNew).not.toContain("text-accent-text");
+    expect(whatsNew).toContain("text-foreground");
+    expect(footerLink(onWhatsNew, "/you/help")).not.toContain("bg-accent-soft");
   });
 
   it("on You itself, You is marked and Help is not", () => {
