@@ -235,6 +235,33 @@ import { sendInvitation } from "@/lib/social/invitations";
 import { GET as cardGoalRoute } from "@/app/api/mobile/v1/cards/goals/[goalId]/route";
 import { GET as cardSetRoute } from "@/app/api/mobile/v1/cards/sets/[loggedSetId]/route";
 import { GET as cardWorkoutRoute } from "@/app/api/mobile/v1/cards/workouts/[loggedSessionId]/route";
+import {
+  createMesocycle,
+  duplicateMesocycle as duplicateBlock,
+} from "@/lib/plan/mesocycles";
+import { addSession, addSessionExercise } from "@/lib/plan/sessions";
+import { addPlannedCardio } from "@/lib/plan/cardio";
+import { POST as createBlockRoute } from "@/app/api/mobile/v1/mesocycles/route";
+import { PUT as blockDetailsRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/details/route";
+import { POST as addSessionRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/sessions/route";
+import {
+  DELETE as removeSessionRoute,
+  PATCH as renameSessionRoute,
+} from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/route";
+import { PUT as sessionDayRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/day/route";
+import { POST as duplicateSessionRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/duplicate/route";
+import { POST as addPlannedExerciseRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/exercises/route";
+import { PUT as reorderPlannedExercisesRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/exercises/order/route";
+import {
+  DELETE as removePlannedExerciseRoute,
+  PATCH as updatePlannedExerciseRoute,
+} from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/exercises/[sessionExerciseId]/route";
+import { PUT as replacePlannedExerciseRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/exercises/[sessionExerciseId]/exercise/route";
+import { POST as addPlannedCardioRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/planned-cardio/route";
+import {
+  DELETE as removePlannedCardioRoute,
+  PUT as updatePlannedCardioRoute,
+} from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/planned-cardio/[plannedCardioId]/route";
 
 /** Any route method: a static route's params are `{}`, a dynamic one's its segments. */
 type Handler = (
@@ -2950,6 +2977,501 @@ const CARD_CASES: Record<string, () => void> = {
   },
 };
 
+/* -------------------------------------------- Overload 2.0 A4b: plan builder */
+
+type PlanLevel =
+  "mesocycleId" | "sessionId" | "sessionExerciseId" | "plannedCardioId";
+type PlanIds = Record<PlanLevel, string>;
+
+/** A's trained active block; B's own draft, and B's second block beside it. */
+async function builderWorld() {
+  const { a, b, plan } = await twoAccounts(lib);
+  const p = getTestPrisma();
+  const idsOf = async (
+    mesocycleId: string,
+    sessionId: string,
+  ): Promise<PlanIds> => ({
+    mesocycleId,
+    sessionId,
+    sessionExerciseId: (
+      await p.sessionExercise.findFirstOrThrow({
+        where: { sessionId },
+        orderBy: { position: "asc" },
+      })
+    ).id,
+    plannedCardioId: (
+      await p.plannedCardio.findFirstOrThrow({ where: { mesocycleId } })
+    ).id,
+  });
+  const bPlan = await activePlan(b, lib, "Bravo", { activate: false });
+  const other = await createMesocycle(b, {
+    name: "Bravo Other",
+    startDate: null,
+    lengthWeeks: 4,
+    deloadEveryWeeks: 4,
+    splitType: "custom",
+  });
+  const otherSession = await addSession(b, {
+    mesocycleId: other.id,
+    name: "Bravo Other Day",
+    dayOfWeek: 2,
+  });
+  await addSessionExercise(b, {
+    sessionId: otherSession.id,
+    exerciseId: lib.incline.id,
+    plannedSets: 3,
+    targetRepMin: 6,
+    targetRepMax: 8,
+  });
+  await addPlannedCardio(b, {
+    mesocycleId: other.id,
+    dayOfWeek: 3,
+    type: "Bike",
+    durationMin: 10,
+  });
+  return {
+    a,
+    b,
+    plan,
+    A: await idsOf(plan.meso.id, plan.session.id),
+    B: await idsOf(bPlan.meso.id, bPlan.session.id),
+    BOther: await idsOf(other.id, otherSession.id),
+  };
+}
+
+/** B's plan rows and stored retry keys: a refused write leaves both as they were. */
+async function planAndKeys(userId: string) {
+  const out: Record<string, unknown[]> = {};
+  for (const t of [
+    "mesocycles",
+    "sessions",
+    "session_exercises",
+    "planned_cardio",
+    "api_idempotency_keys",
+  ]) {
+    out[t] = await getTestPrisma().$queryRawUnsafe(
+      `SELECT to_jsonb(x) AS row FROM "${t}" x WHERE x.user_id = $1::uuid ORDER BY to_jsonb(x)::text`,
+      userId,
+    );
+  }
+  return out;
+}
+
+type BuilderEndpoint = {
+  name: string;
+  handler: Handler;
+  method: "POST" | "PUT" | "PATCH" | "DELETE";
+  levels: PlanLevel[];
+  keyed: boolean;
+  /** A body of the right shape, so a request reaches the path check. */
+  json?: unknown;
+};
+
+const SETS = { plannedSets: 3, targetRepMin: 6, targetRepMax: 8 };
+const CARDIO = { dayOfWeek: 5, type: "Bike", durationMin: 10 };
+const S: PlanLevel[] = ["mesocycleId", "sessionId"];
+const SLOT: PlanLevel[] = [...S, "sessionExerciseId"];
+const PC: PlanLevel[] = ["mesocycleId", "plannedCardioId"];
+
+const BUILDER_ENDPOINTS: Record<string, BuilderEndpoint> = {
+  "PUT api/mobile/v1/mesocycles/[mesocycleId]/details": {
+    name: "PUT /mesocycles/{id}/details",
+    handler: blockDetailsRoute as Handler,
+    method: "PUT",
+    levels: ["mesocycleId"],
+    keyed: false,
+    json: {
+      name: "Hijacked",
+      startDate: null,
+      lengthWeeks: 4,
+      deloadEveryWeeks: 4,
+    },
+  },
+  "POST api/mobile/v1/mesocycles/[mesocycleId]/sessions": {
+    name: "POST /mesocycles/{id}/sessions",
+    handler: addSessionRoute as Handler,
+    method: "POST",
+    levels: ["mesocycleId"],
+    keyed: true,
+    json: { name: "Hijacked", dayOfWeek: null },
+  },
+  "PATCH api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]": {
+    name: "PATCH /mesocycles/{id}/sessions/{id}",
+    handler: renameSessionRoute as Handler,
+    method: "PATCH",
+    levels: S,
+    keyed: false,
+    json: { name: "Hijacked" },
+  },
+  "DELETE api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]": {
+    name: "DELETE /mesocycles/{id}/sessions/{id}",
+    handler: removeSessionRoute as Handler,
+    method: "DELETE",
+    levels: S,
+    keyed: true,
+  },
+  "PUT api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/day": {
+    name: "PUT /mesocycles/{id}/sessions/{id}/day",
+    handler: sessionDayRoute as Handler,
+    method: "PUT",
+    levels: S,
+    keyed: false,
+    json: { dayOfWeek: null },
+  },
+  "POST api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/duplicate":
+    {
+      name: "POST /mesocycles/{id}/sessions/{id}/duplicate",
+      handler: duplicateSessionRoute as Handler,
+      method: "POST",
+      levels: S,
+      keyed: true,
+      json: { dayOfWeek: null },
+    },
+  "POST api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/exercises":
+    {
+      name: "POST /mesocycles/{id}/sessions/{id}/exercises",
+      handler: addPlannedExerciseRoute as Handler,
+      method: "POST",
+      levels: S,
+      keyed: true,
+      json: { exerciseId: randomUUID(), ...SETS },
+    },
+  "PUT api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/exercises/order":
+    {
+      name: "PUT /mesocycles/{id}/sessions/{id}/exercises/order",
+      handler: reorderPlannedExercisesRoute as Handler,
+      method: "PUT",
+      levels: S,
+      keyed: false,
+      json: { order: [] },
+    },
+  "PATCH api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/exercises/[sessionExerciseId]":
+    {
+      name: "PATCH /mesocycles/{id}/sessions/{id}/exercises/{id}",
+      handler: updatePlannedExerciseRoute as Handler,
+      method: "PATCH",
+      levels: SLOT,
+      keyed: false,
+      json: { plannedSets: 9, targetRepMin: 1, targetRepMax: 2 },
+    },
+  "PUT api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/exercises/[sessionExerciseId]/exercise":
+    {
+      name: "PUT /mesocycles/{id}/sessions/{id}/exercises/{id}/exercise",
+      handler: replacePlannedExerciseRoute as Handler,
+      method: "PUT",
+      levels: SLOT,
+      keyed: false,
+      json: { exerciseId: randomUUID() },
+    },
+  "DELETE api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/exercises/[sessionExerciseId]":
+    {
+      name: "DELETE /mesocycles/{id}/sessions/{id}/exercises/{id}",
+      handler: removePlannedExerciseRoute as Handler,
+      method: "DELETE",
+      levels: SLOT,
+      keyed: true,
+    },
+  "POST api/mobile/v1/mesocycles/[mesocycleId]/planned-cardio": {
+    name: "POST /mesocycles/{id}/planned-cardio",
+    handler: addPlannedCardioRoute as Handler,
+    method: "POST",
+    levels: ["mesocycleId"],
+    keyed: true,
+    json: CARDIO,
+  },
+  "PUT api/mobile/v1/mesocycles/[mesocycleId]/planned-cardio/[plannedCardioId]":
+    {
+      name: "PUT /mesocycles/{id}/planned-cardio/{id}",
+      handler: updatePlannedCardioRoute as Handler,
+      method: "PUT",
+      levels: PC,
+      keyed: true,
+      json: CARDIO,
+    },
+  "DELETE api/mobile/v1/mesocycles/[mesocycleId]/planned-cardio/[plannedCardioId]":
+    {
+      name: "DELETE /mesocycles/{id}/planned-cardio/{id}",
+      handler: removePlannedCardioRoute as Handler,
+      method: "DELETE",
+      levels: PC,
+      keyed: true,
+    },
+};
+
+const pick = (ids: PlanIds, levels: PlanLevel[]) =>
+  Object.fromEntries(levels.map((l) => [l, ids[l]]));
+
+/**
+ * Every path B could send that names something not B's, or B's own ids that
+ * don't belong together: A's ids at every level, A's id at one level, a
+ * malformed id at one level, and B's session, slot, or cardio under B's
+ * OTHER block or session.
+ */
+function foreignPaths(
+  w: Awaited<ReturnType<typeof builderWorld>>,
+  levels: PlanLevel[],
+): Record<string, string>[] {
+  const own = pick(w.B, levels);
+  const paths: Record<string, string>[] = [pick(w.A, levels)];
+  for (const l of levels) {
+    paths.push({ ...own, [l]: w.A[l] });
+    paths.push({ ...own, [l]: "not-a-uuid" });
+  }
+  if (levels.includes("sessionId")) {
+    paths.push({ ...own, mesocycleId: w.BOther.mesocycleId });
+  }
+  if (levels.includes("sessionExerciseId")) {
+    paths.push({ ...own, sessionExerciseId: w.BOther.sessionExerciseId });
+  }
+  if (levels.includes("plannedCardioId")) {
+    paths.push({ ...own, mesocycleId: w.BOther.mesocycleId });
+    paths.push({ ...own, plannedCardioId: w.BOther.plannedCardioId });
+  }
+  return paths;
+}
+
+function builderCase(e: BuilderEndpoint) {
+  const randomPath = () =>
+    Object.fromEntries(e.levels.map((l) => [l, randomUUID()]));
+  const send = (
+    token: string,
+    params: Record<string, string>,
+    json: unknown = e.json,
+  ) =>
+    call(e.handler, {
+      token,
+      method: e.method,
+      params,
+      ...(json === undefined ? {} : { json }),
+      ...(e.keyed
+        ? { headers: { "Idempotency-Key": `k-${randomUUID()}` } }
+        : {}),
+    });
+
+  accountEndpointMatrix(
+    e.name,
+    e.handler,
+    {
+      method: e.method,
+      params: randomPath(),
+      ...(e.json === undefined ? {} : { json: e.json }),
+      ...(e.keyed
+        ? { headers: { "Idempotency-Key": `k-${randomUUID()}` } }
+        : {}),
+    },
+    404,
+  );
+  describe(`${e.name}: isolation`, () => {
+    it("another account's ids at any level, and own ids that don't belong together, answer the missing-id 404 and change nothing", async () => {
+      const w = await builderWorld();
+      const token = tokenFor(w.b.userId);
+      const aSnap = await snapshotAccount(w.a.userId);
+      const bRows = await planAndKeys(w.b.userId);
+      const missing = await send(token, randomPath());
+      expect(missing.status).toBe(404);
+      for (const params of foreignPaths(w, e.levels)) {
+        const res = await send(token, params);
+        expect([params, res.status, res.body]).toEqual([
+          params,
+          404,
+          missing.body,
+        ]);
+        for (const marker of aMarkers(w.a, w.plan)) {
+          expect(res.text).not.toContain(marker);
+        }
+      }
+      expect(await snapshotAccount(w.a.userId)).toEqual(aSnap);
+      expect(await planAndKeys(w.b.userId)).toEqual(bRows);
+    });
+  });
+}
+
+const PLAN_BUILDER_CASES: Record<string, () => void> = {
+  ...Object.fromEntries(
+    Object.entries(BUILDER_ENDPOINTS).map(([k, e]) => [
+      k,
+      () => builderCase(e),
+    ]),
+  ),
+
+  "POST api/mobile/v1/mesocycles": () => {
+    const body = {
+      name: "New Block",
+      splitType: "custom",
+      lengthWeeks: 4,
+      deloadEveryWeeks: 4,
+    };
+    accountEndpointMatrix(
+      "POST /mesocycles",
+      createBlockRoute as Handler,
+      { json: body, headers: { "Idempotency-Key": `k-${randomUUID()}` } },
+      201,
+    );
+    describe("POST /mesocycles: isolation", () => {
+      it("the block is the acting account's, whatever the body names; A is untouched", async () => {
+        const { a, b } = await twoAccounts(lib);
+        const aSnap = await snapshotAccount(a.userId);
+        const res = await call(createBlockRoute as Handler, {
+          token: tokenFor(b.userId),
+          json: { ...body, userId: a.userId, accountId: a.userId },
+          headers: { "Idempotency-Key": `k-${randomUUID()}` },
+        });
+        expect(res.status).toBe(201);
+        expect(
+          (
+            await getTestPrisma().mesocycle.findUniqueOrThrow({
+              where: { id: res.body.id },
+            })
+          ).userId,
+        ).toBe(b.userId);
+        expect(await snapshotAccount(a.userId)).toEqual(aSnap);
+      });
+
+      it("the same key runs separately per account; a replay inside one account returns its first id", async () => {
+        const { a, b } = await twoAccounts(lib);
+        const k = `k-${randomUUID()}`;
+        const send = (userId: string) =>
+          call(createBlockRoute as Handler, {
+            token: tokenFor(userId),
+            json: body,
+            headers: { "Idempotency-Key": k },
+          });
+        const fromA = await send(a.userId);
+        const fromB = await send(b.userId);
+        expect([fromA.status, fromB.status]).toEqual([201, 201]);
+        expect(fromA.headers.get("idempotent-replayed")).toBeNull();
+        expect(fromB.headers.get("idempotent-replayed")).toBeNull();
+        expect(fromA.body.id).not.toBe(fromB.body.id);
+        const replay = await send(b.userId);
+        expect([
+          replay.headers.get("idempotent-replayed"),
+          replay.body,
+        ]).toEqual(["true", fromB.body]);
+        for (const [who, id] of [
+          [a, fromA.body.id],
+          [b, fromB.body.id],
+        ] as const) {
+          expect(
+            (
+              await getTestPrisma().mesocycle.findUniqueOrThrow({
+                where: { id },
+              })
+            ).userId,
+          ).toBe(who.userId);
+        }
+      });
+    });
+  },
+};
+
+/* Extra A4b cases on top of the generic ones above. */
+const builderExtras: Record<string, () => void> = {
+  "POST api/mobile/v1/mesocycles/[mesocycleId]/sessions": () => {
+    describe("POST /mesocycles/{id}/sessions: per-account keys", () => {
+      it("the same key used by A and B adds one session to each account's own block", async () => {
+        const w = await builderWorld();
+        const k = `k-${randomUUID()}`;
+        const json = { name: "Same Key", dayOfWeek: null };
+        const fromA = await call(addSessionRoute as Handler, {
+          token: tokenFor(w.a.userId),
+          params: { mesocycleId: w.A.mesocycleId },
+          json,
+          headers: { "Idempotency-Key": k },
+        });
+        const fromB = await call(addSessionRoute as Handler, {
+          token: tokenFor(w.b.userId),
+          params: { mesocycleId: w.B.mesocycleId },
+          json,
+          headers: { "Idempotency-Key": k },
+        });
+        expect([fromA.status, fromB.status]).toEqual([201, 201]);
+        const rows = await getTestPrisma().session.findMany({
+          where: { id: { in: [fromA.body.id, fromB.body.id] } },
+        });
+        expect(rows.map((r) => [r.userId, r.mesocycleId]).sort()).toEqual(
+          [
+            [w.a.userId, w.A.mesocycleId],
+            [w.b.userId, w.B.mesocycleId],
+          ].sort(),
+        );
+      });
+    });
+  },
+  "POST api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/exercises":
+    () => {
+      describe("POST /mesocycles/{id}/sessions/{id}/exercises: the picker", () => {
+        it("another account's custom exercise is a 404 like a missing one; the library is fine", async () => {
+          const w = await builderWorld();
+          const token = tokenFor(w.b.userId);
+          const bRows = await planAndKeys(w.b.userId);
+          const add = (exerciseId: string) =>
+            call(addPlannedExerciseRoute as Handler, {
+              token,
+              params: pick(w.B, S),
+              json: { exerciseId, ...SETS },
+              headers: { "Idempotency-Key": `k-${randomUUID()}` },
+            });
+          const foreign = await add(w.plan.custom.id);
+          const missing = await add(randomUUID());
+          expect([foreign.status, foreign.body]).toEqual([404, missing.body]);
+          expect(await planAndKeys(w.b.userId)).toEqual(bRows);
+          expect((await add(lib.incline.id)).status).toBe(201);
+        });
+      });
+    },
+  "PUT api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/exercises/[sessionExerciseId]/exercise":
+    () => {
+      describe("PUT …/exercises/{id}/exercise: the picker", () => {
+        it("another account's custom exercise is a 404 like a missing one", async () => {
+          const w = await builderWorld();
+          const token = tokenFor(w.b.userId);
+          const bRows = await planAndKeys(w.b.userId);
+          const replace = (exerciseId: string) =>
+            call(replacePlannedExerciseRoute as Handler, {
+              token,
+              method: "PUT",
+              params: pick(w.B, SLOT),
+              json: { exerciseId },
+            });
+          const foreign = await replace(w.plan.custom.id);
+          const missing = await replace(randomUUID());
+          expect([foreign.status, foreign.body]).toEqual([404, missing.body]);
+          expect(await planAndKeys(w.b.userId)).toEqual(bRows);
+        });
+      });
+    },
+  "POST api/mobile/v1/mesocycles/[mesocycleId]/sessions/[sessionId]/duplicate":
+    () => {
+      describe("POST …/sessions/{id}/duplicate: drafts copied from A", () => {
+        it("B can't duplicate a session of A's draft either", async () => {
+          const w = await builderWorld();
+          const draft = await duplicateBlock(w.a, {
+            sourceMesocycleId: w.A.mesocycleId,
+          });
+          const draftSession = await getTestPrisma().session.findFirstOrThrow({
+            where: { mesocycleId: draft.id },
+          });
+          const aSnap = await snapshotAccount(w.a.userId);
+          const res = await call(duplicateSessionRoute as Handler, {
+            token: tokenFor(w.b.userId),
+            params: { mesocycleId: draft.id, sessionId: draftSession.id },
+            json: { dayOfWeek: null },
+            headers: { "Idempotency-Key": `k-${randomUUID()}` },
+          });
+          expect(res.status).toBe(404);
+          expect(await snapshotAccount(w.a.userId)).toEqual(aSnap);
+        });
+      });
+    },
+};
+for (const [k, extra] of Object.entries(builderExtras)) {
+  const base = PLAN_BUILDER_CASES[k];
+  PLAN_BUILDER_CASES[k] = () => {
+    base();
+    extra();
+  };
+}
+
 const CASES: Record<string, () => void> = {
   // ---------------------------------------------------------------- Pitch 27
   "POST api/mobile/v1/shares": () => {
@@ -4110,6 +4632,7 @@ const CASES: Record<string, () => void> = {
   ...ACCOUNT_DELETION_CASES,
   ...WING_IT_CASES,
   ...CARD_CASES,
+  ...PLAN_BUILDER_CASES,
 
   /* ---------------------------- Pitch 27B: profiles, friends, invitations */
 

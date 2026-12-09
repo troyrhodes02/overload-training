@@ -182,7 +182,12 @@ describe("the plan carries no weights, gyms, or performance (Split & Mesocycle B
       (f) =>
         inLib(f.rel, "plan") ||
         f.rel.startsWith("src/app/(app)/plan/") ||
-        f.rel.startsWith("src/components/plan/"),
+        f.rel.startsWith("src/components/plan/") ||
+        // Overload 2.0 A4b: the plan builder's mobile adapters and routes.
+        f.rel === "src/lib/api/mobile/plan-builder.ts",
+    );
+    expect(planCode.map((f) => f.rel)).toContain(
+      "src/lib/api/mobile/plan-builder.ts",
     );
     expect(planCode.length).toBeGreaterThan(10);
     const offending = planCode
