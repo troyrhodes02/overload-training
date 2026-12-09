@@ -22,8 +22,10 @@ import type { TrendDto } from "@overload/shared/progression/history-types";
  */
 
 const mockLoadWeek = jest.fn();
+const mockLoadList = jest.fn();
 jest.mock("@/app/(app)/history/actions", () => ({
   loadHistoryWeekAction: (...args: unknown[]) => mockLoadWeek(...args),
+  loadLoggedExercisesAction: (...args: unknown[]) => mockLoadList(...args),
 }));
 jest.mock("@/components/cardio/cardio-history-line", () => ({
   CardioHistoryLine: () => <span>cardio-line</span>,
@@ -47,6 +49,7 @@ jest.mock("next/link", () => {
 import { HistoryHeader } from "@/components/history/history-header";
 import { HistoryWeeks } from "@/components/history/history-weeks";
 import { LoggedExerciseList } from "@/components/history/logged-exercise-list";
+import { LoggedExerciseListPane } from "@/components/history/logged-exercise-list-pane";
 import { ExerciseTrend } from "@/components/exercises/history/exercise-trend";
 
 (
@@ -62,6 +65,7 @@ beforeEach(() => {
   document.body.appendChild(host);
   root = createRoot(host);
   mockLoadWeek.mockReset();
+  mockLoadList.mockReset();
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -218,6 +222,27 @@ describe("HistoryWeeks (RD-A4-6: one continuous scroll)", () => {
         (b) => b.textContent === "Show the week before",
       ),
     ).toBe(false);
+  });
+
+  it("a week the server already sent stops the scroll instead of asking again", async () => {
+    // An unusable start answers this week (the page's rule): the same week
+    // as the head must end the scroll, not loop on it.
+    mockLoadWeek.mockResolvedValue({ ok: true, data: week() });
+    act(() => root.render(<HistoryWeeks initial={week()} todayIso={TODAY} />));
+    await act(async () => {
+      [...host.querySelectorAll("button")]
+        .find((b) => b.textContent === "Show the week before")!
+        .click();
+    });
+    await flush();
+    expect(mockLoadWeek).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toContain("That's everything.");
+    expect(
+      [...host.querySelectorAll("button")].some(
+        (b) => b.textContent === "Show the week before",
+      ),
+    ).toBe(false);
+    expect(host.textContent?.match(/Upper A/g)?.length).toBe(1);
   });
 
   it("a failed earlier week says so and retries; nothing already shown is lost", async () => {
@@ -410,6 +435,99 @@ describe("LoggedExerciseList (History → Exercises)", () => {
         .querySelector('a[href="/history/exercises/ex-curl"]')!
         .getAttribute("aria-current"),
     ).toBe("page");
+  });
+});
+
+describe("LoggedExerciseListPane (the exercise page's desktop list)", () => {
+  const listeners = new Set<() => void>();
+  let wide = false;
+  const original = window.matchMedia;
+  beforeEach(() => {
+    listeners.clear();
+    window.matchMedia = ((query: string) => ({
+      get matches() {
+        return query === "(min-width: 1024px)" && wide;
+      },
+      media: query,
+      addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+      removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
+    })) as unknown as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  it("a phone view never reads the list", async () => {
+    wide = false;
+    act(() =>
+      root.render(
+        <LoggedExerciseListPane todayIso={TODAY} selectedId="ex-bench" />,
+      ),
+    );
+    await flush();
+    expect(mockLoadList).not.toHaveBeenCalled();
+    expect(host.textContent).toBe("");
+  });
+
+  it("from 1024 px it reads the list once and marks the shown exercise", async () => {
+    wide = true;
+    mockLoadList.mockResolvedValue({ ok: true, data: LIST });
+    act(() =>
+      root.render(
+        <LoggedExerciseListPane todayIso={TODAY} selectedId="ex-curl" />,
+      ),
+    );
+    await flush();
+    expect(mockLoadList).toHaveBeenCalledTimes(1);
+    expect(mockLoadList).toHaveBeenCalledWith();
+    expect(host.textContent).toContain("Leg Press");
+    expect(
+      host
+        .querySelector('a[href="/history/exercises/ex-curl"]')!
+        .getAttribute("aria-current"),
+    ).toBe("page");
+  });
+
+  it("widening the window later reads it then", async () => {
+    wide = false;
+    mockLoadList.mockResolvedValue({ ok: true, data: LIST });
+    act(() =>
+      root.render(
+        <LoggedExerciseListPane todayIso={TODAY} selectedId="ex-curl" />,
+      ),
+    );
+    await flush();
+    expect(mockLoadList).not.toHaveBeenCalled();
+    wide = true;
+    act(() => listeners.forEach((fn) => fn()));
+    await flush();
+    expect(mockLoadList).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toContain("Leg Press");
+  });
+
+  it("a failed read says so and retries", async () => {
+    wide = true;
+    mockLoadList
+      .mockResolvedValueOnce({
+        ok: false,
+        error: { code: "internal_error", message: "x" },
+      })
+      .mockResolvedValueOnce({ ok: true, data: LIST });
+    act(() =>
+      root.render(
+        <LoggedExerciseListPane todayIso={TODAY} selectedId="ex-curl" />,
+      ),
+    );
+    await flush();
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    await act(async () => {
+      [...host.querySelectorAll("button")]
+        .find((b) => b.textContent === "Retry")!
+        .click();
+    });
+    await flush();
+    expect(mockLoadList).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toContain("Leg Press");
   });
 });
 

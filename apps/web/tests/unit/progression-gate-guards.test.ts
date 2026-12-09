@@ -103,4 +103,10 @@ it("History → Exercises reads only the gated readers (Overload 2.0 A4, OVE-354
   expect(list).toMatch(/\bgetExerciseListCalls\(/);
   expect(list).not.toMatch(/\bgetOccurrenceProgression\b/);
   expect(route).toMatch(/\blistLoggedExercises\(/);
+  // The exercise page's desktop list pane reads the same gated list through
+  // a read-only server action (review of #486), nothing ungated.
+  const actions = code(path.join(SRC, "app/(app)/history/actions.ts"));
+  expect(actions).not.toMatch(UNGATED);
+  expect(actions).not.toMatch(/\bgetExerciseListCalls\b/);
+  expect(actions).toMatch(/\blistLoggedExercises\(account\)/);
 });

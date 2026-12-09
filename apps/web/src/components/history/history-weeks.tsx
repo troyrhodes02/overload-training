@@ -44,8 +44,11 @@ export function HistoryWeeks({
   const [status, setStatus] = useState<"idle" | "loading" | "failed">("idle");
   const sentinel = useRef<HTMLDivElement>(null);
   const inFlight = useRef(false);
+  // Set when the server answers a week already shown: the scroll stops there
+  // ("That's everything.") instead of asking for the same week again.
+  const [ended, setEnded] = useState(false);
 
-  const next = weeks[weeks.length - 1].prevWeekStart;
+  const next = ended ? null : weeks[weeks.length - 1].prevWeekStart;
 
   const loadEarlier = useCallback(async () => {
     if (!next || inFlight.current) return;
@@ -57,13 +60,13 @@ export function HistoryWeeks({
       setStatus("failed");
       return;
     }
-    setWeeks((ws) =>
-      ws.some((w) => w.weekStart === result.data.weekStart)
-        ? ws
-        : [...ws, result.data],
-    );
+    if (weeks.some((w) => w.weekStart === result.data.weekStart)) {
+      setEnded(true);
+    } else {
+      setWeeks((ws) => [...ws, result.data]);
+    }
     setStatus("idle");
-  }, [next]);
+  }, [next, weeks]);
 
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;

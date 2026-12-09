@@ -380,6 +380,93 @@ describe("moving through all-time history", () => {
     expect(await screen.findByText("This week")).toBeTruthy();
   });
 
+  it("a refetch across a week boundary starts the list over from the new week, losing none", async () => {
+    // Loaded: this week (Nov 9) and the week before (Nov 2).
+    serve({
+      "/history": activeWeek(),
+      "/history?week=2026-11-02": lastWeek(),
+    });
+    let client!: QueryClient;
+    await render(
+      <Providers
+        seed={(c) => {
+          client = c;
+          seedToday("2026-11-12")(c);
+        }}
+      >
+        <HistoryScreen />
+      </Providers>,
+    );
+    await screen.findByText("This week");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Show the week before" }),
+    );
+    expect(await screen.findByText("That's everything.")).toBeTruthy();
+    expect(screen.getByLabelText("Upper, Wed, Nov 4, Done")).toBeTruthy();
+
+    // The app stayed open into the next week: "this week" is now Nov 16,
+    // and Nov 9 is the week before it.
+    const nextWeek: HistoryWeekDto = {
+      ...activeWeek(),
+      weekStart: "2026-11-16",
+      weekEnd: "2026-11-22",
+      rangeLabel: "Nov 16 – 22",
+      thisWeekStart: "2026-11-16",
+      prevWeekStart: "2026-11-09",
+      view: {
+        kind: "active",
+        blockName: "Block 3",
+        weekNumber: 3,
+        lengthWeeks: 5,
+        days: [
+          {
+            dateIso: "2026-11-18",
+            dayLabel: "Wed, Nov 18",
+            sessionName: "Upper",
+            state: "upcoming",
+            loggedSessionId: null,
+          },
+        ],
+        cardio: [],
+      },
+    };
+    serve({
+      "/history": nextWeek,
+      "/history?week=2026-11-09": {
+        ...activeWeek(),
+        thisWeekStart: "2026-11-16",
+        isThisWeek: false,
+        nextWeekStart: "2026-11-16",
+      },
+      "/history?week=2026-11-02": {
+        ...lastWeek(),
+        thisWeekStart: "2026-11-16",
+      },
+    });
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ["history-week"] });
+    });
+
+    // The list starts over from the new week; the week in between is not
+    // skipped, it loads next as the week before.
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Upper, Wed, Nov 4, Done")).toBeNull(),
+    );
+    expect(screen.getByText("This week")).toBeTruthy();
+    expect(screen.queryByLabelText("Upper, Wed, Nov 11, Done")).toBeNull();
+    expect(screen.queryByText("That's everything.")).toBeNull();
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Show the week before" }),
+    );
+    expect(
+      await screen.findByLabelText("Upper, Wed, Nov 11, Done"),
+    ).toBeTruthy();
+    expect(mockApi.request).toHaveBeenCalledWith(
+      "/history?week=2026-11-09",
+      expect.anything(),
+    );
+  });
+
   it("opens a logged workout; an in-progress one is marked for Resume", async () => {
     serve({ "/history": activeWeek() });
     await render(

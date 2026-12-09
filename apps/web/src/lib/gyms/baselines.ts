@@ -116,6 +116,11 @@ export async function applyBaselineOnCompletion(
 }
 
 /**
+ * DISPLAY ONLY. Never use this value as an offer, progression, or deload
+ * weight, and never feed it to the engine (Prescription-Aware Intelligence
+ * RD-9); `baseline-read-guard.test.ts` lets only History → Exercises
+ * (`lib/progression/logged-exercise-list.ts`) import it.
+ *
  * The stored working weight for each requested (gym, exercise) pair, for
  * display only (Overload 2.0 A4, RD-A4-3: History → Exercises shows a
  * machine's working weight at its last gym). One scoped read of exactly

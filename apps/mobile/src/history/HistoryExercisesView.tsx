@@ -340,7 +340,11 @@ function LiftRow({
             <Chip label={LOGGED_EXERCISES_COPY.archived} />
           ) : null}
         </View>
-        <Symbol name="chevron.right" size={13} color={colors.textSecondary} />
+        <Symbol
+          name={icons.disclosure.sf as never}
+          size={13}
+          color={colors.textSecondary}
+        />
       </View>
     </Pressable>
   );

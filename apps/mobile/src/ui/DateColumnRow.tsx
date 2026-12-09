@@ -1,4 +1,5 @@
 import { Pressable, View } from "react-native";
+import { icons } from "@overload/shared/design/icons";
 import { dateColumnParts } from "@overload/shared/progression/logged-exercise-list";
 import { Symbol } from "./Symbol";
 import { Text } from "./Text";
@@ -67,7 +68,11 @@ export function DateColumnRow({
       </View>
       {trailing}
       {onPress ? (
-        <Symbol name="chevron.right" size={13} color={colors.textSecondary} />
+        <Symbol
+          name={icons.disclosure.sf as never}
+          size={13}
+          color={colors.textSecondary}
+        />
       ) : null}
     </View>
   );

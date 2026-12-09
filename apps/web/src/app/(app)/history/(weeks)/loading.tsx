@@ -1,5 +1,10 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
+/**
+ * History → Workouts and Calendar while they load. In the `(weeks)` route
+ * group so it wraps `/history` only: History → Exercises and a workout's
+ * record have their own skeletons and never show the weeks.
+ */
 export default function Loading() {
   return (
     <section

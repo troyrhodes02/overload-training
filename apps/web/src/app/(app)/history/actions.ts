@@ -12,6 +12,8 @@ import type { WorkoutEdit } from "@overload/shared/contracts/requests";
 import { editCardioLog } from "@/lib/cardio/cardio-logs";
 import { getHistoryWeek } from "@/lib/logging/history-week";
 import type { HistoryWeekDto } from "@overload/shared/contracts/history";
+import { listLoggedExercises } from "@/lib/progression/logged-exercise-list";
+import type { LoggedExerciseListDto } from "@overload/shared/contracts/exercise-history";
 
 /**
  * Overload 2.0 A4 (RD-A4-6): History's continuous scroll reads each earlier
@@ -31,6 +33,24 @@ export async function loadHistoryWeekAction(input: {
         typeof input?.weekStart === "string" ? input.weekStart : null,
       ),
     "Couldn't load the earlier week.",
+  );
+}
+
+/**
+ * Overload 2.0 A4 (RD-A4-25): the exercise page's desktop list pane, read
+ * only once the viewport is at least 1024 px wide, so a phone view of an
+ * exercise never pays for the whole list and its Pro calls. Read-only; the
+ * acting account comes from the auth session and the action takes no input.
+ * The calls stay gated inside `listLoggedExercises` (a Free account gets no
+ * `calls` field).
+ */
+export async function loadLoggedExercisesAction(): Promise<
+  ActionResult<LoggedExerciseListDto>
+> {
+  const account = await requireAccount();
+  return toActionResult(
+    () => listLoggedExercises(account),
+    "Couldn't load your exercises.",
   );
 }
 

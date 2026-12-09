@@ -72,7 +72,7 @@ export function SegmentedControl<T extends string>({
                 <Symbol
                   name={icons.locked.sf as never}
                   size={12}
-                  color={on ? colors.foreground : colors.mutedForeground}
+                  color={on ? colors.foreground : colors.textSecondary}
                 />
               ) : null}
               <Text size="sm" weight="medium" tone={on ? "default" : "muted"}>

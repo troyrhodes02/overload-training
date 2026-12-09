@@ -245,6 +245,20 @@ function HistoryListScreen({ viewSwitch }: { viewSwitch: React.ReactNode }) {
   const headData = head.isPlaceholderData ? undefined : head.data;
   const lastData = last.isPlaceholderData ? undefined : last.data;
 
+  // "This week" is keyed null, so a refetch after the app stayed open across
+  // a week boundary makes it the NEW week while the earlier weeks keep their
+  // fixed dates, and the week in between would vanish from the list. When
+  // the head's resolved week changes, the list starts over from it (the
+  // week before then loads as usual). Adjusted during render, so the stale
+  // list never paints.
+  const headWeekStart =
+    weeks[0] === null ? (headData?.weekStart ?? null) : null;
+  const [seenHeadWeek, setSeenHeadWeek] = useState<string | null>(null);
+  if (headWeekStart !== null && headWeekStart !== seenHeadWeek) {
+    setSeenHeadWeek(headWeekStart);
+    if (seenHeadWeek !== null && weeks.length > 1) setWeeks([null]);
+  }
+
   const loadEarlier = () => {
     const prev = lastData?.prevWeekStart ?? null;
     if (!prev || weeks.includes(prev)) return;

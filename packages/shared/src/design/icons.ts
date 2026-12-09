@@ -77,6 +77,8 @@ export const icons = {
   sort: { lucide: "arrow-up-down", sf: "arrow.up.arrow.down" },
   /** A Pro value withheld: the locked tile or segment (A4 §4 Locked). */
   locked: { lucide: "lock", sf: "lock" },
+  /** A row that opens another screen: the trailing disclosure chevron. */
+  disclosure: { lucide: "chevron-right", sf: "chevron.right" },
 } as const satisfies Record<string, IconSpec>;
 
 export type IconConcept = keyof typeof icons;

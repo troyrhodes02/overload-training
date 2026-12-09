@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Sparkles, Trophy } from "lucide-react";
 import type { SpotlightDto } from "@overload/shared/contracts/views";
-import { LOGGED_EXERCISES_PATH } from "@overload/shared/contracts/exercise-history";
 import {
   SPOTLIGHT_COPY,
   spotlightCallLine,
@@ -209,7 +208,8 @@ export function SpotlightSection({
           action={{
             label: `${SPOTLIGHT_COPY.allExercises} ›`,
             // A4: every logged lift lives in History → Exercises.
-            href: LOGGED_EXERCISES_PATH,
+            // The web route (the API path happens to match; it is not this).
+            href: "/history/exercises",
           }}
         >
           {SPOTLIGHT_COPY.section}

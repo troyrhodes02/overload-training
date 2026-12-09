@@ -70,14 +70,23 @@ export type LoggedExerciseListDto = {
   /** Most recent first (by `lastIso`, then name). */
   exercises: LoggedExerciseListItemDto[];
   /**
-   * Pro only (RD-A4-4): the call tag per exercise id, for the finished
-   * workout each lift was most recently performed in with a plan. Absent
-   * entirely on a Free account (no nulls, no per-row lock); absent for
-   * Wing-It-only lifts, lifts with too little history, and a performance in
-   * a scheduled-deload week (no reactive call is made that week).
+   * Pro only (RD-A4-4): the call tag per exercise id, the call of each
+   * lift's most recent finished performance with a full prescription
+   * (planned sets and target reps). A lift last trained in Wing-It, or added
+   * to a planned workout, shows its latest planned performance's call.
+   * Absent entirely on a Free account (no nulls, no per-row lock). No entry
+   * for a lift with no planned performance (Wing-It only), fewer finished
+   * planned performances than the engine's minimum for a call, too little
+   * qualifying history for the engine, or whose latest planned performance
+   * fell in a scheduled-deload week (no reactive call is made that week).
    */
   calls?: Record<string, LoggedExerciseCall>;
-  /** Set on a Free account when a call was withheld: one Pro note ends the list. */
+  /**
+   * Free only: `"progression_insights"` when at least one lift has as many
+   * finished planned performances as the engine needs for a call (decided
+   * from Free data alone, so it reveals nothing Pro); one Pro note then ends
+   * the list. Absent on Pro and when no lift could have a call.
+   */
   locked?: Capability | null;
 };
 

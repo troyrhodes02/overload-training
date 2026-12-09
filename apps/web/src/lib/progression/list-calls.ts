@@ -17,12 +17,27 @@ import { getOccurrenceProgression } from "./queries";
  * call is read, and a Free account's answer carries no `calls` field at all
  * (not nulls, not a per-row lock), only `locked` when a call was withheld.
  *
- * Each tag is the call of the finished workout the lift was most recently
- * performed in with a plan, read through the GATED occurrence reader
+ * Each tag is the call of the lift's most recent finished performance with
+ * a full prescription (planned sets and target reps; a Wing-It or added
+ * exercise has none), read through the GATED occurrence reader
  * (`getOccurrenceProgression`, the card and summary's own path), so it is the
  * call that workout led to and a scheduled-deload week suppresses it exactly
  * as the engine does. No ungated builder is used here
  * (progression-gate-guards.test.ts).
+ *
+ * `targets` holds only the lifts that could have a call, as decided by
+ * `listLoggedExercises` from Free data alone (at least
+ * MIN_QUALIFYING_SESSIONS finished planned performances). So a Free account
+ * sees the note only when a call is really being withheld, and a Pro read
+ * skips lifts the engine could not judge.
+ *
+ * Cost: one gated occurrence read per target, which is two scoped queries
+ * (the occurrence's `findUnique` and the exercise's planned-performance
+ * `findMany` in `gatherRows`), plus one entitlement resolution for the whole
+ * list. Each exercise is a single target, so no exercise's rows are read
+ * twice. Batching further would mean calling the ungated builders directly
+ * from a mobile-reachable read, which the gating guard forbids, so it is
+ * left at that (history-exercises.int.test.ts pins the read count).
  */
 
 /** At most this many occurrence reads run at once (the data is small). */
@@ -35,8 +50,9 @@ export async function getExerciseListCalls(
 ): Promise<Pick<LoggedExerciseListDto, "calls" | "locked">> {
   const resolved = await entitlementFor(account, opts.entitlement);
   if (!can(resolved, "progression_insights")) {
-    // Something is withheld only when a lift has a planned performance to
-    // judge (the Entitlement Audit: no note standing in for missing data).
+    // Something is withheld only when some lift has enough planned history
+    // for a call (decided from Free data by the caller; the Entitlement
+    // Audit: no note standing in for missing data). Nothing Pro is read.
     return targets.length > 0 ? { locked: "progression_insights" } : {};
   }
   // Pass the resolved entitlement on as this account's own, so each gated

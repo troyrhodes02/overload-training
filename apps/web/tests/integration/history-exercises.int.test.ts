@@ -13,8 +13,10 @@
  * - Editing a past set changes the list on the next read (nothing stored).
  * - Gating (RD-A4-4): Pro gets the call of each lift's latest finished
  *   planned workout; Free gets no `calls` field at all, through the lib and
- *   the raw API body; a scheduled-deload week suppresses the reactive tag
- *   exactly as the engine does.
+ *   the raw API body, and its one Pro note only when some lift has enough
+ *   finished planned performances for a call; a scheduled-deload week
+ *   suppresses the reactive tag exactly as the engine does; lifts that could
+ *   not have a call are never read for one.
  */
 jest.mock("next/server", () => ({
   ...jest.requireActual("next/server"),
@@ -30,6 +32,7 @@ jest.mock("@/lib/data/access-token", () => ({
 import type { Account } from "@/lib/data/account";
 import { GET as listRoute } from "@/app/api/mobile/v1/history/exercises/route";
 import { listLoggedExercises } from "@/lib/progression/logged-exercise-list";
+import * as progressionQueries from "@/lib/progression/queries";
 import { getOccurrenceProgression } from "@/lib/progression/queries";
 import { getExerciseHistory } from "@/lib/progression/history-queries";
 import { logSet } from "@/lib/logging/logged-sets";
@@ -377,6 +380,85 @@ describe("gating: the Pro call tags (RD-A4-4)", () => {
     expect(text).not.toContain('"calls"');
     expect(text).not.toMatch(/"(progress|deload|hold|hold_flat)"/);
     expect(body).toEqual(list);
+  });
+
+  it("Free with no lift having enough history: no note, no calls", async () => {
+    const free = await createTestAccount("UTC", undefined, {
+      entitlement: "none",
+    });
+    const one = await lift(free, "One Session Lift");
+    const f = await block(free, [one], { restOffset: 1 });
+    await logDay(f, addDays(today(), -1), { [one.id]: [100, 8] });
+    const wild = await lift(free, "Wing-It Only");
+    const w = await startWingItWorkout(free, { gymId: f.gymId });
+    const le = await addExerciseToWorkout(free, {
+      loggedSessionId: w.loggedSessionId,
+      exerciseId: wild.id,
+    });
+    for (let n = 1; n <= 3; n++) {
+      await logSet(free, {
+        loggedExerciseId: le.loggedExerciseId,
+        setNumber: n,
+        weightLbs: 40,
+        reps: 10,
+      });
+    }
+    await completeWorkout(free, { loggedSessionId: w.loggedSessionId });
+
+    const list = await listLoggedExercises(free);
+    expect(list.exercises).toHaveLength(2);
+    expect("calls" in list).toBe(false);
+    expect("locked" in list).toBe(false);
+    const { text } = await apiList(free);
+    expect(text).not.toContain('"calls"');
+    expect(text).not.toContain('"locked"');
+  });
+
+  it("Free with enough history: the note, and never any calls", async () => {
+    const free = await createTestAccount("UTC", undefined, {
+      entitlement: "none",
+    });
+    const two = await lift(free, "Two Session Lift");
+    const f = await block(free, [two], { restOffset: 1 });
+    for (const d of [-8, -1]) {
+      await logDay(f, addDays(today(), d), { [two.id]: [100, 8] });
+    }
+    const list = await listLoggedExercises(free);
+    expect(list.locked).toBe("progression_insights");
+    expect("calls" in list).toBe(false);
+    const { text } = await apiList(free);
+    expect(text).not.toContain('"calls"');
+  });
+
+  it("only lifts that could have a call are read for one", async () => {
+    const a = await createTestAccount();
+    const two = await lift(a, "Two Session Lift");
+    const one = await lift(a, "One Session Lift");
+    const f = await block(a, [two, one], { restOffset: 1 });
+    await logDay(f, addDays(today(), -8), { [two.id]: [100, 8] });
+    await logDay(f, addDays(today(), -1), {
+      [two.id]: [100, 8],
+      [one.id]: [100, 8],
+    });
+    const spy = jest.spyOn(progressionQueries, "getOccurrenceProgression");
+    try {
+      const list = await listLoggedExercises(a);
+      expect(spy).toHaveBeenCalledTimes(1);
+      const target = await db().loggedExercise.findFirstOrThrow({
+        where: {
+          exerciseId: two.id,
+          loggedSession: {
+            scheduledFor: new Date(`${addDays(today(), -1)}T00:00:00Z`),
+          },
+        },
+      });
+      expect(spy.mock.calls[0][1]).toBe(target.id);
+      // The one-session lift has no call either way (too little history).
+      expect(list.calls?.[one.id]).toBeUndefined();
+      expect(list.calls?.[two.id]).toBe("progress");
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("a scheduled-deload week suppresses the reactive tag, exactly as the engine does", async () => {

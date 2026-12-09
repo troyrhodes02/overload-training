@@ -1,5 +1,6 @@
 import "server-only";
 import { readWorkingWeights } from "@/lib/gyms/baselines";
+import { planSnapshot } from "@/lib/logging/snapshot";
 import type { Account } from "@/lib/data/account";
 import type { AccountTx } from "@/lib/data/account-db";
 import type { RequestEntitlement } from "@/lib/entitlements/resolve";
@@ -7,6 +8,7 @@ import { isGymVariable } from "@overload/shared/exercises/gym-variable";
 import { requiresExternalWeight } from "@overload/shared/exercises/loading-mode";
 import type { EquipmentValue } from "@overload/shared/exercises/taxonomy";
 import { toIsoDate } from "@overload/shared/plan/calendar";
+import { MIN_QUALIFYING_SESSIONS } from "@overload/shared/progression/config";
 import {
   bestRecordSet,
   recordPopulation,
@@ -49,6 +51,9 @@ type FactRow = LoggedExerciseFacts & {
   exerciseId: string;
   loggedSessionId: string;
   finished: boolean;
+  /** The prescription copied when the workout started (`planSnapshot`). */
+  targetRepMin: number | null;
+  targetRepMax: number | null;
 };
 
 const factSelect = {
@@ -56,6 +61,8 @@ const factSelect = {
   exerciseId: true,
   gymId: true,
   plannedSets: true,
+  targetRepMin: true,
+  targetRepMax: true,
   loggedSessionId: true,
   sets: {
     orderBy: { setNumber: "asc" },
@@ -146,8 +153,12 @@ export async function listLoggedExercises(
     .map((l) => ({ gymId: l.last.gymId as string, exerciseId: l.exercise.id }));
   const baselineOf = await readWorkingWeights(account, pairs);
 
-  // The latest planned performance of each lift in a finished workout: the
-  // occurrence whose call the Pro tag shows (RD-A4-4).
+  // The occurrence whose call the Pro tag shows (RD-A4-4): each lift's most
+  // recent finished performance with a full prescription (planned sets and
+  // target reps, `planSnapshot`), the only kind the engine judges. A lift
+  // last trained in Wing-It, or as an exercise added to a planned workout
+  // (open-ended, no prescription), shows the call of its latest planned
+  // occurrence; a lift with none has no target and no tag.
   const callTargets: { exerciseId: string; loggedExerciseId: string }[] = [];
 
   const exercises: LoggedExerciseListItemDto[] = lifts.map((l) => {
@@ -185,8 +196,14 @@ export async function listLoggedExercises(
       ).newBest;
     }
 
-    const planned = finished.filter((r) => r.plannedSets !== null);
-    if (planned.length > 0) {
+    // Only a lift that could have a call is a target, judged from Free data
+    // (its finished planned performances): the engine makes no call on fewer
+    // than MIN_QUALIFYING_SESSIONS qualifying performances, and the judged
+    // run is a subset of these, so a skipped lift would read as no call
+    // anyway. That spares its gated occurrence read on Pro, and on Free it
+    // keeps the Pro note from standing in for missing data.
+    const planned = finished.filter((r) => planSnapshot(r) !== null);
+    if (planned.length >= MIN_QUALIFYING_SESSIONS) {
       callTargets.push({
         exerciseId: exercise.id,
         loggedExerciseId: newest(planned).id,

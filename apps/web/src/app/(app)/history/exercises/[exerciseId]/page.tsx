@@ -1,8 +1,6 @@
 import { notFound } from "next/navigation";
 import { accountToday, requireAccount } from "@/lib/data/account";
-import { listLoggedExercises } from "@/lib/progression/logged-exercise-list";
-import { resolveRequestEntitlement } from "@/lib/entitlements/resolve";
-import { LoggedExerciseList } from "@/components/history/logged-exercise-list";
+import { LoggedExerciseListPane } from "@/components/history/logged-exercise-list-pane";
 import { ExerciseHistoryPage } from "@/components/exercises/history/exercise-history-page";
 import { loadExercisePage } from "../load";
 
@@ -12,7 +10,8 @@ export const metadata = { title: "Exercise · History · Overload" };
  * One exercise from History → Exercises (Overload 2.0 A4 design.md §6 H5;
  * RD-A4-11, RD-A4-25): the exercise page with History's back link. From
  * 1024 px the list sits on the left with this row selected, one URL per
- * exercise so the back button and a shared link both land here.
+ * exercise so the back button and a shared link both land here. The list is
+ * read by the client pane only at that width, never on a phone.
  */
 export default async function HistoryExercisePage({
   params,
@@ -23,11 +22,7 @@ export default async function HistoryExercisePage({
 }) {
   const account = await requireAccount();
   const [{ exerciseId }, sp] = await Promise.all([params, searchParams]);
-  const entitlement = await resolveRequestEntitlement(account);
-  const [page, list] = await Promise.all([
-    loadExercisePage(account, exerciseId, sp),
-    listLoggedExercises(account, { entitlement }),
-  ]);
+  const page = await loadExercisePage(account, exerciseId, sp);
   if (!page) notFound();
 
   return (
@@ -36,8 +31,9 @@ export default async function HistoryExercisePage({
       className="grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start"
     >
       <div className="hidden min-w-0 lg:block">
-        <LoggedExerciseList
-          data={list}
+        {/* Read after mount, and only from 1024 px: a phone view never
+            pays for the list and its calls. */}
+        <LoggedExerciseListPane
           todayIso={accountToday(account)}
           selectedId={page.exercise.id}
         />
