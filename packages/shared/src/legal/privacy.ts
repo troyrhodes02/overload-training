@@ -5,7 +5,13 @@
  * one published policy, and a staging deployment sits behind Vercel's
  * deployment protection.
  */
+import { PUBLIC_SITE_ORIGIN } from "../site/origin";
+
 export const PRIVACY_POLICY_PATH = "/privacy";
 
-/** The exact URL entered in App Store Connect and opened by the app. */
-export const PRIVACY_POLICY_URL = "https://www.overloadtraining.app/privacy";
+/**
+ * The exact URL entered in App Store Connect and opened by the app:
+ * "https://www.overloadtraining.app/privacy", built from the public origin
+ * (Overload 2.0 A5, RD-A5-22; the value is unchanged).
+ */
+export const PRIVACY_POLICY_URL = `${PUBLIC_SITE_ORIGIN}${PRIVACY_POLICY_PATH}`;

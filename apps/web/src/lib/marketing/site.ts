@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
+import { PUBLIC_SITE_ORIGIN } from "@overload/shared/site/origin";
 
 /**
  * Public-site constants (Public Landing Page & Changelog, spec §11; RD-15).
  * Pure. The canonical origin is the owner-confirmed production host; every
  * public page's canonical URL and the sitemap use it, whatever deployment
- * renders them, so a preview never competes with production in search.
+ * renders them, so a preview never competes with production in search. It
+ * lives in the shared package since Overload 2.0 A5 (RD-A5-22), because the
+ * iPhone shares help links on it; re-exported here unchanged.
  */
-export const PUBLIC_SITE_ORIGIN = "https://www.overloadtraining.app";
+export { PUBLIC_SITE_ORIGIN };
 
 export const SITE_DESCRIPTION =
   "A strength training log that tells you, per lift, whether to progress, hold, or deload.";
