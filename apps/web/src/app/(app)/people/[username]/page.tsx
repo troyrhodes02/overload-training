@@ -46,9 +46,7 @@ export default async function ProfilePage({
             {SOCIAL_COPY.yourProfile}
           </p>
           <Button asChild variant="outline">
-            <Link href="/settings#profile-privacy">
-              {SOCIAL_COPY.editProfile}
-            </Link>
+            <Link href="/settings/privacy">{SOCIAL_COPY.editProfile}</Link>
           </Button>
         </div>
       ) : (

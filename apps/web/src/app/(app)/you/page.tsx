@@ -118,9 +118,7 @@ export default async function YouPage() {
         </p>
         <div className="flex w-full max-w-sm gap-2 pt-1">
           <Button asChild variant="secondary" className="flex-1">
-            <Link href="/settings#profile-privacy">
-              {SOCIAL_COPY.editProfile}
-            </Link>
+            <Link href="/settings/privacy">{SOCIAL_COPY.editProfile}</Link>
           </Button>
           <Button asChild className="flex-1">
             <Link href="/people">{YOU_COPY.findFriends}</Link>

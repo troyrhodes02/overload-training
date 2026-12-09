@@ -40,9 +40,7 @@ export default async function PeoplePage() {
           </p>
         </div>
         <Button asChild variant="outline" size="sm">
-          <Link href="/settings#profile-privacy">
-            {SOCIAL_COPY.editProfile}
-          </Link>
+          <Link href="/settings/privacy">{SOCIAL_COPY.editProfile}</Link>
         </Button>
       </div>
       {/* Pitch 27C RD-15: private by default, so say how to be found. */}
@@ -50,7 +48,7 @@ export default async function PeoplePage() {
         <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
           {SOCIAL_COPY.hiddenNotice}{" "}
           <Link
-            href="/settings#profile-privacy"
+            href="/settings/privacy"
             className="text-primary underline-offset-4 hover:underline"
           >
             {SOCIAL_COPY.turnOnDiscovery}

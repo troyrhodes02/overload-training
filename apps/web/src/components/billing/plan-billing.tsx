@@ -4,7 +4,16 @@ import * as React from "react";
 import { startTransition, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, CreditCard, ExternalLink, TriangleAlert } from "lucide-react";
+import {
+  Check,
+  CreditCard,
+  ExternalLink,
+  Info,
+  Loader2,
+  TriangleAlert,
+} from "lucide-react";
+import { LayeredCard, Panel } from "@/components/layered/card";
+import { SectionLabel } from "@/components/layered/section-label";
 import { Button } from "@/components/ui/button";
 import { CopyCode } from "@/components/marketing/copy-code";
 import {
@@ -209,27 +218,30 @@ export function PlanBilling({
     screen.freeProPeriod && subscriptionConfirmed(screen.displayState);
 
   return (
-    <div className="space-y-5">
-      <section className="space-y-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Your plan
-        </p>
-        <div className="rounded-lg border border-border bg-card p-4">
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
+      <section className="grid min-w-0 gap-3">
+        {/* The label sits inside the card, as on `p3e-dBilling-*`. */}
+        <LayeredCard className="p-5">
+          <div className="mb-1.5">
+            <SectionLabel>Your plan</SectionLabel>
+          </div>
           <div className="flex items-center gap-2">
             {screen.problem ? (
               <TriangleAlert
-                className="h-4 w-4 text-muted-foreground"
+                className="size-5 shrink-0 text-text-secondary"
                 aria-hidden
               />
             ) : null}
-            <span className="text-base font-medium">{screen.label}</span>
+            <span className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">
+              {screen.label}
+            </span>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1.5 text-sm leading-5 text-text-secondary">
             {screen.explanation}
           </p>
 
           {subscriptionDuringPeriod ? (
-            <p className="mt-3 text-sm text-muted-foreground">
+            <p className="mt-3 text-sm text-text-secondary">
               {FREE_PRO_PERIOD_NOTE}{" "}
               {screen.displayState === "canceling"
                 ? "Your subscription hasn’t changed and still ends as scheduled; after that you keep Pro while it’s included for everyone."
@@ -238,32 +250,32 @@ export function PlanBilling({
           ) : null}
 
           {confirming ? (
-            <div
+            <Panel
               role="status"
               aria-live="polite"
-              className="mt-3 flex items-center gap-2 rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground"
+              className="mt-3 flex items-center gap-2 text-sm text-text-secondary"
             >
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
               Finishing up — confirming your subscription. We&apos;ll update
               your plan as soon as payment is confirmed.
-            </div>
+            </Panel>
           ) : null}
           {error ? (
-            <div className="mt-3 flex items-start gap-2 rounded-md border border-border bg-muted/40 p-3 text-sm">
-              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <Panel className="mt-3 flex items-start gap-2 text-sm">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-text-secondary" />
               <span>{error}</span>
-            </div>
+            </Panel>
           ) : null}
 
           {showUnavailable ? (
-            <p className="mt-3 text-sm text-muted-foreground">
+            <p className="mt-3 text-sm text-text-secondary">
               Pro subscriptions aren&apos;t available yet. Everything you log
               stays free, and we&apos;ll let you know when Pro opens.
             </p>
           ) : null}
 
           {showSubscribe && screen.promoReminder ? (
-            <div className="mt-3 flex flex-col gap-2 rounded-md bg-primary/10 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-3 flex flex-col gap-2 rounded-panel bg-accent-soft p-3 text-sm ring-1 ring-accent-edge sm:flex-row sm:items-center sm:justify-between">
               <p>
                 Have the {screen.promoReminder} code? Enter{" "}
                 <span className="font-mono">{screen.promoReminder}</span> at
@@ -276,20 +288,20 @@ export function PlanBilling({
           {showSubscribe && screen.emailVerified ? (
             <div
               id="subscribe"
-              className="mt-4 space-y-2 border-t border-border pt-4"
+              className="mt-4 space-y-2 border-t border-edge pt-4"
             >
               <p className="text-sm font-medium">Subscribe to Pro</p>
               {pick === null ? (
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Button
-                    className="h-11 flex-1 sm:h-9"
+                    className="h-11 flex-1 tabular-nums"
                     onClick={() => setPick("month")}
                   >
                     Monthly — {screen.prices.monthly}/mo
                   </Button>
                   <Button
                     variant="outline"
-                    className="h-11 flex-1 sm:h-9"
+                    className="h-11 flex-1 tabular-nums"
                     onClick={() => setPick("year")}
                   >
                     Annual — {screen.prices.annual}/yr
@@ -312,12 +324,53 @@ export function PlanBilling({
             </div>
           ) : null}
 
-          {showSubscribe && !screen.emailVerified ? (
-            <div className="mt-3 rounded-md border border-border bg-muted/30 p-3">
+          {screen.canManage ? (
+            <div className="mt-4">
+              <Button
+                variant="outline"
+                className="h-11"
+                disabled={busy !== null}
+                onClick={() => go("manage", () => createPortalSessionAction())}
+              >
+                {busy === "manage" ? (
+                  <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+                ) : (
+                  <CreditCard className="size-4" />
+                )}
+                Manage billing
+                <ExternalLink className="size-3.5 text-text-secondary" />
+              </Button>
+            </div>
+          ) : null}
+
+          {screen.inAppShell ? (
+            <p className="mt-3 text-sm text-text-secondary">
+              Your plan is shown here. Plan changes aren&apos;t available in the
+              app.
+            </p>
+          ) : null}
+
+          {screen.displayState === "comp" ? (
+            <p className="mt-3 text-[13px] leading-[18px] text-text-secondary">
+              Complimentary access is managed by Overload — there&apos;s nothing
+              to pay or cancel.
+            </p>
+          ) : null}
+        </LayeredCard>
+
+        {/* The verify-email step, as its own note under the card (A4 S2). */}
+        {showSubscribe && !screen.emailVerified ? (
+          <LayeredCard className="flex gap-3">
+            <Info
+              aria-hidden
+              strokeWidth={1.75}
+              className="mt-0.5 size-5 shrink-0 text-text-secondary"
+            />
+            <div className="min-w-0">
               <p className="text-sm font-medium">
                 Verify your email to subscribe
               </p>
-              <p className="mt-1 text-sm text-muted-foreground">
+              <p className="mt-1 text-sm text-text-secondary">
                 Verifying protects your subscription and receipts. It isn&apos;t
                 needed to use Free.
               </p>
@@ -325,6 +378,7 @@ export function PlanBilling({
                 <Button
                   size="sm"
                   variant="outline"
+                  className="h-11 sm:h-9"
                   disabled={busy !== null}
                   onClick={() => {
                     setBusy("verify");
@@ -345,58 +399,25 @@ export function PlanBilling({
                 <Button
                   size="sm"
                   variant="ghost"
+                  className="h-11 sm:h-9"
                   onClick={() => window.location.reload()}
                 >
                   Already verified? Refresh
                 </Button>
               </div>
               {verifySent ? (
-                <p className="mt-2 text-sm text-muted-foreground">
+                <p className="mt-2 text-sm text-text-secondary">
                   Check your inbox for the link, then choose Refresh.
                 </p>
               ) : null}
             </div>
-          ) : null}
-
-          {screen.canManage ? (
-            <div className="mt-3">
-              <Button
-                variant="outline"
-                disabled={busy !== null}
-                onClick={() => go("manage", () => createPortalSessionAction())}
-              >
-                {busy === "manage" ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <CreditCard className="h-4 w-4" />
-                )}
-                Manage billing
-                <ExternalLink className="h-3.5 w-3.5 opacity-70" />
-              </Button>
-            </div>
-          ) : null}
-
-          {screen.inAppShell ? (
-            <p className="mt-3 text-sm text-muted-foreground">
-              Your plan is shown here. Plan changes aren&apos;t available in the
-              app.
-            </p>
-          ) : null}
-
-          {screen.displayState === "comp" ? (
-            <p className="mt-3 text-xs text-muted-foreground">
-              Complimentary access is managed by Overload — there&apos;s nothing
-              to pay or cancel.
-            </p>
-          ) : null}
-        </div>
+          </LayeredCard>
+        ) : null}
       </section>
 
-      <section className="space-y-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Compare plans
-        </p>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <section className="grid min-w-0 gap-3">
+        <SectionLabel>Compare plans</SectionLabel>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1">
           <PlanCard
             name="Free"
             price="$0"
@@ -408,11 +429,10 @@ export function PlanBilling({
             price={`${screen.prices.monthly}/mo`}
             features={PRO}
             current={screen.displayState !== "free"}
-            accent
           />
         </div>
         {screen.displayState === "included" ? null : (
-          <p className="text-xs text-muted-foreground">
+          <p className="px-1 text-[13px] leading-[18px] text-text-secondary">
             Annual is {screen.prices.annual}/yr (about two months free). Billed
             through Stripe. Renews automatically. Cancel anytime in Manage
             billing.
@@ -437,19 +457,23 @@ function CheckoutConfirm({
   onContinue: () => void;
 }) {
   return (
-    <div className="space-y-3 rounded-md border border-border bg-muted/30 p-3">
+    <Panel className="space-y-3">
       <p className="text-sm">
         <span className="font-medium tabular-nums">{disclosure.summary}</span>{" "}
         {disclosure.detail}
       </p>
-      <p className="text-xs text-muted-foreground">{disclosure.leave}</p>
+      <p className="text-[13px] leading-[18px] text-text-secondary">
+        {disclosure.leave}
+      </p>
       <div className="flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
         <Button
           className="h-11 sm:h-9"
           disabled={disabled}
           onClick={onContinue}
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {busy ? (
+            <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+          ) : null}
           {busy ? "Starting checkout…" : "Continue to checkout"}
         </Button>
         <Button
@@ -461,7 +485,7 @@ function CheckoutConfirm({
           Back
         </Button>
       </div>
-    </div>
+    </Panel>
   );
 }
 
@@ -470,36 +494,39 @@ function PlanCard({
   price,
   features,
   current,
-  accent,
 }: {
   name: string;
   price: string;
   features: string[];
   current: boolean;
-  accent?: boolean;
 }) {
   return (
-    <div
-      className={`rounded-lg border border-border bg-card p-4 ${
-        accent ? "bg-muted/20" : ""
-      } ${current ? "ring-1 ring-primary/40" : ""}`}
+    <LayeredCard
+      className={current ? "ring-1 ring-accent-edge ring-inset" : undefined}
     >
-      <div className="flex items-baseline justify-between">
-        <h3 className="text-base font-medium">{name}</h3>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-[17px] leading-6 font-semibold">{name}</h3>
         {current ? (
-          <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+          <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent-text ring-1 ring-accent-edge">
             Current
           </span>
         ) : null}
       </div>
-      <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">
+      <p className="mt-1 text-[22px] leading-7 font-semibold tracking-[-0.02em] tabular-nums">
         {price}
       </p>
-      <ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
+      <ul className="mt-2 divide-y divide-edge text-sm">
         {features.map((f) => (
-          <li key={f}>• {f}</li>
+          <li key={f} className="flex items-start gap-2 py-2.5">
+            <Check
+              aria-hidden
+              strokeWidth={2}
+              className="mt-0.5 size-4 shrink-0 text-accent-text"
+            />
+            <span>{f}</span>
+          </li>
         ))}
       </ul>
-    </div>
+    </LayeredCard>
   );
 }

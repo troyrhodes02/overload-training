@@ -65,3 +65,24 @@ export function tabAtRoot(state: NavState | undefined, tab: TourTab): boolean {
   if (!route?.state) return true;
   return route.state.routes.length <= 1;
 }
+
+/**
+ * True when the tab's stack holds its root and exactly one screen above it,
+ * the named one: Settings over You (Overload 2.0 A4, RD-A4-29), where Take a
+ * tour now lives. The tour may start there because going back to the root
+ * pops only that one screen, which the lifter asked to leave.
+ */
+export function oneAboveTabRoot(
+  state: NavState | undefined,
+  tab: TourTab,
+  screen: string,
+): boolean {
+  // The focused tab, not the first route of that name: it is where the
+  // lifter is.
+  const route = focused(tabsState(state));
+  if (route?.name !== tab) return false;
+  const routes = route.state?.routes;
+  if (!routes || routes.length !== 2) return false;
+  const top = route.state?.index ?? routes.length - 1;
+  return top === 1 && routes[1].name === screen;
+}

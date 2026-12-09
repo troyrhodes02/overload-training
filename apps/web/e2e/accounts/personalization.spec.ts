@@ -320,7 +320,7 @@ async function clearOwnUsername(email: string) {
 
 test("an account from before usernames can still save Settings without one (OVE-50)", async () => {
   await clearOwnUsername(P.email);
-  await page.goto("/settings");
+  await page.goto("/settings/account");
   await expect(page.getByLabel("Username")).toHaveValue("");
   await page.getByLabel("Timezone").selectOption("Europe/Berlin");
   await page.getByRole("button", { name: "Save" }).click();

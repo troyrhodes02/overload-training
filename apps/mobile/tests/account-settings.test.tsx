@@ -91,8 +91,13 @@ jest.mock("expo-router", () => ({
     mockPrevent.cb = cb;
   },
 }));
+const mockSignOut = jest.fn();
 jest.mock("../src/auth/session", () => ({
-  useSession: () => ({ signOut: jest.fn() }),
+  useSession: () => ({ signOut: mockSignOut }),
+}));
+const mockTour = { start: jest.fn(() => true), active: false };
+jest.mock("../src/tour/TourProvider", () => ({
+  useTour: () => mockTour,
 }));
 
 type Call = {
@@ -115,6 +120,13 @@ const writes = () =>
     .filter(([, o]) => o?.method && o.method !== "GET")
     .map(([p, o]) => ({ path: p as string, ...(o as Call) }));
 
+/** A ListRow's title text, from its `list-row-title` view. */
+const rowTitle = (n: { children: unknown[] }) =>
+  String(
+    (n.children[0] as unknown as { props: { children: string } }).props
+      .children,
+  );
+
 const PROFILE: ProfileViewDto = {
   profile: {
     firstName: "Sam",
@@ -136,7 +148,7 @@ beforeEach(() => {
 });
 
 describe("Y1 You (Pitch 27C; was M1 More)", () => {
-  it("leads with the profile and people, then help (Overload 2.0 A2)", async () => {
+  it("leads with the profile and people; the rows A4 moved are gone (RD-A4-16)", async () => {
     serve({});
     await render(
       <Providers>
@@ -151,9 +163,6 @@ describe("Y1 You (Pitch 27C; was M1 More)", () => {
       ["Shared with me", "/more/shared-with-me"],
       ["Help", "/more/help"],
       ["Settings", "/more/settings"],
-      ["What's New", "/more/whats-new"],
-      ["Send feedback", "/feedback"],
-      ["Get help", "/more/help"],
     ] as const) {
       await fireEvent.press(screen.getByRole("button", { name }));
       expect(mockRouter.push).toHaveBeenLastCalledWith(href);
@@ -169,16 +178,66 @@ describe("Y1 You (Pitch 27C; was M1 More)", () => {
       "Open a shared workout",
       "Appearance",
       "Delete account",
+      // Overload 2.0 A4 (RD-A4-16): these live in Settings now.
+      "What's New",
+      "Take a tour",
+      "Send feedback",
+      "Get help",
+      "Sign out",
+      "About this app",
+      "Diagnostics",
     ]) {
       expect(screen.queryByText(gone)).toBeNull();
     }
+    expect(screen.queryByText(/^Overload \d/)).toBeNull();
     // Nothing here offers to buy anything.
     expect(screen.queryByText(/subscribe|upgrade|\$/i)).toBeNull();
   });
 });
 
-describe("S1 Settings (Pitch 27C RD-17)", () => {
-  it("holds account details, plan, appearance, your data, and deletion last", async () => {
+describe("S1 Settings (Overload 2.0 A4 design §9; was Pitch 27C RD-17)", () => {
+  it("lists the groups in order, Delete account last, every row with its icon tile", async () => {
+    serve({});
+    await render(
+      <Providers>
+        <SettingsScreen />
+      </Providers>,
+    );
+    for (const header of [
+      "Account",
+      "Plan",
+      "App",
+      "Help",
+      "Your data",
+      "About",
+    ]) {
+      expect(screen.getByRole("header", { name: header })).toBeTruthy();
+    }
+    const titles = screen
+      .getAllByTestId("list-row-title")
+      .map((n) => rowTitle(n));
+    expect(titles).toEqual([
+      "Account details",
+      "Profile & privacy",
+      "Time zone",
+      "Plan & access",
+      "Appearance",
+      "What's New",
+      "Take a tour",
+      "Help & guides",
+      "Send feedback",
+      "Export your data",
+      "Privacy Policy",
+      "About this app",
+      "Sign out",
+      "Delete account",
+    ]);
+    expect(
+      screen.getAllByTestId("icon-tile", { includeHiddenElements: true }),
+    ).toHaveLength(titles.length);
+  });
+
+  it("every row opens the screen it always did; old more/* routes stay", async () => {
     serve({});
     await render(
       <Providers>
@@ -187,15 +246,108 @@ describe("S1 Settings (Pitch 27C RD-17)", () => {
     );
     for (const [name, href] of [
       [/^Account details/, "/more/profile"],
-      [/^Plan/, "/more/plan"],
+      [/^Profile & privacy/, "/more/profile-social"],
+      // RD-A4-18: the zone is edited and saved on Account details.
+      [/^Time zone/, "/more/profile"],
+      [/^Plan & access/, "/more/plan"],
       [/^Appearance/, "/more/appearance"],
+      ["What's New", "/more/whats-new"],
+      ["Help & guides", "/more/help"],
+      ["Send feedback", "/feedback"],
       ["Export your data", "/more/export"],
+      ["About this app", "/more/about"],
       ["Delete account", "/more/delete-account"],
     ] as const) {
       await fireEvent.press(await screen.findByRole("button", { name }));
       expect(mockRouter.push).toHaveBeenLastCalledWith(href);
     }
     expect(screen.queryByText(/subscribe|upgrade|\$/i)).toBeNull();
+  });
+
+  it("shows the plan label, the zone's city, the appearance and the privacy choices", async () => {
+    serve({
+      "GET /me/social": {
+        username: "sam_lifts",
+        displayName: null,
+        bio: null,
+        discoverable: false,
+        incomingShares: "friends",
+      },
+    });
+    await render(
+      <Providers>
+        <SettingsScreen />
+      </Providers>,
+    );
+    expect(
+      await screen.findByRole("button", {
+        name: "Profile & privacy, Hidden from search · Workouts from friends",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Time zone, Chicago" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Plan & access, Pro — trial · 9d" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Appearance, System" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Account details, Name and email" }),
+    ).toBeTruthy();
+  });
+
+  it("a failed privacy read leaves the row without a subtitle", async () => {
+    serve({ "GET /me/social": new ApiError("network", "offline") });
+    await render(
+      <Providers>
+        <SettingsScreen />
+      </Providers>,
+    );
+    await act(async () => {});
+    expect(
+      screen.getByRole("button", { name: "Profile & privacy" }),
+    ).toBeTruthy();
+  });
+
+  it("Take a tour starts the manual tour; Sign out asks first", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    serve({});
+    await render(
+      <Providers>
+        <SettingsScreen />
+      </Providers>,
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Take a tour" }));
+    expect(mockTour.start).toHaveBeenCalledWith("manual");
+    await fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
+    expect(alert).toHaveBeenCalledWith(
+      "Sign out of Overload on this iPhone?",
+      undefined,
+      expect.any(Array),
+    );
+    expect(mockSignOut).not.toHaveBeenCalled();
+    const buttons = alert.mock.calls[0][2] as {
+      text: string;
+      onPress?: () => void;
+    }[];
+    await act(async () =>
+      buttons.find((b) => b.text === "Sign out")?.onPress?.(),
+    );
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends with the build line; Diagnostics only in a staging build", async () => {
+    serve({});
+    await render(
+      <Providers>
+        <SettingsScreen />
+      </Providers>,
+    );
+    expect(screen.getByText(/^Overload \d/)).toBeTruthy();
+    // Jest's environment is not a staging build.
+    expect(screen.queryByText("Diagnostics")).toBeNull();
   });
 });
 
@@ -372,6 +524,36 @@ describe("A3 Plan & access", () => {
     expect(
       screen.queryByRole("button", { name: /subscribe|upgrade|manage|buy/i }),
     ).toBeNull();
+  });
+
+  it("Layered (A4 S2): a YOUR PLAN card, a check before every line, and no price, link or button", async () => {
+    serve({ "GET /me/plan": plan({ problem: true, displayState: "grace" }) });
+    await render(
+      <Providers>
+        <PlanAccessScreen />
+      </Providers>,
+    );
+    expect(
+      await screen.findByRole("header", { name: "Your plan" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("header", { name: "Pro — trial · 9 days left" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("We couldn't take your last payment."),
+    ).toBeTruthy();
+    // One included line plus the three Free lines, each with its check.
+    expect(
+      screen.getAllByTestId("list-row-title").map((n) => rowTitle(n)),
+    ).toEqual([
+      "Estimated one-rep max trends and stall detection",
+      "Logging every set",
+      "Your full history",
+      "Your data export",
+    ]);
+    expect(screen.queryByText(/\$|price|checkout|subscribe/i)).toBeNull();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
 
   it("the free-Pro period (OVE-266): the server's words, 'Included in your plan', and no purchase path", async () => {

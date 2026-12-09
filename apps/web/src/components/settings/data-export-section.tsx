@@ -3,13 +3,17 @@
 import { useReducer } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import {
+  SETTINGS_COPY,
+  settingsRowTitle,
+} from "@overload/shared/settings/rows";
+import { IconTile, Row } from "@/components/layered/grouped-list";
 
 /**
- * The "Your data" card in Settings (Public Accounts design doc Screen 8, D4;
- * spec §9, R7). One Free button that downloads everything the account owns as
- * a single JSON file. It is never gated — capture, history, and export are
+ * The Export your data row in Settings → Your data (Public Accounts design
+ * doc Screen 8, D4; spec §9, R7; a row since Overload 2.0 A4 design.md §9
+ * S1). One Free button that downloads everything the account owns as a
+ * single JSON file. It is never gated — capture, history, and export are
  * always free (CLAUDE.md) — so there is no upgrade note here.
  *
  * The download itself is served by GET /settings/export (a route handler that
@@ -17,11 +21,13 @@ import { Button } from "@/components/ui/button";
  * no credentials: it only fetches that URL and hands the bytes to the browser.
  *
  * States (a reducer, so they are unit-testable):
- *   - idle        the button reads "Export your data".
- *   - preparing   the button reads "Preparing…" and is disabled while the
- *                 whole-account file is assembled; the layout does not shift.
- *   - error       a destructive Alert above the button; the button returns to
- *                 idle. Nothing partial is downloaded.
+ *   - idle        the row reads "Export your data".
+ *   - preparing   the row says "Preparing…" with a spinner and is disabled
+ *                 while the whole-account file is assembled; the row keeps
+ *                 its size.
+ *   - error       the row says "Couldn't prepare your export. Try again." in
+ *                 the destructive text color, announced; pressing it again
+ *                 retries. Nothing partial is downloaded.
  * Success is a Sonner toast ("Your data is downloading."), after which the
  * state returns to idle.
  */
@@ -60,7 +66,7 @@ export function filenameFromDisposition(
   return match ? match[1] : fallback;
 }
 
-export function DataExportSection() {
+export function ExportRow() {
   const [state, dispatch] = useReducer(exportReducer, "idle");
 
   async function onExport() {
@@ -94,41 +100,29 @@ export function DataExportSection() {
   const preparing = state === "preparing";
 
   return (
-    <section className="space-y-3 rounded-lg border border-border bg-card p-4">
-      <h2 className="text-sm font-medium text-muted-foreground">Your data</h2>
-      <div className="space-y-1">
-        <p className="font-medium">Export your data</p>
-        <p className="text-sm text-muted-foreground">
-          Download everything in your account as one file: your plans, workouts,
-          logged sets, goals, gyms, cardio, and profile. It&apos;s private to
-          you.
-        </p>
-      </div>
-      {state === "error" ? (
-        <Alert variant="destructive">
-          <AlertDescription>
-            Couldn&apos;t prepare your export. Try again.
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      <Button
-        type="button"
-        className="h-11"
-        onClick={onExport}
-        disabled={preparing}
-      >
-        {preparing ? (
-          <>
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            Preparing…
-          </>
-        ) : (
-          <>
-            <Download className="size-4" aria-hidden="true" />
-            Export your data
-          </>
-        )}
-      </Button>
-    </section>
+    <Row
+      onClick={onExport}
+      disabled={preparing}
+      lead={<IconTile icon={Download} />}
+      title={settingsRowTitle("export", "web")}
+      subtitle={
+        preparing ? (
+          SETTINGS_COPY.exportPreparing
+        ) : state === "error" ? (
+          <span role="alert" className="text-destructive-text">
+            {SETTINGS_COPY.exportFailed}
+          </span>
+        ) : undefined
+      }
+      trail={
+        preparing ? (
+          <Loader2
+            aria-hidden
+            className="size-4 animate-spin text-text-secondary motion-reduce:animate-none"
+          />
+        ) : undefined
+      }
+      chevron={!preparing}
+    />
   );
 }

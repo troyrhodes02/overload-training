@@ -227,7 +227,7 @@ describe.each(["light", "dark"] as const)("in %s appearance", (scheme) => {
     expect(screen.getByText("nobody@example.com")).toBeTruthy();
   });
 
-  it("Y1 shows the account and sign-out; S1 the server's plan words; no purchase path", async () => {
+  it("Y1 shows the account; S1 sign-out and the server's plan words; no purchase path", async () => {
     await render(
       <Providers me={meDto()}>
         <MoreScreen />
@@ -236,12 +236,14 @@ describe.each(["light", "dark"] as const)("in %s appearance", (scheme) => {
     // Overload 2.0 A2: the profile header leads with the public name.
     expect(screen.getAllByText(/@sam_lifts/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/upgrade|subscribe|buy|price|\$/i)).toBeNull();
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+    // Overload 2.0 A4 (RD-A4-16): Sign out moved to Settings.
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
     await render(
       <Providers me={meDto()}>
         <SettingsScreen />
       </Providers>,
     );
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
     expect(screen.getByText("Pro — trial · 9d")).toBeTruthy();
     expect(screen.queryByText(/upgrade|subscribe|buy|price|\$/i)).toBeNull();
   });

@@ -185,7 +185,8 @@ describe("the md+ rail and sidebar (design.md §3–§4)", () => {
 
 describe("the pages the old sheet held stay reachable (design.md §1)", () => {
   it("Settings links Plan & Billing, What's New, Help, feedback, Admin, and sign-out", () => {
-    const links = read("components/shell/settings-links.tsx");
+    // Overload 2.0 A4 (RD-A4-17): the grouped list replaced the links card.
+    const list = read("components/settings/settings-list.tsx");
     for (const href of [
       "/settings/billing",
       "/settings/whats-new",
@@ -193,12 +194,12 @@ describe("the pages the old sheet held stay reachable (design.md §1)", () => {
       "/feedback",
       "/admin",
     ]) {
-      expect(links).toContain(`href: "${href}"`);
+      expect(list).toContain(`"${href}"`);
     }
-    expect(links).toMatch(/signOutAction/);
-    expect(links).toMatch(/isAdmin\s*\?/);
+    expect(list).toMatch(/signOutAction/);
+    expect(list).toMatch(/g\.id !== "admin" \|\| isAdmin/);
     expect(read("app/(app)/settings/page.tsx")).toMatch(
-      /<SettingsLinks isAdmin=\{isAdminUserId\(account\.userId\)\} \/>/,
+      /isAdmin=\{isAdminUserId\(account\.userId\)\}/,
     );
   });
 

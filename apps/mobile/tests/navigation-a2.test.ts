@@ -67,3 +67,45 @@ describe("Plan → Training resources", () => {
     expect(you).not.toMatch(/router\.push\("\/more\/gyms"\)/);
   });
 });
+
+describe("Settings (Overload 2.0 A4, RD-A4-16): rows moved, routes kept", () => {
+  // Every screen the moved rows open keeps its `more/*` route, so deep links,
+  // older builds and the tour still land on it.
+  const KEPT = [
+    "settings.tsx",
+    "profile.tsx",
+    "profile-social.tsx",
+    "time-zone.tsx",
+    "plan.tsx",
+    "appearance.tsx",
+    "whats-new.tsx",
+    "help.tsx",
+    "export.tsx",
+    "about.tsx",
+    "diagnostics.tsx",
+    "delete-account.tsx",
+  ];
+
+  it("every more/* route the Settings rows open still exists", () => {
+    for (const f of KEPT)
+      expect([f, fs.existsSync(path.join(APP, "more", f))]).toEqual([f, true]);
+  });
+
+  it("Settings pushes exactly those routes, and You no longer does", () => {
+    const settings = read("more/settings.tsx");
+    const pushed = [
+      ...settings.matchAll(/router\.push\("\/more\/([a-z-]+)"\)/g),
+    ].map((m) => `${m[1]}.tsx`);
+    for (const f of pushed) expect(KEPT).toContain(f);
+    expect(settings).toContain('router.push("/feedback")');
+    const you = read("more/index.tsx");
+    for (const gone of [
+      "/more/whats-new",
+      "/more/about",
+      "/more/diagnostics",
+      "/feedback",
+    ])
+      expect(you).not.toContain(`"${gone}"`);
+    expect(you).not.toMatch(/signOut|tour\.start/);
+  });
+});

@@ -35,6 +35,7 @@ import PlanRoute from "../src/app/(tabs)/plan/index";
 import HistoryRoute from "../src/app/(tabs)/history/index";
 import GoalsRoute from "../src/app/(tabs)/goals/index";
 import MoreRoute from "../src/app/(tabs)/more/index";
+import SettingsRoute from "../src/app/(tabs)/more/settings";
 import {
   resetTourAutoStartForTests,
   TourProvider,
@@ -174,6 +175,7 @@ const routes = {
   "(tabs)/goals/new": label("New goal form"),
   "(tabs)/more/_layout": () => <Stack />,
   "(tabs)/more/index": MoreRoute,
+  "(tabs)/more/settings": SettingsRoute,
   "workout/[loggedSessionId]/index": label("The workout"),
 };
 
@@ -257,9 +259,19 @@ const overlay = () =>
 const spotlit = () =>
   screen.queryByTestId("tour-spotlight", { includeHiddenElements: true });
 
-async function startTour() {
-  await press("Take a tour, A one-minute walkthrough of the app");
+/**
+ * Overload 2.0 A4 (RD-A4-16, RD-A4-29): Take a tour lives in Settings, behind
+ * You's gear. Opening it from there goes back to You's root before the tour
+ * runs, so the tour still walks the tab roots.
+ */
+async function openTourIntro() {
+  await press("Settings");
+  await press("Take a tour");
   expect(screen.getByText(TOUR_NATIVE_INTRO.title)).toBeTruthy();
+}
+
+async function startTour() {
+  await openTourIntro();
   await press("Start tour");
 }
 
@@ -301,7 +313,7 @@ describe("a full run", () => {
       "goals-header",
       "plan-exercises",
       "plan-gyms",
-      "more-tour",
+      "more-settings",
     ]) {
       expect(measured).toContain(a);
     }
@@ -348,8 +360,10 @@ describe("skip, Not now, and replay", () => {
   });
 
   it("Not now on the intro records nothing", async () => {
-    await open();
-    await press("Take a tour, A one-minute walkthrough of the app");
+    const r = await open();
+    await openTourIntro();
+    // Starting from Settings went back to You first (RD-A4-29).
+    expect(r.getPathname()).toBe("/more");
     await press(TOUR_NATIVE_INTRO.dismiss);
     expect(overlay()).toBeNull();
     expect(writes()).toEqual([]);
@@ -578,14 +592,13 @@ describe("interruptions", () => {
     expect(started).toBe(false);
     expect(alert).toHaveBeenCalledWith(
       "Finish what you're doing first",
-      "Then open Take a tour from You.",
+      "Then open Take a tour in Settings.",
     );
     expect(overlay()).toBeNull();
     // Back on More, with nothing over the tabs, it starts.
     await act(async () => router.back());
     await settle(20);
-    await press("Take a tour, A one-minute walkthrough of the app");
-    expect(screen.getByText(TOUR_NATIVE_INTRO.title)).toBeTruthy();
+    await openTourIntro();
     expect(writes()).toEqual([]);
   });
 });

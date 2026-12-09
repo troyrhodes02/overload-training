@@ -43,7 +43,12 @@ import {
   type TourOutcome,
   type TourState,
 } from "./machine";
-import { overTabs, tabAtRoot, type NavState } from "./navigation";
+import {
+  oneAboveTabRoot,
+  overTabs,
+  tabAtRoot,
+  type NavState,
+} from "./navigation";
 import { NATIVE_TOUR_STEPS } from "./steps";
 import {
   TourOverlay,
@@ -157,6 +162,10 @@ const TourContext = createContext<TourContextValue>({
 export function useTour(): TourContextValue {
   return useContext(TourContext);
 }
+
+/** Settings, where Take a tour lives (A4 RD-A4-29): `more/settings`. */
+const SETTINGS_SCREEN = "settings";
+const SETTINGS_PATH = `${TOUR_TAB_PATHS.more}/${SETTINGS_SCREEN}`;
 
 // An automatic run is attempted at most once per launch (spec §10).
 let autoAttemptedThisLaunch = false;
@@ -273,16 +282,24 @@ export function TourProvider({
       const { pathname: now, navState: nav } = live.current;
       const home =
         mode === "manual" ? TOUR_TAB_PATHS.more : TOUR_TAB_PATHS.today;
+      // Overload 2.0 A4 (RD-A4-29): Take a tour lives in Settings, one screen
+      // above You. Starting there goes back to You first, so the tour still
+      // runs from the tab roots and ends where a manual tour ends.
+      const fromSettings =
+        mode === "manual" &&
+        now === SETTINGS_PATH &&
+        oneAboveTabRoot(nav, "more", SETTINGS_SCREEN);
       // Never under a workout or a form (RD-6).
-      if (overTabs(nav) || now !== home) {
+      if (overTabs(nav) || (now !== home && !fromSettings)) {
         if (mode === "manual") {
           Alert.alert(
             "Finish what you're doing first",
-            "Then open Take a tour from You.",
+            "Then open Take a tour in Settings.",
           );
         }
         return false;
       }
+      if (fromSettings) router.dismissTo(TOUR_TAB_PATHS.more);
       dispatch({ type: "START", mode });
       return true;
     },
