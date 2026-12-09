@@ -35,6 +35,23 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    // Overload 2.0 A4b (OVE-350, OVE-351) and the A3 Progress Spotlight
+    // (OVE-352), guidance OVE-353 (overload-onboarding): one entry for both.
+    // Significant (A4b design §13): the iPhone gains the plan builder, a new
+    // capability. No new tour step: Plan is already toured and its native
+    // words now say you build there; the Spotlight sits on Today, which the
+    // first step already tours, and opens on a tap. Free and Pro are named
+    // honestly, with no price or purchase link (CLAUDE.md, mobile rules).
+    // PROVISIONAL date: written 2026-12-09 at staging delivery; re-date it
+    // (and its id) to the day it reaches Production with Overload 2.0.
+    id: "2026-12-09-iphone-plan-builder-spotlight",
+    date: "2026-12-09",
+    title: "Build your plan on iPhone, and the Progress Spotlight",
+    body: "In Plan on iPhone you can now build and edit a block: sessions on their days, exercises in your order with sets and reps, planned cardio, and the start date. An active block keeps its training days, so weeks you've trained never turn into missed days. Today features one lift in a Progress Spotlight that opens its history: your best set on Free, plus the e1RM trend and today's call with Pro.",
+    significant: true,
+    audience: "internal",
+  },
+  {
     // Overload 2.0 A3b (OVE-342..344, overload-onboarding), web and iPhone:
     // Add exercise on a planned workout, for that workout only. Not
     // significant: it extends the Wing-It add to planned workouts. No tour
