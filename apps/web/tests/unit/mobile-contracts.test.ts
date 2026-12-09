@@ -158,6 +158,42 @@ const CONTRACTS = [
   jsonSafe<requests.TourOutcomeRequest>("requests.TourOutcomeRequest"),
   jsonSafe<requests.FeedbackRequest>("requests.FeedbackRequest"),
   jsonSafe<requests.DeleteAccountRequest>("requests.DeleteAccountRequest"),
+  // Overload 2.0 A4b: the plan builder (spec §10).
+  jsonSafe<requests.CreateBlockRequest>("requests.CreateBlockRequest"),
+  jsonSafe<requests.UpdateBlockDetailsRequest>(
+    "requests.UpdateBlockDetailsRequest",
+  ),
+  jsonSafe<requests.AddSessionRequest>("requests.AddSessionRequest"),
+  jsonSafe<requests.RenameSessionRequest>("requests.RenameSessionRequest"),
+  jsonSafe<requests.SetSessionDayRequest>("requests.SetSessionDayRequest"),
+  jsonSafe<requests.DuplicateSessionRequest>(
+    "requests.DuplicateSessionRequest",
+  ),
+  jsonSafe<requests.AddPlannedExerciseRequest>(
+    "requests.AddPlannedExerciseRequest",
+  ),
+  jsonSafe<requests.ReorderPlannedExercisesRequest>(
+    "requests.ReorderPlannedExercisesRequest",
+  ),
+  jsonSafe<requests.UpdatePlannedExerciseRequest>(
+    "requests.UpdatePlannedExerciseRequest",
+  ),
+  jsonSafe<requests.ReplacePlannedExerciseRequest>(
+    "requests.ReplacePlannedExerciseRequest",
+  ),
+  jsonSafe<requests.PlannedCardioRequest>("requests.PlannedCardioRequest"),
+  jsonSafe<plan.PlanWriteResponseDto>("plan.PlanWriteResponseDto"),
+  jsonSafe<plan.SetSessionDayResponseDto>("plan.SetSessionDayResponseDto"),
+  jsonSafe<plan.RemoveSessionResponseDto>("plan.RemoveSessionResponseDto"),
+  jsonSafe<plan.ReorderPlannedExercisesResponseDto>(
+    "plan.ReorderPlannedExercisesResponseDto",
+  ),
+  jsonSafe<plan.RemovePlannedExerciseResponseDto>(
+    "plan.RemovePlannedExerciseResponseDto",
+  ),
+  jsonSafe<plan.RemovePlannedCardioResponseDto>(
+    "plan.RemovePlannedCardioResponseDto",
+  ),
   jsonSafe<views.TodayDto>("views.TodayDto"),
   jsonSafe<views.TodayGoalsDto>("views.TodayGoalsDto"),
   jsonSafe<views.WorkoutViewDto>("views.WorkoutViewDto"),
@@ -175,7 +211,7 @@ type Equal<A, B> =
 
 describe("mobile API contracts (Pitch 21b)", () => {
   it("every contract is JSON-safe", () => {
-    expect(CONTRACTS).toHaveLength(104);
+    expect(CONTRACTS).toHaveLength(121);
   });
 
   it("the JSON-safety check refuses what JSON cannot carry", () => {

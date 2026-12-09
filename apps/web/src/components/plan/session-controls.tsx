@@ -49,6 +49,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DAYS_OF_WEEK, dayName } from "@overload/shared/plan/calendar";
+import { PLAN_BUILDER_COPY } from "@overload/shared/plan/builder-copy";
 import type { DayOccupancyDto } from "@/lib/plan/queries";
 import { PLAN_NAME_MAX } from "@overload/shared/plan/validation";
 import { cn } from "@/lib/utils";
@@ -147,11 +148,13 @@ export function DayPickerDialog({
           <>
             <DialogHeader className="text-left">
               <DialogTitle>
-                {dayName(confirm.dayOfWeek)} already has {confirm.occupant}.
+                {PLAN_BUILDER_COPY.occupiedDayTitle(
+                  confirm.dayOfWeek,
+                  confirm.occupant,
+                )}
               </DialogTitle>
               <DialogDescription>
-                Replace it? {confirm.occupant} stays in this mesocycle under Not
-                on the schedule. Nothing is deleted.
+                {PLAN_BUILDER_COPY.replaceBody(confirm.occupant, "mesocycle")}
               </DialogDescription>
             </DialogHeader>
             {error && <InlineError message={error} />}
@@ -275,10 +278,7 @@ function RemoveSessionDialog({
         <AlertDialogHeader className="text-left">
           <AlertDialogTitle>Remove {session.name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            {n === 0
-              ? "It has no planned exercises."
-              : `Its ${n} planned ${n === 1 ? "exercise goes" : "exercises go"} with it.`}{" "}
-            Your exercise library, gyms, and other mesocycles are not affected.
+            {PLAN_BUILDER_COPY.removeSessionBody(n, "mesocycle")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -470,11 +470,10 @@ export function AddSessionButton({
           <>
             <DialogHeader className="text-left">
               <DialogTitle>
-                {dayName(Number(day))} already has {occupant}.
+                {PLAN_BUILDER_COPY.occupiedDayTitle(Number(day), occupant)}
               </DialogTitle>
               <DialogDescription>
-                Replace it? {occupant} stays in this mesocycle under Not on the
-                schedule. Nothing is deleted.
+                {PLAN_BUILDER_COPY.replaceBody(occupant, "mesocycle")}
               </DialogDescription>
             </DialogHeader>
             {error && <InlineError message={error} />}

@@ -328,6 +328,39 @@ export const MOBILE_ENDPOINTS: readonly MobileEndpoint[] = [
     route: "api/mobile/v1/cards/workouts/[loggedSessionId]",
     auth: "account",
   },
+  // Overload 2.0 A4b: the native plan builder (spec §10, E1–E15).
+  ...(
+    [
+      ["POST", "mesocycles"],
+      ["PUT", "mesocycles/[mesocycleId]/details"],
+      ["POST", "mesocycles/[mesocycleId]/sessions"],
+      ["PATCH", "mesocycles/[mesocycleId]/sessions/[sessionId]"],
+      ["DELETE", "mesocycles/[mesocycleId]/sessions/[sessionId]"],
+      ["PUT", "mesocycles/[mesocycleId]/sessions/[sessionId]/day"],
+      ["POST", "mesocycles/[mesocycleId]/sessions/[sessionId]/duplicate"],
+      ["POST", "mesocycles/[mesocycleId]/sessions/[sessionId]/exercises"],
+      ["PUT", "mesocycles/[mesocycleId]/sessions/[sessionId]/exercises/order"],
+      [
+        "PATCH",
+        "mesocycles/[mesocycleId]/sessions/[sessionId]/exercises/[sessionExerciseId]",
+      ],
+      [
+        "PUT",
+        "mesocycles/[mesocycleId]/sessions/[sessionId]/exercises/[sessionExerciseId]/exercise",
+      ],
+      [
+        "DELETE",
+        "mesocycles/[mesocycleId]/sessions/[sessionId]/exercises/[sessionExerciseId]",
+      ],
+      ["POST", "mesocycles/[mesocycleId]/planned-cardio"],
+      ["PUT", "mesocycles/[mesocycleId]/planned-cardio/[plannedCardioId]"],
+      ["DELETE", "mesocycles/[mesocycleId]/planned-cardio/[plannedCardioId]"],
+    ] as const
+  ).map(([method, route]) => ({
+    method,
+    route: `api/mobile/v1/${route}`,
+    auth: "account" as const,
+  })),
   ...(["GET", "POST", "PUT", "PATCH", "DELETE"] as const).map((method) => ({
     method,
     route: CATCH_ALL,

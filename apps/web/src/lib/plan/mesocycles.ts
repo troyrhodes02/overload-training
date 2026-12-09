@@ -2,6 +2,7 @@ import "server-only";
 import { DomainError } from "@/lib/actions/result";
 import type { Account } from "@/lib/data/account";
 import { parseIsoDate } from "@overload/shared/plan/calendar";
+import { ACTIVE_START_DATE_LOCKED } from "@overload/shared/plan/builder-copy";
 import { plannedCardioCopies, plannedCardioSourceSelect } from "./cardio";
 import { PRESET_STRUCTURES } from "@overload/shared/plan/presets";
 import {
@@ -137,7 +138,7 @@ export async function updateMesocycleDetails(
       if (v.startDate !== currentIso) {
         throw new DomainError(
           "invalid_state_transition",
-          "This block is active, so its start date can't change — that would rewrite the weeks you've already trained. Make the change in a new block instead.",
+          ACTIVE_START_DATE_LOCKED,
         );
       }
     }

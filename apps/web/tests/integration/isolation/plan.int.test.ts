@@ -16,6 +16,7 @@ import {
   removeSession,
   removeSessionExercise,
   renameSession,
+  reorderSessionExercises,
   replaceSessionExercise,
   updateSessionExercise,
 } from "@/lib/plan/sessions";
@@ -37,6 +38,7 @@ import { getTestPrisma } from "../support/db";
 import { createTestAccount } from "../support/accounts";
 import {
   expectForeignLikeMissing,
+  outcome,
   ownedRowCount,
   snapshotAccount,
 } from "./support";
@@ -238,6 +240,21 @@ describe("plan writes with another account's ids behave like missing ids and cha
         plan.slot.id,
         (id) => removeSessionExercise(b, { sessionExerciseId: id }),
       ],
+      // Overload 2.0 A4b: the absolute reorder, by A's session id with A's
+      // own slot ids as the order.
+      [
+        plan.push.id,
+        async (id) =>
+          reorderSessionExercises(b, {
+            sessionId: id,
+            order: (
+              await getTestPrisma().sessionExercise.findMany({
+                where: { sessionId: plan.push.id },
+                orderBy: { position: "desc" },
+              })
+            ).map((s) => s.id),
+          }),
+      ],
       [
         plan.active.id,
         (id) =>
@@ -333,5 +350,35 @@ describe("per-account plan rules", () => {
     });
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.userId === a.userId)).toBe(true);
+  });
+});
+
+describe("the absolute reorder with another account's slot ids (Overload 2.0 A4b)", () => {
+  it("naming A's slots in B's own session is a conflict that reveals nothing and changes nothing", async () => {
+    const own = await createMesocycle(b, {
+      ...details("B Block"),
+      splitType: "custom",
+    });
+    const session = await addSession(b, {
+      mesocycleId: own.id,
+      name: "B Push",
+      dayOfWeek: 1,
+    });
+    const before = await snapshotAccount(a.userId);
+    const foreign = await outcome(() =>
+      reorderSessionExercises(b, {
+        sessionId: session.id,
+        order: [plan.slot.id],
+      }),
+    );
+    const missing = await outcome(() =>
+      reorderSessionExercises(b, {
+        sessionId: session.id,
+        order: [randomUUID()],
+      }),
+    );
+    expect(foreign).toEqual(missing);
+    expect(foreign).toMatchObject({ ok: false, code: "conflict" });
+    expect(await snapshotAccount(a.userId)).toEqual(before);
   });
 });

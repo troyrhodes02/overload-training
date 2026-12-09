@@ -66,14 +66,25 @@ function dayTaken(dayOfWeek: number): DomainError {
   );
 }
 
-/** A day taken between the read and the write → the same conflict. */
+/**
+ * A day taken between the read and the write → the same conflict. Exported
+ * for callers that compose in their own transaction (the mobile adapters'
+ * keyed writes), which map the error once that transaction has ended.
+ */
+export function plannedCardioDayRaceError(
+  error: unknown,
+  dayOfWeek: number,
+): DomainError | null {
+  return isUniqueViolation(error) ? dayTaken(dayOfWeek) : null;
+}
+
 function dayRace<T>(
   tx: Db | undefined,
   dayOfWeek: number,
   run: () => Promise<T>,
 ): Promise<T> {
   return mapDbErrors(tx, run, (error) =>
-    isUniqueViolation(error) ? dayTaken(dayOfWeek) : null,
+    plannedCardioDayRaceError(error, dayOfWeek),
   );
 }
 

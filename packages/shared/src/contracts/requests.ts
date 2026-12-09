@@ -8,7 +8,11 @@
 import type { Appearance } from "../appearance/appearance";
 import type { EquipmentValue, MuscleGroupValue } from "../exercises/taxonomy";
 import type { FeedbackCategoryValue } from "../feedback/validation";
-import type { ResolvableMissedDayOutcome, TourOutcomeValue } from "../enums";
+import type {
+  ResolvableMissedDayOutcome,
+  SplitTypeValue,
+  TourOutcomeValue,
+} from "../enums";
 import type { IsoDate } from "./wire";
 
 /**
@@ -188,3 +192,80 @@ export type WorkoutEdit =
 
 /** `POST /workouts/{loggedSessionId}/edits` (OVE-320), with an Idempotency-Key. */
 export type SaveWorkoutEditsRequest = { edits: WorkoutEdit[] };
+
+/*
+ * Overload 2.0 A4b — the plan builder (spec §10). Numbers are JSON numbers; a
+ * string where a number belongs is a shape error. Every value is then checked
+ * by the shared plan parsers, exactly as on the web. Ids in the path; never
+ * an account.
+ */
+
+/** `POST /mesocycles` (keyed): a new draft. A preset adds named, empty sessions. */
+export type CreateBlockRequest = {
+  name: string;
+  splitType: SplitTypeValue;
+  lengthWeeks: number;
+  deloadEveryWeeks: number;
+  startDate?: IsoDate | null;
+};
+
+/** `PUT /mesocycles/{mesocycleId}/details`: the block's details, replaced whole. */
+export type UpdateBlockDetailsRequest = {
+  name: string;
+  startDate: IsoDate | null;
+  lengthWeeks: number;
+  deloadEveryWeeks: number;
+};
+
+/**
+ * A session's weekday, 1 (Monday) to 7, or null for "Not on the schedule".
+ * `replace` moves a draft's occupant off the schedule; on the active block it
+ * is refused (RD-2).
+ */
+export type SessionDayRequest = {
+  dayOfWeek: number | null;
+  replace?: boolean;
+};
+
+/** `POST /mesocycles/{mesocycleId}/sessions` (keyed). */
+export type AddSessionRequest = SessionDayRequest & { name: string };
+
+/** `PATCH /mesocycles/{mesocycleId}/sessions/{sessionId}`. */
+export type RenameSessionRequest = { name: string };
+
+/** `PUT /mesocycles/{mesocycleId}/sessions/{sessionId}/day` (drafts only). */
+export type SetSessionDayRequest = SessionDayRequest;
+
+/** `POST /mesocycles/{mesocycleId}/sessions/{sessionId}/duplicate` (keyed). */
+export type DuplicateSessionRequest = SessionDayRequest;
+
+/** A planned exercise's sets and rep target (a fixed target has equal ends). */
+export type PlannedExercisePrescriptionRequest = {
+  plannedSets: number;
+  targetRepMin: number;
+  targetRepMax: number;
+};
+
+/** `POST /mesocycles/{mesocycleId}/sessions/{sessionId}/exercises` (keyed). */
+export type AddPlannedExerciseRequest = PlannedExercisePrescriptionRequest & {
+  exerciseId: string;
+};
+
+/**
+ * `PUT /mesocycles/{mesocycleId}/sessions/{sessionId}/exercises/order`: every
+ * planned exercise id of the session, in the new order (absolute, RD-3).
+ */
+export type ReorderPlannedExercisesRequest = { order: string[] };
+
+/** `PATCH /mesocycles/{mesocycleId}/sessions/{sessionId}/exercises/{sessionExerciseId}`. */
+export type UpdatePlannedExerciseRequest = PlannedExercisePrescriptionRequest;
+
+/** `PUT …/exercises/{sessionExerciseId}/exercise`: sets and reps are kept. */
+export type ReplacePlannedExerciseRequest = { exerciseId: string };
+
+/** `POST /mesocycles/{mesocycleId}/planned-cardio` and `PUT …/planned-cardio/{plannedCardioId}` (keyed). */
+export type PlannedCardioRequest = {
+  dayOfWeek: number;
+  type: string;
+  durationMin: number;
+};
