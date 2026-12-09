@@ -32,6 +32,7 @@ import {
   resetCelebrated,
   scopeFootnote,
 } from "../src/goals/goal-model";
+import { goalCardSentence } from "@overload/shared/goals/goal-card";
 import { resetNotices, useNotice } from "../src/ui/notice-store";
 import { haptic } from "../src/ui/haptics";
 import { Providers } from "./harness";
@@ -203,12 +204,19 @@ describe("G1 Goals", () => {
     );
     expect(await screen.findByText("Goal reached")).toBeTruthy();
     expect(screen.getByText("Deadlift · 405 lb × 1")).toBeTruthy();
+    // GoalCards with one-line rings replace the flat bars (A4 RD-A4-14).
     expect(screen.getByText("85%")).toBeTruthy();
-    expect(screen.getByText("No performance recorded yet")).toBeTruthy();
-    expect(screen.getByText("Leg Press · Downtown Gym")).toBeTruthy();
+    expect(screen.getByText("—")).toBeTruthy();
+    expect(screen.queryByText("0%")).toBeNull();
+    expect(screen.queryByTestId("goal-progress-fill")).toBeNull();
+    expect(
+      screen.getByText("No performance recorded yet · Downtown Gym"),
+    ).toBeTruthy();
+    expect(screen.getByText("Goal · Leg Press")).toBeTruthy();
+    expect(screen.getAllByTestId("goal-card")).toHaveLength(2);
     expect(haptic.success).toHaveBeenCalledTimes(1);
     await fireEvent.press(
-      screen.getByRole("button", { name: activeGoalLabel(BENCH) }),
+      screen.getByRole("button", { name: goalCardSentence(BENCH) }),
     );
     expect(mockRouter.push).toHaveBeenCalledWith("/goals/goal-bench");
     await fireEvent.press(screen.getByRole("button", { name: "New goal" }));
@@ -311,9 +319,14 @@ describe("G3 Goal", () => {
         <NoticeProbe />
       </Providers>,
     );
-    expect(await screen.findByText("224 lb e1RM")).toBeTruthy();
-    expect(screen.getByText("from 195 × 5 · Nov 18")).toBeTruthy();
+    expect(
+      await screen.findByText("224 lb e1RM · from 195 × 5 · Nov 18"),
+    ).toBeTruthy();
     expect(screen.getByText("263 lb e1RM")).toBeTruthy();
+    expect(screen.getByLabelText("85 percent of goal")).toBeTruthy();
+    expect(
+      screen.getByText("Barbell Bench Press · set Oct 12, 2026"),
+    ).toBeTruthy();
     await fireEvent.press(
       screen.getByRole("button", { name: "Exercise history" }),
     );
@@ -421,10 +434,9 @@ describe("G2 Goal history", () => {
         <GoalHistoryScreen />
       </Providers>,
     );
-    expect(
-      await screen.findByText("Leg Press · Downtown Gym (archived)"),
-    ).toBeTruthy();
+    expect(await screen.findByText("Leg Press · Downtown Gym")).toBeTruthy();
     expect(screen.getByText("400 lb × 10 · Reached Nov 20, 2026")).toBeTruthy();
+    expect(screen.getByText("Archived")).toBeTruthy();
   });
 });
 

@@ -1,6 +1,11 @@
 import { ScrollView, View } from "react-native";
 import { PullRefresh } from "../ui/PullRefresh";
 import { Stack, router } from "expo-router";
+import {
+  GOALS_COPY,
+  goalContextArchived,
+  goalHistoryRow,
+} from "@overload/shared/goals/goal-card";
 import { GOAL_KEYS, useGoalHistory } from "../api/goals";
 import { useRefetchWhenFocused } from "../api/training";
 import { Banner } from "../ui/Banner";
@@ -10,11 +15,11 @@ import { SkeletonCard } from "../ui/Skeleton";
 import { StateView } from "../ui/StateView";
 import { useTheme } from "../ui/ThemeProvider";
 import { goalHref } from "./GoalsScreen";
-import { goalTitle, outcomeLine } from "./goal-model";
 
 /**
- * G2 Goal history (Pitch 21i design §6): reached and archived goals, most
- * recent first, archived exercises and gyms named and marked.
+ * G2 Goal history (Pitch 21i design §6; Overload 2.0 A4 design.md G2):
+ * grouped rows "Exercise · target · outcome", most recent first, archived
+ * exercises and gyms named and marked "Archived".
  */
 export function GoalHistoryScreen() {
   const { colors, spacing } = useTheme();
@@ -48,15 +53,19 @@ export function GoalHistoryScreen() {
           />
         ) : null}
         <GroupedList>
-          {goals.map((g) => (
-            <ListRow
-              key={g.goalId}
-              title={`${goalTitle(g)}${g.exerciseArchived || g.gymArchived ? " (archived)" : ""}`}
-              subtitle={`${g.targetLabel} · ${outcomeLine(g)}`}
-              accessory="chevron"
-              onPress={() => router.push(goalHref(g.goalId))}
-            />
-          ))}
+          {goals.map((g) => {
+            const row = goalHistoryRow(g);
+            return (
+              <ListRow
+                key={g.goalId}
+                title={row.title}
+                subtitle={row.subtitle}
+                value={goalContextArchived(g) ? GOALS_COPY.archived : undefined}
+                accessory="chevron"
+                onPress={() => router.push(goalHref(g.goalId))}
+              />
+            );
+          })}
         </GroupedList>
       </View>
     );
@@ -64,7 +73,7 @@ export function GoalHistoryScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: "Goal history" }} />
+      <Stack.Screen options={{ title: GOALS_COPY.history }} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: colors.background }}

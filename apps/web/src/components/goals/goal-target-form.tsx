@@ -16,6 +16,7 @@ import {
 } from "@/app/(app)/goals/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { StickyActions } from "@/components/plan/plan-bits";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -162,7 +163,7 @@ export function GoalTargetForm({
               ))}
             </SelectContent>
           </Select>
-          <p id="gymId-help" className="text-xs text-muted-foreground">
+          <p id="gymId-help" className="text-xs text-text-secondary">
             Machine weights differ by gym, so this goal counts sessions at this
             gym only.
           </p>
@@ -171,7 +172,9 @@ export function GoalTargetForm({
       ) : null}
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Target</legend>
+        <legend className="text-xs leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase">
+          Target
+        </legend>
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
             <Label htmlFor="targetWeightLbs" className="sr-only">
@@ -196,12 +199,12 @@ export function GoalTargetForm({
             />
             <span
               aria-hidden
-              className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground"
+              className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-text-secondary"
             >
               lb
             </span>
           </div>
-          <span aria-hidden className="text-muted-foreground">
+          <span aria-hidden className="text-text-secondary">
             ×
           </span>
           <div className="relative flex-1">
@@ -227,7 +230,7 @@ export function GoalTargetForm({
             />
             <span
               aria-hidden
-              className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground"
+              className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-text-secondary"
             >
               reps
             </span>
@@ -242,17 +245,17 @@ export function GoalTargetForm({
       </fieldset>
 
       {!gymVariable ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-text-secondary">
           Counts your best session at any gym.
         </p>
       ) : null}
 
       {/* Thumb-reach primary action on phones (at the bottom edge); inline at md+. */}
-      <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
-        <Button type="submit" className="h-11 w-full" disabled={isPending}>
+      <StickyActions>
+        <Button type="submit" size="lg" className="w-full" disabled={isPending}>
           {isPending ? "Setting goal…" : "Set goal"}
         </Button>
-      </div>
+      </StickyActions>
     </form>
   );
 }
@@ -260,7 +263,7 @@ export function GoalTargetForm({
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} role="alert" className="text-sm text-destructive">
+    <p id={id} role="alert" className="text-sm text-destructive-text">
       {message}
     </p>
   );

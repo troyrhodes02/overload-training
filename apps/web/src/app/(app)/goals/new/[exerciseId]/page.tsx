@@ -76,12 +76,14 @@ export default async function NewGoalTargetPage({
     <section className="space-y-6 pb-24 md:pb-0">
       <div className="space-y-1">
         <BackLink href="/goals/new" label="Pick another lift" />
-        <h1 className="text-lg font-semibold">New goal</h1>
+        <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">
+          New goal
+        </h1>
       </div>
 
       {ctx.kind === "duplicate" ? (
         <>
-          <p className="text-sm font-medium">{ctx.exerciseName}</p>
+          <p className="text-base font-semibold">{ctx.exerciseName}</p>
           <Alert>
             <AlertDescription className="space-y-3">
               <p>
@@ -112,8 +114,10 @@ export default async function NewGoalTargetPage({
       ) : ctx.kind === "no_gyms" ? (
         <>
           <div>
-            <p className="text-sm font-medium">{ctx.exerciseName}</p>
-            <p className="text-xs text-muted-foreground">{ctx.exerciseMeta}</p>
+            <p className="text-base font-semibold">{ctx.exerciseName}</p>
+            <p className="text-[13px] text-text-secondary">
+              {ctx.exerciseMeta}
+            </p>
           </div>
           <Alert>
             <AlertDescription className="space-y-3">
@@ -132,10 +136,10 @@ export default async function NewGoalTargetPage({
               imageUrl={ctx.exercise.imageUrl}
             />
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium">
+              <p className="truncate text-base font-semibold">
                 {ctx.exercise.name}
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[13px] text-text-secondary">
                 {ctx.exercise.meta}
               </p>
             </div>

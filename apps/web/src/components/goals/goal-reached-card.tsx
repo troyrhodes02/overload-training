@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { CircleCheck } from "lucide-react";
 import { toast } from "sonner";
 import { acknowledgeGoalCompletionAction } from "@/app/(app)/goals/actions";
+import { GOALS_COPY } from "@overload/shared/goals/goal-card";
 import { Button } from "@/components/ui/button";
 
 /**
  * The one-time "Goal reached" acknowledgement (design Screen 6; R32–R36, R58).
- * A calm full-width card in the accent — no confetti, badge, streak, sound, or
- * animation beyond the stock fade. Both actions acknowledge it, so it is never
+ * Calm (Overload 2.0 A4 RD-A4-15): the Layered card surface with an accent
+ * check, no tint — no confetti, badge, streak, sound, or animation beyond the
+ * stock fade (none with Reduce Motion). Both actions acknowledge it, so it is never
  * shown as a card again. "Set a new goal" opens a BLANK target form for the
  * same lift; Overload never proposes the number.
  */
@@ -50,42 +52,40 @@ export function GoalReachedCard({
   return (
     <div
       role="status"
-      className="animate-in fade-in space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-5 duration-300"
+      className="layered-card animate-in space-y-4 rounded-card p-4 duration-300 fade-in motion-reduce:animate-none"
     >
-      <p className="flex items-center gap-2 text-sm font-medium">
-        <CircleCheck aria-hidden className="size-5 text-primary" />
-        Goal reached
+      <p className="flex items-center gap-1.5 text-base leading-[22px] font-semibold text-accent-text">
+        <CircleCheck aria-hidden strokeWidth={2} className="size-[18px]" />
+        {GOALS_COPY.reached}
       </p>
       <div className="space-y-0.5">
-        <p className="text-sm font-medium">{exerciseName}</p>
-        {gymName ? (
-          <p className="text-xs text-muted-foreground">{gymName}</p>
-        ) : null}
-        <p className="text-2xl font-semibold tabular-nums tracking-tight">
-          {targetLabel}
+        <p className="text-[17px] leading-[22px] font-semibold tabular-nums">
+          {exerciseName} · {targetLabel}
         </p>
+        {gymName ? (
+          <p className="text-[13px] text-text-secondary">{gymName}</p>
+        ) : null}
         {alreadyReached ? (
-          <p className="pt-1 text-sm text-muted-foreground">
+          <p className="pt-1 text-[13px] text-text-secondary">
             Already reached — your best session meets this target.
           </p>
         ) : null}
       </div>
       <div className="flex gap-2">
         <Button
-          className="h-11 flex-1"
+          className="flex-1 sm:flex-none"
           disabled={isPending}
           aria-label={`Set a new goal for ${exerciseName}`}
           onClick={() => acknowledge(() => router.push(newGoalHref))}
         >
-          Set a new goal
+          {GOALS_COPY.setNew}
         </Button>
         <Button
-          variant="ghost"
-          className="h-11"
+          variant="quiet"
           disabled={isPending}
           onClick={() => acknowledge()}
         >
-          Done
+          {GOALS_COPY.done}
         </Button>
       </div>
     </div>

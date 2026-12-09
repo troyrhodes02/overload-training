@@ -12,6 +12,8 @@ import { SectionLabel } from "@/components/layered/section-label";
 import { Tag } from "@/components/layered/tag";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { GoalCard } from "@/components/goals/goal-card";
+import type { ActiveGoalDto } from "@overload/shared/contracts/goals";
 
 /**
  * The Layered component gallery (Overload 2.0 A1, RD-8): every shared web
@@ -53,6 +55,51 @@ const TYPE_SAMPLES: Record<TypeRoleName, string> = {
   label: "Strength Block 2",
   tab: "History",
 };
+
+const GALLERY_GOAL_BASE = {
+  exerciseArchived: false,
+  gymId: null,
+  gymName: null,
+  gymArchived: false,
+  createdAtIso: "2026-11-02T15:00:00.000Z",
+  createdLabel: "Nov 2, 2026",
+};
+
+/** Static GoalCards: measured, and a machine goal before any performance. */
+const GALLERY_GOALS: ActiveGoalDto[] = [
+  {
+    ...GALLERY_GOAL_BASE,
+    goalId: "gallery-bench",
+    exerciseId: "gallery-bench",
+    exerciseName: "Barbell Bench Press",
+    targetWeightLbs: 225,
+    targetReps: 5,
+    targetLabel: "225 lb × 5",
+    percent: 86,
+    targetE1rm: 263,
+    best: {
+      e1rm: 228,
+      weightLbs: 180,
+      reps: 8,
+      dateIso: "2026-12-03",
+      dateLabel: "Dec 3",
+    },
+  },
+  {
+    ...GALLERY_GOAL_BASE,
+    goalId: "gallery-chest",
+    exerciseId: "gallery-chest",
+    exerciseName: "Leverage Chest Press",
+    gymId: "gallery-gym",
+    gymName: "Northside Strength",
+    targetWeightLbs: 180,
+    targetReps: 10,
+    targetLabel: "180 lb × 10",
+    percent: null,
+    targetE1rm: 240,
+    best: null,
+  },
+];
 
 function toPascal(kebab: string): string {
   return kebab
@@ -263,6 +310,14 @@ export default function DesignSystemPage() {
           </LayeredCard>
         </Section>
       </div>
+
+      <Section title="Goal cards (A4 RD-A4-14)">
+        <div className="grid gap-3 lg:grid-cols-2">
+          {GALLERY_GOALS.map((g) => (
+            <GoalCard key={g.goalId} goal={g} />
+          ))}
+        </div>
+      </Section>
 
       <Section title="Glass (floating chrome only)">
         <div className="rounded-card bg-linear-to-br from-primary/40 via-canvas to-progress-fill p-6">

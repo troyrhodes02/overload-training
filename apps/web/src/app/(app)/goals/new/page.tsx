@@ -49,8 +49,10 @@ export default async function NewGoalPickerPage({ searchParams }: PageProps) {
     <section className="space-y-4 pb-6">
       <div className="space-y-1">
         <BackLink href="/goals" label="Goals" />
-        <h1 className="text-lg font-semibold">New goal</h1>
-        <p className="text-sm text-muted-foreground">Pick the lift.</p>
+        <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">
+          New goal
+        </h1>
+        <p className="text-[15px] text-text-secondary">Pick the lift.</p>
       </div>
 
       <LibraryControls filters={filters} basePath={BASE}>
@@ -90,7 +92,7 @@ function Results({
       {(muscleLabel || search) && (
         <p
           aria-live="polite"
-          className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground tabular-nums"
+          className="flex flex-wrap items-center gap-x-1 text-xs text-text-secondary tabular-nums"
         >
           <span>
             {list.total} {list.total === 1 ? "exercise" : "exercises"}
@@ -107,7 +109,7 @@ function Results({
         activeGoalByExercise={activeGoals}
       />
       {list.total > list.items.length && list.limit >= LIBRARY_MAX_LIMIT && (
-        <p className="text-center text-xs text-muted-foreground tabular-nums">
+        <p className="text-center text-xs text-text-secondary tabular-nums">
           Showing the first {LIBRARY_MAX_LIMIT}. Search or pick a muscle to
           narrow the list.
         </p>
