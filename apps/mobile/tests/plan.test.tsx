@@ -76,6 +76,7 @@ function block(over: Partial<PlanBlockDto> = {}): PlanBlockDto {
         dayOfWeek: 1,
         exerciseCount: 5,
         archivedCount: 0,
+        plannedSetCount: 15,
       },
       null,
       {
@@ -234,7 +235,16 @@ describe.each(["light", "dark"] as const)("P1 Plan in %s", (scheme) => {
       ),
     ).toBeTruthy();
     expect(screen.getAllByText("Rest")).toHaveLength(5);
-    expect(screen.getByLabelText("Monday · Upper A, 5")).toBeTruthy();
+    // A4 (RD-A4-30): each session row says its day, exercises and sets; an
+    // older server without the set count reads as shipped.
+    expect(
+      screen.getByLabelText("Upper A, Mon · 5 exercises · 15 sets"),
+    ).toBeTruthy();
+    expect(screen.getByLabelText("Lower A, Wed · 4 exercises")).toBeTruthy();
+    expect(
+      screen.getAllByTestId("icon-tile", { includeHiddenElements: true })
+        .length,
+    ).toBeGreaterThan(0);
     // A4b RD-19: Edit block in the title row; the web hand-off is gone.
     expect(screen.queryByText("Edit this plan on the web.")).toBeNull();
     expect(screen.getByRole("button", { name: "Edit block" })).toBeTruthy();
@@ -288,7 +298,9 @@ describe("P1 interactions", () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith(
       "/plan/session/s-upper?mesocycleId=m1",
     );
-    await fireEvent.press(screen.getByLabelText("Monday · Upper A, 5"));
+    await fireEvent.press(
+      screen.getByLabelText("Upper A, Mon · 5 exercises · 15 sets"),
+    );
     expect(mockRouter.push).toHaveBeenCalledTimes(2);
     expect(
       screen.queryByRole("button", { name: "Tue, Nov 17, rest" }),

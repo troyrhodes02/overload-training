@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SegmentedControl } from "@/components/layered/segmented-control";
 import {
   libraryQueryString,
   withExtraParams,
@@ -127,7 +127,7 @@ export function LibraryControls({
         <div className="relative">
           <Search
             aria-hidden
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-secondary"
           />
           <Input
             ref={inputRef}
@@ -137,7 +137,7 @@ export function LibraryControls({
             autoComplete="off"
             aria-label="Search exercises"
             placeholder="Search exercises"
-            className="h-11 pr-11 pl-9 [&::-webkit-search-cancel-button]:hidden"
+            className="h-11 rounded-control border-edge bg-surface-inset pr-11 pl-9 [&::-webkit-search-cancel-button]:hidden"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             onKeyDown={(e) => {
@@ -170,21 +170,19 @@ export function LibraryControls({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Tabs
+          {/* A4 design P3: the Layered segmented control (a tablist). */}
+          <SegmentedControl
+            label="Library scope"
             value={filters.view}
-            onValueChange={(value) =>
+            className="w-full sm:w-64"
+            segments={[
+              { key: "all", label: "All" },
+              { key: "favorites", label: "Favorites" },
+            ]}
+            onChange={(value) =>
               navigate({ view: value as LibraryView }, "push")
             }
-          >
-            <TabsList aria-label="Library scope" className="h-10">
-              <TabsTrigger value="all" className="px-4">
-                All
-              </TabsTrigger>
-              <TabsTrigger value="favorites" className="px-4">
-                Favorites
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+          />
 
           <Select
             value={filters.muscle ?? ANY_MUSCLE}
@@ -194,9 +192,9 @@ export function LibraryControls({
           >
             <SelectTrigger
               aria-label="Primary muscle"
-              className="h-10 min-w-40"
+              className="h-11 min-w-40 rounded-full border-edge-strong bg-surface-raised px-4"
             >
-              <span className="text-muted-foreground">Muscle:</span>
+              <span className="text-text-secondary">Muscle:</span>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

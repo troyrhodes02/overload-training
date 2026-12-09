@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { tourAnchor } from "@/lib/tour/steps";
 import { Plus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/layered/tag";
 import { Button } from "@/components/ui/button";
 import { ExerciseThumb } from "@/components/exercises/exercise-thumb";
 import { FavoriteButton } from "@/components/exercises/favorite-button";
@@ -33,7 +33,10 @@ export default async function ExerciseLibraryPage({ searchParams }: PageProps) {
   return (
     <section className="space-y-4 pb-20 md:pb-0">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold" {...tourAnchor("page-exercises")}>
+        <h1
+          className="text-[28px] leading-[34px] font-semibold tracking-[-0.02em]"
+          {...tourAnchor("page-exercises")}
+        >
           Exercises
         </h1>
         <Button asChild variant="outline" className="hidden md:inline-flex">
@@ -49,7 +52,7 @@ export default async function ExerciseLibraryPage({ searchParams }: PageProps) {
       </LibraryControls>
 
       {/* Thumb-reach primary action on phones, at the bottom edge. */}
-      <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
+      <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 border-t border-edge bg-canvas/95 px-4 py-3 backdrop-blur md:hidden">
         <Button asChild className="h-11 w-full">
           <Link href="/exercises/new">
             <Plus aria-hidden />
@@ -81,7 +84,7 @@ function Results({
       {hasFilters && list.hasAnyActive && (
         <p
           aria-live="polite"
-          className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground tabular-nums"
+          className="flex flex-wrap items-center gap-x-1 text-xs text-text-secondary tabular-nums"
         >
           <span>
             {list.total} {list.total === 1 ? "exercise" : "exercises"}
@@ -101,24 +104,23 @@ function Results({
 
       {list.items.length > 0 ? (
         <>
-          <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+          <ul className="layered-card divide-y divide-edge overflow-hidden rounded-card">
             {list.items.map((e) => (
-              <li key={e.id} className="flex items-center gap-2 py-1 pr-1 pl-3">
+              <li
+                key={e.id}
+                className="flex items-center gap-2 py-1 pr-1 pl-3 hover:bg-surface-raised"
+              >
                 <Link
                   href={`/exercises/${e.id}${query ? `?from=${encodeURIComponent(query)}` : ""}`}
                   className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   <ExerciseThumb name={e.name} imageUrl={e.imageUrl} />
                   <div className="min-w-0">
-                    <p className="flex items-center gap-2 text-sm font-medium">
+                    <p className="flex items-center gap-2 text-[15px] leading-[21px] font-medium">
                       <span className="truncate">{e.name}</span>
-                      {e.isCustom && (
-                        <Badge variant="outline" className="shrink-0">
-                          Custom
-                        </Badge>
-                      )}
+                      {e.isCustom && <Tag className="shrink-0">Custom</Tag>}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-[13px] leading-[18px] text-text-secondary">
                       {e.primaryMuscleLabel} · {e.equipmentLabel}
                     </p>
                   </div>
@@ -135,7 +137,7 @@ function Results({
           </ul>
           {list.total > list.items.length &&
             list.limit >= LIBRARY_MAX_LIMIT && (
-              <p className="text-center text-xs text-muted-foreground tabular-nums">
+              <p className="text-center text-xs text-text-secondary tabular-nums">
                 Showing the first {LIBRARY_MAX_LIMIT}. Search or pick a muscle
                 to narrow the list.
               </p>

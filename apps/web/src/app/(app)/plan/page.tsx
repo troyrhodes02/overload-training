@@ -1,13 +1,9 @@
 import Link from "next/link";
-import { ChevronRight, Plus } from "lucide-react";
+import { Download, Library, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { tourAnchor } from "@/lib/tour/steps";
-import {
-  MesocycleStatusBadge,
-  SectionHeading,
-  StickyActions,
-} from "@/components/plan/plan-bits";
+import { StickyActions } from "@/components/plan/plan-bits";
 import { formatPlanRange } from "@overload/shared/plan/calendar";
 import {
   hasCloneSource,
@@ -18,13 +14,19 @@ import { requireAccount } from "@/lib/data/account";
 import { ImportEntry } from "@/components/plan/import-entry";
 import { TrainingResources } from "@/components/plan/training-resources";
 import { PLAN_LIBRARY_COPY } from "@overload/shared/plan/library";
+import { PLAN_ROOT_COPY } from "@overload/shared/plan/plan-root";
 import { formatPlanDate } from "@overload/shared/plan/calendar";
 import { getPlanOverview } from "@/lib/views/plan";
+import { getThisWeek } from "@/lib/logging/this-week";
 import {
   ActiveBlockCard,
   PlanSessions,
   PlanThisWeek,
 } from "@/components/plan/plan-overview";
+import { ChangeThisWeek } from "@/components/plan/change-this-week";
+import { GroupedList, IconTile, Row } from "@/components/layered/grouped-list";
+import { SectionLabel } from "@/components/layered/section-label";
+import { Tag } from "@/components/layered/tag";
 
 export const metadata = { title: "Plan · Overload" };
 
@@ -48,31 +50,29 @@ function draftMeta(m: MesocycleSummaryDto): string {
 }
 
 function MesocycleRow({ m, meta }: { m: MesocycleSummaryDto; meta: string }) {
+  const archived = m.status === "archived";
   return (
-    <li>
-      <Link
-        href={`/plan/${m.id}`}
-        className="flex min-h-14 items-center gap-3 px-4 py-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      >
-        <div className="min-w-0 flex-1">
-          <p
-            className={
-              m.status === "archived"
-                ? "flex items-center gap-2 text-sm font-medium text-muted-foreground"
-                : "flex items-center gap-2 text-sm font-medium"
-            }
-          >
-            <span className="truncate">{m.name}</span>
-            <MesocycleStatusBadge status={m.status} />
-          </p>
-          <p className="text-xs text-muted-foreground tabular-nums">{meta}</p>
-        </div>
-        <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
-      </Link>
-    </li>
+    <Row
+      href={`/plan/${m.id}`}
+      lead={<IconTile icon={Library} />}
+      title={m.name}
+      titleClassName={archived ? "text-text-secondary" : undefined}
+      subtitle={meta}
+      trail={<Tag>{archived ? "Archived" : "Draft"}</Tag>}
+    />
   );
 }
 
+const TITLE =
+  "text-[28px] leading-[34px] font-semibold tracking-[-0.02em] text-foreground";
+
+/**
+ * Plan (Overload 2.0 A4 design.md §7 P1; `p3p-plan-*`): the active block
+ * card, This week, the sessions with their planned set counts, Change this
+ * week (a sheet over the shipped week controls, RD-A4-12), Training
+ * resources, and the Plan Library with Open a shared workout. The OVE-341
+ * order, in two columns from 1024 px.
+ */
 export default async function PlanHomePage() {
   const account = await requireAccount();
   const [home, canClone] = await Promise.all([
@@ -87,136 +87,157 @@ export default async function PlanHomePage() {
     overview?.block && overview.block.summary.id === home.active?.id
       ? overview.block
       : null;
+  // Change this week (A4): the shipped week read Today uses, for the same block.
+  const thisWeek = block ? await getThisWeek(account) : null;
+  const week = thisWeek?.mesocycleId === block?.summary.id ? thisWeek : null;
   const { active, drafts, previous } = home;
   const nothing = !active && drafts.length === 0 && previous.length === 0;
 
   if (nothing) {
     return (
-      <section className="space-y-6">
-        <h1 className="text-lg font-semibold" {...tourAnchor("page-plan")}>
+      <section className="grid gap-6">
+        <h1 className={TITLE} {...tourAnchor("page-plan")}>
           Plan
         </h1>
-        <OpenSharedLink />
         <EmptyState
           title="No mesocycle yet. Create your first one."
           action={
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="h-11">
               <Link href="/plan/new">New mesocycle</Link>
             </Button>
           }
         />
-        <div className="pt-4">
-          <ImportEntry account={account} />
-        </div>
+        <ImportEntry account={account} />
         {/* Overload 2.0 A2: a new account reaches Exercises and Gyms here. */}
         <TrainingResources />
+        <OpenSharedRow />
       </section>
     );
   }
 
   return (
-    <section className="space-y-6 pb-24 md:pb-0">
-      <h1 className="text-lg font-semibold" {...tourAnchor("page-plan")}>
+    <section data-wide-page className="grid gap-6 pb-24 md:pb-0">
+      <h1 className={TITLE} {...tourAnchor("page-plan")}>
         Plan
       </h1>
-      <OpenSharedLink />
 
       {/* OVE-341: the active block, This week directly under it, then
           Sessions, Training resources, and the Plan Library near the
-          bottom (the same order as the phone). */}
-      {active ? (
-        <>
-          <ActiveBlockCard active={active} block={block} />
-          {block ? <PlanThisWeek block={block} /> : null}
-          {block ? <PlanSessions block={block} /> : null}
-        </>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {PLAN_LIBRARY_COPY.nothingActive}
-        </p>
-      )}
-
-      {/* Overload 2.0 A2: Exercises and Gyms live here now. */}
-      <TrainingResources />
-
-      {/* Pitch 27C RD-19: the Plan Library (drafts, archived blocks, new
-          and cloned blocks, and import). */}
-      <div className="space-y-1 pt-2">
-        <h2 className="text-base font-semibold">{PLAN_LIBRARY_COPY.title}</h2>
-        <p className="text-sm text-muted-foreground">
-          {PLAN_LIBRARY_COPY.intro}
-        </p>
-      </div>
-
-      {drafts.length > 0 && (
-        <div>
-          <SectionHeading level={3}>{PLAN_LIBRARY_COPY.drafts}</SectionHeading>
-          <p className="-mt-1 mb-2 text-xs text-muted-foreground">
-            {PLAN_LIBRARY_COPY.draftsHelp}
-          </p>
-          <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-            {drafts.map((m) => (
-              <MesocycleRow key={m.id} m={m} meta={draftMeta(m)} />
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {previous.length > 0 && (
-        <div>
-          <SectionHeading level={3}>
-            {PLAN_LIBRARY_COPY.archived}
-          </SectionHeading>
-          <p className="-mt-1 mb-2 text-xs text-muted-foreground">
-            {PLAN_LIBRARY_COPY.archivedHelp}
-          </p>
-          <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-            {previous.map((m) => (
-              <MesocycleRow
-                key={m.id}
-                m={m}
-                meta={dateRange(m) ?? "Never activated"}
-              />
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <StickyActions>
-        <div className="flex gap-3">
-          <Button asChild className="h-11 flex-1">
-            <Link href="/plan/new">
-              <Plus aria-hidden />
-              New mesocycle
-            </Link>
-          </Button>
-          {canClone && (
-            <Button asChild variant="outline" className="h-11 flex-1">
-              <Link href="/plan/clone">Clone previous</Link>
-            </Button>
+          bottom (the same order as the phone). From 1024 px: the block and
+          its week on the left, the rest on the right (design.md P1). */}
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+        <div className="grid min-w-0 gap-6">
+          {active ? (
+            <>
+              <ActiveBlockCard active={active} block={block} />
+              {block ? <PlanThisWeek block={block} /> : null}
+            </>
+          ) : (
+            <p className="text-[15px] text-text-secondary">
+              {PLAN_LIBRARY_COPY.nothingActive}
+            </p>
           )}
         </div>
-      </StickyActions>
 
-      {/* Its own section, below the plan and its actions: importing is a
-          separate path from building or cloning a mesocycle. */}
-      <div className="pt-6 md:pt-10">
-        <ImportEntry account={account} />
+        <div className="grid min-w-0 gap-6">
+          {block ? (
+            <div className="grid gap-3">
+              <PlanSessions block={block} />
+              {week ? <ChangeThisWeek week={week} /> : null}
+            </div>
+          ) : null}
+
+          {/* Overload 2.0 A2: Exercises and Gyms live here now. */}
+          <TrainingResources />
+
+          {/* Pitch 27C RD-19: the Plan Library (drafts, archived blocks, new
+              and cloned blocks, and import); A4: Open a shared workout. */}
+          <div className="grid gap-3">
+            <div className="grid gap-1">
+              <h2 className="text-xs leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase">
+                {PLAN_LIBRARY_COPY.title}
+              </h2>
+              <p className="text-[13px] text-text-secondary">
+                {PLAN_LIBRARY_COPY.intro}
+              </p>
+            </div>
+
+            {drafts.length > 0 && (
+              <div className="grid gap-2">
+                <SectionLabel as="h3">{PLAN_LIBRARY_COPY.drafts}</SectionLabel>
+                <p className="-mt-1 text-[13px] text-text-secondary">
+                  {PLAN_LIBRARY_COPY.draftsHelp}
+                </p>
+                <GroupedList label={PLAN_LIBRARY_COPY.drafts}>
+                  {drafts.map((m) => (
+                    <MesocycleRow key={m.id} m={m} meta={draftMeta(m)} />
+                  ))}
+                </GroupedList>
+              </div>
+            )}
+
+            {previous.length > 0 && (
+              <div className="grid gap-2">
+                <SectionLabel as="h3">
+                  {PLAN_LIBRARY_COPY.archived}
+                </SectionLabel>
+                <p className="-mt-1 text-[13px] text-text-secondary">
+                  {PLAN_LIBRARY_COPY.archivedHelp}
+                </p>
+                <GroupedList label={PLAN_LIBRARY_COPY.archived}>
+                  {previous.map((m) => (
+                    <MesocycleRow
+                      key={m.id}
+                      m={m}
+                      meta={dateRange(m) ?? "Never activated"}
+                    />
+                  ))}
+                </GroupedList>
+              </div>
+            )}
+
+            <OpenSharedRow />
+          </div>
+
+          <StickyActions>
+            <div className="flex gap-3">
+              <Button asChild className="h-11 flex-1">
+                <Link href="/plan/new">
+                  <Plus aria-hidden />
+                  New mesocycle
+                </Link>
+              </Button>
+              {canClone && (
+                <Button asChild variant="outline" className="h-11 flex-1">
+                  <Link href="/plan/clone">Clone previous</Link>
+                </Button>
+              )}
+            </div>
+          </StickyActions>
+
+          {/* Its own section, below the plan and its actions: importing is a
+              separate path from building or cloning a mesocycle. */}
+          <ImportEntry account={account} />
+        </div>
       </div>
     </section>
   );
 }
 
-/** Friends & Workout Sharing (Pitch 27): the way in to a pasted link or code. */
-function OpenSharedLink() {
+/**
+ * Friends & Workout Sharing (Pitch 27): the way in to a pasted link or code,
+ * a Plan Library row since A4 (design.md P1; it replaces the text link that
+ * sat above the block card).
+ */
+function OpenSharedRow() {
   return (
-    <p className="-mt-4 text-sm">
-      <Link
+    <GroupedList label={PLAN_ROOT_COPY.openShared}>
+      <Row
         href="/share"
-        className="text-primary underline-offset-4 hover:underline"
-      >
-        Open a shared workout
-      </Link>
-    </p>
+        lead={<IconTile icon={Download} />}
+        title={PLAN_ROOT_COPY.openShared}
+        subtitle={PLAN_ROOT_COPY.openSharedSubtitle}
+      />
+    </GroupedList>
   );
 }

@@ -57,7 +57,7 @@ export function FavoriteButton({
         aria-hidden
         className={cn(
           "size-5",
-          optimistic ? "fill-primary text-primary" : "text-muted-foreground",
+          optimistic ? "fill-primary text-primary" : "text-text-secondary",
         )}
       />
     </Button>

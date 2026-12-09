@@ -4009,6 +4009,46 @@ const CASES: Record<string, () => void> = {
         );
       });
 
+      it("A4 plannedSetCount counts only the acting account's planned sets", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        // B gets its own block; its counts never include A's sessions.
+        await activePlan(b, lib, "Bee", { startWeeksAgo: 1 });
+        const counts = async (userId: string) => {
+          const r = await call(planRoute as Handler, {
+            token: tokenFor(userId),
+          });
+          expect(r.status).toBe(200);
+          const block = (r.body as PlanOverviewDto).block!;
+          return [...block.template, ...block.unscheduled]
+            .filter((s) => s !== null)
+            .map((s) => ({ id: s.id, sets: s.plannedSetCount }));
+        };
+        const expected = async (userId: string, mesocycleId: string) => {
+          const rows = await getTestPrisma().sessionExercise.findMany({
+            where: { userId, session: { mesocycleId } },
+            select: { sessionId: true, plannedSets: true },
+          });
+          const sums = new Map<string, number>();
+          for (const r of rows)
+            sums.set(r.sessionId, (sums.get(r.sessionId) ?? 0) + r.plannedSets);
+          return sums;
+        };
+        const aSums = await expected(a.userId, plan.meso.id);
+        for (const row of await counts(a.userId))
+          expect(row.sets).toBe(aSums.get(row.id) ?? 0);
+        const bRows = await counts(b.userId);
+        expect(bRows.length).toBeGreaterThan(0);
+        const bMeso = await getTestPrisma().mesocycle.findFirstOrThrow({
+          where: { userId: b.userId, status: "active" },
+          select: { id: true },
+        });
+        const bSums = await expected(b.userId, bMeso.id);
+        for (const row of bRows) {
+          expect(aSums.has(row.id)).toBe(false);
+          expect(row.sets).toBe(bSums.get(row.id) ?? 0);
+        }
+      });
+
       it("a Free account gets the same plan as Pro, with no progression field", async () => {
         const { a } = await twoAccounts(lib);
         const free = await createTestAccount("UTC", undefined, {

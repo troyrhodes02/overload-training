@@ -179,7 +179,7 @@ export function MesocycleForm({
           aria-invalid={Boolean(errors.startDate)}
           aria-describedby="m-start-help"
         />
-        <p id="m-start-help" className="text-sm text-muted-foreground">
+        <p id="m-start-help" className="text-sm text-text-secondary">
           {startHelp}
           {endLine && (
             <>
@@ -207,7 +207,7 @@ export function MesocycleForm({
               className="h-11 w-20 text-center text-base tabular-nums"
               aria-invalid={Boolean(errors.lengthWeeks)}
             />
-            <span className="text-sm text-muted-foreground">weeks</span>
+            <span className="text-sm text-text-secondary">weeks</span>
           </div>
         </div>
         <div className="space-y-2">
@@ -226,7 +226,7 @@ export function MesocycleForm({
               aria-invalid={Boolean(errors.deloadEveryWeeks || deloadWarning)}
               aria-describedby={deloadWarning ? "deload-warning" : undefined}
             />
-            <span className="text-sm text-muted-foreground">weeks</span>
+            <span className="text-sm text-text-secondary">weeks</span>
           </div>
         </div>
       </div>
@@ -264,7 +264,7 @@ export function MesocycleForm({
                   key={type}
                   htmlFor={id}
                   className={cn(
-                    "block cursor-pointer rounded-lg border border-border bg-card p-4 leading-normal font-normal",
+                    "block cursor-pointer layered-card rounded-card p-4 leading-normal font-normal",
                     splitType === type && "ring-2 ring-primary",
                   )}
                 >
@@ -278,7 +278,7 @@ export function MesocycleForm({
                       {SPLIT_TYPE_LABELS[type]}
                     </span>
                   </span>
-                  <span className="mt-2 block text-xs text-muted-foreground">
+                  <span className="mt-2 block text-xs text-text-secondary">
                     {structure.length === 0
                       ? "Start with an empty week."
                       : DAYS_OF_WEEK.map(
@@ -291,7 +291,7 @@ export function MesocycleForm({
             })}
           </RadioGroup>
           {fieldError("splitType")}
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-secondary">
             Structure only. You choose every exercise, set count, and rep range.
           </p>
         </fieldset>

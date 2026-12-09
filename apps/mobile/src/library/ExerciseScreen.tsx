@@ -88,9 +88,9 @@ export function ExerciseScreen({
             testID="exercise-hero"
             style={{
               height: 220,
-              borderRadius: radius.xl,
+              borderRadius: radius.card,
               borderWidth: 1,
-              borderColor: colors.border,
+              borderColor: colors.cardRing,
               overflow: "hidden",
             }}
           >
@@ -99,14 +99,15 @@ export function ExerciseScreen({
         ) : null}
         <View style={{ gap: spacing.xs }}>
           <Text
-            size="xl"
-            weight="semibold"
+            variant="title2"
             tone={e.isArchived ? "muted" : "default"}
             accessibilityRole="header"
           >
             {e.name}
           </Text>
-          <Text tone="muted">{classificationLine(e)}</Text>
+          <Text variant="callout" tone="muted">
+            {classificationLine(e)}
+          </Text>
           {e.isCustom || e.isArchived ? (
             <View style={{ flexDirection: "row", gap: spacing.sm }}>
               {e.isCustom ? <Chip label="Custom" /> : null}

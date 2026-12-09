@@ -126,11 +126,9 @@ export default async function MesocyclePage({
           <MesocycleMenu mesocycleId={m.id} status={m.status} canClone />
         </div>
         <div className="space-y-1">
-          <h1 className="flex items-center gap-2 text-lg font-semibold">
+          <h1 className="flex items-center gap-2 text-[22px] leading-7 font-semibold tracking-[-0.02em]">
             <span
-              className={
-                archived ? "truncate text-muted-foreground" : "truncate"
-              }
+              className={archived ? "truncate text-text-secondary" : "truncate"}
             >
               {m.name}
             </span>
@@ -141,7 +139,7 @@ export default async function MesocyclePage({
             {m.lengthWeeks} {m.lengthWeeks === 1 ? "week" : "weeks"} · deload
             every {m.deloadEveryWeeks} weeks · {m.splitLabel}
           </MetaLine>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-secondary">
             {PLAN_LIBRARY_COPY.stateNote[m.status]}
           </p>
         </div>

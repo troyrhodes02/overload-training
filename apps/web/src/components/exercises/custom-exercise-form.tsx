@@ -209,7 +209,7 @@ export function CustomExerciseForm({ defaultName }: { defaultName: string }) {
 
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">
-          Also trains <span className="text-muted-foreground">(optional)</span>
+          Also trains <span className="text-text-secondary">(optional)</span>
         </legend>
         <div
           className="flex flex-wrap gap-2"
@@ -237,7 +237,7 @@ export function CustomExerciseForm({ defaultName }: { defaultName: string }) {
         />
       </fieldset>
 
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-text-secondary">
         Custom exercises don&apos;t have an image.
       </p>
 

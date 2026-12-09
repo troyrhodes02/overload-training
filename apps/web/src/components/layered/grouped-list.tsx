@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -32,6 +32,35 @@ export function GroupedList({
 }
 
 /**
+ * A row's leading icon tile (design.md §5.1 `Row`; A4 §15): 36 px, radius
+ * 10, the raised surface, the map icon in the secondary text color (or the
+ * destructive text color for a destructive row). Decorative: the row's title
+ * names it.
+ */
+export function IconTile({
+  icon: Icon,
+  tone = "neutral",
+}: {
+  icon: LucideIcon;
+  tone?: "neutral" | "destructive";
+}) {
+  return (
+    <span
+      aria-hidden
+      data-slot="icon-tile"
+      className={cn(
+        "grid size-9 place-items-center rounded-[10px] bg-surface-raised",
+        tone === "destructive"
+          ? "text-destructive-text"
+          : "text-text-secondary",
+      )}
+    >
+      <Icon strokeWidth={2} className="size-[18px]" />
+    </span>
+  );
+}
+
+/**
  * One row: an optional leading element (an icon tile or a date column), the
  * title and subtitle, a trailing element (a tag or a value) and a chevron
  * when it opens something. `selected` marks the row a desktop detail pane
@@ -51,8 +80,11 @@ export function Row({
   selected = false,
   label,
   className,
+  onClick,
 }: {
   href?: string;
+  /** A row that opens something in place (a sheet): a button, not a link. */
+  onClick?: () => void;
   lead?: ReactNode;
   title: ReactNode;
   titleClassName?: string;
@@ -86,7 +118,7 @@ export function Row({
         ) : null}
       </span>
       {trail ? <span className="shrink-0">{trail}</span> : null}
-      {(chevron ?? !!href) ? (
+      {(chevron ?? (!!href || !!onClick)) ? (
         <ChevronRight
           aria-hidden
           strokeWidth={2}
@@ -102,9 +134,20 @@ export function Row({
       "lg:bg-accent-soft lg:ring-1 lg:ring-accent-edge lg:ring-inset",
     className,
   );
+  const interactive =
+    "hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset";
   return (
     <li>
-      {href ? (
+      {onClick && !href ? (
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label={label}
+          className={cn(shell, "w-full text-left", interactive)}
+        >
+          {body}
+        </button>
+      ) : href ? (
         <Link
           href={href}
           aria-label={label}
@@ -117,7 +160,7 @@ export function Row({
           }
           className={cn(
             shell,
-            "hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
+            interactive,
             selected === true && "hover:bg-accent-soft",
           )}
         >

@@ -208,12 +208,12 @@ export function SourceIntake({
 
   return (
     <div className="relative flex min-h-full flex-col">
-      <header className="flex h-14 items-center gap-2 border-b border-border px-1">
+      <header className="flex h-14 items-center gap-2 border-b border-edge px-1">
         <Button
           asChild
           variant="ghost"
           size="sm"
-          className="text-muted-foreground"
+          className="text-text-secondary"
         >
           <Link href="/plan">
             <ChevronLeft aria-hidden className="size-4" /> Import plan
@@ -223,8 +223,10 @@ export function SourceIntake({
 
       <main className="mx-auto w-full max-w-2xl flex-1 space-y-5 px-4 py-6 pb-24">
         <div>
-          <h1 className="text-xl font-semibold">How is your plan saved?</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">
+            How is your plan saved?
+          </h1>
+          <p className="mt-1 text-sm text-text-secondary">
             Paste the plan you keep in Notes, or upload a PDF, screenshots, or
             photos of it.
           </p>
@@ -264,7 +266,7 @@ export function SourceIntake({
                 className={
                   overcap
                     ? "text-destructive tabular-nums"
-                    : "text-muted-foreground tabular-nums"
+                    : "text-text-secondary tabular-nums"
                 }
               >
                 {text.length.toLocaleString()} /{" "}
@@ -280,7 +282,7 @@ export function SourceIntake({
               aria-disabled={busy || parts.length >= MAX_PARTS}
               aria-label="Choose files to upload, or drop them here"
               data-dragging={dragging || undefined}
-              className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-border bg-card p-6 text-center outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring data-[dragging]:border-primary data-[dragging]:bg-muted aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+              className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-edge bg-card p-6 text-center outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring data-[dragging]:border-primary data-[dragging]:bg-muted aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
               onClick={() => {
                 if (!uploadDisabled) fileInput.current?.click();
               }}
@@ -307,14 +309,14 @@ export function SourceIntake({
                 if (!uploadDisabled) void onChooseFiles(e.dataTransfer.files);
               }}
             >
-              <Upload aria-hidden className="size-6 text-muted-foreground" />
+              <Upload aria-hidden className="size-6 text-text-secondary" />
               <p className="text-sm">
                 Drop files here or{" "}
                 <span className="font-medium text-primary underline-offset-4">
                   click to choose
                 </span>
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-text-secondary">
                 PDF, JPG, PNG, WebP, HEIC · up to {MAX_FILE_LABEL} each
               </p>
               <input
@@ -333,7 +335,7 @@ export function SourceIntake({
               <div className="space-y-2">
                 <p className="text-sm font-medium">
                   Your source{" "}
-                  <span className="text-muted-foreground">(in order)</span>
+                  <span className="text-text-secondary">(in order)</span>
                 </p>
                 {parts.map((part, i) => {
                   const Icon =
@@ -343,19 +345,19 @@ export function SourceIntake({
                   return (
                     <div
                       key={part.objectPath}
-                      className="flex items-center gap-3 rounded-md border border-border bg-card p-2"
+                      className="flex items-center gap-3 rounded-md border border-edge bg-card p-2"
                     >
-                      <span className="text-sm text-muted-foreground tabular-nums">
+                      <span className="text-sm text-text-secondary tabular-nums">
                         {i + 1}
                       </span>
-                      <div className="grid size-10 shrink-0 place-items-center rounded bg-muted text-muted-foreground">
+                      <div className="grid size-10 shrink-0 place-items-center rounded bg-muted text-text-secondary">
                         <Icon aria-hidden className="size-5" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">
                           {part.name}
                         </p>
-                        <p className="text-xs text-muted-foreground tabular-nums">
+                        <p className="text-xs text-text-secondary tabular-nums">
                           {mb(part.sizeBytes)}
                         </p>
                       </div>
@@ -364,7 +366,7 @@ export function SourceIntake({
                         aria-label={`Remove ${part.name}`}
                         disabled={busy}
                         onClick={() => onRemove(part)}
-                        className="rounded p-1 text-muted-foreground hover:text-destructive disabled:opacity-50"
+                        className="rounded p-1 text-text-secondary hover:text-destructive disabled:opacity-50"
                       >
                         <X className="size-4" />
                       </button>
@@ -374,7 +376,7 @@ export function SourceIntake({
               </div>
             )}
 
-            <p className="text-xs text-muted-foreground tabular-nums">
+            <p className="text-xs text-text-secondary tabular-nums">
               {parts.length} of {MAX_PARTS} files · {mb(usedBytes)} /{" "}
               {mb(MAX_TOTAL_BYTES)}
             </p>
@@ -395,7 +397,7 @@ export function SourceIntake({
         )}
       </main>
 
-      <div className="sticky bottom-(--tabbar-space) border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
+      <div className="sticky bottom-(--tabbar-space) border-t border-edge bg-canvas/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-2xl flex-col gap-3 md:flex-row md:items-center md:gap-6">
           {usage && <UsageMeter usage={usage} className="md:flex-1" />}
           <Button

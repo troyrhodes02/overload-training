@@ -80,6 +80,11 @@ function toSessionSummary(s: PlanRow["sessions"][number]): SessionSummaryDto {
     archivedCount: s.sessionExercises.filter(
       (se) => se.exercise.deletedAt !== null,
     ).length,
+    // Overload 2.0 A4 (RD-A4-30): read from the plan already loaded.
+    plannedSetCount: s.sessionExercises.reduce(
+      (sum, se) => sum + se.plannedSets,
+      0,
+    ),
   };
 }
 

@@ -30,7 +30,7 @@ export async function ImportEntry({ account }: { account: Account }) {
   if (!isPro) {
     if (!isPlanImportEnabled()) return null;
     return (
-      <div className="flex items-start gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground">
+      <div className="flex items-start gap-2 rounded-md px-3 py-2 text-sm text-text-secondary">
         <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
         <p className="flex-1">
           Importing a written plan is part of Pro.{" "}
@@ -47,7 +47,7 @@ export async function ImportEntry({ account }: { account: Account }) {
 
   if (!isPlanImportEnabled()) {
     return (
-      <div className="flex items-start gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground">
+      <div className="flex items-start gap-2 rounded-md px-3 py-2 text-sm text-text-secondary">
         <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
         <p className="flex-1">Plan import is temporarily unavailable.</p>
       </div>
@@ -55,16 +55,16 @@ export async function ImportEntry({ account }: { account: Account }) {
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-dashed border-border p-4 sm:flex-row sm:items-center sm:gap-4">
+    <div className="flex flex-col gap-3 rounded-card border border-dashed border-edge-strong p-4 sm:flex-row sm:items-center sm:gap-4">
       <div className="flex min-w-0 flex-1 items-start gap-3">
-        <div className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
+        <div className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-surface-raised text-text-secondary">
           <FileUp aria-hidden className="size-4" />
         </div>
         <div className="min-w-0 space-y-0.5">
           <p className="text-sm font-medium">
             Already have a plan written down?
           </p>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-secondary">
             Import it from text, a PDF, or photos. You review everything before
             it&apos;s saved.
           </p>

@@ -45,7 +45,7 @@ export function WeekList({
   return (
     <ul
       id="week"
-      className="divide-y divide-border rounded-lg border border-border bg-card"
+      className="layered-card divide-y divide-edge overflow-hidden rounded-card"
     >
       {DAYS_OF_WEEK.map((d, i) => {
         const s = week[i];
@@ -56,7 +56,7 @@ export function WeekList({
               <abbr
                 title={d.long}
                 aria-label={d.long}
-                className="w-10 shrink-0 text-xs font-medium tracking-wide text-muted-foreground uppercase no-underline tabular-nums"
+                className="w-10 shrink-0 text-xs font-medium tracking-wide text-text-secondary uppercase no-underline tabular-nums"
               >
                 {d.short}
               </abbr>
@@ -67,7 +67,7 @@ export function WeekList({
                     className="min-w-0 flex-1 rounded-md py-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <p className="truncate text-sm font-medium">{s.name}</p>
-                    <p className="text-xs text-muted-foreground tabular-nums">
+                    <p className="text-xs text-text-secondary tabular-nums">
                       {sessionMeta(s)}
                     </p>
                   </Link>
@@ -75,7 +75,7 @@ export function WeekList({
                 </>
               ) : (
                 <>
-                  <span className="flex-1 text-sm text-muted-foreground">
+                  <span className="flex-1 text-sm text-text-secondary">
                     Rest
                   </span>
                   {renderRestAction?.(d)}
@@ -106,7 +106,7 @@ export function UnscheduledList({
   renderSessionActions?: (session: SessionSummaryDto) => ReactNode;
 }) {
   return (
-    <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+    <ul className="layered-card divide-y divide-edge overflow-hidden rounded-card">
       {sessions.map((s) => (
         <li key={s.id} className="flex min-h-14 items-center gap-1 pr-1 pl-4">
           <Link
@@ -114,7 +114,7 @@ export function UnscheduledList({
             className="min-w-0 flex-1 rounded-md py-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <p className="truncate text-sm font-medium">{s.name}</p>
-            <p className="text-xs text-muted-foreground tabular-nums">
+            <p className="text-xs text-text-secondary tabular-nums">
               {sessionMeta(s)}
             </p>
           </Link>

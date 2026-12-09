@@ -16,7 +16,7 @@ import {
   updateSessionExerciseAction,
 } from "@/app/(app)/plan/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/layered/tag";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -241,7 +241,7 @@ export function PlannedExerciseDialog({
           <DialogHeader className="text-left">
             <DialogTitle className="flex items-center gap-2">
               <span className="truncate">{exercise.name}</span>
-              {exercise.isArchived && <Badge variant="outline">Archived</Badge>}
+              {exercise.isArchived && <Tag>Archived</Tag>}
             </DialogTitle>
             <DialogDescription>
               {exercise.primaryMuscleLabel} · {exercise.equipmentLabel}
@@ -283,7 +283,7 @@ export function PlannedExerciseDialog({
               {repMode === "range" ? (
                 <div className="flex items-center gap-2">
                   {input("targetRepMin", "Minimum reps")}
-                  <span aria-hidden className="text-muted-foreground">
+                  <span aria-hidden className="text-text-secondary">
                     –
                   </span>
                   {input("targetRepMax", "Maximum reps")}
@@ -307,7 +307,7 @@ export function PlannedExerciseDialog({
           )}
 
           {mode.kind === "edit" && (
-            <div className="space-y-2 border-t border-border pt-4">
+            <div className="space-y-2 border-t border-edge pt-4">
               <Button
                 asChild
                 variant={exercise.isArchived ? "default" : "outline"}
@@ -331,7 +331,7 @@ export function PlannedExerciseDialog({
               >
                 Remove from session
               </Button>
-              <p className="text-center text-xs text-muted-foreground">
+              <p className="text-center text-xs text-text-secondary">
                 Removing it from this session leaves it in your library.
               </p>
             </div>

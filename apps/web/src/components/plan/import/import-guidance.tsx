@@ -35,9 +35,7 @@ export function UsageMeter({
             </>
           )}
         </span>
-        <span className="shrink-0 text-muted-foreground">
-          Resets at midnight
-        </span>
+        <span className="shrink-0 text-text-secondary">Resets at midnight</span>
       </div>
       <div
         aria-hidden
@@ -90,29 +88,29 @@ Hammer Curl: 2 x 10-12`;
 /** A collapsed guide; opening it never moves the input below out of reach. */
 export function ImportGuide() {
   return (
-    <details className="group rounded-lg border border-border bg-card">
+    <details className="group layered-card rounded-card">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium outline-none select-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         How to format your plan
-        <span className="ml-auto hidden text-xs font-normal text-muted-foreground sm:inline">
+        <span className="ml-auto hidden text-xs font-normal text-text-secondary sm:inline">
           Up to {MAX_DAYS} days, {MAX_EXERCISES_PER_DAY} exercises a day
         </span>
         <ChevronDown
           aria-hidden
-          className="ml-auto size-4 shrink-0 text-muted-foreground transition-transform sm:ml-0 group-open:rotate-180 motion-reduce:transition-none"
+          className="ml-auto size-4 shrink-0 text-text-secondary transition-transform sm:ml-0 group-open:rotate-180 motion-reduce:transition-none"
         />
       </summary>
-      <div className="space-y-4 border-t border-border px-4 py-4 text-sm">
+      <div className="space-y-4 border-t border-edge px-4 py-4 text-sm">
         <div className="grid gap-4 sm:grid-cols-2">
           <GuideList title="Include" items={INCLUDE} icon="check" />
           <GuideList title="Leave out" items={LEAVE_OUT} icon="minus" />
         </div>
         <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground">Example</p>
+          <p className="text-xs font-medium text-text-secondary">Example</p>
           <pre className="rounded-md bg-muted px-3 py-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground">
             {EXAMPLE}
           </pre>
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-text-secondary">
           Long plans are fine in one import: up to {MAX_DAYS} days and{" "}
           {MAX_EXERCISES_PER_DAY} exercises a day. The format doesn&apos;t need
           to match exactly, and you review everything before anything is saved.
@@ -134,7 +132,7 @@ function GuideList({
   const Icon = icon === "check" ? Check : Minus;
   return (
     <div className="space-y-2">
-      <p className="text-xs font-medium text-muted-foreground">{title}</p>
+      <p className="text-xs font-medium text-text-secondary">{title}</p>
       <ul className="space-y-1.5">
         {items.map((item) => (
           <li key={item} className="flex gap-2">
@@ -142,7 +140,7 @@ function GuideList({
               aria-hidden
               className={cn(
                 "mt-0.5 size-4 shrink-0",
-                icon === "check" ? "text-primary" : "text-muted-foreground",
+                icon === "check" ? "text-primary" : "text-text-secondary",
               )}
             />
             <span>{item}</span>

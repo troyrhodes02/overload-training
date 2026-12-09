@@ -17,7 +17,7 @@ export function PlaceholderTile({ size = "sm" }: { size?: Size }) {
     <div
       aria-hidden
       className={cn(
-        "flex shrink-0 items-center justify-center border border-border bg-muted text-muted-foreground",
+        "flex shrink-0 items-center justify-center border border-edge bg-muted text-text-secondary",
         frame[size],
       )}
     >
@@ -52,7 +52,7 @@ export function ExerciseThumb({
       decoding="async"
       onError={() => setFailed(true)}
       className={cn(
-        "shrink-0 border border-border bg-muted object-cover",
+        "shrink-0 border border-edge bg-muted object-cover",
         frame[size],
       )}
     />

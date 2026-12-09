@@ -1,7 +1,11 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Dumbbell } from "lucide-react";
 import type { PlanBlockDto, PlanDayDto } from "@overload/shared/contracts/plan";
-import { dayName, formatPlanRange } from "@overload/shared/plan/calendar";
+import { formatPlanRange } from "@overload/shared/plan/calendar";
+import {
+  PLAN_ROOT_COPY,
+  sessionMetaLine,
+} from "@overload/shared/plan/plan-root";
 import { cadenceLine, positionLine } from "@overload/shared/plan/block-lines";
 import {
   CARDIO_STATE_LABEL,
@@ -9,7 +13,7 @@ import {
 } from "@overload/shared/history/calendar";
 import type { MesocycleSummaryDto } from "@/lib/plan/queries";
 import { LayeredCard } from "@/components/layered/card";
-import { SectionLabel } from "@/components/layered/section-label";
+import { GroupedList, IconTile, Row } from "@/components/layered/grouped-list";
 import { Tag, type TagTone } from "@/components/layered/tag";
 import { ShareWorkoutButton } from "@/components/sharing/share-workout-button";
 
@@ -193,7 +197,7 @@ export function PlanThisWeek({ block }: { block: PlanBlockDto }) {
             : `Week ${w.weekNumber} · ${w.rangeLabel}`}
         </p>
       </div>
-      <ul className="divide-y divide-edge overflow-hidden rounded-card border border-edge-strong bg-card">
+      <ul className="layered-card divide-y divide-edge overflow-hidden rounded-card">
         {w.days.map((day) => (
           <DayRow key={day.dateIso} day={day} mesocycleId={block.summary.id} />
         ))}
@@ -202,49 +206,38 @@ export function PlanThisWeek({ block }: { block: PlanBlockDto }) {
   );
 }
 
-/** The block's sessions by weekday, then any not on the schedule. */
+/**
+ * The block's sessions by weekday, then any not on the schedule (A4 design.md
+ * P1, `p3p-plan-*`): an icon tile, the name, and "Mon · 4 exercises · 12
+ * sets" (the planned set count is optional; without it the row reads as
+ * before).
+ */
 export function PlanSessions({ block }: { block: PlanBlockDto }) {
+  // The template's index is the weekday (0 = Monday).
   const scheduled = block.template.flatMap((s, i) =>
-    s ? [{ day: dayName(i + 1), session: s }] : [],
+    s ? [{ ...s, dayOfWeek: i + 1 }] : [],
   );
-  const rows = [
-    ...scheduled.map(({ day, session }) => ({
-      key: session.id,
-      title: `${day} · ${session.name}`,
-      session,
-    })),
-    ...block.unscheduled.map((session) => ({
-      key: session.id,
-      title: `${session.name} · not on the schedule`,
-      session,
-    })),
-  ];
+  const rows = [...scheduled, ...block.unscheduled];
   if (rows.length === 0) return null;
   return (
-    <section className="space-y-2">
-      <SectionLabel>Sessions</SectionLabel>
-      <ul className="divide-y divide-edge overflow-hidden rounded-card border border-edge-strong bg-card">
-        {rows.map((r) => (
-          <li key={r.key}>
-            <Link
-              href={sessionHref(block.summary.id, r.session.id)}
-              className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              <span className="min-w-0 flex-1 truncate text-[15px]">
-                {r.title}
-              </span>
-              <span className="text-[13px] text-text-secondary tabular-nums">
-                {r.session.exerciseCount}{" "}
-                {r.session.exerciseCount === 1 ? "exercise" : "exercises"}
-              </span>
-              <ChevronRight
-                aria-hidden
-                className="size-4 shrink-0 text-text-secondary"
-              />
-            </Link>
-          </li>
+    <section aria-labelledby="plan-sessions" className="space-y-2">
+      <h2
+        id="plan-sessions"
+        className="text-xs leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase"
+      >
+        {PLAN_ROOT_COPY.sessions}
+      </h2>
+      <GroupedList>
+        {rows.map((s) => (
+          <Row
+            key={s.id}
+            href={sessionHref(block.summary.id, s.id)}
+            lead={<IconTile icon={Dumbbell} />}
+            title={s.name}
+            subtitle={sessionMetaLine(s)}
+          />
         ))}
-      </ul>
+      </GroupedList>
     </section>
   );
 }

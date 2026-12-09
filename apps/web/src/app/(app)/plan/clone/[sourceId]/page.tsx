@@ -45,7 +45,9 @@ export default async function CloneSetupPage({ params }: PageProps) {
     <section className="space-y-6 pb-24 md:pb-0">
       <div className="space-y-1">
         <BackLink href="/plan/clone" label="Clone a mesocycle" />
-        <h1 className="text-lg font-semibold">Clone {source.name}</h1>
+        <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">
+          Clone {source.name}
+        </h1>
       </div>
 
       <MesocycleForm
@@ -68,7 +70,7 @@ export default async function CloneSetupPage({ params }: PageProps) {
       >
         <div className="space-y-2">
           <h2 className="text-sm font-medium">What comes across</h2>
-          <div className="space-y-1 rounded-lg border border-border bg-card p-4 text-sm">
+          <div className="space-y-1 layered-card rounded-card p-4 text-sm">
             <p className="font-medium">{source.splitLabel}</p>
             <p className="tabular-nums">
               {sessions} · {exercises}
@@ -79,10 +81,10 @@ export default async function CloneSetupPage({ params }: PageProps) {
                 {setup.cardioDayCount === 1 ? "day" : "days"}
               </p>
             )}
-            <p className="text-muted-foreground">
+            <p className="text-text-secondary">
               Days, order, sets, and rep ranges, ready to edit.
             </p>
-            <p className="text-muted-foreground">
+            <p className="text-text-secondary">
               Workout history, cardio logs, goals, and gym weights are not
               copied.
             </p>

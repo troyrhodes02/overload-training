@@ -12,12 +12,14 @@ import { SkeletonCard } from "../ui/Skeleton";
 import { StateView } from "../ui/StateView";
 import { useTheme } from "../ui/ThemeProvider";
 import { GYMS_FOOTNOTE, gymHref } from "./gym-model";
+import { icons } from "@overload/shared/design/icons";
 import { headerActions } from "../ui/stackOptions";
 
 /**
  * G1 Gyms (Pitch 21h design §6, §15): the account's active gyms — the same
  * records the start sheet offers — with the free-text location under each
- * name (shown only here and on G2), and + to add one.
+ * name (shown only here and on G2), and + to add one. Overload 2.0 A4
+ * (design.md P4): Layered rows with the gyms icon tile.
  */
 export function GymsScreen({ stack = "more" }: { stack?: "more" | "plan" }) {
   const { colors, spacing } = useTheme();
@@ -55,6 +57,7 @@ export function GymsScreen({ stack = "more" }: { stack?: "more" | "plan" }) {
         {gyms.map((g) => (
           <ListRow
             key={g.id}
+            iconTile={icons.gyms.sf}
             title={g.name}
             subtitle={g.address ?? undefined}
             accessory="chevron"

@@ -187,7 +187,7 @@ function PlannedCardioDialog({
                       disabled={taken}
                     >
                       {d.long}
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-text-secondary">
                         {note}
                       </span>
                     </SelectItem>
@@ -321,7 +321,7 @@ export function AddCardioButton({
         Add cardio
       </Button>
       {full && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-text-secondary">
           Every day already has cardio.
         </p>
       )}
@@ -357,7 +357,7 @@ export function PlannedCardioLine({
         className="ml-10 flex min-h-11 w-[calc(100%-2.5rem)] items-center gap-2 rounded-md pr-3 text-left text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <CardioLineContent cardio={cardio} />
-        <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
+        <ChevronRight aria-hidden className="size-4 text-text-secondary" />
       </button>
       {dialog === "edit" && (
         <PlannedCardioDialog

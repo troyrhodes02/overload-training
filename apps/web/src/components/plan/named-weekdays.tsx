@@ -38,9 +38,9 @@ export function NamedWeekdays({
   }
 
   return (
-    <div className="space-y-2 rounded-lg border border-border bg-card p-4">
+    <div className="space-y-2 layered-card rounded-card p-4">
       <p className="text-sm font-medium">Use the days from your plan?</p>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-text-secondary">
         Your sessions are named for{" "}
         {namedDays.map((s) => dayName(s.dayOfWeek)).join(", ")}. Put them on
         those days. You&rsquo;ll still choose a start date before activating.

@@ -137,11 +137,13 @@ function GateCard({
   const Icon = icon === "lock" ? Lock : Info;
   return (
     <div className="mx-auto max-w-md py-12">
-      <div className="space-y-4 rounded-lg border border-border bg-card p-6 text-center">
-        <Icon aria-hidden className="mx-auto size-7 text-muted-foreground" />
+      <div className="space-y-4 layered-card rounded-card p-6 text-center">
+        <Icon aria-hidden className="mx-auto size-7 text-text-secondary" />
         <div className="space-y-1">
-          <h1 className="text-lg font-semibold">{title}</h1>
-          <p className="text-sm text-muted-foreground">{body}</p>
+          <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">
+            {title}
+          </h1>
+          <p className="text-sm text-text-secondary">{body}</p>
         </div>
         {action}
       </div>

@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 
-/** One sentence naming what's missing and at most one action (overload-ui-design). */
+/**
+ * One sentence naming what's missing and at most one action
+ * (overload-ui-design), on a Layered card (Overload 2.0 A4).
+ */
 export function EmptyState({
   title,
   description,
@@ -11,11 +14,11 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-card p-6">
+    <div className="layered-card space-y-3 rounded-card p-6">
       <div>
-        <p className="font-medium">{title}</p>
+        <p className="text-[15px] font-semibold">{title}</p>
         {description && (
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+          <p className="mt-1 text-sm text-text-secondary">{description}</p>
         )}
       </div>
       {action}

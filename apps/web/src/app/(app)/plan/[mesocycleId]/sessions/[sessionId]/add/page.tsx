@@ -85,13 +85,13 @@ export default async function PickerPage({ params, searchParams }: PageProps) {
     <section className="space-y-4 pb-6">
       <div className="space-y-1">
         <BackLink href={sessionHref} label={session.name} />
-        <h1 className="text-lg font-semibold">
+        <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">
           {replace
             ? `Replace ${replace.exerciseName}`
             : `Add to ${session.name}`}
         </h1>
         {replace && (
-          <p className="text-sm text-muted-foreground tabular-nums">
+          <p className="text-sm text-text-secondary tabular-nums">
             Sets and reps stay {replace.prescription}.
           </p>
         )}
@@ -147,7 +147,7 @@ function Results({
       {(muscleLabel || search) && (
         <p
           aria-live="polite"
-          className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground tabular-nums"
+          className="flex flex-wrap items-center gap-x-1 text-xs text-text-secondary tabular-nums"
         >
           <span>
             {list.total} {list.total === 1 ? "exercise" : "exercises"}
@@ -167,7 +167,7 @@ function Results({
         replace={replace}
       />
       {list.total > list.items.length && list.limit >= LIBRARY_MAX_LIMIT && (
-        <p className="text-center text-xs text-muted-foreground tabular-nums">
+        <p className="text-center text-xs text-text-secondary tabular-nums">
           Showing the first {LIBRARY_MAX_LIMIT}. Search or pick a muscle to
           narrow the list.
         </p>

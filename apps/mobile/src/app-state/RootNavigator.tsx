@@ -116,6 +116,9 @@ export function RootNavigator({
         <Stack.Screen name="plan-exercise-pick" options={modalHeader} />
         <Stack.Screen name="plan-exercise" options={modalHeader} />
         <Stack.Screen name="plan-cardio" options={modalHeader} />
+        {/* Overload 2.0 A4: Plan → Change this week, the shipped week
+            controls in a sheet (RD-A4-12). */}
+        <Stack.Screen name="plan-this-week" options={modalHeader} />
         {/* Pitch 21i: G5 Set goal, one form for every entry point. */}
         <Stack.Screen name="goal-new" options={modalHeader} />
         {/* Pitch 21j: A6 Send feedback, from More and Get help. */}

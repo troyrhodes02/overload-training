@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, View } from "react-native";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import type {
   ThisWeekDay,
   ThisWeekDto,
@@ -447,17 +447,27 @@ export function todayQuietActions(
   ];
 }
 
-/** Another day of the week: what sits on it, and what can change (chore §3). */
+/**
+ * A day of the week: what sits on it, and what can change (chore §3). On
+ * Today it shows another day; on Plan's Change this week sheet (Overload 2.0
+ * A4, RD-A4-12) any day, today included, with no Back to today.
+ */
 export function DayPreview({
   week,
   day,
   changes,
   onBackToToday,
+  onOpen = (href) => router.push(href),
 }: {
   week: ThisWeekDto;
   day: ThisWeekDay;
   changes: WeekChanges;
-  onBackToToday: () => void;
+  onBackToToday?: () => void;
+  /**
+   * Opens a workout. Today pushes it; a modal (Plan's Change this week)
+   * closes itself first, so the workout never opens inside the sheet.
+   */
+  onOpen?: (href: Href) => void;
 }) {
   const { spacing } = useTheme();
   const w = day.workout;
@@ -515,14 +525,14 @@ export function DayPreview({
         {w?.loggedSessionId && w.state === "in_progress" ? (
           <Button
             label="Resume workout"
-            onPress={() => router.push(workoutHref(w.loggedSessionId!))}
+            onPress={() => onOpen(workoutHref(w.loggedSessionId!))}
           />
         ) : null}
         {w?.loggedSessionId && w.state === "complete" ? (
           <Button
             label="View workout"
             variant="secondary"
-            onPress={() => router.push(loggedWorkoutHref(w.loggedSessionId!))}
+            onPress={() => onOpen(loggedWorkoutHref(w.loggedSessionId!))}
           />
         ) : null}
         {w && actions.trainToday ? (
@@ -559,9 +569,15 @@ export function DayPreview({
           {week.blockedReason}
         </Text>
       ) : null}
-      <View style={{ alignItems: "flex-start" }}>
-        <Button label="Back to today" variant="text" onPress={onBackToToday} />
-      </View>
+      {onBackToToday && !day.isToday ? (
+        <View style={{ alignItems: "flex-start" }}>
+          <Button
+            label="Back to today"
+            variant="text"
+            onPress={onBackToToday}
+          />
+        </View>
+      ) : null}
     </Surface>
   );
 }

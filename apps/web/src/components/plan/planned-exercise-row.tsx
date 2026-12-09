@@ -1,5 +1,5 @@
 import { TriangleAlert } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/layered/tag";
 import { ExerciseThumb } from "@/components/exercises/exercise-thumb";
 import type { PlannedExerciseDto } from "@/lib/plan/queries";
 import { formatPrescription } from "@overload/shared/plan/rep-target";
@@ -15,7 +15,7 @@ export function PlannedExerciseRowContent({ e }: { e: PlannedExerciseDto }) {
       {e.isArchived ? (
         <span
           aria-hidden
-          className="flex size-12 shrink-0 items-center justify-center rounded-md border border-dashed border-border bg-muted text-foreground"
+          className="flex size-12 shrink-0 items-center justify-center rounded-[10px] border border-dashed border-edge bg-surface-raised text-foreground"
         >
           <TriangleAlert className="size-5" />
         </span>
@@ -25,22 +25,16 @@ export function PlannedExerciseRowContent({ e }: { e: PlannedExerciseDto }) {
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2 text-sm font-medium">
           <span className="truncate">{e.exerciseName}</span>
-          {e.isArchived && (
-            <Badge variant="outline" className="shrink-0">
-              Archived
-            </Badge>
-          )}
+          {e.isArchived && <Tag className="shrink-0">Archived</Tag>}
           {e.isCustom && !e.isArchived && (
-            <Badge variant="outline" className="shrink-0">
-              Custom
-            </Badge>
+            <Tag className="shrink-0">Custom</Tag>
           )}
         </span>
         <span className="block text-sm tabular-nums">
           {formatPrescription(e)}
         </span>
         {e.isArchived && (
-          <span className="block text-xs text-muted-foreground">
+          <span className="block text-xs text-text-secondary">
             Replace or remove it
           </span>
         )}
@@ -51,5 +45,5 @@ export function PlannedExerciseRowContent({ e }: { e: PlannedExerciseDto }) {
 
 /** Row frame classes; archived slots get a dashed top/bottom border. */
 export function plannedRowClass(e: PlannedExerciseDto): string {
-  return e.isArchived ? "border-y border-dashed border-border" : "";
+  return e.isArchived ? "border-y border-dashed border-edge" : "";
 }

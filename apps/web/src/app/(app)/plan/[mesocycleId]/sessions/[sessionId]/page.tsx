@@ -47,7 +47,7 @@ export default async function SessionPage({ params, searchParams }: PageProps) {
       <BackLink href={`/plan/${s.mesocycle.id}`} label={s.mesocycle.name} />
       <div className="space-y-1">
         <div className="flex items-center gap-1">
-          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">
+          <h1 className="min-w-0 flex-1 truncate text-[22px] leading-7 font-semibold tracking-[-0.02em]">
             {s.name}
           </h1>
           {!readOnly && (
@@ -70,7 +70,7 @@ export default async function SessionPage({ params, searchParams }: PageProps) {
         </div>
         {(readOnly || count === 0) && <MetaLine>{dayLine}</MetaLine>}
         {notice === "shared" ? (
-          <p role="status" className="text-sm text-muted-foreground">
+          <p role="status" className="text-sm text-text-secondary">
             {SHARE_COPY.addedNotice(s.mesocycle.name)}
           </p>
         ) : null}
@@ -94,7 +94,7 @@ export default async function SessionPage({ params, searchParams }: PageProps) {
         />
       ) : readOnly ? (
         // Archived block: rows are not buttons.
-        <ol className="divide-y divide-border rounded-lg border border-border bg-card">
+        <ol className="layered-card divide-y divide-edge overflow-hidden rounded-card">
           {s.exercises.map((e) => (
             <li key={e.id} id={`slot-${e.id}`} className={plannedRowClass(e)}>
               <div className="flex min-h-16 items-center gap-3 px-3 py-2">
