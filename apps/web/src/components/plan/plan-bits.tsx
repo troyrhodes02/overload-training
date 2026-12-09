@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight, CircleCheck } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/layered/tag";
 import {
   readinessIssueHref,
   readinessIssueMessage,
@@ -11,15 +11,15 @@ import {
 import type { MesocycleStatusValue } from "@/lib/plan/queries";
 import { cn } from "@/lib/utils";
 
-/** Draft / Active / Archived — text badges, never color alone. */
+/** Draft / Active / Archived — Layered tags, words never color alone. */
 export function MesocycleStatusBadge({
   status,
 }: {
   status: MesocycleStatusValue;
 }) {
-  if (status === "active") return <Badge>Active</Badge>;
-  if (status === "draft") return <Badge variant="secondary">Draft</Badge>;
-  return <Badge variant="outline">Archived</Badge>;
+  if (status === "active") return <Tag tone="accent">Active</Tag>;
+  if (status === "draft") return <Tag>Draft</Tag>;
+  return <Tag>Archived</Tag>;
 }
 
 /**
@@ -28,7 +28,7 @@ export function MesocycleStatusBadge({
  */
 export function StickyActions({ children }: { children: ReactNode }) {
   return (
-    <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+    <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 border-t border-edge bg-canvas/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
       <div className="mx-auto w-full max-w-screen-sm md:max-w-none">
         {children}
       </div>
@@ -40,7 +40,7 @@ export function BackLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href}
-      className="text-sm text-muted-foreground hover:text-foreground"
+      className="inline-flex min-h-11 items-center text-sm text-text-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       ‹ {label}
     </Link>
@@ -55,11 +55,11 @@ export function SectionHeading({
   /** Pitch 27C: the Plan Library's groups sit under its own h2. */
   level?: 2 | 3;
 }) {
-  const Tag = level === 3 ? "h3" : "h2";
+  const El = level === 3 ? "h3" : "h2";
   return (
-    <Tag className="mb-2 text-sm font-medium text-muted-foreground">
+    <El className="mb-2 text-xs leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase">
       {children}
-    </Tag>
+    </El>
   );
 }
 
@@ -81,13 +81,13 @@ export function ReadinessPanel({
     if (status === "active") return null;
     return (
       <p className="flex items-center gap-2 text-sm">
-        <CircleCheck aria-hidden className="size-4 text-primary" />
+        <CircleCheck aria-hidden className="size-4 text-accent-text" />
         Ready to activate.
       </p>
     );
   }
   return (
-    <Alert>
+    <Alert className="rounded-panel border-edge-strong bg-surface-raised">
       <div className="space-y-1">
         <p className="mb-1 leading-none font-medium tracking-tight">
           {status === "draft" ? "Before you can activate" : "Needs attention"}
@@ -95,17 +95,17 @@ export function ReadinessPanel({
         {status === "active" && (
           <p className="text-sm">This plan stays active.</p>
         )}
-        <ul className="-mx-1 divide-y divide-border">
+        <ul className="-mx-1 divide-y divide-edge">
           {issues.map((issue, i) => (
             <li key={`${issue.code}-${i}`}>
               <Link
                 href={readinessIssueHref(mesocycleId, issue)}
-                className="flex min-h-11 items-center gap-2 rounded-sm px-1 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="flex min-h-11 items-center gap-2 rounded-sm px-1 text-sm hover:bg-surface-inset focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <span className="flex-1">{readinessIssueMessage(issue)}</span>
                 <ChevronRight
                   aria-hidden
-                  className="size-4 text-muted-foreground"
+                  className="size-4 text-text-secondary"
                 />
               </Link>
             </li>
@@ -124,7 +124,7 @@ export function MetaLine({
   children: ReactNode;
 }) {
   return (
-    <p className={cn("text-sm text-muted-foreground tabular-nums", className)}>
+    <p className={cn("text-sm text-text-secondary tabular-nums", className)}>
       {children}
     </p>
   );

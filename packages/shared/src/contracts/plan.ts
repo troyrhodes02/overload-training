@@ -29,6 +29,12 @@ export type SessionSummaryDto = {
   dayOfWeek: number | null;
   exerciseCount: number;
   archivedCount: number;
+  /**
+   * Overload 2.0 A4 (RD-A4-30): the sum of the session's planned sets, for
+   * Plan's "Mon · 4 exercises · 12 sets". Optional: an older server leaves it
+   * out and the row reads as before.
+   */
+  plannedSetCount?: number;
 };
 
 export type PlannedExerciseDto = {

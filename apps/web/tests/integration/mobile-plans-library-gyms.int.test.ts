@@ -278,6 +278,16 @@ describe("GET /plan", () => {
     const pushIdx = isoWeekday(today()) - 1;
     expect(block.template[pushIdx]?.name).toBe("Push");
     expect(block.template[(pushIdx + 2) % 7]?.name).toBe("Pull");
+    // Overload 2.0 A4 (RD-A4-30): each session carries its planned set count,
+    // the sum of its exercises' planned sets.
+    expect(block.template[pushIdx]).toMatchObject({
+      exerciseCount: 3,
+      plannedSetCount: 9,
+    });
+    expect(block.template[(pushIdx + 2) % 7]).toMatchObject({
+      exerciseCount: 1,
+      plannedSetCount: 4,
+    });
     expect(block.templateCardio[pushIdx]).toMatchObject({
       type: "Bike",
       durationMin: 20,

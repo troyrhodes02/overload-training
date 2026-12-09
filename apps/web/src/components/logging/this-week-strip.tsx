@@ -141,7 +141,7 @@ export function TodayScheduleActions({
  * swap and skip moved into the workout card (TodayScheduleActions).
  */
 
-type OpenDialog =
+export type OpenDialog =
   | { kind: "skip"; day: ThisWeekDay; workout: ThisWeekWorkout }
   | { kind: "train-today"; day: ThisWeekDay; workout: ThisWeekWorkout }
   | { kind: "swap"; day: ThisWeekDay; workout: ThisWeekWorkout };
@@ -349,16 +349,19 @@ export function ThisWeekStrip({
   );
 }
 
-function DayCell({
+export function DayCell({
   ref,
   day,
   selected,
   onSelect,
+  panelId = "this-week-panel",
 }: {
   ref: (el: HTMLButtonElement | null) => void;
   day: ThisWeekDay;
   selected: boolean;
   onSelect: () => void;
+  /** The tab panel the cell controls (A4: Plan's sheet has its own). */
+  panelId?: string;
 }) {
   const w = day.workout;
   const label = w ? w.sessionName : day.skipped.length > 0 ? "Skipped" : "Rest";
@@ -369,7 +372,7 @@ function DayCell({
       role="tab"
       onClick={onSelect}
       aria-selected={selected}
-      aria-controls="this-week-panel"
+      aria-controls={panelId}
       tabIndex={selected ? 0 : -1}
       aria-label={dayAriaLabel(day)}
       aria-current={day.isToday ? "date" : undefined}
@@ -429,8 +432,13 @@ function DayCell({
   );
 }
 
-/** Another day of the week: what sits on it, and what can change. */
-function DayPreview({
+/**
+ * A day of the week: what sits on it, and what can change. On Today it shows
+ * another day (today shows Today itself); on Plan's Change this week sheet
+ * (Overload 2.0 A4, RD-A4-12) it shows any day, today included, where Train
+ * today is never offered and there is no Back to today.
+ */
+export function DayPreview({
   day,
   todayDay,
   blockedReason,
@@ -441,16 +449,17 @@ function DayPreview({
   todayDay: ThisWeekDay | null;
   blockedReason: string | null;
   onOpen: (d: OpenDialog) => void;
-  onBackToToday: () => void;
+  onBackToToday?: () => void;
 }) {
   const w = day.workout;
-  const todayTaken = todayDay?.workout ?? null;
+  // Today's own workout never "takes" today from itself.
+  const todayTaken = day.isToday ? null : (todayDay?.workout ?? null);
   return (
     <div
-      className="rounded-lg border border-border bg-card p-6"
+      className="layered-card rounded-card p-5 md:p-6"
       data-testid="week-day-preview"
     >
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-text-secondary">
         {day.dayLabel}
         {day.isPast ? " · earlier this week" : ""}
       </p>
@@ -459,14 +468,14 @@ function DayPreview({
           <p className="mt-1 font-medium">
             {w.sessionName}
             {w.state !== "upcoming" ? (
-              <span className="font-normal text-muted-foreground">
+              <span className="font-normal text-text-secondary">
                 {" "}
                 · {STATE_WORDS[w.state]}
               </span>
             ) : null}
           </p>
           {w.movedFrom ? (
-            <p className="mt-0.5 text-sm text-muted-foreground">
+            <p className="mt-0.5 text-sm text-text-secondary">
               Moved this week from {formatPlanDate(w.movedFrom)}.
             </p>
           ) : null}
@@ -475,7 +484,7 @@ function DayPreview({
               {w.exercises.map((e, i) => (
                 <li key={i} className="flex justify-between gap-3">
                   <span className="min-w-0">{e.name}</span>
-                  <span className="shrink-0 tabular-nums text-muted-foreground">
+                  <span className="shrink-0 tabular-nums text-text-secondary">
                     {e.scheme}
                   </span>
                 </li>
@@ -495,7 +504,7 @@ function DayPreview({
             ) : null}
             {w.adjustable && !blockedReason ? (
               <>
-                {todayTaken === null ? (
+                {todayTaken === null && !day.isToday ? (
                   <Button
                     className="h-11"
                     onClick={() =>
@@ -523,7 +532,7 @@ function DayPreview({
             ) : null}
           </div>
           {w.adjustable && !blockedReason && todayTaken !== null ? (
-            <p className="mt-3 text-sm text-muted-foreground">
+            <p className="mt-3 text-sm text-text-secondary">
               {todayTaken.adjustable
                 ? `Today already has ${todayTaken.sessionName}. To train ${w.sessionName} today, swap the two days.`
                 : `Today already has ${todayTaken.sessionName}, so ${w.sessionName} stays on another day.`}
@@ -534,20 +543,22 @@ function DayPreview({
         <p className="mt-1 font-medium">Rest day</p>
       )}
       {day.skipped.map((s) => (
-        <p key={s.sessionId} className="mt-2 text-sm text-muted-foreground">
+        <p key={s.sessionId} className="mt-2 text-sm text-text-secondary">
           {s.sessionName} is skipped this week.
         </p>
       ))}
       {w?.adjustable && blockedReason ? (
-        <p className="mt-3 text-sm text-muted-foreground">{blockedReason}</p>
+        <p className="mt-3 text-sm text-text-secondary">{blockedReason}</p>
       ) : null}
-      <button
-        type="button"
-        onClick={onBackToToday}
-        className="mt-4 text-sm text-primary underline-offset-4 hover:underline"
-      >
-        Back to today
-      </button>
+      {onBackToToday ? (
+        <button
+          type="button"
+          onClick={onBackToToday}
+          className="mt-4 text-sm text-accent-text underline-offset-4 hover:underline"
+        >
+          Back to today
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -587,7 +598,7 @@ function ErrorNote({
   );
 }
 
-function SkipDialog({
+export function SkipDialog({
   mesocycleId,
   day,
   workout,
@@ -644,7 +655,7 @@ function SkipDialog({
   );
 }
 
-function TrainTodayDialog({
+export function TrainTodayDialog({
   mesocycleId,
   today,
   day,
@@ -710,7 +721,7 @@ function TrainTodayDialog({
   );
 }
 
-function SwapDialog({
+export function SwapDialog({
   week,
   day,
   workout,

@@ -72,7 +72,7 @@ export function PlannedExerciseList({
   return (
     <div className="space-y-4">
       <div className="flex min-h-9 items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground tabular-nums">{dayLine}</p>
+        <p className="text-sm text-text-secondary tabular-nums">{dayLine}</p>
         {exercises.length > 1 && (
           <Button
             variant="outline"
@@ -84,14 +84,14 @@ export function PlannedExerciseList({
         )}
       </div>
 
-      <ol className="divide-y divide-border rounded-lg border border-border bg-card">
+      <ol className="layered-card divide-y divide-edge overflow-hidden rounded-card">
         {exercises.map((e, i) =>
           reorder ? (
             <li
               key={e.id}
               className="flex min-h-14 items-center gap-2 pr-1 pl-4"
             >
-              <span className="w-5 text-xs text-muted-foreground tabular-nums">
+              <span className="w-5 text-xs text-text-secondary tabular-nums">
                 {i + 1}
               </span>
               <span className="min-w-0 flex-1 truncate text-sm font-medium">
@@ -138,7 +138,7 @@ export function PlannedExerciseList({
                 <PlannedExerciseRowContent e={e} />
                 <ChevronRight
                   aria-hidden
-                  className="size-4 shrink-0 text-muted-foreground"
+                  className="size-4 shrink-0 text-text-secondary"
                 />
               </button>
             </li>

@@ -77,6 +77,8 @@ export const icons = {
   sort: { lucide: "arrow-up-down", sf: "arrow.up.arrow.down" },
   /** A Pro value withheld: the locked tile or segment (A4 §4 Locked). */
   locked: { lucide: "lock", sf: "lock" },
+  /** Open a shared workout from a link or code (A4 §8.3; Plan → Plan Library). */
+  openShared: { lucide: "download", sf: "square.and.arrow.down.on.square" },
   /** A row that opens another screen: the trailing disclosure chevron. */
   disclosure: { lucide: "chevron-right", sf: "chevron.right" },
 } as const satisfies Record<string, IconSpec>;

@@ -14,7 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/layered/tag";
 import { Button } from "@/components/ui/button";
 import { ExerciseThumb } from "@/components/exercises/exercise-thumb";
 import { PlannedExerciseDialog } from "@/components/plan/planned-exercise-dialog";
@@ -72,7 +72,7 @@ export function PickerList({
 
   return (
     <>
-      <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+      <ul className="layered-card divide-y divide-edge overflow-hidden rounded-card">
         {items.map((e) => {
           const inSession = taken.has(e.id);
           return (
@@ -88,22 +88,18 @@ export function PickerList({
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 text-sm font-medium">
                     <span className="truncate">{e.name}</span>
-                    {e.isCustom && (
-                      <Badge variant="outline" className="shrink-0">
-                        Custom
-                      </Badge>
-                    )}
+                    {e.isCustom && <Tag className="shrink-0">Custom</Tag>}
                   </span>
-                  <span className="block text-xs text-muted-foreground">
+                  <span className="block text-xs text-text-secondary">
                     {e.primaryMuscleLabel} · {e.equipmentLabel}
                   </span>
                 </span>
                 {inSession ? (
-                  <Badge variant="secondary">In session</Badge>
+                  <Tag>In session</Tag>
                 ) : (
                   <ChevronRight
                     aria-hidden
-                    className="size-4 shrink-0 text-muted-foreground"
+                    className="size-4 shrink-0 text-text-secondary"
                   />
                 )}
               </button>

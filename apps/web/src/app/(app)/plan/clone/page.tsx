@@ -18,9 +18,11 @@ export default async function CloneSourcePage() {
     <section className="space-y-4">
       <div className="space-y-1">
         <BackLink href="/plan" label="Plan" />
-        <h1 className="text-lg font-semibold">Clone a mesocycle</h1>
+        <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">
+          Clone a mesocycle
+        </h1>
         {sources.length > 0 && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-secondary">
             Copies the plan only. Workout history stays with the original.
           </p>
         )}
@@ -36,7 +38,7 @@ export default async function CloneSourcePage() {
           }
         />
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+        <ul className="layered-card divide-y divide-edge overflow-hidden rounded-card">
           {sources.map((m) => (
             <li key={m.id}>
               <Link
@@ -48,7 +50,7 @@ export default async function CloneSourcePage() {
                     <span className="truncate">{m.name}</span>
                     <MesocycleStatusBadge status={m.status} />
                   </p>
-                  <p className="text-xs text-muted-foreground tabular-nums">
+                  <p className="text-xs text-text-secondary tabular-nums">
                     {m.splitLabel} · {m.sessionCount}{" "}
                     {m.sessionCount === 1 ? "session" : "sessions"}
                     {m.startDate && m.endDate
@@ -58,7 +60,7 @@ export default async function CloneSourcePage() {
                 </div>
                 <ChevronRight
                   aria-hidden
-                  className="size-4 text-muted-foreground"
+                  className="size-4 text-text-secondary"
                 />
               </Link>
             </li>

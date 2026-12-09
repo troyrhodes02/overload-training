@@ -13,7 +13,9 @@ export default function NewMesocyclePage() {
     <section className="space-y-6 pb-24 md:pb-0">
       <div className="space-y-1">
         <BackLink href="/plan" label="Plan" />
-        <h1 className="text-lg font-semibold">New mesocycle</h1>
+        <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">
+          New mesocycle
+        </h1>
       </div>
       <MesocycleForm
         action={createMesocycleAction}

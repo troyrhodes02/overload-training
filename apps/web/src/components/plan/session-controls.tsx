@@ -22,7 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/layered/tag";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -174,7 +174,7 @@ export function DayPickerDialog({
               )}
             </DialogHeader>
             {error && <InlineError message={error} />}
-            <ul className="divide-y divide-border rounded-lg border border-border">
+            <ul className="divide-y divide-edge overflow-hidden rounded-card border border-edge">
               {occupancy.map((day) => {
                 const current =
                   mode === "move" && day.dayOfWeek === session.dayOfWeek;
@@ -186,18 +186,18 @@ export function DayPickerDialog({
                       onClick={() => onDay(day)}
                       className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
                     >
-                      <span className="w-10 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                      <span className="w-10 text-xs font-medium tracking-wide text-text-secondary uppercase">
                         {DAYS_OF_WEEK[day.dayOfWeek - 1].short}
                       </span>
                       <span
                         className={cn(
                           "flex-1 truncate",
-                          !day.sessionName && "text-muted-foreground",
+                          !day.sessionName && "text-text-secondary",
                         )}
                       >
                         {day.sessionName ?? "Rest"}
                       </span>
-                      {current && <Badge variant="outline">Current</Badge>}
+                      {current && <Tag>Current</Tag>}
                     </button>
                   </li>
                 );

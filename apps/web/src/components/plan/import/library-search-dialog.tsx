@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/layered/tag";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ExerciseThumb } from "@/components/exercises/exercise-thumb";
@@ -110,7 +110,7 @@ export function LibrarySearchDialog({
           <div className="relative flex-1">
             <Search
               aria-hidden
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-secondary"
             />
             <Input
               type="search"
@@ -144,7 +144,7 @@ export function LibrarySearchDialog({
         </div>
 
         <div
-          className="-mx-6 min-h-48 flex-1 overflow-y-auto border-y border-border"
+          className="-mx-6 min-h-48 flex-1 overflow-y-auto border-y border-edge"
           aria-busy={loading}
         >
           {error ? (
@@ -152,12 +152,12 @@ export function LibrarySearchDialog({
               {error}
             </p>
           ) : items.length === 0 && !loading ? (
-            <p className="px-6 py-8 text-center text-sm text-muted-foreground">
+            <p className="px-6 py-8 text-center text-sm text-text-secondary">
               No exercises match. Try fewer words, or create a custom exercise
               instead.
             </p>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-edge">
               {items.map((e) => (
                 <li key={e.id}>
                   <button
@@ -172,13 +172,9 @@ export function LibrarySearchDialog({
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2 text-sm font-medium">
                         <span className="truncate">{e.name}</span>
-                        {e.isCustom && (
-                          <Badge variant="outline" className="shrink-0">
-                            Custom
-                          </Badge>
-                        )}
+                        {e.isCustom && <Tag className="shrink-0">Custom</Tag>}
                       </span>
-                      <span className="block text-xs text-muted-foreground">
+                      <span className="block text-xs text-text-secondary">
                         {e.primaryMuscleLabel} · {e.equipmentLabel}
                       </span>
                     </span>
@@ -202,7 +198,7 @@ export function LibrarySearchDialog({
           )}
         </div>
 
-        <p className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+        <p className="flex items-center gap-2 text-xs text-text-secondary tabular-nums">
           {loading && (
             <Loader2
               aria-hidden

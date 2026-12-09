@@ -89,7 +89,7 @@ export function GymForm() {
 
       <div className="space-y-2">
         <Label htmlFor="gym-address">
-          Location <span className="text-muted-foreground">(optional)</span>
+          Location <span className="text-text-secondary">(optional)</span>
         </Label>
         <Input
           id="gym-address"
@@ -101,7 +101,7 @@ export function GymForm() {
           aria-describedby="gym-address-help"
           aria-invalid={Boolean(addressMessage)}
         />
-        <p id="gym-address-help" className="text-sm text-muted-foreground">
+        <p id="gym-address-help" className="text-sm text-text-secondary">
           Plain text for your own reference.
         </p>
         {addressMessage && (

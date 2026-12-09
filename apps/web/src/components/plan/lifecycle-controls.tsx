@@ -81,7 +81,7 @@ export function ActivateButton({
         <Button className={className} variant={variant} disabled>
           {label}
         </Button>
-        <p className="text-center text-xs text-muted-foreground tabular-nums">
+        <p className="text-center text-xs text-text-secondary tabular-nums">
           Fix {blockerCount} {blockerCount === 1 ? "item" : "items"} first.
         </p>
       </div>

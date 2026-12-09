@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { BuildingComplex, Plus } from "lucide-react";
+import { IconTile } from "@/components/layered/grouped-list";
 import { Button } from "@/components/ui/button";
 import { CreatedToast } from "@/components/feedback/created-toast";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -25,7 +26,10 @@ export default async function GymsPage({ searchParams }: PageProps) {
     <section className="space-y-4 pb-20 md:pb-0">
       <CreatedToast show={created === "1"} message="Gym added" />
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold" {...tourAnchor("page-gyms")}>
+        <h1
+          className="text-[28px] leading-[34px] font-semibold tracking-[-0.02em]"
+          {...tourAnchor("page-gyms")}
+        >
           Gyms
         </h1>
         <Button asChild variant="outline" className="hidden md:inline-flex">
@@ -46,17 +50,21 @@ export default async function GymsPage({ searchParams }: PageProps) {
           }
         />
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+        <ul className="layered-card divide-y divide-edge overflow-hidden rounded-card">
           {gyms.map((gym) => (
             <li
               key={gym.id}
-              className="flex min-h-14 items-center gap-2 py-1 pr-1 pl-4"
+              className="flex min-h-14 items-center gap-3 py-2 pr-1 pl-4"
             >
+              {/* A4 design P4: the gyms icon tile. */}
+              <IconTile icon={BuildingComplex} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{gym.name}</p>
+                <p className="truncate text-[15px] leading-[21px] font-medium">
+                  {gym.name}
+                </p>
                 {/* Plain text only: never a map or an external link. */}
                 {gym.address && (
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="truncate text-[13px] leading-[18px] text-text-secondary">
                     {gym.address}
                   </p>
                 )}
@@ -68,7 +76,7 @@ export default async function GymsPage({ searchParams }: PageProps) {
       )}
 
       {/* Thumb-reach primary action on phones, at the bottom edge. */}
-      <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
+      <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 border-t border-edge bg-canvas/95 px-4 py-3 backdrop-blur md:hidden">
         <Button asChild className="h-11 w-full">
           <Link href="/gyms/new">
             <Plus aria-hidden />

@@ -30,12 +30,18 @@ import {
   globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const session = (id: string, name: string, exerciseCount = 4) => ({
+const session = (
+  id: string,
+  name: string,
+  exerciseCount = 4,
+  plannedSetCount?: number,
+) => ({
   id,
   name,
   exerciseCount,
   archivedCount: 0,
   dayOfWeek: null,
+  ...(plannedSetCount === undefined ? {} : { plannedSetCount }),
 });
 
 const BLOCK = {
@@ -56,8 +62,8 @@ const BLOCK = {
   deloadWeeks: [5],
   template: [
     null,
-    session("s-ua", "Upper A"),
-    session("s-la", "Lower A", 2),
+    session("s-ua", "Upper A", 4, 12),
+    session("s-la", "Lower A", 2, 6),
     null,
     null,
     session("s-ub", "Upper B", 3),
@@ -142,15 +148,18 @@ describe("Plan hierarchy on the web (OVE-341)", () => {
     expect(lower.getAttribute("href")).toBe("/plan/m1/sessions/s-lb");
   });
 
-  it("Sessions lists the block's sessions by weekday", () => {
+  it("Sessions lists the block's sessions by weekday, with their planned sets (A4 RD-A4-30)", () => {
     act(() => root.render(<PlanSessions block={BLOCK} />));
     const rows = [...host.querySelectorAll("a")].map((a) => a.textContent);
+    // An older payload without plannedSetCount reads as shipped.
     expect(rows).toEqual([
-      "Tuesday · Upper A4 exercises",
-      "Wednesday · Lower A2 exercises",
-      "Saturday · Upper B3 exercises",
-      "Sunday · Lower B2 exercises",
+      "Upper ATue · 4 exercises · 12 sets",
+      "Lower AWed · 2 exercises · 6 sets",
+      "Upper BSat · 3 exercises",
+      "Lower BSun · 2 exercises",
     ]);
+    expect(host.querySelector("h2")?.textContent).toBe("Sessions");
+    expect(host.querySelectorAll('[data-slot="icon-tile"]')).toHaveLength(4);
   });
 
   it("before the block starts: the start date, the phone's cadence words, and a plain Week heading (review #4, #6)", () => {
@@ -230,7 +239,7 @@ describe("Plan hierarchy on the web (OVE-341)", () => {
     } as unknown as PlanBlockDto;
     act(() => root.render(<PlanSessions block={withUnscheduled} />));
     const rows = [...host.querySelectorAll("a")].map((a) => a.textContent);
-    expect(rows[rows.length - 1]).toBe("Arms · not on the schedule4 exercises");
+    expect(rows[rows.length - 1]).toBe("ArmsNot on the schedule · 4 exercises");
     const empty = {
       ...BLOCK,
       template: [null, null, null, null, null, null, null],
