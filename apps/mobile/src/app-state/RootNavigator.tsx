@@ -107,6 +107,15 @@ export function RootNavigator({
         {/* Pitch 21h: a new exercise, a modal with header actions. */}
         <Stack.Screen name="exercise-new" options={modalHeader} />
         <Stack.Screen name="gym-new" options={modalHeader} />
+        {/* Overload 2.0 A4b: the plan builder's forms, root modals (RD-11). */}
+        <Stack.Screen name="plan-new" options={modalHeader} />
+        <Stack.Screen name="plan-details" options={modalHeader} />
+        <Stack.Screen name="plan-session-new" options={modalHeader} />
+        <Stack.Screen name="plan-day" options={modalHeader} />
+        <Stack.Screen name="plan-rename" options={modalHeader} />
+        <Stack.Screen name="plan-exercise-pick" options={modalHeader} />
+        <Stack.Screen name="plan-exercise" options={modalHeader} />
+        <Stack.Screen name="plan-cardio" options={modalHeader} />
         {/* Pitch 21i: G5 Set goal, one form for every entry point. */}
         <Stack.Screen name="goal-new" options={modalHeader} />
         {/* Pitch 21j: A6 Send feedback, from More and Get help. */}

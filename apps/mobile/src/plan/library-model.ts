@@ -4,8 +4,6 @@ import type {
   SessionSummaryDto,
 } from "@overload/shared/contracts/plan";
 import { dayName, formatPlanDate } from "@overload/shared/plan/calendar";
-import { readinessIssueMessage } from "@overload/shared/plan/readiness";
-import { activationBlockers } from "@overload/shared/plan/library";
 import { dateRangeLine } from "./plan-model";
 
 /**
@@ -26,7 +24,7 @@ export function libraryRowMeta(m: MesocycleSummaryDto): string {
     const state =
       n === 0
         ? "Ready to activate"
-        : `${n} ${n === 1 ? "item" : "items"} to finish on the web`;
+        : `${n} ${n === 1 ? "item" : "items"} to finish`;
     return m.startDate
       ? `${state} · starts ${formatPlanDate(m.startDate)}`
       : state;
@@ -72,12 +70,4 @@ export function blockWorkouts(b: MesocycleWeekDto): {
     ),
     unscheduled: b.unscheduled,
   };
-}
-
-/** RD-8, RD-10: what stops activation here, said once, pointed at the web. */
-export function activationBlockedLine(b: MesocycleWeekDto): string | null {
-  const blockers = activationBlockers(b.readiness);
-  if (blockers.length === 0) return null;
-  const n = blockers.length;
-  return `Finish ${n} ${n === 1 ? "item" : "items"} on the web first. ${readinessIssueMessage(blockers[0])}`;
 }

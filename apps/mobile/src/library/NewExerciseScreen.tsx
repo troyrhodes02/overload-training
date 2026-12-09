@@ -18,6 +18,7 @@ import { Button } from "../ui/Button";
 import { ChipGroup } from "../ui/ChipGroup";
 import { haptic } from "../ui/haptics";
 import { setNotice } from "../ui/notice-store";
+import { setPlanPick } from "../plan/pick-store";
 import { Text } from "../ui/Text";
 import { TextField } from "../ui/TextField";
 import { useModalClose } from "../ui/use-modal-close";
@@ -54,7 +55,17 @@ export const libraryExerciseHref = (id: string) =>
  * by the shared parser before anything is sent, and saved once: a retried
  * Save resends the same request identity (RD-21).
  */
-export function NewExerciseScreen({ initialName }: { initialName: string }) {
+export function NewExerciseScreen({
+  initialName,
+  forPlan = false,
+}: {
+  initialName: string;
+  /**
+   * Opened from the plan's exercise picker (A4b X1): the new exercise goes
+   * back to it as chosen, instead of the library's notice.
+   */
+  forPlan?: boolean;
+}) {
   const { colors, spacing } = useTheme();
   const close = useModalClose();
   const create = useCreateExercise();
@@ -88,10 +99,18 @@ export function NewExerciseScreen({ initialName }: { initialName: string }) {
     try {
       const created = await create.mutateAsync({ key, body: parsed.value });
       void haptic.light();
-      setNotice("exercises", {
-        message: `Added ${created.name}.`,
-        viewHref: libraryExerciseHref(created.id),
-      });
+      if (forPlan) {
+        setPlanPick({
+          id: created.id,
+          name: created.name,
+          detail: `${created.primaryMuscleLabel} · ${created.equipmentLabel}`,
+        });
+      } else {
+        setNotice("exercises", {
+          message: `Added ${created.name}.`,
+          viewHref: libraryExerciseHref(created.id),
+        });
+      }
       close();
     } catch (error) {
       void haptic.warning();
