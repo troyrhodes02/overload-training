@@ -142,7 +142,9 @@ async function setup() {
     await logSet(a, {
       loggedExerciseId: le.loggedExerciseId,
       setNumber: n,
-      weightLbs: 270,
+      // A decimal weight: a random UUID can never contain "." (a bare 270
+      // matched a generated id now and then).
+      weightLbs: 273.25,
       reps: 8,
     });
   }
@@ -243,7 +245,7 @@ describe("sharing through the mobile API", () => {
       sets: 3,
       repRange: null,
     });
-    expect(JSON.stringify(preview.body)).not.toContain("270");
+    expect(JSON.stringify(preview.body)).not.toContain("273.25");
     const rec = await call<{ loggedSessionId: string }>(workoutImportRoute, b, {
       params: { code },
       json: { version: preview.body.version, date: TODAY, gymId: bGym.id },
