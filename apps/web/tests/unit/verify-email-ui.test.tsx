@@ -98,7 +98,7 @@ describe("VerifyEmailConfirmation (Screen 6, D8)", () => {
     expect(html).toContain("This verification link has expired");
     expect(html).toContain("Open Settings and send a new one.");
     expect(html).toContain("Open Settings");
-    expect(html).toContain('href="/settings"');
+    expect(html).toContain('href="/settings/account"');
   });
 
   it("expired + signed out points to Sign in", () => {

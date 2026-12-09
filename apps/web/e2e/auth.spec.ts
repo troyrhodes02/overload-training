@@ -14,7 +14,12 @@ test.describe("authentication boundary", () => {
   test("settings and account deletion need an auth session", async ({
     page,
   }) => {
-    for (const route of ["/settings", "/settings/delete-account"]) {
+    for (const route of [
+      "/settings",
+      "/settings/account",
+      "/settings/privacy",
+      "/settings/delete-account",
+    ]) {
       await page.goto(route);
       await expect(page).toHaveURL(/\/login$/);
     }

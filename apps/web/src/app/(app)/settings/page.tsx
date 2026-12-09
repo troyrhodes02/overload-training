@@ -29,7 +29,9 @@ export default async function SettingsPage() {
   const [appearance, billing, social] = await Promise.all([
     getAccountAppearance(account),
     // Read only: the label, never a Stripe call (the billing page refreshes).
-    getBillingScreen(account),
+    // A failed read shows the Plan row without its label, never a failed
+    // page (Sign out and Export stay reachable; review of #490).
+    getBillingScreen(account).catch(() => null),
     // A failed read shows the row without its subtitle (design S1 States).
     getMySocial(account).catch(() => null),
   ]);
@@ -52,7 +54,7 @@ export default async function SettingsPage() {
             : undefined
         }
         timeZone={account.timeZone}
-        planLabel={billing.shortLabel}
+        planLabel={billing?.shortLabel ?? null}
         appearance={appearance}
       />
     </section>

@@ -83,7 +83,8 @@ export type SettingsListProps = {
   /** The account's IANA zone (its city is the row's value). */
   timeZone: string;
   /** The plan's short label (`billingCopy`). */
-  planLabel: string;
+  /** Null when the plan read failed: the row shows without a label. */
+  planLabel: string | null;
   appearance: Appearance;
 };
 
@@ -152,7 +153,7 @@ export function SettingsList({
           def.id === "profilePrivacy"
             ? privacySubtitle
             : def.id === "plan"
-              ? planLabel
+              ? (planLabel ?? undefined)
               : def.subtitle;
         return (
           <Row

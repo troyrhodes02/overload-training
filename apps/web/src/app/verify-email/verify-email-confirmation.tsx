@@ -58,7 +58,7 @@ export function VerifyEmailConfirmation({
           </p>
         </div>
         <Button asChild variant="outline" className="h-11 w-full">
-          <Link href="/settings">Open Settings</Link>
+          <Link href="/settings/account">Open Settings</Link>
         </Button>
       </div>
     );
@@ -91,7 +91,7 @@ export function VerifyEmailConfirmation({
         </p>
       </div>
       <Button asChild variant="outline" className="h-11 w-full">
-        <Link href={signedIn ? "/settings" : "/login"}>
+        <Link href={signedIn ? "/settings/account" : "/login"}>
           {signedIn ? "Open Settings" : "Sign in"}
         </Link>
       </Button>
