@@ -189,6 +189,7 @@ describe("copy is the design doc's, verbatim (R32)", () => {
       "settings", // OVE-119
       "navigation", // Overload 2.0 A2
       "settings", // Overload 2.0 A2
+      "history", // Overload 2.0 A4 (OVE-359)
     ]);
   });
 
@@ -205,6 +206,35 @@ describe("copy is the design doc's, verbatim (R32)", () => {
       expect(mine.map((r) => r.body)).toEqual(bodies);
     },
   );
+});
+
+describe("Overload 2.0 A4 guidance (OVE-359, spec §12, RD-A4-50)", () => {
+  const step = (id: string) => TOUR_STEPS.find((s) => s.id === id)!;
+
+  it("the History step names Calendar and Exercises, on the rail item or the History title", () => {
+    expect(step("history").body).toBe(
+      "Every workout you log is kept here, week by week, with a calendar and every lift's records under Exercises. Open a day to see what you lifted or correct a set.",
+    );
+    expect(step("history").targets).toEqual([
+      { anchor: "nav-history", side: "right" },
+      { anchor: "page-history" },
+    ]);
+    const header = fs.readFileSync(
+      path.join(SRC, "components/history/history-header.tsx"),
+      "utf8",
+    );
+    expect(header).toMatch(/<h1[^>]*\{\.\.\.tourAnchor\("page-history"\)\}/);
+  });
+
+  it("the Settings step stays on the Take a tour row (settings-replay)", () => {
+    expect(step("settings").route).toBe("/settings");
+    expect(step("settings").targets).toEqual([{ anchor: "settings-replay" }]);
+    const row = fs.readFileSync(
+      path.join(SRC, "components/settings/take-tour-row.tsx"),
+      "utf8",
+    );
+    expect(row).toContain('tourAnchor("settings-replay")');
+  });
 });
 
 describe("every anchor names a control the app renders", () => {

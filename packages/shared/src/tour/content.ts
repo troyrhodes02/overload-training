@@ -46,10 +46,13 @@ export const TOUR_CONTENT = [
     title: "Import an existing plan",
     body: "Already have a plan written down? Import it — paste it or upload a photo, review what we read, and nothing saves until you confirm.",
   },
+  // Overload 2.0 A4 (OVE-359): History gained Calendar and Exercises
+  // segments. Copy is that spec's §12 and design doc §19 "Tour steps
+  // changed", verbatim.
   {
     id: "history",
     title: "History",
-    body: "Every workout you log is kept here, week by week. Open a day to see what you lifted or correct a set.",
+    body: "Every workout you log is kept here, week by week, with a calendar and every lift's records under Exercises. Open a day to see what you lifted or correct a set.",
   },
   {
     id: "goals",
@@ -104,9 +107,11 @@ export const TOUR_NATIVE_BODIES: Partial<Record<TourStepId, string>> = {
   // says "block" where the web says "mesocycle" (A4b spec RD-13), and names
   // the Plan Library row on this screen.
   plan: "Build and edit your training here: a block of weeks, sessions on the days you train, and the sets and rep ranges for each exercise. Overload follows the plan you write. Plan Library keeps your drafts and earlier blocks, and activating one always asks first.",
-  // On the phone the tour stops on You itself.
+  // On the phone the tour stops on You, pointing at its Settings gear
+  // (Overload 2.0 A4, RD-A4-39); Take a tour now lives in Settings, so the
+  // words say where to find it (OVE-359, RD-A4-50).
   settings:
-    "Your profile, friends, and settings live here in You. Come back to Take a tour to see this again any time.",
+    "Your profile and friends live here in You, and Settings is behind this gear. Open Take a tour in Settings to see this again any time.",
 };
 
 /** The native tour's introduction card (Pitch 21k design K1). */

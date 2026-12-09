@@ -35,6 +35,23 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    // Overload 2.0 A4 supporting screens (OVE-354..358), guidance OVE-359
+    // (overload-onboarding), web and iPhone: History → Exercises and the new
+    // best set. Copy is the A4 spec §12, verbatim. Not significant (design
+    // §19: "one entry, not the modal"; the A5 Overload 2.0 invitation covers
+    // the redesign). No new tour step: the History step's words now name
+    // Exercises (RD-A4-29). The list and new bests are Free; the exercise
+    // page's Pro records and trends stay gated as shipped (RD-A4-9).
+    // PROVISIONAL date: written 2026-12-09 at staging delivery; re-date it
+    // (and its id) to the day it reaches Production with Overload 2.0.
+    id: "2026-12-09-every-lift-in-history",
+    date: "2026-12-09",
+    title: "Every lift in History",
+    body: "History now has an Exercises tab: every lift you've logged, with its best set, records and trend. A new best set shows in History and on your workout summary, with a shortcut to make a progress card.",
+    significant: false,
+    audience: "internal",
+  },
+  {
     // Overload 2.0 A4b (OVE-350, OVE-351) and the A3 Progress Spotlight
     // (OVE-352), guidance OVE-353 (overload-onboarding): one entry for both.
     // Significant (A4b design §13): the iPhone gains the plan builder, a new

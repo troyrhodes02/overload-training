@@ -87,6 +87,40 @@ describe("the native steps", () => {
   });
 });
 
+describe("Overload 2.0 A4 guidance (OVE-359, spec §12, RD-A4-50)", () => {
+  const step = (id: string) => NATIVE_TOUR_STEPS.find((s) => s.id === id)!;
+
+  it("History uses the shared words, which name Calendar and Exercises, on the History title", () => {
+    expect(step("history").body).toBe(
+      "Every workout you log is kept here, week by week, with a calendar and every lift's records under Exercises. Open a day to see what you lifted or correct a set.",
+    );
+    expect(step("history").targets).toEqual([
+      { anchor: "history-header", label: "the History screen title" },
+    ]);
+    expect(step("history").where).toBe("the History tab");
+  });
+
+  it("Settings points at You's gear and says Take a tour is in Settings; where stays You", () => {
+    expect(step("settings").body).toBe(
+      "Your profile and friends live here in You, and Settings is behind this gear. Open Take a tour in Settings to see this again any time.",
+    );
+    expect(step("settings").targets).toEqual([
+      { anchor: "more-settings", label: "the Settings button" },
+    ]);
+    expect([step("settings").tab, step("settings").where]).toEqual([
+      "more",
+      "You",
+    ]);
+    const you = fs.readFileSync(
+      path.join(SRC, "app", "(tabs)", "more", "index.tsx"),
+      "utf8",
+    );
+    expect(you).toMatch(
+      /<TourAnchor name="more-settings">\s*<HeaderButton\s+symbol="gearshape"\s+label="Settings"/,
+    );
+  });
+});
+
 describe("the anchors in the source", () => {
   const files = walk(SRC).filter(
     (f) => !f.includes(`${path.sep}tour${path.sep}`),

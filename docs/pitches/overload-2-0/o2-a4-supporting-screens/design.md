@@ -564,6 +564,14 @@ Decided by `overload-onboarding`; help by `overload-help-content` in A5.
 - **What's New** (one entry, not the modal; the 2.0 invitation in A5 covers the redesign): "Every lift in History" — "History now has an Exercises tab: every lift you've logged, with its best set, records and trend. A new best set shows in History and on your workout summary, with a shortcut to make a progress card."
 - **Help (A5):** articles "Find a lift's records and trend", "Where did my settings go?", "Change this week from Plan", "Make a progress card from a new best set"; contextual "?" on the exercise page header and the trend card.
 
+### Tour steps changed
+
+| # | id | Screen | Targets (first visible wins) | Title | Body |
+| - | -- | ------ | ---------------------------- | ----- | ---- |
+| 6 | `history` | History `/history` | History rail item (desktop) / History title | **History** | Every workout you log is kept here, week by week, with a calendar and every lift's records under Exercises. Open a day to see what you lifted or correct a set. |
+
+The iPhone `settings` step's native words (OVE-359, spec RD-A4-50): "Your profile and friends live here in You, and Settings is behind this gear. Open Take a tour in Settings to see this again any time."
+
 ## 20. Plan placement and client scope
 
 **Plan placement:** the screens are Free. Pro stays exactly where it is (pitch §5), enforced on the server; the UI shows only what came back.
