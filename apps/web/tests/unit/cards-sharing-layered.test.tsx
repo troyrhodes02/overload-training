@@ -227,3 +227,12 @@ describe("the Shared inbox (W5, restyled)", () => {
     }
   });
 });
+
+describe("the composer chips (review of #491)", () => {
+  it("disabled turns the words secondary, never a fade", async () => {
+    const { CHIP } = await import("@/components/cards/card-classes");
+    expect(CHIP).toContain("disabled:opacity-100");
+    expect(CHIP).toContain("disabled:text-text-secondary");
+    expect(CHIP).not.toMatch(/(^|\s)disabled:opacity-(?!100)/);
+  });
+});
