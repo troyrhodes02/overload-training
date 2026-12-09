@@ -76,6 +76,9 @@ const NONE = "none";
  * Choose a day for a session (move) or for its copy (duplicate). Each row says
  * what is on that day now. Choosing an occupied day asks before replacing,
  * and the replaced session is kept, unscheduled. Never a silent overwrite.
+ * On the active block (`active`, from the page) a taken day is never offered
+ * as a Replace: the dialog says why instead, and the server refuses a
+ * replace there anyway (Overload 2.0 A4b RD-2, RD-23).
  */
 export function DayPickerDialog({
   open,
@@ -85,6 +88,7 @@ export function DayPickerDialog({
   occupancy,
   pick,
   onPicked,
+  active = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -93,6 +97,8 @@ export function DayPickerDialog({
   occupancy: DayOccupancyDto[];
   pick: (dayOfWeek: number | null, replace: boolean) => Promise<PickResult>;
   onPicked: (dayOfWeek: number | null, newId: string) => void;
+  /** The block is active: no Replace, ever. */
+  active?: boolean;
 }) {
   const [confirm, setConfirm] = useState<{
     dayOfWeek: number;
@@ -145,36 +151,15 @@ export function DayPickerDialog({
     <Dialog open={open} onOpenChange={close}>
       <DialogContent>
         {confirm ? (
-          <>
-            <DialogHeader className="text-left">
-              <DialogTitle>
-                {PLAN_BUILDER_COPY.occupiedDayTitle(
-                  confirm.dayOfWeek,
-                  confirm.occupant,
-                )}
-              </DialogTitle>
-              <DialogDescription>
-                {PLAN_BUILDER_COPY.replaceBody(confirm.occupant, "mesocycle")}
-              </DialogDescription>
-            </DialogHeader>
-            {error && <InlineError message={error} />}
-            <DialogFooter>
-              <Button
-                variant="outline"
-                autoFocus
-                disabled={isPending}
-                onClick={() => setConfirm(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                disabled={isPending}
-                onClick={() => choose(confirm.dayOfWeek, true)}
-              >
-                {isPending ? "Replacing…" : "Replace"}
-              </Button>
-            </DialogFooter>
-          </>
+          <OccupiedDay
+            dayOfWeek={confirm.dayOfWeek}
+            occupant={confirm.occupant}
+            active={active}
+            error={error}
+            isPending={isPending}
+            onCancel={() => setConfirm(null)}
+            onReplace={() => choose(confirm.dayOfWeek, true)}
+          />
         ) : (
           <>
             <DialogHeader className="text-left">
@@ -234,6 +219,62 @@ export function DayPickerDialog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * An occupied day: on a draft, the explicit Replace prompt naming both
+ * sessions; on the active block, the lock words and no Replace (A4b RD-23).
+ */
+function OccupiedDay({
+  dayOfWeek,
+  occupant,
+  active,
+  error,
+  isPending,
+  onCancel,
+  onReplace,
+}: {
+  dayOfWeek: number;
+  occupant: string;
+  active: boolean;
+  error: string | null;
+  isPending: boolean;
+  onCancel: () => void;
+  onReplace: () => void;
+}) {
+  return (
+    <>
+      <DialogHeader className="text-left">
+        <DialogTitle>
+          {/* The active lock words already name the day and its session. */}
+          {active
+            ? "Choose a free day"
+            : PLAN_BUILDER_COPY.occupiedDayTitle(dayOfWeek, occupant)}
+        </DialogTitle>
+        <DialogDescription>
+          {active
+            ? PLAN_BUILDER_COPY.activeDayTaken(dayOfWeek, occupant)
+            : PLAN_BUILDER_COPY.replaceBody(occupant, "mesocycle")}
+        </DialogDescription>
+      </DialogHeader>
+      {error && <InlineError message={error} />}
+      <DialogFooter>
+        <Button
+          variant="outline"
+          autoFocus
+          disabled={isPending}
+          onClick={onCancel}
+        >
+          {active ? "Choose another day" : "Cancel"}
+        </Button>
+        {active ? null : (
+          <Button disabled={isPending} onClick={onReplace}>
+            {isPending ? "Replacing…" : "Replace"}
+          </Button>
+        )}
+      </DialogFooter>
+    </>
   );
 }
 
@@ -302,11 +343,14 @@ export function SessionActionsMenu({
   session,
   occupancy,
   variant,
+  active = false,
 }: {
   mesocycleId: string;
   session: SessionRef;
   occupancy: DayOccupancyDto[];
   variant: "row" | "header";
+  /** The block is active (from the page): the day pickers offer no Replace. */
+  active?: boolean;
 }) {
   const router = useRouter();
   const [dialog, setDialog] = useState<"move" | "duplicate" | "remove" | null>(
@@ -346,6 +390,7 @@ export function SessionActionsMenu({
         mode="move"
         session={session}
         occupancy={occupancy}
+        active={active}
         pick={(dayOfWeek, replace) =>
           moveSessionAction({ sessionId: session.id, dayOfWeek, replace })
         }
@@ -364,6 +409,7 @@ export function SessionActionsMenu({
         mode="duplicate"
         session={session}
         occupancy={occupancy}
+        active={active}
         pick={(dayOfWeek, replace) =>
           duplicateSessionAction({ sessionId: session.id, dayOfWeek, replace })
         }
@@ -394,9 +440,12 @@ export function SessionActionsMenu({
 export function AddSessionButton({
   mesocycleId,
   dayOfWeek,
+  active = false,
 }: {
   mesocycleId: string;
   dayOfWeek: number;
+  /** The block is active (from the page): a taken day offers no Replace. */
+  active?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -467,30 +516,15 @@ export function AddSessionButton({
       </Button>
       <DialogContent>
         {occupant ? (
-          <>
-            <DialogHeader className="text-left">
-              <DialogTitle>
-                {PLAN_BUILDER_COPY.occupiedDayTitle(Number(day), occupant)}
-              </DialogTitle>
-              <DialogDescription>
-                {PLAN_BUILDER_COPY.replaceBody(occupant, "mesocycle")}
-              </DialogDescription>
-            </DialogHeader>
-            {error && <InlineError message={error} />}
-            <DialogFooter>
-              <Button
-                variant="outline"
-                autoFocus
-                disabled={isPending}
-                onClick={() => setOccupant(null)}
-              >
-                Cancel
-              </Button>
-              <Button disabled={isPending} onClick={() => submit(true)}>
-                {isPending ? "Replacing…" : "Replace"}
-              </Button>
-            </DialogFooter>
-          </>
+          <OccupiedDay
+            dayOfWeek={Number(day)}
+            occupant={occupant}
+            active={active}
+            error={error}
+            isPending={isPending}
+            onCancel={() => setOccupant(null)}
+            onReplace={() => submit(true)}
+          />
         ) : (
           <form onSubmit={onSubmit} noValidate className="grid gap-4">
             <DialogHeader className="text-left">

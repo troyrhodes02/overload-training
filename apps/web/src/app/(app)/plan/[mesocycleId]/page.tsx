@@ -71,6 +71,7 @@ export default async function MesocyclePage({
           session={s}
           occupancy={occupancy}
           variant="row"
+          active={m.status === "active"}
         />
       );
   const cardioDays: CardioDayDto[] = m.week.map((s, i) => ({
@@ -176,7 +177,13 @@ export default async function MesocyclePage({
           renderRestAction={
             archived
               ? undefined
-              : (d) => <AddSessionButton mesocycleId={m.id} dayOfWeek={d.day} />
+              : (d) => (
+                  <AddSessionButton
+                    mesocycleId={m.id}
+                    dayOfWeek={d.day}
+                    active={m.status === "active"}
+                  />
+                )
           }
           renderCardio={
             archived
