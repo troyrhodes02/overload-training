@@ -304,7 +304,7 @@ describe("SpotlightSection", () => {
   it("the label with All exercises, then the card", () => {
     const html = renderToStaticMarkup(<SpotlightSection spotlight={make()} />);
     expect(text(html)).toMatch(/^Progress All exercises ›/);
-    expect(html).toContain('href="/exercises"');
+    expect(html).toContain('href="/history/exercises"');
   });
 
   it("the loading skeleton is a status in the card's shape", () => {

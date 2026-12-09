@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import type { CardioOccurrenceDto } from "@/lib/cardio/queries";
 import {
@@ -18,11 +18,11 @@ import {
  */
 export function CardioHistoryLine({
   entry,
-  dateLabel,
+  lead,
 }: {
   entry: CardioOccurrenceDto;
-  /** Shown only when the day has no lifting line above it. */
-  dateLabel: string | null;
+  /** The row's date column (Overload 2.0 A4: History's Layered rows). */
+  lead: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const shown = entry.log ?? entry.planned;
@@ -33,17 +33,13 @@ export function CardioHistoryLine({
 
   const body = (
     <>
-      <span className="w-28 shrink-0 text-muted-foreground">{dateLabel}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block">
-          <span className="mr-2 text-xs tracking-wide text-muted-foreground uppercase">
-            Cardio
-          </span>
+      <span className="shrink-0">{lead}</span>
+      <span className="grid min-w-0 flex-1 gap-0.5">
+        <span className="text-base leading-[22px] font-semibold">Cardio</span>
+        <span className="text-[13px] leading-[18px] text-text-secondary tabular-nums">
           {shown.type} · {shown.durationMin} min
+          {note ? ` · ${note}` : ""}
         </span>
-        {note && (
-          <span className="block text-xs text-muted-foreground">{note}</span>
-        )}
       </span>
     </>
   );
@@ -55,10 +51,10 @@ export function CardioHistoryLine({
           type="button"
           onClick={() => setOpen(true)}
           aria-label={`Edit cardio: ${shown.type}, ${shown.durationMin} minutes, ${entry.dateLabel}`}
-          className="flex min-h-11 w-full items-center px-4 py-2 text-left text-sm tabular-nums hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
         >
           {body}
-          <span className="flex items-center gap-1 text-muted-foreground">
+          <span className="flex items-center gap-1 text-text-secondary">
             <Check aria-hidden className="size-4" />
             <span className="sr-only">Logged</span>
             <ChevronRight aria-hidden className="size-4" />
@@ -77,10 +73,10 @@ export function CardioHistoryLine({
   }
 
   return (
-    <div className="flex min-h-11 items-center px-4 py-1 text-sm tabular-nums">
+    <div className="flex min-h-11 items-center gap-3 px-4 py-3">
       {body}
       {entry.state === "upcoming" ? (
-        <span className="text-muted-foreground">Upcoming</span>
+        <span className="text-[13px] text-text-secondary">Upcoming</span>
       ) : (
         <LogCardioButton entry={entry} variant="ghost" className="px-3">
           Log

@@ -13,6 +13,16 @@ import type { LoggedWorkoutDetailDto } from "@overload/shared/contracts/logging"
 const mockDetail = jest.fn<Promise<LoggedWorkoutDetailDto | null>, []>();
 jest.mock("@/lib/data/account", () => ({
   requireAccount: async () => ({ userId: "u-1" }),
+  accountToday: () => "2026-12-09",
+}));
+// A4: the desktop pane's week list (its own suite covers it).
+jest.mock("@/lib/logging/history-week", () => ({
+  getHistoryWeek: async () => ({ weekStart: "2026-12-07" }),
+}));
+jest.mock("@/components/history/history-weeks", () => ({
+  HistoryWeeks: ({ selectedId }: { selectedId: string }) => (
+    <span>{`week-list:${selectedId}`}</span>
+  ),
 }));
 jest.mock("@/lib/logging/queries", () => ({
   getLoggedWorkoutDetail: () => mockDetail(),
@@ -138,7 +148,7 @@ describe("History record (OVE-317)", () => {
     );
     expect(html).not.toContain("(as planned)");
     expect(html).not.toContain("swapped from");
-    expect(html).toContain("· archived");
+    expect(html).toContain(">Archived<");
   });
 
   it("a planned exercise keeps its plan qualifier", async () => {
@@ -161,5 +171,68 @@ describe("History record (OVE-317)", () => {
     );
     expect(html).toContain("(as planned)");
     expect(html).toContain("(swapped from Barbell Bench Press)");
+  });
+
+  it("A4: the exercise name opens the exercise page; the week list marks this workout", async () => {
+    const html = await render(
+      detail({
+        exercises: [exercise({ historyHref: "/history/exercises/ex-1" })],
+      }),
+    );
+    expect(html).toMatch(/href="\/history\/exercises\/ex-1"/);
+    expect(html).toContain("week-list:ls-1");
+    expect(html).toMatch(/href="\/history\?week=2026-12-06"/);
+  });
+
+  it("A4 (RD-A4-22): a new best set carries the tag, the best it beat, and a card for that set", async () => {
+    const html = await render(
+      detail({
+        kind: "planned",
+        finished: true,
+        exercises: [
+          exercise({
+            openEnded: false,
+            newBestSet: {
+              loggedSetId: "s-1",
+              weightLbs: 60,
+              reps: 10,
+              previousBest: {
+                weightLbs: 55,
+                reps: 10,
+                dateIso: "2026-11-19",
+              },
+            },
+          }),
+        ],
+      }),
+    );
+    expect(html).toContain("New best set");
+    expect(html).toContain("Your best was 55 × 10 on Nov 19");
+    expect(html).toMatch(
+      /<a[^>]*href="\/cards\/set\/s-1\?from=workout"[^>]*>(?:(?!<\/a>).)*Make a progress card/,
+    );
+    // No new best, no tag and no card button.
+    const plain = await render(detail({ finished: true }));
+    expect(plain).not.toContain("New best");
+    expect(plain).not.toContain("Make a progress card");
+  });
+
+  it("A4: an unfinished workout never offers the new best card", async () => {
+    const html = await render(
+      detail({
+        finished: false,
+        exercises: [
+          exercise({
+            newBestSet: {
+              loggedSetId: "s-1",
+              weightLbs: 60,
+              reps: 10,
+              previousBest: { weightLbs: 55, reps: 10, dateIso: "2026-11-19" },
+            },
+          }),
+        ],
+      }),
+    );
+    expect(html).not.toContain("Make a progress card");
   });
 });

@@ -10,6 +10,29 @@ import {
 } from "@/lib/logging/workflows";
 import type { WorkoutEdit } from "@overload/shared/contracts/requests";
 import { editCardioLog } from "@/lib/cardio/cardio-logs";
+import { getHistoryWeek } from "@/lib/logging/history-week";
+import type { HistoryWeekDto } from "@overload/shared/contracts/history";
+
+/**
+ * Overload 2.0 A4 (RD-A4-6): History's continuous scroll reads each earlier
+ * week through the existing one-week read, one week per call. Read-only and
+ * Free; the week comes from the acting account's own scoped read, and the
+ * requested start is only a date (an unusable one answers this week, as the
+ * page does).
+ */
+export async function loadHistoryWeekAction(input: {
+  weekStart: string;
+}): Promise<ActionResult<HistoryWeekDto>> {
+  const account = await requireAccount();
+  return toActionResult(
+    () =>
+      getHistoryWeek(
+        account,
+        typeof input?.weekStart === "string" ? input.weekStart : null,
+      ),
+    "Couldn't load the earlier week.",
+  );
+}
 
 /*
  * History server actions. Past-log correction edits weight, reps, and RIR only

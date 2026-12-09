@@ -1,0 +1,133 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+/**
+ * The Layered grouped list (Overload 2.0 design.md §5.1; A4 §15): one card
+ * of rows with hairline dividers inset to the text. Rows are links when they
+ * open something, and read as one element.
+ */
+export function GroupedList({
+  children,
+  className,
+  label,
+}: {
+  children: ReactNode;
+  className?: string;
+  /** Names the list for assistive technology when it has no heading. */
+  label?: string;
+}) {
+  return (
+    <ul
+      aria-label={label}
+      className={cn(
+        "layered-card overflow-hidden rounded-card p-0 text-card-foreground [&>li+li>*]:border-t [&>li+li>*]:border-edge",
+        className,
+      )}
+    >
+      {children}
+    </ul>
+  );
+}
+
+/**
+ * One row: an optional leading element (an icon tile or a date column), the
+ * title and subtitle, a trailing element (a tag or a value) and a chevron
+ * when it opens something. `selected` marks the row a desktop detail pane
+ * shows (accentSoft with accentEdge): `true` when the row's page is the one
+ * shown (`aria-current="page"`), `"wide"` when an index route's detail pane
+ * shows it from 1024 px only (marked there, `aria-current="true"`). At
+ * least 44 tall.
+ */
+export function Row({
+  href,
+  lead,
+  title,
+  titleClassName,
+  subtitle,
+  trail,
+  chevron,
+  selected = false,
+  label,
+  className,
+}: {
+  href?: string;
+  lead?: ReactNode;
+  title: ReactNode;
+  titleClassName?: string;
+  subtitle?: ReactNode;
+  trail?: ReactNode;
+  /** Defaults to whether the row is a link. */
+  chevron?: boolean;
+  selected?: boolean | "wide";
+  /** The row's spoken sentence (design.md §17). */
+  label?: string;
+  className?: string;
+}) {
+  const body = (
+    <>
+      {lead ? <span className="shrink-0">{lead}</span> : null}
+      <span className="grid min-w-0 flex-1 gap-0.5">
+        <span
+          className={cn(
+            "text-base leading-[22px] font-semibold break-words",
+            selected === true && "text-accent-text",
+            selected === "wide" && "lg:text-accent-text",
+            titleClassName,
+          )}
+        >
+          {title}
+        </span>
+        {subtitle ? (
+          <span className="text-[13px] leading-[18px] text-text-secondary tabular-nums">
+            {subtitle}
+          </span>
+        ) : null}
+      </span>
+      {trail ? <span className="shrink-0">{trail}</span> : null}
+      {(chevron ?? !!href) ? (
+        <ChevronRight
+          aria-hidden
+          strokeWidth={2}
+          className="size-4 shrink-0 text-text-secondary"
+        />
+      ) : null}
+    </>
+  );
+  const shell = cn(
+    "flex min-h-11 items-center gap-3 px-4 py-3",
+    selected === true && "bg-accent-soft ring-1 ring-accent-edge ring-inset",
+    selected === "wide" &&
+      "lg:bg-accent-soft lg:ring-1 lg:ring-accent-edge lg:ring-inset",
+    className,
+  );
+  return (
+    <li>
+      {href ? (
+        <Link
+          href={href}
+          aria-label={label}
+          aria-current={
+            selected === true
+              ? "page"
+              : selected === "wide"
+                ? "true"
+                : undefined
+          }
+          className={cn(
+            shell,
+            "hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
+            selected === true && "hover:bg-accent-soft",
+          )}
+        >
+          {body}
+        </Link>
+      ) : (
+        <div className={shell} aria-label={label}>
+          {body}
+        </div>
+      )}
+    </li>
+  );
+}

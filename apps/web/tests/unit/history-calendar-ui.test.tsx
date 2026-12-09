@@ -31,7 +31,7 @@ jest.mock("next/link", () => {
 });
 
 import { HistoryCalendar } from "@/components/history/history-calendar";
-import { HistoryViewSwitch } from "@/components/history/history-view-switch";
+import { HistoryHeader } from "@/components/history/history-header";
 import { historyBackHref } from "@/components/history/calendar-links";
 import type {
   CalendarEntryDto,
@@ -289,17 +289,20 @@ describe("HistoryCalendar", () => {
   });
 });
 
-describe("HistoryViewSwitch and the way back", () => {
-  it("marks the current view", () => {
+describe("HistoryHeader and the way back", () => {
+  it("marks the current segment (Overload 2.0 A4: Workouts · Calendar · Exercises)", () => {
     const html = renderToStaticMarkup(
-      <HistoryViewSwitch
-        view="calendar"
+      <HistoryHeader
+        segment="calendar"
         calendarHref="/history?view=calendar"
       />,
     );
     expect(html).toContain('aria-label="History view"');
     expect(html).toMatch(/aria-current="page"[^>]*>Calendar/);
     expect(html).toContain('href="/history"');
+    expect(html).toContain('href="/history/exercises"');
+    expect(html).toMatch(/>Workouts</);
+    expect(html).not.toMatch(/>List</);
   });
 
   it("returns to the calendar only from the calendar, echoing only real values", () => {
