@@ -20,6 +20,7 @@ import { useTheme } from "../ui/ThemeProvider";
 import { ArticleBody } from "./ArticleBody";
 import { HelpActionButton } from "./HelpActionButton";
 import {
+  FEEDBACK_QUESTION_HREF,
   HELP_STACK_SCALE,
   articleLinks,
   articleMeta,
@@ -170,7 +171,7 @@ function ArticleView({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={HELP_COPY.stillStuckAsk}
-          onPress={() => router.push("/feedback?category=question")}
+          onPress={() => router.push(FEEDBACK_QUESTION_HREF)}
           hitSlop={4}
           style={{
             minHeight: controlHeight.touchMin,

@@ -53,7 +53,8 @@ export function Highlighted({
  * text color, the title, the summary with the matched words marked, then
  * "Read the guide" (tinted) and the article's primary deep link on iPhone
  * (secondary; absent when it has none here). At large text the buttons stack
- * full width.
+ * full width. The "Best match" section label above is the one place
+ * VoiceOver hears those words; the title reads as itself and its topic.
  */
 export function BestMatchCard({
   article,
@@ -85,7 +86,9 @@ export function BestMatchCard({
       <Text
         variant="title2"
         accessibilityRole="header"
-        accessibilityLabel={`${HELP_COPY.bestMatch}: ${article.title}, ${topic?.title ?? ""}`}
+        accessibilityLabel={
+          topic ? `${article.title}, ${topic.title}` : article.title
+        }
       >
         {article.title}
       </Text>
@@ -112,6 +115,9 @@ export function BestMatchCard({
             kind="secondary"
             symbol={helpSymbol(primary.external ? "external" : "openInApp")}
             label={primary.label}
+            accessibilityHint={
+              primary.external ? "Opens the Overload website" : undefined
+            }
             onPress={() => openHelpLink(primary)}
             stretch={stacked}
           />

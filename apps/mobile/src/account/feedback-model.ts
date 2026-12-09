@@ -81,10 +81,36 @@ export function updateFeedbackDraft(patch: Partial<FeedbackDraft>): void {
   emit();
 }
 
+/**
+ * Help's "Not what you need?" hands its search words to Send feedback
+ * (Overload 2.0 A5, RD-A5-92): in this module's memory only, set just before
+ * the form opens and taken once when it does. The words never ride in a
+ * route, so no link (`overload://feedback?message=…`) can put words in the
+ * box and they never sit in the router's URLs.
+ */
+let handoff: string | null = null;
+
+/** Set just before opening Send feedback from "Not what you need?". */
+export function handOffFeedbackMessage(words: string): void {
+  const message = feedbackHandoffMessage(words);
+  handoff = message || null;
+}
+
+/**
+ * Send feedback takes the handed-off words once, on open: whatever happens
+ * next, they are gone, so a later open (from Settings, say) starts clean.
+ */
+export function takeFeedbackHandoff(): string {
+  const message = handoff ?? "";
+  handoff = null;
+  return message;
+}
+
 /** A confirmed send, a discard, or sign-out. */
 export function resetFeedbackDraft(): void {
   // Sent, discarded, signed out, or deleted: the screenshot file goes too.
   deleteLocalImage(draft.screenshot?.uri);
+  handoff = null;
   generation += 1;
   draft = fresh();
   emit();
@@ -111,11 +137,11 @@ export function checkFeedback(d: FeedbackDraft): FeedbackFieldErrors {
 }
 
 /**
- * The message a link pre-fills (Help's "Not what you need?", Overload 2.0 A5
- * spec §11.1, RD-A5-85): one string, trimmed to the shipped maximum; nothing
- * when it is missing or repeated. It only fills the box; the lifter sends.
+ * The words Help's "Not what you need?" hands to the message box (Overload
+ * 2.0 A5, RD-A5-92): one string, trimmed to the shipped maximum; nothing
+ * when it is not a string. It only fills the box; the lifter sends.
  */
-export function feedbackMessageParam(value: unknown): string {
+export function feedbackHandoffMessage(value: unknown): string {
   return typeof value === "string"
     ? value.trim().slice(0, FEEDBACK_MESSAGE_MAX)
     : "";

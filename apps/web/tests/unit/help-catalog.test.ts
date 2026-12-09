@@ -331,6 +331,9 @@ describe("the iPhone billing guard (spec §8.3, RD-A5-43)", () => {
       "subscribes",
       "subscribed",
       "subscribing",
+      "a Pro subscription",
+      "Subscriptions",
+      "subscriber",
       "Upgrade to Pro",
       "upgrading",
       "an in-app purchase",
@@ -343,6 +346,15 @@ describe("the iPhone billing guard (spec §8.3, RD-A5-43)", () => {
       expect([t, hit(t)]).toEqual([t, true]);
     }
     expect(hit(IPHONE_BILLING_SENTENCE)).toBe(false);
+    // Words that only look like a stem stay allowed.
+    for (const t of [
+      "Describe the problem",
+      "Prescription-aware calls",
+      "a transcript",
+      "Plan & access",
+    ]) {
+      expect([t, hit(t)]).toEqual([t, false]);
+    }
     // The trial's own words are not a purchase prompt (RD-A5-70).
     expect(
       hit("A new account starts with a Pro trial, with no card needed."),

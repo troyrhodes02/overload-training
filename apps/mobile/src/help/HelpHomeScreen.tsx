@@ -1,5 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, ScrollView, View } from "react-native";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import {
+  AccessibilityInfo,
+  ScrollView,
+  Text as RNText,
+  View,
+  type LayoutChangeEvent,
+  type ScrollViewInstance,
+} from "react-native";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { HELP_COPY } from "@overload/shared/help/copy";
 import type { HelpSearchResult } from "@overload/shared/help/search";
@@ -13,8 +20,10 @@ import { BestMatchCard } from "./BestMatchCard";
 import { HelpSearchField } from "./HelpSearchField";
 import {
   HELP_ANNOUNCE_MS,
+  HELP_FOCUS_MS,
   helpArticleHref,
   helpQueryParam,
+  helpSectionParam,
   helpSymbol,
   helpTopicHref,
   searchIosHelp,
@@ -33,14 +42,22 @@ const EMPTY: HelpSearchResult = { hits: [], best: null };
  * their iPhone counts, and Still stuck?. Typing replaces the sections with
  * results at once; clearing brings them back. Search runs on the phone over
  * the bundled catalogue: nothing is sent, stored or logged (RD-A5-4), and the
- * count is announced once typing pauses. `?q=` opens with a search. Guided
- * tours join with the tours in A5 PR 5 (RD-A5-75). Free: Help is never gated.
+ * count is announced once typing pauses. `?q=` opens with a search, and
+ * `?section=contact` (Delete account's Contact support, the web's
+ * `/help#contact`) opens at Still stuck? with VoiceOver focus on it. Guided
+ * tours and `?section=tours` join with the tours in A5 PR 5 (RD-A5-75).
+ * Free: Help is never gated.
  */
 export function HelpHomeScreen() {
   const { colors, spacing } = useTheme();
-  const params = useLocalSearchParams<{ q?: string }>();
+  const params = useLocalSearchParams<{ q?: string; section?: string }>();
   const [query, setQuery] = useState(() => helpQueryParam(params.q));
   const input = useRef<TextInputHandle>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const contactHeader = useRef<ComponentRef<typeof RNText>>(null);
+  // `?section=contact` jumps once, the first time Still stuck? is laid out.
+  const toContact = useRef(helpSectionParam(params.section) === "contact");
+  const [focusContact, setFocusContact] = useState(false);
 
   const searching = query.trim().length > 0;
   const result = useMemo(
@@ -58,6 +75,27 @@ export function HelpHomeScreen() {
     return () => clearTimeout(t);
   }, [query, searching, hits]);
 
+  // Then VoiceOver moves to Still stuck?'s header, once the jump has settled.
+  useEffect(() => {
+    if (!focusContact) return;
+    const t = setTimeout(() => {
+      if (contactHeader.current) {
+        AccessibilityInfo.sendAccessibilityEvent(
+          contactHeader.current,
+          "focus",
+        );
+      }
+    }, HELP_FOCUS_MS);
+    return () => clearTimeout(t);
+  }, [focusContact]);
+
+  const onContactLayout = (e: LayoutChangeEvent) => {
+    if (!toContact.current) return;
+    toContact.current = false;
+    scroll.current?.scrollTo({ y: e.nativeEvent.layout.y, animated: false });
+    setFocusContact(true);
+  };
+
   const openArticle = (id: string) => router.push(helpArticleHref(id));
   const pick = (phrase: string) => setQuery(phrase);
 
@@ -65,6 +103,7 @@ export function HelpHomeScreen() {
     <>
       <Stack.Screen options={{ title: HELP_COPY.title }} />
       <ScrollView
+        ref={scroll}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -99,7 +138,7 @@ export function HelpHomeScreen() {
               <SectionLabel>{HELP_COPY.topics}</SectionLabel>
               <TopicGrid onOpen={(id) => router.push(helpTopicHref(id))} />
             </View>
-            <StillStuck />
+            <StillStuck headerRef={contactHeader} onLayout={onContactLayout} />
           </>
         )}
       </ScrollView>

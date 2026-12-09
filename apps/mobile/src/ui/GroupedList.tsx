@@ -1,6 +1,12 @@
-import { Children, Fragment, isValidElement } from "react";
+import {
+  Children,
+  Fragment,
+  isValidElement,
+  type ComponentRef,
+  type Ref,
+} from "react";
 import { TourAnchor } from "../tour/anchors";
-import { Pressable, View } from "react-native";
+import { Pressable, Text as RNText, View } from "react-native";
 import { icons } from "@overload/shared/design/icons";
 import { Surface } from "./Surface";
 import { Symbol } from "./Symbol";
@@ -19,10 +25,13 @@ const TILE = 36;
 export function GroupedList({
   header,
   footer,
+  headerRef,
   children,
 }: {
   header?: string;
   footer?: string;
+  /** The header's host text, for moving VoiceOver focus to the section. */
+  headerRef?: Ref<ComponentRef<typeof RNText>>;
   children: React.ReactNode;
 }) {
   const { colors, spacing } = useTheme();
@@ -35,6 +44,7 @@ export function GroupedList({
           tone="muted"
           style={{ paddingHorizontal: spacing.xs, textTransform: "uppercase" }}
           accessibilityRole="header"
+          ref={headerRef}
         >
           {header}
         </Text>

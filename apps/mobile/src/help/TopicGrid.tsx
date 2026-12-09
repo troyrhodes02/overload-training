@@ -13,7 +13,8 @@ import { HELP_STACK_SCALE, helpSymbol, iosArticlesInTopic } from "./help-model";
  * columns, each with its icon tile, its name and its real iPhone article
  * count (Account and Pro has 6: the two billing articles are web-only,
  * RD-A5-43). At accessibility text sizes the grid becomes one column. A card
- * reads "Progress and deloads, 9 guides" to VoiceOver (design §21).
+ * reads "Progress and deloads, 9 articles" to VoiceOver, the words it shows,
+ * so Voice Control finds it by them (RD-A5-93; design §21 said "guides").
  */
 export function TopicGrid({
   onOpen,
@@ -57,7 +58,7 @@ function TopicCard({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${topic.title}, ${count} ${count === 1 ? "guide" : "guides"}`}
+      accessibilityLabel={`${topic.title}, ${HELP_COPY.articleCount(count)}`}
       onPress={() => onOpen(topic.id)}
       style={{ flex: 1 }}
     >

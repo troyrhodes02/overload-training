@@ -10,7 +10,7 @@
 import { Text } from "react-native";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { Stack } from "expo-router";
+import { Stack, router } from "expo-router";
 import {
   act,
   fireEvent,
@@ -53,7 +53,11 @@ const routes = {
   "(tabs)/today/index": label("Today screen"),
   "(tabs)/history/_layout": () => <Stack />,
   "(tabs)/history/index": label("History screen"),
-  "(tabs)/more/_layout": () => <Stack />,
+  // As the app's You stack: a deep link still has You beneath it.
+  "(tabs)/more/_layout": {
+    default: () => <Stack />,
+    unstable_settings: { initialRouteName: "index" },
+  },
   "(tabs)/more/index": MoreRoute,
   "(tabs)/more/settings": SettingsRoute,
   "(tabs)/more/help/index": HelpHomeRoute,
@@ -99,6 +103,24 @@ const press = async (name: string | RegExp) => {
 };
 
 const title = (id: string) => helpArticle(id, "ios")!.title;
+
+type NavState = { routes: { name: string; state?: NavState }[] };
+
+/** The You stack's screens, bottom to top. */
+function youStack(r: { getRouterState(): unknown }): string[] {
+  const find = (s: NavState | undefined): string[] | null => {
+    if (!s) return null;
+    if (s.routes.some((x) => x.name.startsWith("help/"))) {
+      return s.routes.map((x) => x.name);
+    }
+    for (const x of s.routes) {
+      const hit = find(x.state);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  return find(r.getRouterState() as NavState) ?? [];
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -154,12 +176,49 @@ describe("deep links into Help", () => {
     ).toBeTruthy();
   });
 
-  it("an old or web-only link lands on the moved notice, then Help home", async () => {
+  it("an old or web-only link lands on the moved notice, then Help home in its place", async () => {
     const r = await open("/more/help/subscribe-on-iphone");
     expect(screen.getByText("This guide has moved.")).toBeTruthy();
     await press("Go to Help & guides");
     expect(r.getPathname()).toBe("/more/help");
     expect(screen.getByLabelText(HELP_COPY.searchLabel)).toBeTruthy();
+    expect(youStack(r)).toEqual(["index", "help/index"]);
+  });
+
+  it("the moved notice reached from Help home goes back to it, never stacking a second", async () => {
+    const r = await open("/more");
+    await press("Help");
+    await act(async () => {
+      router.push("/more/help/not-a-guide");
+    });
+    await settle();
+    expect(screen.getByText("This guide has moved.")).toBeTruthy();
+    expect(youStack(r)).toEqual(["index", "help/index", "help/[articleId]"]);
+    await press("Go to Help & guides");
+    expect(r.getPathname()).toBe("/more/help");
+    expect(youStack(r)).toEqual(["index", "help/index"]);
+  });
+
+  it("an unknown topic shows the moved notice (RD-A5-91)", async () => {
+    const r = await open("/more/help/topic/nope");
+    expect(screen.getByText("This guide has moved.")).toBeTruthy();
+    await press("Go to Help & guides");
+    expect(r.getPathname()).toBe("/more/help");
+  });
+
+  it("/more/help?section=contact is Help home, at Still stuck?", async () => {
+    const r = await open("/more/help?section=contact");
+    expect(r.getPathname()).toBe("/more/help");
+    expect(screen.getByRole("header", { name: "Still stuck?" })).toBeTruthy();
+  });
+
+  it("a link can't put words in Send feedback: ?message= is ignored (RD-A5-92)", async () => {
+    await open("/feedback?category=question&message=injected%20words");
+    expect(screen.getByLabelText("Message").props.value).toBe("");
+    expect(
+      screen.getByRole("button", { name: "Question" }).props.accessibilityState
+        ?.selected,
+    ).toBe(true);
   });
 });
 
@@ -206,6 +265,9 @@ describe("into Help and through it", () => {
       screen.getByRole("button", { name: "Question" }).props.accessibilityState
         ?.selected,
     ).toBe(true);
+    // The words travelled in memory, never in the route (RD-A5-92).
+    expect(r.getPathnameWithParams()).not.toContain("kettlebell");
+    expect(JSON.stringify(r.getRouterState())).not.toContain("kettlebell");
     // Help itself asked the server for nothing (You and Settings read their
     // own profile data, which is not Help's).
     const paths = mockApi.request.mock.calls.map(([p]) => p as string);

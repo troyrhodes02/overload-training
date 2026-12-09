@@ -7,9 +7,11 @@ import { useTheme } from "../ui/ThemeProvider";
 import { HELP_HOME } from "./help-model";
 
 /**
- * An unknown, removed or web-only guide (design §9; spec §11.1): an old link
- * never lands on an error. "This guide has moved." with Go to Help & guides,
- * which replaces this screen with Help home in the You stack.
+ * An unknown, removed or web-only guide, or an unknown topic (design §9; spec
+ * §11.1; RD-A5-91): an old link never lands on an error. "This guide has
+ * moved." with Go to Help & guides, which goes back to the Help home already
+ * beneath it in the You stack, or replaces this screen with Help home when
+ * none is (a deep link), so two Help homes never stack.
  */
 export function MovedNotice() {
   const { colors, spacing } = useTheme();
@@ -31,7 +33,7 @@ export function MovedNotice() {
         <View style={{ alignSelf: "flex-start" }}>
           <Button
             label={HELP_COPY.goToHelp}
-            onPress={() => router.replace(HELP_HOME)}
+            onPress={() => router.dismissTo(HELP_HOME)}
           />
         </View>
       </View>

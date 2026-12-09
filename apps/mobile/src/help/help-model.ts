@@ -2,7 +2,6 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { ExerciseDetailDto } from "@overload/shared/contracts/exercises";
 import type { PlanOverviewDto } from "@overload/shared/contracts/plan";
 import { icons, type IconConcept } from "@overload/shared/design/icons";
-import { FEEDBACK_MESSAGE_MAX } from "@overload/shared/feedback/validation";
 import {
   articlesInTopic,
   helpArticle,
@@ -167,20 +166,19 @@ export function cachedExerciseContext(
     : {};
 }
 
-/**
- * "Not what you need?" (RD-A5-7, RD-A5-85): Send feedback with Question
- * chosen and the search words in the message box, as navigation params held
- * in the app's memory. Nothing is sent until the lifter taps Send.
- */
-export function feedbackQuestionRoute(words: string): {
-  pathname: "/feedback";
-  params: { category: "question"; message?: string };
-} {
-  const message = words.trim().slice(0, FEEDBACK_MESSAGE_MAX);
-  return {
-    pathname: "/feedback",
-    params: message
-      ? { category: "question", message }
-      : { category: "question" },
-  };
+/** Send feedback with Question chosen (Still stuck?, Not what you need?). */
+export const FEEDBACK_QUESTION_HREF = "/feedback?category=question";
+
+/** Help home's Still stuck? section (`?section=contact`, the web's `#contact`). */
+export const HELP_CONTACT_HREF = `${HELP_HOME}?section=contact`;
+
+/** The sections a `?section=` link may open Help home at (PR 5 adds tours). */
+export type HelpSection = "contact";
+
+/** `?section=` on Help home: a known section, or nothing. */
+export function helpSectionParam(value: unknown): HelpSection | null {
+  return single(value) === "contact" ? "contact" : null;
 }
+
+/** How long after the jump VoiceOver focus moves to Still stuck?. */
+export const HELP_FOCUS_MS = 150;

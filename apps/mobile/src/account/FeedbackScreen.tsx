@@ -21,11 +21,11 @@ import {
   CATEGORY_OPTIONS,
   canSend,
   checkFeedback,
-  feedbackMessageParam,
   hasDraft,
   messageCounter,
   resetFeedbackDraft,
   sendFailure,
+  takeFeedbackHandoff,
   updateFeedbackDraft,
   useFeedbackDraft,
 } from "./feedback-model";
@@ -48,10 +48,9 @@ export function FeedbackScreen({
 }) {
   const { spacing } = useTheme();
   const close = useModalClose();
-  const params = useLocalSearchParams<{
-    category?: string;
-    message?: string;
-  }>();
+  // Only the category is a route param: a `message` param is ignored
+  // (RD-A5-92), so no link can put words in the box.
+  const params = useLocalSearchParams<{ category?: string }>();
   const draft = useFeedbackDraft();
   const submit = useSubmitFeedback();
   const [errors, setErrors] = useState<FeedbackFieldErrors>({});
@@ -68,15 +67,16 @@ export function FeedbackScreen({
   }
 
   // Help's "Send feedback" opens on Question when nothing is chosen yet, and
-  // "Not what you need?" also brings the search words (Overload 2.0 A5,
-  // RD-A5-85): they fill an empty message box only, never a draft the lifter
-  // already wrote, and nothing is sent until the lifter taps Send.
+  // "Not what you need?" also hands over the search words in memory
+  // (Overload 2.0 A5, RD-A5-92): taken once on open, they fill an empty
+  // message box only, never a draft the lifter already wrote, and nothing is
+  // sent until the lifter taps Send.
   useEffect(() => {
     const patch: { category?: FeedbackCategoryValue; message?: string } = {};
     if (draft.category === null && isFeedbackCategory(params.category)) {
       patch.category = params.category;
     }
-    const message = feedbackMessageParam(params.message);
+    const message = takeFeedbackHandoff();
     if (message && draft.message.trim() === "") patch.message = message;
     if (patch.category !== undefined || patch.message !== undefined) {
       updateFeedbackDraft(patch);

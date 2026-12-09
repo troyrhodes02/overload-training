@@ -7,7 +7,7 @@
  * rule that nothing in iPhone Help offers to sell anything. Search and
  * content are on the phone: no screen here sends a request.
  */
-import { AccessibilityInfo, Linking, Share } from "react-native";
+import { AccessibilityInfo, Linking, ScrollView, Share } from "react-native";
 import {
   fireEvent,
   render,
@@ -23,10 +23,13 @@ import {
   articlesFor,
   articlesInTopic,
   helpArticle,
+  visibleTexts,
 } from "@overload/shared/help/catalog";
 import { HELP_COPY } from "@overload/shared/help/copy";
 import { readingMinutes } from "@overload/shared/help/reading";
 import { HELP_TOPICS } from "@overload/shared/help/topics";
+import { onPlatform } from "@overload/shared/help/types";
+import { plainHelpText } from "@overload/shared/help/values";
 import { FEEDBACK_MESSAGE_MAX } from "@overload/shared/feedback/validation";
 import { PRIVACY_POLICY_URL } from "@overload/shared/legal/privacy";
 import { PUBLIC_SITE_ORIGIN } from "@overload/shared/site/origin";
@@ -34,7 +37,9 @@ import { ApiError } from "../src/api/errors";
 import { RESOURCE_KEYS } from "../src/api/resources";
 import { FeedbackScreen } from "../src/account/FeedbackScreen";
 import {
+  handOffFeedbackMessage,
   resetFeedbackDraft,
+  takeFeedbackHandoff,
   updateFeedbackDraft,
 } from "../src/account/feedback-model";
 import { HelpHomeScreen } from "../src/help/HelpHomeScreen";
@@ -55,7 +60,12 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
 }));
 const mockApi = { request: jest.fn() };
 jest.mock("../src/api/ApiProvider", () => ({ useApi: () => mockApi }));
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  dismissTo: jest.fn(),
+};
 let mockParams: Record<string, string | string[]> = {};
 jest.mock("expo-router", () => ({
   Stack: {
@@ -110,7 +120,9 @@ function allText(): string {
 
 /** No price, purchase link or purchase word anywhere (CLAUDE.md, RD-A5-43). */
 const PURCHASE =
-  /\$|\bprice|\bpricing|check\s?out|subscri(be|bes|bed|bing|ption)|\bupgrad|\bbuy|\bpurchas|\/mo\b|\/yr\b/i;
+  /\$|\bprice|\bpricing|check\s?out|subscri(b|p)|\bpay|billed|\bupgrad|\bbuy|\bpurchas|\/mo\b|\/yr\b/i;
+
+const reEscape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const article = (id: string) => {
   const a = helpArticle(id, "ios");
@@ -139,6 +151,15 @@ async function openArticle(
   );
 }
 
+/** The test ScrollView's shared `scrollTo` (one per class, so spy on it). */
+const spyScrollTo = () =>
+  jest
+    .spyOn(
+      ScrollView.prototype as unknown as { scrollTo: (o: object) => void },
+      "scrollTo",
+    )
+    .mockImplementation(() => {});
+
 const search = (words: string) =>
   fireEvent.changeText(screen.getByLabelText(HELP_COPY.searchLabel), words);
 
@@ -154,15 +175,16 @@ describe("HC1 Help home", () => {
     }
     expect(screen.getByRole("header", { name: "Topics" })).toBeTruthy();
     for (const t of HELP_TOPICS) {
+      // Spoken as shown, so Voice Control finds it by its words (RD-A5-93).
       const n = articlesInTopic(t.id, "ios").length;
       expect(
-        screen.getByRole("button", { name: `${t.title}, ${n} guides` }),
+        screen.getByRole("button", { name: `${t.title}, ${n} articles` }),
       ).toBeTruthy();
     }
     // The two billing articles are web-only (RD-A5-43).
     expect(articlesInTopic("account", "ios")).toHaveLength(6);
     expect(
-      screen.getByRole("button", { name: "Account and Pro, 6 guides" }),
+      screen.getByRole("button", { name: "Account and Pro, 6 articles" }),
     ).toBeTruthy();
     expect(screen.getByRole("header", { name: "Still stuck?" })).toBeTruthy();
     expect(
@@ -214,6 +236,41 @@ describe("HC1 Help home", () => {
     expect(screen.getByText("help@overload.test")).toBeTruthy();
   });
 
+  it("?section=contact opens at Still stuck? and moves VoiceOver focus to it", async () => {
+    const focus = jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent");
+    mockParams = { section: "contact" };
+    await home(appConfig({ supportEmail: "help@overload.test" }));
+    const scrollTo = spyScrollTo();
+    await fireEvent(screen.getByTestId("help-still-stuck"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 640, width: 358, height: 160 } },
+    });
+    expect(scrollTo).toHaveBeenCalledWith({ y: 640, animated: false });
+    const header = screen.getByRole("header", { name: "Still stuck?" });
+    await waitFor(() => expect(focus).toHaveBeenCalledTimes(1));
+    expect(focus.mock.calls[0][1]).toBe("focus");
+    // The node VoiceOver lands on is Still stuck?'s own header.
+    expect(focus.mock.calls[0][0]).toBeTruthy();
+    expect(header).toBeTruthy();
+    // Only once: a later layout (rotation, text size) doesn't jump again.
+    await fireEvent(screen.getByTestId("help-still-stuck"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 700, width: 358, height: 160 } },
+    });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("without ?section=contact Help home neither jumps nor moves focus", async () => {
+    const focus = jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent");
+    mockParams = { section: "tours" }; // PR 5's section: not yet a jump
+    await home();
+    const scrollTo = spyScrollTo();
+    await fireEvent(screen.getByTestId("help-still-stuck"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 640, width: 358, height: 160 } },
+    });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(focus).not.toHaveBeenCalled();
+  });
+
   it("at accessibility text sizes the topics are one column", async () => {
     await home();
     expect(screen.getAllByTestId("help-topic-row")).toHaveLength(4);
@@ -230,13 +287,17 @@ describe("HC2 search", () => {
     await home();
     await search("change exercise after logging");
     const best = article("correct-an-exercise");
+    // VoiceOver hears "Best match" once: the section label, not the title.
+    expect(screen.getAllByRole("header", { name: /Best match/ })).toHaveLength(
+      1,
+    );
     expect(screen.getByRole("header", { name: "Best match" })).toBeTruthy();
     const card = screen.getByTestId("help-best-match");
     expect(within(card).getByText(best.title)).toBeTruthy();
     expect(
-      within(card).getByLabelText(
-        `Best match: ${best.title}, Logging workouts`,
-      ),
+      within(card).getByRole("header", {
+        name: `${best.title}, Logging workouts`,
+      }),
     ).toBeTruthy();
     expect(
       within(card).getAllByTestId("help-highlight").length,
@@ -260,18 +321,36 @@ describe("HC2 search", () => {
     await fireEvent.press(
       screen.getByRole("button", { name: /^Not what you need\?/ }),
     );
-    expect(mockRouter.push).toHaveBeenLastCalledWith({
-      pathname: "/feedback",
-      params: {
-        category: "question",
-        message: "change exercise after logging",
-      },
-    });
+    // The words go in memory, never in the route (RD-A5-92).
+    expect(mockRouter.push).toHaveBeenLastCalledWith(
+      "/feedback?category=question",
+    );
+    expect(takeFeedbackHandoff()).toBe("change exercise after logging");
     // Nothing left the phone: no search, no prefill, no feedback request.
     expect(mockApi.request).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByRole("button", { name: "Clear search" }));
     expect(screen.getByRole("header", { name: "Topics" })).toBeTruthy();
+  });
+
+  it("a best match that opens the website says so to VoiceOver", async () => {
+    await home();
+    await search("who can see my data");
+    const card = screen.getByTestId("help-best-match");
+    expect(
+      within(card).getByText(article("what-overload-keeps").title),
+    ).toBeTruthy();
+    expect(
+      within(card).getByRole("button", { name: "Read the Privacy Policy" })
+        .props.accessibilityHint,
+    ).toBe("Opens the Overload website");
+    // An in-app link carries no website hint.
+    await search("change exercise after logging");
+    expect(
+      within(screen.getByTestId("help-best-match")).getByRole("button", {
+        name: "Open Today",
+      }).props.accessibilityHint,
+    ).toBeUndefined();
   });
 
   it("a suggested question fills the search and leads to its article", async () => {
@@ -314,10 +393,10 @@ describe("HC2 search", () => {
     await fireEvent.press(
       screen.getByRole("button", { name: /^Not what you need\?/ }),
     );
-    expect(mockRouter.push).toHaveBeenLastCalledWith({
-      pathname: "/feedback",
-      params: { category: "question", message: "kettlebell swing tempo" },
-    });
+    expect(mockRouter.push).toHaveBeenLastCalledWith(
+      "/feedback?category=question",
+    );
+    expect(takeFeedbackHandoff()).toBe("kettlebell swing tempo");
   });
 
   it("announces the count once typing pauses", async () => {
@@ -404,7 +483,9 @@ describe("HC3 topic", () => {
     await fireEvent.press(
       screen.getByRole("button", { name: "Go to Help & guides" }),
     );
-    expect(mockRouter.replace).toHaveBeenCalledWith("/more/help");
+    // Back to the Help home beneath, or Help home in its place (RD-A5-91).
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/more/help");
+    expect(mockRouter.push).not.toHaveBeenCalled();
   });
 });
 
@@ -521,6 +602,39 @@ describe("HC4 article", () => {
     expect(allText()).not.toMatch(PURCHASE);
   });
 
+  it("Check your plan leaves out the web's Plan & Billing paragraph", async () => {
+    await openArticle("check-your-plan");
+    expect(screen.queryByText(/Plan & Billing/)).toBeNull();
+    expect(screen.getByText(/Settings → Plan & access/)).toBeTruthy();
+  });
+
+  it("every article renders its iPhone blocks and none of its web-only ones", async () => {
+    const withPlatforms = articlesFor("ios").filter((a) =>
+      a.body.some((b) => "platforms" in b && b.platforms),
+    );
+    // check-your-plan plus at least one more article has platform blocks.
+    expect(withPlatforms.length).toBeGreaterThan(1);
+    for (const a of withPlatforms) {
+      await openArticle(a.id);
+      for (const b of a.body) {
+        if (b.type !== "p" && b.type !== "steps") continue;
+        if (!b.platforms) continue;
+        const texts = (b.type === "p" ? [b.text] : b.items).map((t) =>
+          plainHelpText(t),
+        );
+        const shown = onPlatform(b, "ios");
+        for (const t of texts) {
+          const found =
+            screen.queryAllByText(t).length > 0 ||
+            screen.queryAllByLabelText(new RegExp(`: ${reEscape(t)}$`)).length >
+              0;
+          expect([a.id, t, found]).toEqual([a.id, t, shown]);
+        }
+      }
+      await screen.unmount();
+    }
+  });
+
   it("Share sends the guide's public page and nothing about the lifter", async () => {
     const share = jest
       .spyOn(Share, "share")
@@ -577,24 +691,47 @@ describe("no purchase words anywhere in iPhone Help (CLAUDE.md, RD-A5-43)", () =
     }
   });
 
+  it("every iPhone article's visible text, summaries included", () => {
+    // Summaries show in Best match but never on the article page, so the
+    // rendered check above can't see them; this reads every word an iPhone
+    // reader can meet: title, summary, questions, synonyms, blocks, links.
+    for (const a of articlesFor("ios")) {
+      for (const text of visibleTexts(a, "ios")) {
+        expect([a.id, text, PURCHASE.test(text)]).toEqual([a.id, text, false]);
+      }
+    }
+  });
+
   it("the guard itself catches the words it is for", () => {
     for (const bad of [
       "$4.99",
       "Upgrade to Pro",
       "Subscribe",
       "subscription",
+      "a subscriber",
+      "Pay for Pro",
+      "payment",
+      "billed yearly",
       "Checkout",
       "pricing",
       "Buy Pro",
       "an in-app purchase",
     ])
       expect([bad, PURCHASE.test(bad)]).toEqual([bad, true]);
-    for (const fine of ["Pro", "no card needed", "Plan & access"])
+    for (const fine of [
+      "Pro",
+      "no card needed",
+      "Plan & access",
+      "Replay the tour",
+      "display",
+      "Describe the problem",
+      "Prescription-aware calls",
+    ])
       expect([fine, PURCHASE.test(fine)]).toEqual([fine, false]);
   });
 });
 
-describe("feedback prefill (RD-A5-85)", () => {
+describe("feedback prefill (RD-A5-92)", () => {
   async function feedback() {
     await render(
       <Providers>
@@ -603,8 +740,9 @@ describe("feedback prefill (RD-A5-85)", () => {
     );
   }
 
-  it("Not what you need? opens Question with the search words, sending nothing", async () => {
-    mockParams = { category: "question", message: "  kettlebell swing tempo " };
+  it("Not what you need? hands over Question and the search words, sending nothing", async () => {
+    handOffFeedbackMessage("  kettlebell swing tempo ");
+    mockParams = { category: "question" };
     await feedback();
     expect(
       screen.getByRole("button", { name: "Question" }).props.accessibilityState
@@ -616,23 +754,46 @@ describe("feedback prefill (RD-A5-85)", () => {
     expect(mockApi.request).not.toHaveBeenCalled();
   });
 
-  it("never replaces a message the lifter already wrote", async () => {
-    updateFeedbackDraft({ message: "my own words" });
-    mockParams = { category: "question", message: "kettlebell" };
+  it("the handoff is taken once: a later open starts empty", async () => {
+    handOffFeedbackMessage("kettlebell");
     await feedback();
-    expect(screen.getByLabelText("Message").props.value).toBe("my own words");
-  });
-
-  it("a repeated message is refused and a long one is trimmed to the limit", async () => {
-    mockParams = { category: "question", message: ["a", "b"] };
-    await feedback();
-    expect(screen.getByLabelText("Message").props.value).toBe("");
+    expect(screen.getByLabelText("Message").props.value).toBe("kettlebell");
     await screen.unmount();
     resetFeedbackDraft();
-    mockParams = { message: "x".repeat(FEEDBACK_MESSAGE_MAX + 50) };
+    await feedback();
+    expect(screen.getByLabelText("Message").props.value).toBe("");
+    expect(takeFeedbackHandoff()).toBe("");
+  });
+
+  it("ignores a message route param, so no link can put words in the box", async () => {
+    mockParams = { category: "question", message: "injected words" };
+    await feedback();
+    expect(screen.getByLabelText("Message").props.value).toBe("");
+    expect(screen.queryByText(/injected words/)).toBeNull();
+  });
+
+  it("never replaces a message the lifter already wrote, and still spends the handoff", async () => {
+    updateFeedbackDraft({ message: "my own words" });
+    handOffFeedbackMessage("kettlebell");
+    mockParams = { category: "question" };
+    await feedback();
+    expect(screen.getByLabelText("Message").props.value).toBe("my own words");
+    expect(takeFeedbackHandoff()).toBe("");
+  });
+
+  it("a long message is trimmed to the limit, and blank words hand over nothing", async () => {
+    handOffFeedbackMessage("x".repeat(FEEDBACK_MESSAGE_MAX + 50));
     await feedback();
     expect(screen.getByLabelText("Message").props.value).toHaveLength(
       FEEDBACK_MESSAGE_MAX,
     );
+    handOffFeedbackMessage("   ");
+    expect(takeFeedbackHandoff()).toBe("");
+  });
+
+  it("sign-out (a reset) drops a handoff that was never taken", () => {
+    handOffFeedbackMessage("kettlebell");
+    resetFeedbackDraft();
+    expect(takeFeedbackHandoff()).toBe("");
   });
 });
