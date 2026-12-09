@@ -244,15 +244,26 @@ async function keyed<T extends IdempotentBody>(
   run: (tx: AccountTx) => Promise<T>,
   mapError: (error: unknown) => DomainError | null = () => null,
 ): Promise<Response> {
+  // Only an error the write itself raised is mapped: a collision on the key's
+  // own claim (say, an expired record the best-effort prune missed) must not
+  // read as "That day already has a session" (PR review, OVE-350).
+  let writeError: unknown = NO_WRITE_ERROR;
   try {
-    return await withIdempotency(account, args, async (tx) => ({
-      status,
-      body: await run(tx),
-    }));
+    return await withIdempotency(account, args, async (tx) => {
+      try {
+        return { status, body: await run(tx) };
+      } catch (error) {
+        writeError = error;
+        throw error;
+      }
+    });
   } catch (error) {
+    if (error !== writeError) throw error;
     throw mapError(error) ?? error;
   }
 }
+
+const NO_WRITE_ERROR = Symbol("no write error");
 
 /* ------------------------------------------------------------------------ */
 /* E1–E2: blocks                                                            */

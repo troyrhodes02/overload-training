@@ -45,6 +45,7 @@ import {
   addSessionAction,
   duplicateSessionAction,
 } from "@/app/(app)/plan/actions";
+import * as idempotency from "@/lib/api/mobile/idempotency";
 import { POST as createBlockRoute } from "@/app/api/mobile/v1/mesocycles/route";
 import { PUT as detailsRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/details/route";
 import { POST as addSessionRoute } from "@/app/api/mobile/v1/mesocycles/[mesocycleId]/sessions/route";
@@ -256,6 +257,33 @@ describe("E1 POST /mesocycles", () => {
     expect(block.sessions.every((s) => s.sessionExercises.length === 0)).toBe(
       true,
     );
+  });
+
+  it("keeps a start date sent with the block; a malformed one is a shape error", async () => {
+    const account = await createTestAccount();
+    const startDate = addDays(today(), 7);
+    const res = await call(createBlockRoute, {
+      account,
+      method: "POST",
+      json: { ...body, startDate },
+      key: key(),
+    });
+    expect(res.status).toBe(201);
+    const block = await prisma().mesocycle.findUniqueOrThrow({
+      where: { id: res.body.id },
+    });
+    expect(block.startDate?.toISOString().slice(0, 10)).toBe(startDate);
+    const bad = await call(createBlockRoute, {
+      account,
+      method: "POST",
+      json: { ...body, startDate: "next week" },
+      key: key(),
+    });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.details).toHaveProperty("startDate");
+    expect(
+      await prisma().mesocycle.count({ where: { userId: account.userId } }),
+    ).toBe(1);
   });
 
   it("a keyed retry makes one block; reusing the key for another body is a 409", async () => {
@@ -555,6 +583,35 @@ describe("E3 POST /mesocycles/{m}/sessions", () => {
       409,
       "Alpha Push",
     ]);
+  });
+
+  it("a collision on the key's own claim is never read as a day conflict (review)", async () => {
+    // The claim itself fails (say, an expired record the prune missed): the
+    // raw unique violation must not be mapped to "That day already has…".
+    const w = await world();
+    const before = await planRows(w.account.userId);
+    const spy = jest
+      .spyOn(idempotency, "withIdempotency")
+      .mockRejectedValueOnce(
+        Object.assign(new Error("unique"), {
+          name: "PrismaClientKnownRequestError",
+          code: "P2002",
+        }),
+      );
+    try {
+      const res = await call(addSessionRoute, {
+        account: w.account,
+        method: "POST",
+        params: { mesocycleId: w.plan.meso.id },
+        json: { name: "Legs", dayOfWeek: todayWeekday() },
+        key: key(),
+      });
+      expect(res.status).toBe(500);
+      expect(res.body.error.code).toBe("internal_error");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await planRows(w.account.userId)).toEqual(before);
   });
 
   it("on the active block, a free-day add counts from today: no past missed days", async () => {

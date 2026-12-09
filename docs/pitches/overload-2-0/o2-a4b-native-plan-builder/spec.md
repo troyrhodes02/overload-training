@@ -441,7 +441,7 @@ Interaction checks can't be automated on this Mac and are reported as unverified
 
 **Safety**
 - [ ] Every new endpoint is in the registry, has isolation cases, and passes. Another account's ids are an identical 404.
-- [ ] No plan write changes logged history, goals or baselines (tests).
+- [ ] No plan write changes logged history, goals or baselines (tests). The one exception is existing schema behaviour the web shares: removing a planned exercise clears `logged_exercises.session_exercise_id` (`onDelete: SetNull`). The logged exercise keeps its exercise, gym, prescription snapshot and every set, and the history-integrity test pins that this link is the only change.
 - [ ] No endpoint is gated or returns Pro data; a Free account can do all of the above.
 
 **Quality**
