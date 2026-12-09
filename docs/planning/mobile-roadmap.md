@@ -47,7 +47,7 @@ These apply to slices 21c onward.
 
 ## Web-only for now
 
-Admin, billing and checkout, public pages, the plan builder, and plan import. Plan import is a long synchronous model call with file uploads and does not survive the app going to the background. The plan builder is dense forms used rarely, and one of its writes (moving an exercise up or down) is relative and unsafe to retry. Sign-in, sign-up, and the password-reset request are built natively. The reset itself completes on the web through the email link. A mobile light edit of planned sets and rep range (an absolute write) may follow the beta.
+Admin, billing and checkout, public pages, and plan import. Plan import is a long synchronous model call with file uploads and does not survive the app going to the background. The plan builder was web-only through slice 21l, because one of its writes (moving an exercise up or down) is relative and unsafe to retry. Overload 2.0 slice A4b brings it to iPhone (owner decision 2026-12-08; planned, not yet shipped): the phone reorders through a new absolute write, every create and remove is keyed, the server applies the same plan rules as on the web, and replacing a session onto an occupied day is an explicit, confirmed choice on a draft block and refused on an active one. Sign-in, sign-up, and the password-reset request are built natively. The reset itself completes on the web through the email link. A mobile light edit of planned sets and rep range (an absolute write) may follow the beta.
 
 ## Slices
 

@@ -140,7 +140,7 @@ The boards in the gallery are drawn previews with sample data, not screenshots.
 | Exercise library and custom exercises | You → Exercises | Primary nav | Plan → Training resources → Exercises | Moves |
 | Gyms | You → Gyms | Primary nav | Plan → Training resources → Gyms | Moves |
 | Plan library | Plan → Library | /plan | Plan → Plan library | Exists |
-| Plan builder and editor | Web only | /plan | Unchanged (web only); iPhone links to the web | Exists |
+| Plan builder and editor | Web only | /plan | Native builder on iPhone (A4b, owner decision 2026-12-08); the web unchanged | Planned (A4b) |
 | Plan import (AI) | Web only | /plan/import | Plan library on the web | Exists |
 | Open a shared code or link | You → Shared → More ways to share | Text link on /plan | Share button on Plan; You → Shared | Consolidated |
 | Goals and reached goals | Goals | /goals | Goals | Exists |

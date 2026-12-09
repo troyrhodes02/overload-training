@@ -1,6 +1,6 @@
 # Overload 2.0 A4b — Native Plan Builder (Pitch)
 
-> **Status (2026-12-07): draft for owner review (OVE-345).** Implementation waits for the upstream amendments named in the spec and for the UI preview (`preview.tsx`), which CLAUDE.md requires before a spec is final.
+> **Status (2026-12-08): approved by the owner (OVE-345).** The upstream amendments are made (CLAUDE.md, the PRD, the pitch and mobile roadmaps, the architecture docs and the `overload-cross-platform` skill). Implementation waits only for the UI preview (`preview.tsx`) and the spec reconciled with it.
 
 **Proposed folder:** `docs/pitches/overload-2-0/o2-a4b-native-plan-builder/`
 **Client scope:** both, plus API (the iPhone gets the builder; the web gets one shared rule fix and shared words, with no visible redesign).

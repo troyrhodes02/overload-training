@@ -72,7 +72,7 @@ Since Overload 2.0 (owner-approved 2026-12-07), both clients use the shared Laye
 | Billing and checkout | Web only | The app shows plan and access read-only. |
 | Logging a workout | Both | Shared rules, one API, a web card and a native card. |
 | Workout plan import | Web only for the beta | A long synchronous model call that does not survive the app going to the background. Decided in the mobile roadmap. |
-| Plan builder | Web only for the beta | Dense forms used rarely. Mobile shows the plan read-only. |
+| Plan builder | Both (Overload 2.0 A4b, planned) | Native modal forms over the same plan write functions. The phone reorders through an absolute write so every call is retry-safe. Replacing onto an occupied day is an explicit, confirmed choice on a draft and refused on an active block (server rule, both clients). |
 | Sign-in, sign-up, password-reset request | Both | Signup is open with no invite code. The bot-challenge choice for mobile is made in slice 21d. The reset itself completes on the web through the email link. |
 | Goals | Both | Shared e1RM function, native charts. |
 | Help & Learning Center | Both | One shared catalogue in `packages/shared/src/help`, native and web renderers, deep links per platform. |

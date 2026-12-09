@@ -13,7 +13,7 @@ linear_issue: none yet (milestone "Overload 2.0 — A4b Native Plan Builder")
 
 # Overload 2.0 A4b — Native Plan Builder — Spec
 
-> **Status (2026-12-07): draft for owner review (OVE-345).** Implementation waits for the upstream amendments named in the spec and for the UI preview (`preview.tsx`), which CLAUDE.md requires before a spec is final.
+> **Status (2026-12-08): approved by the owner (OVE-345).** The upstream amendments are made (CLAUDE.md, the PRD, the pitch and mobile roadmaps, the architecture docs and the `overload-cross-platform` skill). Implementation waits only for the UI preview (`preview.tsx`) and the spec reconciled with it.
 
 ## 1. Summary
 
@@ -460,8 +460,8 @@ Interaction checks can't be automated on this Mac and are reported as unverified
 
 | RD | Decision | Rationale and authority |
 |---|---|---|
-| RD-1 | The plan builder comes to iPhone, superseding "web-only for now". | The owner's requirement. It needs upstream amendments to CLAUDE.md, `mobile-roadmap.md`, `phase-3-architecture.md` §4 and the `overload-cross-platform` skill, which the owner makes. |
-| RD-2 | On an active block, `replace` onto an occupied day is refused on the server (both clients). Without `replace` it stays a `conflict`. | CLAUDE.md: a session's weekday can't change on an active block; OVE-138 refuses the same effect through `moveSession`. |
+| RD-1 | The plan builder comes to iPhone, superseding "web-only for now". | The owner's requirement (2026-12-07), and the owner's approval of the amendments (2026-12-08, OVE-348): CLAUDE.md, `prd.md`, `pitch-roadmap.md`, `mobile-roadmap.md`, `architecture.md`, `phase-3-architecture.md` §4 and the `overload-cross-platform` skill now say so. |
+| RD-2 | On an active block, `replace` onto an occupied day is refused on the server (both clients). Without `replace` it stays a `conflict`. On a draft, Replace is an explicit choice behind a confirmation that names both sessions. Nothing replaces silently, and no logged workout is ever touched. | CLAUDE.md: a session's weekday can't change on an active block; OVE-138 refuses the same effect through `moveSession`. Confirmed by the owner's scheduled-day rule (2026-12-08): "do not silently replace… if safe replacement is unsupported, preserve the restriction and explain why." |
 | RD-3 | The phone reorders through a new absolute `reorderSessionExercises`. The web keeps `moveSessionExercise`. | The mobile roadmap names the relative move as unsafe to retry. The web change is optional and out of scope. |
 | RD-4 | Creates and removes are keyed. Edits are absolute PUT or PATCH. Planned-cardio edits are keyed, because a day change replaces the row. | CLAUDE.md mobile rules (create endpoints keyed); the 21c/27C pattern. |
 | RD-5 | No separate clone flow on the phone. Duplicate or Use again, then Details, then a start date at activation, covers it. | 27C RD-4 and RD-5 made Duplicate the copy path. Avoids three similar actions (judgment). |
