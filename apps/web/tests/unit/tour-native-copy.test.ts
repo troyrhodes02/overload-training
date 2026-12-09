@@ -33,6 +33,12 @@ describe("shared tour copy (Pitch 21k)", () => {
     for (const id of Object.keys(TOUR_NATIVE_BODIES)) expect(ids).toContain(id);
   });
 
+  it("the native Settings step points at You's gear and says Take a tour is in Settings (OVE-359, RD-A4-50)", () => {
+    expect(TOUR_NATIVE_BODIES.settings).toBe(
+      "Your profile and friends live here in You, and Settings is behind this gear. Open Take a tour in Settings to see this again any time.",
+    );
+  });
+
   it("native copy follows the tour's plain-copy rules", () => {
     const texts = [
       ...Object.values(TOUR_NATIVE_BODIES),
