@@ -28,7 +28,7 @@ export const TOUR_ANCHORS = [
   "goals-header",
   "plan-exercises",
   "plan-gyms",
-  "more-tour",
+  "more-settings",
 ] as const;
 
 export type TourAnchorName = (typeof TOUR_ANCHORS)[number];
@@ -101,10 +101,12 @@ const PLACEMENT: Record<TourStepId, NativePlacement | null> = {
   },
   // No billing path on the phone; the plan is one read-only row (RD-2).
   "plan-billing": null,
+  // Overload 2.0 A4 (RD-A4-29): Take a tour moved into Settings, off the
+  // You root the tour targets, so the step points at You's Settings button.
   settings: {
     tab: "more",
     kind: "anchored",
-    targets: [{ anchor: "more-tour", label: "the Take a tour row" }],
+    targets: [{ anchor: "more-settings", label: "the Settings button" }],
     where: "You",
   },
 };

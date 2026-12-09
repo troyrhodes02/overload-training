@@ -39,7 +39,12 @@ describe("the tour's source", () => {
   });
 
   it("navigates only with router.navigate to the five tab roots", () => {
-    expect(all).not.toMatch(/router\.(push|replace|back|dismiss|setParams)/);
+    // Overload 2.0 A4 (RD-A4-29): the one other move is going back from
+    // Settings to You's root, when Take a tour is pressed there.
+    expect(all).not.toMatch(
+      /router\.(push|replace|back|setParams|dismiss(?!To\(TOUR_TAB_PATHS\.more\)))/,
+    );
+    expect([...all.matchAll(/router\.dismissTo\(/g)]).toHaveLength(1);
     const targets = [...all.matchAll(/router\.navigate\(([^)]+)\)/g)].map((m) =>
       m[1].trim(),
     );

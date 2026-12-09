@@ -134,6 +134,7 @@ export function ListRow({
   valuePlacement = "trailing",
   tourAnchor,
   icon,
+  iconTone = "accent",
   iconTile,
 }: {
   title: string;
@@ -162,6 +163,11 @@ export function ListRow({
   tourAnchor?: string;
   /** A leading SF Symbol in the accent (Pitch 28 R1: Share as card). */
   icon?: React.ComponentProps<typeof Symbol>["name"];
+  /**
+   * The leading symbol's color: the accent, or `muted` (secondary text) for
+   * a quiet mark (A4 S2: what Free always includes).
+   */
+  iconTone?: "accent" | "muted";
   /**
    * A leading icon tile with the mapped SF Symbol (A4 §8.1). A tiled row
    * takes the Layered row anatomy: the title in `bodyStrong`, the subtitle
@@ -194,7 +200,13 @@ export function ListRow({
         "Barbell") never breaks either, at any text size.
       */}
       {icon ? (
-        <Symbol name={icon} size={18} color={colors.primaryText} />
+        <Symbol
+          name={icon}
+          size={18}
+          color={
+            iconTone === "muted" ? colors.textSecondary : colors.primaryText
+          }
+        />
       ) : null}
       {iconTile ? (
         <View style={{ marginRight: spacing.xs }}>
@@ -254,7 +266,7 @@ export function ListRow({
       ) : null}
       {accessory === "external" ? (
         <Symbol
-          name="arrow.up.right"
+          name={icons.external.sf as never}
           size={14}
           color={colors.mutedForeground}
         />

@@ -85,6 +85,29 @@ export const icons = {
   goalReached: { lucide: "circle-check", sf: "checkmark.circle" },
   /** Archived: a goal moved to the history by hand (A4 G2). */
   archive: { lucide: "archive", sf: "archivebox" },
+  // A4 S1 Settings (spec §8.3; RD-A4-27: JavaScript only, OTA-safe).
+  accountDetails: { lucide: "user", sf: "person.crop.circle" },
+  profilePrivacy: { lucide: "shield-check", sf: "checkmark.shield" },
+  timeZone: { lucide: "clock", sf: "clock" },
+  planAccess: { lucide: "badge-check", sf: "checkmark.seal" },
+  appearance: { lucide: "palette", sf: "paintpalette" },
+  tour: { lucide: "compass", sf: "safari" },
+  export: { lucide: "download", sf: "square.and.arrow.down" },
+  privacyPolicy: { lucide: "file-text", sf: "doc.text" },
+  about: { lucide: "info", sf: "info.circle" },
+  diagnostics: { lucide: "activity", sf: "waveform.path.ecg" },
+  signOut: { lucide: "log-out", sf: "rectangle.portrait.and.arrow.right" },
+  /**
+   * Spec §8.3 names `trash-2`; the installed Lucide keeps that only as an
+   * alias, so the canonical `trash` stands in (the map test needs canonical).
+   */
+  deleteAccount: { lucide: "trash", sf: "trash" },
+  /** A row that leaves the app (Privacy Policy): the trailing external mark. */
+  external: { lucide: "external-link", sf: "arrow.up.right.square" },
+  /** What a plan includes: the check before each line (A4 S2). */
+  included: { lucide: "check", sf: "checkmark" },
+  /** The web-only Admin row for an allowlisted account (A4 S1, RD-A4-20). */
+  admin: { lucide: "shield", sf: "shield" },
 } as const satisfies Record<string, IconSpec>;
 
 export type IconConcept = keyof typeof icons;

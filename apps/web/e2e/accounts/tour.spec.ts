@@ -242,7 +242,7 @@ async function playThrough(
 
 async function replay(p: Page) {
   await p.goto("/settings");
-  await p.getByRole("button", { name: "Replay tour" }).click();
+  await p.getByRole("button", { name: "Take a tour" }).click();
 }
 
 test.afterAll(async ({ browser }) => {
@@ -298,7 +298,7 @@ test("a finished tour never opens by itself again: reload, sign out and in", asy
   await expect(tourCard(p)).toHaveCount(0);
 });
 
-test("replay at 1280 walks the same tour on desktop targets and Done returns to Settings, focused on Replay tour", async ({
+test("replay at 1280 walks the same tour on desktop targets and Done returns to Settings, focused on Take a tour", async ({
   browser,
 }) => {
   const p = await newPage(browser, DESKTOP);
@@ -308,7 +308,7 @@ test("replay at 1280 walks the same tour on desktop targets and Done returns to 
   await replay(p);
   await playThrough(p, DESKTOP_ROUTES, DESKTOP_TARGETS);
   await expect(p).toHaveURL(/\/settings$/);
-  await expect(p.getByRole("button", { name: "Replay tour" })).toBeFocused();
+  await expect(p.getByRole("button", { name: "Take a tour" })).toBeFocused();
   // The tab bar is never a desktop target, and the replay re-armed nothing.
   expect(DESKTOP_TARGETS).not.toContain("nav-tabs");
   await p.reload();

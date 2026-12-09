@@ -1,8 +1,9 @@
 "use client";
 
 import { startTransition, useState } from "react";
-import { Check, Monitor, Moon, Sun } from "lucide-react";
+import { Palette } from "lucide-react";
 import { updateAppearanceAction } from "@/app/(app)/settings/actions";
+import { IconTile } from "@/components/layered/grouped-list";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { applyAppearance } from "@/lib/appearance/apply";
@@ -11,12 +12,14 @@ import {
   type Appearance,
 } from "@overload/shared/appearance/appearance";
 import { createChoiceTracker } from "@overload/shared/appearance/choices";
+import { APPEARANCE_LABELS } from "@overload/shared/settings/rows";
 import { cn } from "@/lib/utils";
 
-const OPTIONS: { value: Appearance; label: string; icon: typeof Sun }[] = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor },
+/** The boards' order (`p3s-settings-*`): System · Light · Dark. */
+const OPTIONS: { value: Appearance; label: string }[] = [
+  { value: "system", label: APPEARANCE_LABELS.system },
+  { value: "light", label: APPEARANCE_LABELS.light },
+  { value: "dark", label: APPEARANCE_LABELS.dark },
 ];
 
 const SPOKEN: Record<Appearance, string> = {
@@ -27,7 +30,10 @@ const SPOKEN: Record<Appearance, string> = {
 
 /**
  * Settings → Appearance (Personalization & Navigation Polish, design doc
- * Screen 2). Choosing a tile is the commit: the whole app switches at once,
+ * Screen 2), inline in its Settings row as System · Light · Dark (Overload
+ * 2.0 A4 design.md §9 S1: the only place it lives). It renders the row's
+ * `<li>`. The segments keep radio semantics, so a keyboard moves the choice
+ * with the arrow keys. Choosing a segment is the commit: the whole app switches at once,
  * then the choice is saved to the account in the background. The last choice
  * wins — an earlier tap's response never overrides a newer choice — and a
  * failed save puts the screen and the tile back to the value the account
@@ -66,58 +72,57 @@ export function AppearanceSetting({ initial }: { initial: Appearance }) {
   }
 
   return (
-    <section aria-labelledby="appearance-heading" className="space-y-3">
-      <h2 id="appearance-heading" className="text-base font-semibold">
-        Appearance
-      </h2>
-      <RadioGroup
-        value={selected}
-        onValueChange={choose}
-        aria-labelledby="appearance-heading"
-        className="grid grid-cols-3 gap-2"
-      >
-        {OPTIONS.map(({ value, label, icon: Icon }) => {
-          const on = selected === value;
-          return (
-            <Label
-              key={value}
-              className={cn(
-                "relative flex min-h-16 cursor-pointer flex-col items-start gap-2 rounded-lg border bg-card p-3 leading-5 font-normal",
-                "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
-                on ? "border-primary ring-1 ring-primary" : "border-border",
-              )}
-            >
-              <RadioGroupItem value={value} className="sr-only" />
-              <Icon aria-hidden className="size-5 text-muted-foreground" />
-              <span className={cn("text-sm", on && "font-medium")}>
-                {label}
-              </span>
-              {value === "system" ? (
-                <span className="-mt-1.5 hidden text-xs text-muted-foreground min-[360px]:block">
-                  Follows your device
-                </span>
-              ) : null}
-              {on ? (
-                <Check
-                  aria-hidden
-                  className="absolute top-2.5 right-2.5 size-4 text-primary"
-                />
-              ) : null}
-            </Label>
-          );
-        })}
-      </RadioGroup>
-      <p className="text-sm text-muted-foreground">
-        System follows your device&apos;s light or dark setting.
-      </p>
-      {failed ? (
-        <p role="alert" className="text-sm text-destructive">
-          Couldn&apos;t save your appearance. Try again.
+    <li>
+      <div className="grid gap-2 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <IconTile icon={Palette} />
+          <h2
+            id="appearance-heading"
+            className="min-w-0 flex-1 text-base leading-[22px] font-semibold"
+          >
+            Appearance
+          </h2>
+          <RadioGroup
+            value={selected}
+            onValueChange={choose}
+            aria-labelledby="appearance-heading"
+            className="flex min-h-11 w-full items-center gap-1 rounded-control bg-surface-raised p-1 ring-1 ring-edge ring-inset sm:w-[232px]"
+          >
+            {OPTIONS.map(({ value, label }) => {
+              const on = selected === value;
+              return (
+                <Label
+                  key={value}
+                  className={cn(
+                    "inline-flex min-h-9 flex-1 cursor-pointer items-center justify-center rounded-[10px] px-2 text-[15px] leading-5 font-semibold whitespace-nowrap transition-colors duration-150 motion-reduce:transition-none",
+                    "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                    on
+                      ? "bg-surface text-foreground ring-1 ring-edge-strong"
+                      : "text-text-secondary hover:text-foreground",
+                  )}
+                >
+                  <RadioGroupItem value={value} className="sr-only" />
+                  {label}
+                </Label>
+              );
+            })}
+          </RadioGroup>
+        </div>
+        <p className="text-[13px] leading-[18px] text-text-secondary">
+          System follows your device&apos;s light or dark setting.
         </p>
-      ) : null}
-      <p aria-live="polite" className="sr-only">
-        {spoken}
-      </p>
-    </section>
+        {failed ? (
+          <p
+            role="alert"
+            className="text-[13px] leading-[18px] text-destructive-text"
+          >
+            Couldn&apos;t save your appearance. Try again.
+          </p>
+        ) : null}
+        <p aria-live="polite" className="sr-only">
+          {spoken}
+        </p>
+      </div>
+    </li>
   );
 }

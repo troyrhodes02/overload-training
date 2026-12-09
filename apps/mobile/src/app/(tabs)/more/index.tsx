@@ -1,16 +1,15 @@
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { PullRefresh } from "../../../ui/PullRefresh";
 import { useMySocial, useSocialCounts } from "../../../api/social";
 import { privacyLine, SOCIAL_COPY } from "@overload/shared/social/copy";
 import { YOU_COPY } from "@overload/shared/social/you";
 import { router, Stack } from "expo-router";
 import { useMe } from "../../../api/queries";
-import { useSession } from "../../../auth/session";
-import { APP_VERSION, BUILD_NUMBER, ENV } from "../../../config/env";
-import { footerLine } from "../../../diagnostics/build-identity";
-import { diagnosticsAvailable } from "../../../diagnostics/availability";
-import { TourScrollProvider, useTourScroll } from "../../../tour/anchors";
-import { useTour } from "../../../tour/TourProvider";
+import {
+  TourAnchor,
+  TourScrollProvider,
+  useTourScroll,
+} from "../../../tour/anchors";
 import { PlaceholderAvatar } from "../../../ui/Avatar";
 import { Button } from "../../../ui/Button";
 import { GroupedList, ListRow } from "../../../ui/GroupedList";
@@ -24,9 +23,10 @@ import { useTheme } from "../../../ui/ThemeProvider";
 
 /**
  * Y1 You (Pitch 27C design §3.3, RD-16; was M1 More, 21d design §6 and 21j
- * design §6 M1): the profile card (→ Profile & privacy), friends and
- * sharing, the training library, Settings (account, plan, appearance, your
- * data, deletion: RD-17), updates and help, and sign-out with a confirmation.
+ * design §6 M1): the profile card (→ Profile & privacy), Friends & sharing,
+ * and the owner note, with Help and Settings as header buttons. Overload 2.0
+ * A4 (RD-A4-16) moved What's New, Take a tour, Send feedback, Get help, Sign
+ * out, About and Diagnostics into Settings; Phase B redesigns this page.
  * The route stays `more`, so links, the tour, and navigation state hold.
  */
 export default function MoreScreen() {
@@ -34,17 +34,9 @@ export default function MoreScreen() {
   // Pitch 27B: pending invitations and incoming requests (counts only).
   const counts = useSocialCounts();
   const social = useMySocial();
-  const { signOut } = useSession();
-  const tour = useTour();
   const tourScroll = useTourScroll();
   const me = useMe(true);
   const profile = me.data?.profile;
-
-  const confirmSignOut = () =>
-    Alert.alert("Sign out of Overload on this iPhone?", undefined, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Sign out", style: "destructive", onPress: () => void signOut() },
-    ]);
 
   return (
     <>
@@ -88,11 +80,14 @@ export default function MoreScreen() {
               label="Help"
               onPress={() => router.push("/more/help")}
             />
-            <HeaderButton
-              symbol="gearshape"
-              label="Settings"
-              onPress={() => router.push("/more/settings")}
-            />
+            {/* A4 RD-A4-29: the tour's Settings step points here. */}
+            <TourAnchor name="more-settings">
+              <HeaderButton
+                symbol="gearshape"
+                label="Settings"
+                onPress={() => router.push("/more/settings")}
+              />
+            </TourAnchor>
           </View>
           {profile && me.data ? (
             <Surface style={{ alignItems: "center", gap: spacing.md }}>
@@ -216,69 +211,9 @@ export default function MoreScreen() {
             />
           </GroupedList>
 
-          <GroupedList header="Updates & help">
-            <ListRow
-              title="What's New"
-              accessory="chevron"
-              onPress={() => router.push("/more/whats-new")}
-            />
-            {/* Pitch 21k K0: opens the tour over this screen, so no chevron. */}
-            <ListRow
-              title="Take a tour"
-              subtitle="A one-minute walkthrough of the app"
-              tourAnchor="more-tour"
-              onPress={() => void tour.start("manual")}
-            />
-            <ListRow
-              title="Send feedback"
-              accessory="chevron"
-              onPress={() => router.push("/feedback")}
-            />
-            <ListRow
-              title="Get help"
-              accessory="chevron"
-              onPress={() => router.push("/more/help")}
-            />
-          </GroupedList>
-
-          <GroupedList>
-            <ListRow
-              title="Sign out"
-              tone="destructive"
-              onPress={confirmSignOut}
-            />
-          </GroupedList>
-
           <Text size="sm" tone="muted" align="center">
             {YOU_COPY.ownerNote}
           </Text>
-
-          <View style={{ gap: spacing.sm, alignItems: "center" }}>
-            <Text size="xs" tone="muted" align="center">
-              {footerLine({
-                env: ENV,
-                version: APP_VERSION,
-                buildNumber: BUILD_NUMBER,
-              })}
-            </Text>
-            {/* Pitch 21l A1: in every build. Diagnostics: staging only. */}
-            <View style={{ alignSelf: "stretch" }}>
-              <GroupedList>
-                <ListRow
-                  title="About this app"
-                  accessory="chevron"
-                  onPress={() => router.push("/more/about")}
-                />
-                {diagnosticsAvailable() ? (
-                  <ListRow
-                    title="Diagnostics"
-                    accessory="chevron"
-                    onPress={() => router.push("/more/diagnostics")}
-                  />
-                ) : null}
-              </GroupedList>
-            </View>
-          </View>
         </TourScrollProvider>
       </ScrollView>
     </>

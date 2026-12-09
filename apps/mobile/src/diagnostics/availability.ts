@@ -12,7 +12,7 @@ export const DIAGNOSTICS_ENVIRONMENTS: readonly string[] = ["staging"];
 /**
  * Decided by the build's embedded environment, not by `__DEV__`, so a staging
  * over-the-air update (a release bundle) keeps Diagnostics for Checkpoint C.
- * Enforced three times: the More row, the route's Stack.Protected guard, and
+ * Enforced three times: the Settings row, the route's Stack.Protected guard, and
  * the screen itself.
  */
 export function diagnosticsAvailable(env: AppEnvironmentCheck = ENV): boolean {

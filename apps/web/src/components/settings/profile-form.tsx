@@ -13,6 +13,8 @@ import {
   updateProfileAction,
   type ProfileFormState,
 } from "@/app/(app)/settings/actions";
+import { LayeredCard } from "@/components/layered/card";
+import { SectionLabel } from "@/components/layered/section-label";
 import { StickyActions } from "@/components/plan/plan-bits";
 import { VerifyEmailNudge } from "@/components/settings/verify-email-nudge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -139,8 +141,8 @@ export function ProfileForm({
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-6">
       <div className="space-y-2">
-        <h2 className="text-sm font-medium text-muted-foreground">Profile</h2>
-        <div className="space-y-4 rounded-lg border border-border bg-card p-4">
+        <SectionLabel>Profile</SectionLabel>
+        <LayeredCard className="space-y-4">
           <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
             <TextField
               id="firstName"
@@ -177,16 +179,17 @@ export function ProfileForm({
           />
           <div className="space-y-2">
             <p className="text-sm leading-none font-medium">Email</p>
-            <p className="text-sm text-muted-foreground">{email}</p>
+            <p className="text-sm text-text-secondary">{email}</p>
             {/* Non-blocking verification nudge (Public Accounts Screen 6). */}
             <VerifyEmailNudge email={email} verified={emailVerified} />
           </div>
-        </div>
+        </LayeredCard>
       </div>
 
-      <div className="space-y-2">
-        <h2 className="text-sm font-medium text-muted-foreground">Timezone</h2>
-        <div className="space-y-4 rounded-lg border border-border bg-card p-4">
+      {/* Settings' Time zone row lands here (A4 RD-A4-18). */}
+      <div id="time-zone" className="scroll-mt-20 space-y-2">
+        <SectionLabel>Time zone</SectionLabel>
+        <LayeredCard className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="timeZone" className="sr-only">
               Timezone
@@ -209,14 +212,14 @@ export function ProfileForm({
                 </option>
               ))}
             </NativeSelect>
-            <p id="timeZone-help" className="text-sm text-muted-foreground">
+            <p id="timeZone-help" className="text-sm text-text-secondary">
               Today follows this timezone.
             </p>
             {zoneError && (
               <p
                 id="timeZone-error"
                 role="alert"
-                className="text-sm text-destructive"
+                className="text-sm text-destructive-text"
               >
                 {zoneError}
               </p>
@@ -242,7 +245,7 @@ export function ProfileForm({
               </AlertDescription>
             </Alert>
           ) : null}
-        </div>
+        </LayeredCard>
       </div>
 
       {failedUnexpectedly ? (
@@ -315,12 +318,16 @@ function TextField({
         aria-describedby={describedBy}
       />
       {help && (
-        <p id={`${id}-help`} className="text-sm text-muted-foreground">
+        <p id={`${id}-help`} className="text-sm text-text-secondary">
           {help}
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
+        <p
+          id={`${id}-error`}
+          role="alert"
+          className="text-sm text-destructive-text"
+        >
           {error}
         </p>
       )}

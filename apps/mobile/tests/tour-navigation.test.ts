@@ -1,7 +1,12 @@
 /**
  * Pitch 21k spec §7.4 (RD-5, RD-6): reading the root navigation state.
  */
-import { overTabs, tabAtRoot, type NavState } from "../src/tour/navigation";
+import {
+  oneAboveTabRoot,
+  overTabs,
+  tabAtRoot,
+  type NavState,
+} from "../src/tour/navigation";
 
 const tabs = (over: Record<string, NavState | undefined> = {}): NavState => ({
   index: 0,
@@ -74,4 +79,42 @@ it("reads through Expo Router's __root wrapper", () => {
       wrapped({ index: 1, routes: [...tabs().routes, { name: "feedback" }] }),
     ),
   ).toBe(true);
+});
+
+describe("oneAboveTabRoot (Overload 2.0 A4, RD-A4-29)", () => {
+  it("true only for Settings directly over You's root, with You focused", () => {
+    expect(
+      oneAboveTabRoot(
+        tabs({ more: stack("index", "settings") }),
+        "more",
+        "settings",
+      ),
+    ).toBe(true);
+    // Deeper, another screen, or only the root: no.
+    expect(
+      oneAboveTabRoot(
+        tabs({ more: stack("index", "settings", "profile") }),
+        "more",
+        "settings",
+      ),
+    ).toBe(false);
+    expect(
+      oneAboveTabRoot(
+        tabs({ more: stack("index", "friends") }),
+        "more",
+        "settings",
+      ),
+    ).toBe(false);
+    expect(
+      oneAboveTabRoot(tabs({ more: stack("index") }), "more", "settings"),
+    ).toBe(false);
+    expect(oneAboveTabRoot(tabs(), "more", "settings")).toBe(false);
+  });
+
+  it("false when another tab is focused", () => {
+    const state = tabs({ more: stack("index", "settings") });
+    const inner = state.routes[0].state as { index: number };
+    inner.index = 0;
+    expect(oneAboveTabRoot(state, "more", "settings")).toBe(false);
+  });
 });

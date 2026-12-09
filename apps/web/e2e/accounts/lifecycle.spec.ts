@@ -190,6 +190,9 @@ test("Settings edits the name, username, and timezone of this account only", asy
     .getByRole("link", { name: "Settings" })
     .click();
   await expect(page).toHaveURL(/\/settings$/);
+  // Overload 2.0 A4 (RD-A4-17): the profile form is Account details.
+  await page.getByRole("link", { name: /^Account details/ }).click();
+  await expect(page).toHaveURL(/\/settings\/account$/);
   await expect(page.getByLabel("First name")).toHaveValue("Test");
   await expect(page.getByLabel("Username")).toHaveValue(A.username);
   // The browser's zone was captured at signup.
@@ -206,7 +209,7 @@ test("Settings edits the name, username, and timezone of this account only", asy
 
   const b = await newPage(browser);
   await signIn(b, B.email, B.password);
-  await b.goto("/settings");
+  await b.goto("/settings/account");
   await expect(b.getByLabel("First name")).toHaveValue("Test");
   await expect(b.getByLabel("Last name")).toHaveValue("Bravo");
   await expect(b.getByLabel("Username")).toHaveValue(B.username);

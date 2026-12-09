@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronRight, ExternalLink, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -60,6 +60,14 @@ export function IconTile({
   );
 }
 
+/** A row's frame, for a row that is its own control (a form's submit). */
+export const ROW_SHELL = "flex min-h-11 items-center gap-3 px-4 py-3";
+/** A pressable row's hover and focus treatment. */
+export const ROW_INTERACTIVE =
+  "hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset";
+/** A row title (bodyStrong at 16). */
+export const ROW_TITLE = "text-base leading-[22px] font-semibold break-words";
+
 /**
  * One row: an optional leading element (an icon tile or a date column), the
  * title and subtitle, a trailing element (a tag or a value) and a chevron
@@ -81,6 +89,10 @@ export function Row({
   label,
   className,
   onClick,
+  external = false,
+  tone = "default",
+  disabled = false,
+  data,
 }: {
   href?: string;
   /** A row that opens something in place (a sheet): a button, not a link. */
@@ -96,6 +108,17 @@ export function Row({
   /** The row's spoken sentence (design.md §17). */
   label?: string;
   className?: string;
+  /**
+   * A link that leaves the app (A4 S1: Privacy Policy): opens in a new tab
+   * with the map's external mark instead of the chevron.
+   */
+  external?: boolean;
+  /** `destructive`: the title in the destructive text color (Delete account). */
+  tone?: "default" | "destructive";
+  /** A button row that can't be pressed right now (Export while preparing). */
+  disabled?: boolean;
+  /** Data attributes for the interactive element (a tour anchor). */
+  data?: Record<`data-${string}`, string>;
 }) {
   const body = (
     <>
@@ -103,13 +126,17 @@ export function Row({
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span
           className={cn(
-            "text-base leading-[22px] font-semibold break-words",
+            ROW_TITLE,
             selected === true && "text-accent-text",
             selected === "wide" && "lg:text-accent-text",
+            tone === "destructive" && "text-destructive-text",
             titleClassName,
           )}
         >
           {title}
+          {external ? (
+            <span className="sr-only"> (opens in a new tab)</span>
+          ) : null}
         </span>
         {subtitle ? (
           <span className="text-[13px] leading-[18px] text-text-secondary tabular-nums">
@@ -118,7 +145,13 @@ export function Row({
         ) : null}
       </span>
       {trail ? <span className="shrink-0">{trail}</span> : null}
-      {(chevron ?? (!!href || !!onClick)) ? (
+      {external ? (
+        <ExternalLink
+          aria-hidden
+          strokeWidth={2}
+          className="size-4 shrink-0 text-text-secondary"
+        />
+      ) : (chevron ?? (!!href || !!onClick)) ? (
         <ChevronRight
           aria-hidden
           strokeWidth={2}
@@ -128,14 +161,13 @@ export function Row({
     </>
   );
   const shell = cn(
-    "flex min-h-11 items-center gap-3 px-4 py-3",
+    ROW_SHELL,
     selected === true && "bg-accent-soft ring-1 ring-accent-edge ring-inset",
     selected === "wide" &&
       "lg:bg-accent-soft lg:ring-1 lg:ring-accent-edge lg:ring-inset",
     className,
   );
-  const interactive =
-    "hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset";
+  const interactive = ROW_INTERACTIVE;
   return (
     <li>
       {onClick && !href ? (
@@ -143,13 +175,23 @@ export function Row({
           type="button"
           onClick={onClick}
           aria-label={label}
-          className={cn(shell, "w-full text-left", interactive)}
+          disabled={disabled}
+          className={cn(
+            shell,
+            "w-full text-left disabled:cursor-default",
+            interactive,
+          )}
+          {...data}
         >
           {body}
         </button>
       ) : href ? (
         <Link
           href={href}
+          {...(external
+            ? { target: "_blank", rel: "noopener noreferrer" }
+            : {})}
+          {...data}
           aria-label={label}
           aria-current={
             selected === true

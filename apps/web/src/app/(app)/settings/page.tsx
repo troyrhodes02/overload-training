@@ -1,98 +1,62 @@
-import Link from "next/link";
-import { requireUser } from "@/lib/auth";
 import { requireAccount } from "@/lib/data/account";
-import { getSettingsProfile, timeZoneOptions } from "@/lib/accounts/profile";
 import { getAccountAppearance } from "@/lib/accounts/appearance";
-import { getEmailVerification } from "@/lib/accounts/verification";
-import { ProfileForm } from "@/components/settings/profile-form";
-import { DataExportSection } from "@/components/settings/data-export-section";
-import { AppearanceSetting } from "@/components/settings/appearance-setting";
-import { Button } from "@/components/ui/button";
-import { ReplayTourButton } from "@/components/settings/replay-tour-button";
-import { SharedWorkoutsSection } from "@/components/sharing/shared-workouts-section";
-import { listShares } from "@/lib/sharing/shares";
-import { getMySocial } from "@/lib/social/profiles";
-import { PrivacyForm } from "@/components/social/privacy-form";
-import { SettingsLinks } from "@/components/shell/settings-links";
+import { getBillingScreen } from "@/lib/billing/screen";
 import { isAdminUserId } from "@/lib/data/admin/identity";
+import { getMySocial } from "@/lib/social/profiles";
+import {
+  profilePrivacySubtitle,
+  SETTINGS_COPY,
+} from "@overload/shared/settings/rows";
+import { ProfilePrivacyRedirect } from "@/components/settings/profile-privacy-redirect";
+import { SettingsList } from "@/components/settings/settings-list";
+import { SETTINGS_TITLE } from "@/components/settings/settings-subpage";
 
 export const metadata = { title: "Settings · Overload" };
 
 /**
- * Settings (Accounts design doc Screen 6): routine profile editing above, the
- * appearance preference (Personalization & Navigation Polish — the only place
- * it can be changed), the tour replay (Onboarding Tour), the data export, and
- * the one irreversible action set apart below, behind its own page. Plan &
- * Billing and What's New are navigation destinations of their own (OVE-119),
- * so they are no longer listed here.
+ * S1 Settings (Overload 2.0 A4 design.md §9 S1, `p3s-settings-*`;
+ * RD-A4-17 to RD-A4-20): the grouped list, one centred column. The profile
+ * and time zone form moved to /settings/account and the Profile & privacy
+ * form to /settings/privacy (an old #profile-privacy link is carried over);
+ * the Tour section became the Take a tour row; the duplicate Shared
+ * workouts section left (it lives on /shared). Reads only: the plan's short
+ * label from the resolved entitlement, the two privacy choices, the
+ * appearance and the zone. The Admin row is shown only to an allowlisted
+ * account; /admin re-checks on the server either way.
  */
 export default async function SettingsPage() {
-  const [account, user] = await Promise.all([requireAccount(), requireUser()]);
-  const [profile, appearance, verification] = await Promise.all([
-    getSettingsProfile(account),
+  const account = await requireAccount();
+  const [appearance, billing, social] = await Promise.all([
     getAccountAppearance(account),
-    getEmailVerification(account, user.email ?? ""),
+    // Read only: the label, never a Stripe call (the billing page refreshes).
+    // A failed read shows the Plan row without its label, never a failed
+    // page (Sign out and Export stay reachable; review of #490).
+    getBillingScreen(account).catch(() => null),
+    // A failed read shows the row without its subtitle (design S1 States).
+    getMySocial(account).catch(() => null),
   ]);
 
   return (
-    <section className="space-y-6 pb-20 md:pb-0">
-      <h1 className="text-xl font-semibold">Settings</h1>
-      <ProfileForm
-        firstName={profile.firstName}
-        lastName={profile.lastName}
-        username={profile.username}
-        email={user.email ?? ""}
-        emailVerified={verification.verified}
-        timeZone={profile.timeZone}
-        timeZones={timeZoneOptions(profile.timeZone)}
-      />
-      {/* Pitch 27B W3: public profile fields and the two privacy choices. */}
-      <div
-        id="profile-privacy"
-        className="scroll-mt-20 space-y-3 rounded-xl border border-border bg-card p-4"
-      >
-        <div>
-          <h2 className="text-base font-semibold">Profile &amp; privacy</h2>
-          <p className="text-sm text-muted-foreground">
-            What other Overload users see: your username, and the name and bio
-            you add here. Never your training.
-          </p>
-        </div>
-        <PrivacyForm initial={await getMySocial(account)} />
-      </div>
-      <AppearanceSetting initial={appearance} />
-      {/* Overload 2.0 A2: billing, updates, help, feedback, Admin, sign-out. */}
-      <SettingsLinks isAdmin={isAdminUserId(account.userId)} />
-      {/* Onboarding Tour: the one permanent way to take the tour again. */}
-      <div className="space-y-2">
-        <h2 className="text-base font-semibold">Tour</h2>
-        <p className="text-sm text-muted-foreground">
-          A short walk through Today, Plan, History, Goals, Gyms, and Settings.
-        </p>
-        <ReplayTourButton />
-      </div>
-      {/* Public Accounts: the complete, private, Free data export (R7). It sits
-          below the profile (which carries Timezone) and above the one
-          irreversible action. */}
-      {/* Friends & Workout Sharing (Pitch 27): live share links. */}
-      <SharedWorkoutsSection
-        shares={await listShares(account)}
+    <section
+      data-wide-page
+      aria-labelledby="settings-title"
+      className="mx-auto grid w-full max-w-[720px] gap-5 pb-24 md:pb-0"
+    >
+      <ProfilePrivacyRedirect />
+      <h1 id="settings-title" className={SETTINGS_TITLE}>
+        {SETTINGS_COPY.title}
+      </h1>
+      <SettingsList
+        isAdmin={isAdminUserId(account.userId)}
+        privacySubtitle={
+          social
+            ? profilePrivacySubtitle(social.discoverable, social.incomingShares)
+            : undefined
+        }
         timeZone={account.timeZone}
+        planLabel={billing?.shortLabel ?? null}
+        appearance={appearance}
       />
-      <DataExportSection />
-      <div className="space-y-2 border-t border-border pt-6">
-        <h2 className="text-base font-semibold">Delete account</h2>
-        <p className="text-sm text-muted-foreground">
-          Permanently delete your account and all of its training history.
-        </p>
-        <Button
-          asChild
-          variant="outline"
-          className="border-destructive/40 text-destructive hover:text-destructive"
-        >
-          <Link href="/settings/delete-account">Delete account…</Link>
-        </Button>
-      </div>
     </section>
   );
 }
