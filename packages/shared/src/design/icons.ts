@@ -124,6 +124,25 @@ export const icons = {
   video: { lucide: "film", sf: "film" },
   /** The composer: reset the framing or the trim. */
   resetMedia: { lucide: "rotate-ccw", sf: "arrow.counterclockwise" },
+  // A5 Help & Learning Center (spec §11.3; RD-A5-30: JavaScript only, OTA-safe).
+  /** An article row's tile. */
+  helpArticle: { lucide: "file-text", sf: "doc.text" },
+  /** An article's deep link into the app. */
+  openInApp: { lucide: "arrow-up-right", sf: "arrow.up.right" },
+  /** Read the guide. */
+  readGuide: { lucide: "book-open", sf: "book" },
+  /** Email support. */
+  email: { lucide: "mail", sf: "envelope" },
+  topicGettingStarted: { lucide: "circle-play", sf: "play.circle" },
+  topicLogging: { lucide: "notebook-pen", sf: "square.and.pencil" },
+  topicProgress: { lucide: "trending-up", sf: "chart.line.uptrend.xyaxis" },
+  topicPlans: { lucide: "calendar-range", sf: "calendar" },
+  topicGoals: { lucide: "target", sf: "target" },
+  topicSharing: { lucide: "users", sf: "person.2" },
+  topicAccount: { lucide: "circle-check", sf: "checkmark.circle" },
+  topicPrivacy: { lucide: "shield", sf: "shield" },
+  /** The Fix a logged workout tour's disc. */
+  tourFixWorkout: { lucide: "square-pen", sf: "square.and.pencil" },
 } as const satisfies Record<string, IconSpec>;
 
 export type IconConcept = keyof typeof icons;

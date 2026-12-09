@@ -18,7 +18,9 @@ Tests for this package live in the web's unit project (`apps/web/tests/unit`), w
 | `plan/` | rep targets, calendar and "today" in a time zone, presets, weekday names, plan validation and readiness, and the Plan Library words and activation rules (27C) |
 | `cardio/`, `exercises/`, `goals/`, `gyms/`, `accounts/`, `feedback/` | validation parsers and limits, taxonomy, `isGymVariable`, loading mode, goal progress, the exercise image URL builder |
 | `billing/plans.ts`, `entitlements/types.ts` | plan and capability names and the plan-capability map (data only; the server resolves and enforces) |
-| `release-notes/`, `tour/content.ts`, `appearance/` | release notes, tour copy and order, appearance values |
+| `release-notes/`, `tour/content.ts`, `tour/tours.ts`, `appearance/` | release notes, tour copy and order, the tour ids, appearance values |
+| `help/` | Help & Learning Center (Overload 2.0 A5): the 63 articles and eight topics, config-sourced values and the literal-number guard, destinations, contextual help and the call sheet model, deterministic search, reading time, and `validateHelpCatalog` |
+| `site/origin.ts`, `legal/` | the public site origin and the Privacy Policy path and URL |
 | `design/tokens.ts` | colors, radius, type, control heights, overlay, chart (kept equal to the web's `globals.css` by a test) |
 | `enums.ts` | Prisma enum values as tuples (checked against `Prisma.$Enums` by a test) |
 | `contracts/` | mobile API request and response types, the error envelope, app config, wire conventions (`wire.ts`) |
