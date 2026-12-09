@@ -262,6 +262,10 @@ Every screen is built from these. Each is listed with its web primitive (`apps/w
 | Progress card                                 | `image`                | `photo`                           |
 | Edit                                          | `square-pen`           | `square.and.pencil`               |
 | Close                                         | `x`                    | `xmark`                           |
+| More actions (row and header menu; A4b)       | `ellipsis`             | `ellipsis.circle`                 |
+| Move up (reorder; A4b)                        | `chevron-up`           | `chevron.up`                      |
+| Move down (reorder; A4b)                      | `chevron-down`         | `chevron.down`                    |
+| Add (a block or a session; A4b)               | `plus`                 | `plus`                            |
 
 ## 7. Navigation conventions
 
