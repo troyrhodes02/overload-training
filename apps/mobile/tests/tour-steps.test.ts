@@ -1,6 +1,6 @@
 /**
- * Pitch 21k spec §7.3 (RD-2, RD-3, RD-24): the native anchor map over the
- * shared tour content.
+ * Pitch 21k spec §7.3 (RD-2, RD-3, RD-24) and Overload 2.0 A5 spec §12.1
+ * (OVE-365): the native anchor map over the shared tours and their words.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -10,7 +10,13 @@ import {
   TOUR_NATIVE_BODIES,
 } from "@overload/shared/tour/content";
 import {
-  NATIVE_TOUR_STEPS,
+  FIRST_RUN_TOUR,
+  TOUR_IDS,
+  TOURS,
+  type TourId,
+} from "@overload/shared/tour/tours";
+import {
+  nativeTourSteps,
   TOUR_ANCHORS,
   WEB_ONLY_TOUR_STEPS,
 } from "../src/tour/steps";
@@ -26,98 +32,129 @@ function walk(dir: string, acc: string[] = []): string[] {
   return acc;
 }
 
-describe("the native steps", () => {
-  it("are the shared steps in the shared order, minus the two web-only ones", () => {
-    const shared = TOUR_CONTENT.map((s) => s.id as string);
-    expect(WEB_ONLY_TOUR_STEPS).toEqual(["plan-import", "plan-billing"]);
-    expect(NATIVE_TOUR_STEPS.map((s) => s.id)).toEqual(
-      shared.filter((id) => !WEB_ONLY_TOUR_STEPS.includes(id as never)),
+/** Each tour on iPhone: [step id, tab, kind, anchors]. */
+const EXPECTED: Record<TourId, [string, string, string, string[]][]> = {
+  "first-workout": [
+    ["today", "today", "anchored", ["today-header"]],
+    ["today-block", "today", "anchored", ["today-block"]],
+    ["logging", "today", "anchored", ["today-start", "today-day"]],
+    ["today-call", "today", "anchored", ["today-call"]],
+    ["today-schedule", "today", "anchored", ["today-schedule"]],
+    ["in-workout", "today", "note", []],
+  ],
+  "fix-logged-workout": [
+    ["history", "history", "anchored", ["history-header"]],
+    ["history-open", "history", "anchored", ["history-first-row"]],
+    ["edit-workout", "history", "note", []],
+    ["correct", "history", "note", []],
+  ],
+  // plan-import is web-only: the phone's Plan your week has four steps.
+  "plan-week": [
+    ["plan", "plan", "anchored", ["plan-header"]],
+    ["plan-block", "plan", "anchored", ["plan-block"]],
+    ["change-week", "plan", "anchored", ["plan-change-week"]],
+    ["plan-resources", "plan", "anchored", ["plan-resources"]],
+  ],
+  "share-friend": [
+    ["you-profile", "more", "anchored", ["more-header"]],
+    ["friends", "more", "anchored", ["more-friends"]],
+    ["shared", "more", "anchored", ["more-shared"]],
+    ["share-structure", "more", "note", []],
+    ["privacy", "more", "anchored", ["more-settings"]],
+  ],
+  "whats-moved": [
+    ["today", "today", "anchored", ["today-header"]],
+    ["navigation", "today", "note", []],
+    ["history", "history", "anchored", ["history-header"]],
+    ["plan-resources", "plan", "anchored", ["plan-resources"]],
+    ["settings", "more", "anchored", ["more-settings"]],
+    ["help", "more", "anchored", ["more-help"]],
+  ],
+};
+
+describe("the native tours (A5 spec §12.1)", () => {
+  it.each(TOUR_IDS.map((id) => [id]))(
+    "%s: the shared tour's steps in order, placed for iOS",
+    (id) => {
+      const steps = nativeTourSteps(id);
+      expect(
+        steps.map((s) => [s.id, s.tab, s.kind, s.targets.map((t) => t.anchor)]),
+      ).toEqual(EXPECTED[id]);
+      const shared = TOURS.find((t) => t.id === id)!.steps.filter(
+        (s) => !WEB_ONLY_TOUR_STEPS.includes(s),
+      );
+      expect(steps.map((s) => s.id)).toEqual(shared);
+    },
+  );
+
+  it("only plan import is web-only, and every shared step is used by some tour", () => {
+    expect(WEB_ONLY_TOUR_STEPS).toEqual(["plan-import"]);
+    const used = new Set(TOURS.flatMap((t) => t.steps as readonly string[]));
+    expect(TOUR_CONTENT.map((s) => s.id).filter((id) => !used.has(id))).toEqual(
+      [],
     );
-    expect(NATIVE_TOUR_STEPS.map((s) => s.id)).toEqual([
-      "today",
-      "logging",
-      "navigation",
-      "plan",
-      "history",
-      "goals",
-      "exercises",
-      "gyms",
-      "settings",
-    ]);
   });
 
-  it("every shared step has a native decision (a new web step forces one)", () => {
-    const decided = [
-      ...NATIVE_TOUR_STEPS.map((s) => s.id),
-      ...WEB_ONLY_TOUR_STEPS,
-    ].sort();
-    expect(decided).toEqual(TOUR_CONTENT.map((s) => s.id as string).sort());
+  it("the first-run tour is Your first workout (RD-A5-18)", () => {
+    expect(FIRST_RUN_TOUR).toBe("first-workout");
+    expect(TOURS.find((t) => t.id === FIRST_RUN_TOUR)!.title).toBe(
+      "Your first workout",
+    );
   });
 
   it("use the shared words: titles verbatim, bodies verbatim or the shared native adaptation", () => {
-    for (const step of NATIVE_TOUR_STEPS) {
-      const shared = TOUR_CONTENT.find((s) => s.id === step.id)!;
-      expect(step.title).toBe(shared.title);
-      const native = (TOUR_NATIVE_BODIES as Record<string, string>)[step.id];
-      expect(step.body).toBe(native ?? shared.body);
+    for (const id of TOUR_IDS) {
+      for (const step of nativeTourSteps(id)) {
+        const shared = TOUR_CONTENT.find((s) => s.id === step.id)!;
+        expect(step.title).toBe(shared.title);
+        const native = (TOUR_NATIVE_BODIES as Record<string, string>)[step.id];
+        expect(step.body).toBe(native ?? shared.body);
+      }
     }
-    const logging = NATIVE_TOUR_STEPS.find((s) => s.id === "logging")!;
+    const logging = nativeTourSteps("first-workout").find(
+      (s) => s.id === "logging",
+    )!;
     expect(logging.fallbackBody).toBe(TOUR_LOGGING_NO_START_BODY);
-    expect(logging.targets.map((t) => t.anchor)).toEqual([
-      "today-start",
-      "today-day",
-    ]);
   });
 
-  it("only the navigation step is a note; every other step names a target and a place", () => {
-    for (const step of NATIVE_TOUR_STEPS) {
-      expect(Object.keys(TOUR_TAB_PATHS)).toContain(step.tab);
-      if (step.id === "navigation") {
-        expect([step.kind, step.targets.length]).toEqual(["note", 0]);
-        continue;
-      }
-      expect(step.kind).toBe("anchored");
-      expect(step.targets.length).toBeGreaterThan(0);
-      expect(step.where.length).toBeGreaterThan(0);
-      for (const t of step.targets) {
-        expect(TOUR_ANCHORS).toContain(t.anchor);
-        expect(t.label).toMatch(/^the |^today's /);
+  it("notes never point; every anchored step names a target and a place", () => {
+    for (const id of TOUR_IDS) {
+      for (const step of nativeTourSteps(id)) {
+        expect(Object.keys(TOUR_TAB_PATHS)).toContain(step.tab);
+        if (step.kind === "note") {
+          expect(step.targets).toEqual([]);
+          continue;
+        }
+        expect(step.targets.length).toBeGreaterThan(0);
+        expect(step.where.length).toBeGreaterThan(0);
+        for (const t of step.targets) {
+          expect(TOUR_ANCHORS).toContain(t.anchor);
+          expect(t.label).toMatch(/^the |^today's /);
+        }
       }
     }
   });
-});
 
-describe("Overload 2.0 A4 guidance (OVE-359, spec §12, RD-A4-50)", () => {
-  const step = (id: string) => NATIVE_TOUR_STEPS.find((s) => s.id === id)!;
-
-  it("History uses the shared words, which name Calendar and Exercises, on the History title", () => {
-    expect(step("history").body).toBe(
-      "Every workout you log is kept here, week by week, with a calendar and every lift's records under Exercises. Open a day to see what you lifted or correct a set.",
+  it("every registered anchor is used by some tour", () => {
+    const used = new Set(
+      TOUR_IDS.flatMap((id) =>
+        nativeTourSteps(id).flatMap((s) => s.targets.map((t) => t.anchor)),
+      ),
     );
-    expect(step("history").targets).toEqual([
-      { anchor: "history-header", label: "the History screen title" },
-    ]);
-    expect(step("history").where).toBe("the History tab");
+    expect(TOUR_ANCHORS.filter((a) => !used.has(a))).toEqual([]);
   });
 
-  it("Settings points at You's gear and says Take a tour is in Settings; where stays You", () => {
-    expect(step("settings").body).toBe(
-      "Your profile and friends live here in You, and Settings is behind this gear. Open Take a tour in Settings to see this again any time.",
+  it("Settings points at You's gear and says Take a tour opens Guided tours", () => {
+    const settings = nativeTourSteps("whats-moved").find(
+      (s) => s.id === "settings",
+    )!;
+    expect(settings.body).toBe(
+      "Your account, appearance and data live behind this gear. Take a tour in Settings opens Guided tours, where any tour replays.",
     );
-    expect(step("settings").targets).toEqual([
+    expect(settings.targets).toEqual([
       { anchor: "more-settings", label: "the Settings button" },
     ]);
-    expect([step("settings").tab, step("settings").where]).toEqual([
-      "more",
-      "You",
-    ]);
-    const you = fs.readFileSync(
-      path.join(SRC, "app", "(tabs)", "more", "index.tsx"),
-      "utf8",
-    );
-    expect(you).toMatch(
-      /<TourAnchor name="more-settings">\s*<HeaderButton\s+symbol="gearshape"\s+label="Settings"/,
-    );
+    expect([settings.tab, settings.where]).toEqual(["more", "You"]);
   });
 });
 
@@ -139,6 +176,25 @@ describe("the anchors in the source", () => {
       expect(uses(name).map((f) => path.relative(SRC, f))).toHaveLength(1);
     },
   );
+
+  it("removed anchors are gone from the screens", () => {
+    for (const name of ["goals-header", "plan-exercises", "plan-gyms"]) {
+      expect(uses(name)).toEqual([]);
+    }
+  });
+
+  it("You's header, Help and Settings buttons carry their anchors", () => {
+    const you = fs.readFileSync(
+      path.join(SRC, "app", "(tabs)", "more", "index.tsx"),
+      "utf8",
+    );
+    expect(you).toMatch(
+      /<TourAnchor name="more-settings">\s*<HeaderButton\s+symbol="gearshape"\s+label="Settings"/,
+    );
+    expect(you).toMatch(
+      /<TourAnchor name="more-help">\s*<HeaderButton\s+symbol="questionmark\.circle"\s+label="Help"/,
+    );
+  });
 
   it("no tour sentence is written outside the shared package", () => {
     const sentences = [

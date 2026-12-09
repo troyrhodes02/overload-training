@@ -14,6 +14,11 @@ import { router, usePathname, useRootNavigationState } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 import { TOUR_NATIVE_INTRO } from "@overload/shared/tour/content";
+import {
+  FIRST_RUN_TOUR,
+  tourDefinition,
+  type TourId,
+} from "@overload/shared/tour/tours";
 import { useApi } from "../api/ApiProvider";
 import { markTourOffered, recordTourOutcome } from "../api/account";
 import { ApiError } from "../api/errors";
@@ -44,12 +49,12 @@ import {
   type TourState,
 } from "./machine";
 import {
-  oneAboveTabRoot,
+  onlyAboveTabRoot,
   overTabs,
   tabAtRoot,
   type NavState,
 } from "./navigation";
-import { NATIVE_TOUR_STEPS } from "./steps";
+import { nativeTourSteps } from "./steps";
 import {
   TourOverlay,
   useReduceMotion,
@@ -148,8 +153,13 @@ async function measureStable(
 }
 
 type TourContextValue = {
-  /** Start a run; false (and an explanation for a manual start) if refused. */
-  start: (mode?: TourMode) => boolean;
+  /**
+   * Start a run of one tour (Overload 2.0 A5, spec §12.2): the automatic run
+   * is always the first-run tour, a manual one the named tour (the first-run
+   * tour when none is named). False (and an explanation for a manual start)
+   * if refused.
+   */
+  start: (mode?: TourMode, tourId?: TourId) => boolean;
   /** A run is on screen. */
   active: boolean;
 };
@@ -163,9 +173,18 @@ export function useTour(): TourContextValue {
   return useContext(TourContext);
 }
 
-/** Settings, where Take a tour lives (A4 RD-A4-29): `more/settings`. */
-const SETTINGS_SCREEN = "settings";
-const SETTINGS_PATH = `${TOUR_TAB_PATHS.more}/${SETTINGS_SCREEN}`;
+/**
+ * Help & guides (`more/help*`), where every tour is replayed from (Overload
+ * 2.0 A5, RD-A5-16): its Guided tours and an article's Take the tour.
+ */
+const HELP_PATH = `${TOUR_TAB_PATHS.more}/help`;
+/**
+ * The You stack's screens a tour started from Help may pop on its way back to
+ * You's root: Help's own (home, a topic, an article) and Settings, which
+ * opens Help at Guided tours (RD-A5-19). All read-only.
+ */
+const leavableForTour = (screen: string) =>
+  screen === "settings" || screen.startsWith("help");
 
 // An automatic run is attempted at most once per launch (spec §10).
 let autoAttemptedThisLaunch = false;
@@ -177,12 +196,13 @@ export function resetTourAutoStartForTests() {
 export function TourProvider({
   children,
   measure = measureInWindow,
-  steps = NATIVE_TOUR_STEPS,
+  stepsFor = nativeTourSteps,
   timing = TOUR_TIMING,
 }: {
   children: ReactNode;
   measure?: TourMeasure;
-  steps?: readonly NativeTourStep[];
+  /** A tour's steps (tests may override); the shared tours by default. */
+  stepsFor?: (tourId: TourId) => readonly NativeTourStep[];
   timing?: TourTiming;
 }) {
   const api = useApi();
@@ -193,6 +213,14 @@ export function TourProvider({
 
   const [state, setState] = useState<TourState>(INITIAL_TOUR_STATE);
   const stateRef = useRef(state);
+  // The running tour: chosen at START, kept until the next START.
+  const [tour, setTour] = useState<TourId>(FIRST_RUN_TOUR);
+  const steps = useMemo(() => stepsFor(tour), [stepsFor, tour]);
+  // The steps `dispatch` counts: set at START, then kept in step.
+  const stepsRef = useRef(steps);
+  useLayoutEffect(() => {
+    stepsRef.current = steps;
+  });
 
   const pathname = usePathname();
   const navState = useRootNavigationState() as NavState | undefined;
@@ -267,43 +295,48 @@ export function TourProvider({
 
   const dispatch = useCallback(
     (event: TourEvent) => {
-      const t = transition(stateRef.current, event, steps.length);
+      const t = transition(stateRef.current, event, stepsRef.current.length);
       if (t.state === stateRef.current) return;
       stateRef.current = t.state;
       setState(t.state);
       runEffects(t.effects);
     },
-    [steps.length, runEffects],
+    [runEffects],
   );
 
   const start = useCallback(
-    (mode: TourMode = "manual") => {
+    (mode: TourMode = "manual", tourId?: TourId) => {
       if (stateRef.current.phase !== "idle") return false;
       const { pathname: now, navState: nav } = live.current;
       const home =
         mode === "manual" ? TOUR_TAB_PATHS.more : TOUR_TAB_PATHS.today;
-      // Overload 2.0 A4 (RD-A4-29): Take a tour lives in Settings, one screen
-      // above You. Starting there goes back to You first, so the tour still
-      // runs from the tab roots and ends where a manual tour ends.
-      const fromSettings =
+      // Overload 2.0 A5 (RD-A5-16): tours replay from Help & guides, pushed
+      // on You. Starting there goes back to You's root first, so the tour
+      // still runs from the tab roots and ends where a manual tour ends.
+      const fromHelp =
         mode === "manual" &&
-        now === SETTINGS_PATH &&
-        oneAboveTabRoot(nav, "more", SETTINGS_SCREEN);
+        (now === HELP_PATH || now.startsWith(`${HELP_PATH}/`)) &&
+        onlyAboveTabRoot(nav, "more", leavableForTour);
       // Never under a workout or a form (RD-6).
-      if (overTabs(nav) || (now !== home && !fromSettings)) {
+      if (overTabs(nav) || (now !== home && !fromHelp)) {
         if (mode === "manual") {
           Alert.alert(
             "Finish what you're doing first",
-            "Then open Take a tour in Settings.",
+            "Then start the tour again from Help & guides.",
           );
         }
         return false;
       }
-      if (fromSettings) router.dismissTo(TOUR_TAB_PATHS.more);
+      if (fromHelp) router.dismissTo(TOUR_TAB_PATHS.more);
+      // The automatic run is always the first-run tour (RD-A5-18).
+      const next =
+        mode === "auto" ? FIRST_RUN_TOUR : (tourId ?? FIRST_RUN_TOUR);
+      stepsRef.current = stepsFor(next);
+      setTour(next);
       dispatch({ type: "START", mode });
       return true;
     },
-    [dispatch],
+    [dispatch, stepsFor],
   );
 
   // Locate the current step: go to its tab, then wait (bounded) for its
@@ -481,7 +514,7 @@ export function TourProvider({
     start("auto");
   }, [allowed, due, pathname, navState, start]);
 
-  const view = overlayView(state, steps);
+  const view = overlayView(state, steps, tourDefinition(tour).title);
   // The Modal stays mounted while it closes: told to dismiss (no content),
   // then unmounted when iOS reports it gone, or after dismissMs at most.
   const [mounted, setMounted] = useState(false);
@@ -531,6 +564,7 @@ export function TourProvider({
 export function overlayView(
   state: TourState,
   steps: readonly NativeTourStep[],
+  tourTitle?: string,
 ): TourOverlayView | null {
   switch (state.phase) {
     case "idle":
@@ -558,6 +592,7 @@ export function overlayView(
           : (step.fallbackBody ?? step.body),
         position,
         total,
+        tourTitle: tourTitle ?? null,
         rect: state.rect,
         targetLabel: state.rect ? (state.target?.label ?? null) : null,
         where:

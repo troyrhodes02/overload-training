@@ -45,6 +45,8 @@ export function WorkoutCard({
     : `/log/start?sessionId=${day.sessionId}&scheduledFor=${day.scheduledFor}`;
   const ring = setRing(day);
   const gym = workoutGymName(day);
+  // The tours' Calls step points at the first exercise showing a call.
+  const firstCall = progression.findIndex((p) => p?.tag);
 
   return (
     <LayeredCard
@@ -124,7 +126,10 @@ export function WorkoutCard({
                   {p ? (
                     p.tag ? (
                       <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <div
+                          className="flex flex-wrap items-center gap-x-2.5 gap-y-1"
+                          {...(i === firstCall ? tourAnchor("today-call") : {})}
+                        >
                           <CallTag tag={p.tag} />
                           {action ? (
                             <span className="text-[15px] font-medium">

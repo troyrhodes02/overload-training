@@ -342,6 +342,24 @@ describe("the article inside the sheet (CX2, RD-A5-9)", () => {
     expectNoNavigation();
   });
 
+  it("an article with a tour shows no Take the tour inside a sheet (A5 PR 5, RD-A5-9)", async () => {
+    const article = helpArticle("edit-a-finished-workout", "ios")!;
+    expect(article.tour).toBe("fix-logged-workout");
+    await show(<HelpButton context="history.editWorkout" />);
+    const sheet = await openSheet("history.editWorkout");
+    await settle();
+    await act(async () =>
+      fireEvent.press(
+        within(sheet).getByRole("button", { name: HELP_COPY.readFullGuide }),
+      ),
+    );
+    await settle();
+    const s = within(screen.getByTestId("help-sheet"));
+    expect(s.getByRole("header", { name: article.title })).toBeTruthy();
+    expect(s.queryByText(/^Take the \d+-second tour$/)).toBeNull();
+    expectNoNavigation();
+  });
+
   it("a Related row opens inside the sheet too", async () => {
     await show(<HelpButton context="workout.rir" />);
     const sheet = await openSheet("workout.rir");

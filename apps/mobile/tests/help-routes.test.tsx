@@ -212,6 +212,12 @@ describe("deep links into Help", () => {
     expect(screen.getByRole("header", { name: "Still stuck?" })).toBeTruthy();
   });
 
+  it("/more/help?section=tours is Help home, at Guided tours (A5 PR 5)", async () => {
+    const r = await open("/more/help?section=tours");
+    expect(r.getPathname()).toBe("/more/help");
+    expect(screen.getByRole("header", { name: "Guided tours" })).toBeTruthy();
+  });
+
   it("a link can't put words in Send feedback: ?message= is ignored (RD-A5-92)", async () => {
     await open("/feedback?category=question&message=injected%20words");
     expect(screen.getByLabelText("Message").props.value).toBe("");
@@ -234,6 +240,14 @@ describe("into Help and through it", () => {
     expect(
       screen.getByRole("header", { name: title("how-calls-work") }),
     ).toBeTruthy();
+  });
+
+  it("Settings → Take a tour opens Help at Guided tours (RD-A5-19)", async () => {
+    const r = await open("/more/settings");
+    await press("Take a tour");
+    expect(r.getPathname()).toBe("/more/help");
+    expect(r.getSearchParams()).toEqual({ section: "tours" });
+    expect(screen.getByRole("header", { name: "Guided tours" })).toBeTruthy();
   });
 
   it("Settings → Help & guides opens Help home", async () => {

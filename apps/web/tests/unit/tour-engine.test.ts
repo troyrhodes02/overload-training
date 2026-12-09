@@ -1,4 +1,4 @@
-import { TOUR_STEPS, type TourStep } from "@/lib/tour/steps";
+import { TOUR_STEPS, tourSteps, type TourStep } from "@/lib/tour/steps";
 import {
   TOUR_CARD_GAP_PX,
   TOUR_SPOTLIGHT_PADDING_PX,
@@ -23,35 +23,31 @@ const avail =
   (a: string) =>
     names.includes(a);
 
+// "What moved in Overload 2.0" (A5): the one tour with a phone-only step.
+const moved = tourSteps("whats-moved");
+
 describe("layout", () => {
-  it("desktop is offered 10 steps (no menu step); a phone 11", () => {
-    expect(stepsForLayout(TOUR_STEPS, "desktop").map((s) => s.id)).toEqual([
+  it("desktop is offered 5 of What moved's steps (no tab-bar step); a phone 6", () => {
+    expect(stepsForLayout(moved, "desktop").map((s) => s.id)).toEqual([
       "today",
-      "logging",
-      "plan",
-      "plan-import",
       "history",
-      "goals",
-      "exercises",
-      "gyms",
-      "plan-billing",
+      "plan-resources",
       "settings",
+      "help",
     ]);
-    expect(stepsForLayout(TOUR_STEPS, "phone")).toHaveLength(11);
+    expect(stepsForLayout(moved, "phone")).toHaveLength(6);
   });
 
   it("after crossing md, the current step stays, or a phone-only step moves on", () => {
-    const desk = stepsForLayout(TOUR_STEPS, "desktop");
-    const phone = stepsForLayout(TOUR_STEPS, "phone");
-    expect(desk[indexAfterLayoutChange(TOUR_STEPS, desk, "plan")].id).toBe(
-      "plan",
+    const desk = stepsForLayout(moved, "desktop");
+    const phone = stepsForLayout(moved, "phone");
+    expect(desk[indexAfterLayoutChange(moved, desk, "settings")].id).toBe(
+      "settings",
     );
-    expect(
-      desk[indexAfterLayoutChange(TOUR_STEPS, desk, "navigation")].id,
-    ).toBe("plan");
-    expect(phone[indexAfterLayoutChange(TOUR_STEPS, phone, "goals")].id).toBe(
-      "goals",
+    expect(desk[indexAfterLayoutChange(moved, desk, "navigation")].id).toBe(
+      "history",
     );
+    expect(phone[indexAfterLayoutChange(moved, phone, "help")].id).toBe("help");
   });
 });
 
@@ -83,36 +79,45 @@ describe("target resolution: the first available wins", () => {
 });
 
 describe("start, walk, and counter", () => {
-  const steps = stepsForLayout(TOUR_STEPS, "phone");
+  const steps = stepsForLayout(moved, "phone");
 
   it("starts at a named step, or at the first for an unknown id", () => {
-    expect(steps[startIndex(steps, "goals")].id).toBe("goals");
+    expect(steps[startIndex(steps, "settings")].id).toBe("settings");
     expect(startIndex(steps, "nope")).toBe(0);
     expect(startIndex(steps)).toBe(0);
   });
 
   it("walks past skipped steps in both directions", () => {
-    // Phone order: today, logging, navigation, plan, plan-import, history,
-    // goals, exercises, gyms, plan-billing, settings.
-    const skipped = new Set(["navigation", "plan-import", "history"]);
-    expect(steps[nextIndex(steps, skipped, 1, 1)].id).toBe("plan");
-    expect(steps[nextIndex(steps, skipped, 3, 1)].id).toBe("goals");
-    expect(steps[nextIndex(steps, skipped, 6, -1)].id).toBe("plan");
+    // Phone order: today, navigation, history, plan-resources, settings, help.
+    const skipped = new Set(["navigation", "plan-resources"]);
+    expect(steps[nextIndex(steps, skipped, 0, 1)].id).toBe("history");
+    expect(steps[nextIndex(steps, skipped, 2, 1)].id).toBe("settings");
+    expect(steps[nextIndex(steps, skipped, 4, -1)].id).toBe("history");
     expect(nextIndex(steps, skipped, 0, -1)).toBe(-1);
-    expect(nextIndex(steps, skipped, 10, 1)).toBe(11);
+    expect(nextIndex(steps, skipped, 5, 1)).toBe(6);
   });
 
   it("a skipped step drops out of position and total; positions stay contiguous", () => {
-    expect(counter(steps, new Set(), 0)).toEqual({ position: 1, total: 11 });
+    expect(counter(steps, new Set(), 0)).toEqual({ position: 1, total: 6 });
     const skipped = new Set(["navigation"]);
     const shown = steps
       .map((s, i) => [s, i] as const)
       .filter(([s]) => !skipped.has(s.id))
       .map(([, i]) => counter(steps, skipped, i));
-    expect(shown.map((c) => c.position)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
-    ]);
-    expect(new Set(shown.map((c) => c.total))).toEqual(new Set([10]));
+    expect(shown.map((c) => c.position)).toEqual([1, 2, 3, 4, 5]);
+    expect(new Set(shown.map((c) => c.total))).toEqual(new Set([5]));
+  });
+});
+
+describe("a note step (A5, RD-A5-17)", () => {
+  it("has no target to resolve: the provider shows it once on its route", () => {
+    const note = byId("in-workout");
+    expect(note.kind).toBe("note");
+    expect(note.targets).toEqual([]);
+    expect(resolveTarget(note, () => true)).toBeNull();
+    // A note is offered at every layout.
+    expect(stepsForLayout([note], "phone")).toHaveLength(1);
+    expect(stepsForLayout([note], "desktop")).toHaveLength(1);
   });
 });
 

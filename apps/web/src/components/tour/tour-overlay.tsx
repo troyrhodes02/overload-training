@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { TourStep } from "@/lib/tour/steps";
-import type { FoundTarget } from "@/lib/tour/dom";
+import type { Shown } from "@/lib/tour/dom";
 import {
   TOUR_SPOTLIGHT_PADDING_PX,
   placeCard,
@@ -19,12 +19,16 @@ import {
  * nothing) with a spotlight cut around the real target and one card. On a
  * phone the card docks at the bottom within thumb reach; at md+ it sits beside
  * its target (placeCard). While the next screen loads, the scrim covers the
- * page and the card shows the next title over a skeleton line.
+ * page and the card shows the next title over a skeleton line. A note step
+ * (Overload 2.0 A5, RD-A5-17) is a centred card over the whole scrim, with
+ * no spotlight. The counter line names the running tour.
  */
 
 type Props = {
   step: TourStep;
-  target: FoundTarget | null;
+  /** The running tour's title ("What moved in Overload 2.0"). */
+  tourTitle: string;
+  target: Shown | null;
   isPhone: boolean;
   position: number;
   total: number;
@@ -76,6 +80,7 @@ function sameRect(a: Rect | null, b: Rect | null): boolean {
 
 export function TourOverlay({
   step,
+  tourTitle,
   target,
   isPhone,
   position,
@@ -96,7 +101,7 @@ export function TourOverlay({
 
   // Bring the target into view above the docked card (or anywhere on desktop).
   useLayoutEffect(() => {
-    if (!target) return;
+    if (!target || target.note) return;
     const r = target.el.getBoundingClientRect();
     const bottomLimit =
       window.innerHeight - (isPhone ? PHONE_CARD_ROOM_PX : PAD);
@@ -111,7 +116,7 @@ export function TourOverlay({
   // A layout effect, so the first paint with a new target already uses its
   // own rect and placement (never the previous step's).
   useLayoutEffect(() => {
-    if (!target) return;
+    if (!target || target.note) return;
     let frame = 0;
     let last: Rect | null = null;
     const tick = () => {
@@ -161,15 +166,17 @@ export function TourOverlay({
   }, [target, isPhone]);
 
   const loading = target === null;
+  const isNote = target?.note === true;
   const anchored = !isPhone && place !== null;
   // Overload 2.0 A2: a target in the lower half (the phone tab bar, which is
   // fixed and can't scroll into view) puts the docked card at the top.
   const dockTop =
+    !isNote &&
     isPhone &&
     rect !== null &&
     viewport.height > 0 &&
     rect.top > viewport.height / 2;
-  const visible = isPhone || anchored;
+  const visible = isPhone || anchored || isNote;
 
   // Every shown step starts with focus on its primary action — once the card
   // is visible (a desktop card is hidden until it has been placed).
@@ -183,7 +190,7 @@ export function TourOverlay({
         {/* One stable element, always before the card in the DOM, so the card
             stays on top whichever scrim is showing. */}
         <div aria-hidden className="pointer-events-none fixed inset-0 z-50">
-          {loading || !rect || viewport.width === 0 ? (
+          {loading || isNote || !rect || viewport.width === 0 ? (
             <div className="absolute inset-0 bg-scrim" />
           ) : (
             <>
@@ -229,17 +236,20 @@ export function TourOverlay({
           className={cn(
             "fixed z-50 flex flex-col gap-3 rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-float outline-none",
             "duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none",
-            isPhone
-              ? dockTop
-                ? "inset-x-4 top-[calc(1rem+env(safe-area-inset-top))]"
-                : "inset-x-4 bottom-4"
-              : "w-80",
+            isNote
+              ? "top-1/2 left-1/2 w-[min(20rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2"
+              : isPhone
+                ? dockTop
+                  ? "inset-x-4 top-[calc(1rem+env(safe-area-inset-top))]"
+                  : "inset-x-4 bottom-4"
+                : "w-80",
             !visible && "invisible",
           )}
-          style={isPhone || !place ? undefined : place}
+          data-tour-note={isNote ? "" : undefined}
+          style={isNote || isPhone || !place ? undefined : place}
         >
           <p className="text-xs font-medium text-muted-foreground tabular-nums">
-            <span className="sr-only">Step </span>
+            {tourTitle} · <span className="sr-only">step </span>
             {position} of {total}
           </p>
           <DialogPrimitive.Title className="text-base font-semibold">

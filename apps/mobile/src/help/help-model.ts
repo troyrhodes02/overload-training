@@ -165,12 +165,19 @@ export const FEEDBACK_QUESTION_HREF = "/feedback?category=question";
 /** Help home's Still stuck? section (`?section=contact`, the web's `#contact`). */
 export const HELP_CONTACT_HREF = `${HELP_HOME}?section=contact`;
 
-/** The sections a `?section=` link may open Help home at (PR 5 adds tours). */
-export type HelpSection = "contact";
+/**
+ * The sections a `?section=` link may open Help home at: Still stuck?
+ * (`contact`) and Guided tours (`tours`, Settings → Take a tour, RD-A5-19).
+ */
+export type HelpSection = "contact" | "tours";
+
+/** Help home at Guided tours: Settings → Take a tour (RD-A5-19). */
+export const HELP_TOURS_HREF = `${HELP_HOME}?section=tours`;
 
 /** `?section=` on Help home: a known section, or nothing. */
 export function helpSectionParam(value: unknown): HelpSection | null {
-  return single(value) === "contact" ? "contact" : null;
+  const v = single(value);
+  return v === "contact" || v === "tours" ? v : null;
 }
 
 /** How long after the jump VoiceOver focus moves to Still stuck?. */

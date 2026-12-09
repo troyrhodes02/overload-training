@@ -203,13 +203,14 @@ describe("S1 Settings, web (RD-A4-17)", () => {
     }
   });
 
-  it("Take a tour keeps the tour's settings-replay anchor and starts the tour in place", async () => {
+  it("Take a tour opens Help & guides at Guided tours and starts nothing itself (A5, RD-A5-19)", async () => {
     await mount(<SettingsList {...PROPS} />);
-    const tour = button("Take a tour");
-    expect(tour?.getAttribute("data-tour")).toBe("settings-replay");
+    const tour = [...host.querySelectorAll("a")].find((a) =>
+      a.textContent?.includes("Take a tour"),
+    );
+    expect(tour?.getAttribute("href")).toBe("/you/help?section=tours");
     expect(tour?.querySelector("svg.lucide-chevron-right")).not.toBeNull();
-    await act(async () => tour!.click());
-    expect(mockTourStart).toHaveBeenCalledTimes(1);
+    expect(mockTourStart).not.toHaveBeenCalled();
   });
 
   it("Sign out submits the shipped sign-out action (this browser only)", async () => {

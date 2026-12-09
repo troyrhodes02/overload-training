@@ -1,11 +1,31 @@
 import fs from "node:fs";
 import path from "node:path";
-import { TOUR_ANCHORS, TOUR_STEPS, tourAnchor } from "@/lib/tour/steps";
+import {
+  TOUR_ANCHORS,
+  TOUR_STEPS,
+  tourAnchor,
+  tourStarter,
+  tourSteps,
+} from "@/lib/tour/steps";
+import { icons } from "@overload/shared/design/icons";
+import { HELP_ARTICLES } from "@overload/shared/help/catalog";
+import {
+  FIRST_RUN_TOUR,
+  INVITATION_TOUR,
+  LISTED_TOURS,
+  TOURS,
+  TOUR_IDS,
+  tourCardLabel,
+  tourDefinition,
+  tourLengthWords,
+  type TourId,
+} from "@overload/shared/tour/tours";
 
 /**
- * The onboarding tour registry (Onboarding Tour spec §12–§14.1; R9, R32): one
- * valid, ordered list whose copy is the design doc's, covering the pitch's
- * seven areas, where every anchor it names is really rendered somewhere.
+ * The tour registry (Onboarding Tour spec §12–§14.1; R9, R32; Overload 2.0
+ * A5 spec §12, §15): one valid step dictionary whose copy is the design
+ * docs', five tours over it, and every anchor it names really rendered
+ * somewhere.
  */
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
@@ -31,10 +51,14 @@ describe("registry validity", () => {
     for (const id of ids) expect(id).toMatch(/^[a-z][a-z0-9-]*$/);
   });
 
-  it("every step has an absolute route, at least one known target, and copy", () => {
+  it("every step has an absolute route and copy; a note has no target, every other step a known one", () => {
     for (const s of TOUR_STEPS) {
       expect([s.id, s.route.startsWith("/")]).toEqual([s.id, true]);
-      expect(s.targets.length).toBeGreaterThan(0);
+      if (s.kind === "note") {
+        expect([s.id, s.targets.length]).toEqual([s.id, 0]);
+      } else {
+        expect([s.id, s.targets.length > 0]).toEqual([s.id, true]);
+      }
       for (const t of s.targets) {
         expect(TOUR_ANCHORS).toContain(t.anchor);
         expect([undefined, "right", "below"]).toContain(t.side);
@@ -50,39 +74,54 @@ describe("registry validity", () => {
     }
   });
 
-  it("tourAnchor writes the data-tour attribute", () => {
+  it("tourAnchor and tourStarter write their data attributes", () => {
     expect(tourAnchor("page-plan")).toEqual({ "data-tour": "page-plan" });
+    expect(tourStarter("plan-week")).toEqual({
+      "data-tour-start": "plan-week",
+    });
   });
 
-  it("covers the pitch's seven areas, from today's workout outward", () => {
+  it("the steps, in the lifter's journey order (A5 design §23)", () => {
     expect(TOUR_STEPS.map((s) => s.id)).toEqual([
       "today",
+      "today-block",
       "logging",
+      "today-call",
+      "today-schedule",
+      "in-workout",
       "navigation",
-      "plan",
-      // Added by Workout Plan Import & Review (OVE-110), after the Plan step.
-      "plan-import",
       "history",
-      "goals",
-      // Added by Exercise History & PR Intelligence (OVE-72), in rail order.
-      "exercises",
-      "gyms",
-      // Added by Plans, Billing & Promo Codes (OVE-95), before the settings step.
-      "plan-billing",
+      "history-open",
+      "edit-workout",
+      "correct",
+      "plan",
+      "plan-block",
+      "change-week",
+      "plan-resources",
+      "plan-import",
+      "you-profile",
+      "friends",
+      "shared",
+      "share-structure",
       "settings",
+      "privacy",
+      "help",
     ]);
-    const routes = new Set(TOUR_STEPS.map((s) => s.route));
-    for (const r of [
-      "/",
-      "/plan",
-      "/history",
-      "/goals",
-      "/exercises",
-      "/gyms",
-      "/settings/billing",
-      "/settings",
+    // The eleven-step tour's leftovers are gone with their anchors (A5).
+    for (const gone of ["goals", "exercises", "gyms", "plan-billing"]) {
+      expect(TOUR_STEPS.map((s) => s.id)).not.toContain(gone);
+    }
+    for (const gone of [
+      "nav-goals",
+      "nav-exercises",
+      "nav-gyms",
+      "page-goals",
+      "page-exercises",
+      "page-gyms",
+      "page-billing",
+      "settings-replay",
     ]) {
-      expect(routes).toContain(r);
+      expect(TOUR_ANCHORS as readonly string[]).not.toContain(gone);
     }
   });
 
@@ -100,6 +139,145 @@ describe("registry validity", () => {
         }
       }
     }
+  });
+});
+
+describe("the five tours (A5 spec §12.1, design §13)", () => {
+  it("are the five ids, with design §13's titles, lengths, icons and listing", () => {
+    expect(TOURS.map((t) => t.id)).toEqual([...TOUR_IDS]);
+    expect(
+      TOURS.map((t) => [t.id, t.title, t.seconds, t.icon, t.listed]),
+    ).toEqual([
+      ["first-workout", "Your first workout", 60, "start", true],
+      [
+        "fix-logged-workout",
+        "Fix a logged workout",
+        45,
+        "tourFixWorkout",
+        true,
+      ],
+      ["plan-week", "Plan your week", 45, "topicPlans", true],
+      ["share-friend", "Share with a friend", 40, "topicSharing", true],
+      ["whats-moved", "What moved in Overload 2.0", 60, "whatsNew", false],
+    ]);
+    expect(LISTED_TOURS.map((t) => t.id)).toEqual([
+      "first-workout",
+      "fix-logged-workout",
+      "plan-week",
+      "share-friend",
+    ]);
+    expect(FIRST_RUN_TOUR).toBe("first-workout");
+    expect(INVITATION_TOUR).toBe("whats-moved");
+    for (const t of TOURS) expect(icons[t.icon]).toBeDefined();
+  });
+
+  it("each tour's steps, in design §13's order", () => {
+    expect(Object.fromEntries(TOURS.map((t) => [t.id, [...t.steps]]))).toEqual({
+      "first-workout": [
+        "today",
+        "today-block",
+        "logging",
+        "today-call",
+        "today-schedule",
+        "in-workout",
+      ],
+      "fix-logged-workout": [
+        "history",
+        "history-open",
+        "edit-workout",
+        "correct",
+      ],
+      "plan-week": [
+        "plan",
+        "plan-block",
+        "change-week",
+        "plan-resources",
+        "plan-import",
+      ],
+      "share-friend": [
+        "you-profile",
+        "friends",
+        "shared",
+        "share-structure",
+        "privacy",
+      ],
+      "whats-moved": [
+        "today",
+        "navigation",
+        "history",
+        "plan-resources",
+        "settings",
+        "help",
+      ],
+    });
+  });
+
+  it("every tour step exists, every step is used by a tour, and no tour repeats a step", () => {
+    const ids = TOUR_STEPS.map((s) => s.id);
+    for (const t of TOURS) {
+      for (const step of t.steps) expect(ids).toContain(step);
+      expect(new Set(t.steps).size).toBe(t.steps.length);
+    }
+    const used = new Set(TOURS.flatMap((t) => t.steps as readonly string[]));
+    expect(ids.filter((id) => !used.has(id))).toEqual([]);
+  });
+
+  it("tourSteps joins each tour to its web placement, in order", () => {
+    for (const t of TOURS) {
+      expect(tourSteps(t.id).map((s) => s.id)).toEqual([...t.steps]);
+    }
+    expect(() => tourDefinition("nope" as TourId)).toThrow();
+  });
+
+  it("the web placements (spec §12.1)", () => {
+    const where = Object.fromEntries(
+      TOUR_STEPS.map((s) => [
+        s.id,
+        s.kind === "note"
+          ? `${s.route} note`
+          : `${s.route} ${s.targets.map((t) => t.anchor).join(",")}`,
+      ]),
+    );
+    expect(where).toEqual({
+      today: "/ today-heading",
+      "today-block": "/ today-block",
+      logging: "/ today-start,today-day",
+      "today-call": "/ today-call",
+      "today-schedule": "/ today-schedule",
+      "in-workout": "/ note",
+      navigation: "/ nav-tabs",
+      history: "/history nav-history,page-history",
+      "history-open": "/history history-first-row",
+      "edit-workout": "/history note",
+      correct: "/history note",
+      plan: "/plan nav-plan,page-plan",
+      "plan-block": "/plan plan-block",
+      "change-week": "/plan plan-change-week",
+      "plan-resources": "/plan plan-resources",
+      "plan-import": "/plan plan-import",
+      "you-profile": "/you you-title",
+      friends: "/you you-friends",
+      shared: "/you you-shared",
+      "share-structure": "/you note",
+      settings: "/you you-settings",
+      privacy: "/you you-settings",
+      help: "/you nav-help,you-help",
+    });
+  });
+
+  it("each tour is linked from its article, which names it back", () => {
+    for (const t of TOURS) {
+      const article = HELP_ARTICLES.find((a) => a.id === t.articleId);
+      expect([t.id, article?.tour]).toEqual([t.id, t.id]);
+    }
+  });
+
+  it("the stated lengths and the card's spoken label (design §21)", () => {
+    const first = tourDefinition("first-workout");
+    expect(tourLengthWords(first)).toBe("60-second");
+    expect(tourCardLabel(first)).toBe(
+      "Your first workout, 60-second tour, replay any time",
+    );
   });
 });
 
@@ -193,9 +371,49 @@ describe("copy is the design doc's, verbatim (R32)", () => {
     ]);
   });
 
+  // Overload 2.0 A5 (OVE-365): design §23 is the step table for the five
+  // tours. A row with words is the step's words; a row whose body is a
+  // parenthesis ("(shipped words)", "(A4 words)") keeps the earlier pitch's
+  // words above.
+  const a5 = fs.readFileSync(
+    path.join(
+      MONOREPO_ROOT,
+      "docs/pitches/overload-2-0/o2-a5-help-learning-center/design.md",
+    ),
+    "utf8",
+  );
+  const a5Section = a5.slice(
+    a5.indexOf("## 23. User guidance"),
+    a5.indexOf("## 24."),
+  );
+  const a5Rows = a5Section
+    .split("\n")
+    .filter((l) => /^\| `[a-z-]+` \|/.test(l))
+    .map((l) => {
+      const cols = l
+        .split("|")
+        .slice(1, -1)
+        .map((c) => c.trim());
+      return { id: cols[0].replace(/`/g, ""), title: cols[1], body: cols[2] };
+    });
+
+  it("design §23 lists every step, and only the steps", () => {
+    expect(a5Rows.map((r) => r.id).sort()).toEqual(
+      TOUR_STEPS.map((s) => s.id).sort(),
+    );
+  });
+
   it.each(TOUR_STEPS.map((s) => [s.id, s]))(
     "%s: title and every body match",
     (_id, step) => {
+      const row = a5Rows.find((r) => r.id === step.id)!;
+      expect(row.title).toBe(step.title);
+      if (!row.body.startsWith("(")) {
+        expect(step.body).toBe(row.body);
+        expect(step.targets.every((t) => t.body === undefined)).toBe(true);
+        return;
+      }
+      // Shipped words: the earlier design docs' rows, as before A5.
       const mine = rows.filter((r) => r.id === step.id);
       expect(mine.length).toBeGreaterThan(0);
       for (const r of mine) expect(r.title).toBe(step.title);
@@ -206,6 +424,16 @@ describe("copy is the design doc's, verbatim (R32)", () => {
       expect(mine.map((r) => r.body)).toEqual(bodies);
     },
   );
+
+  it("RD-A5-48: the share step says exactly what is shared, and the block step names the deload week", () => {
+    const share = TOUR_STEPS.find((s) => s.id === "share-structure")!;
+    expect(share.body).toBe(
+      "A finished workout shares its exercises, their order and set counts. A planned workout or block shares its exercises with planned sets and reps. Never what you lifted, your dates or your gyms.",
+    );
+    const block = TOUR_STEPS.find((s) => s.id === "today-block")!;
+    expect(block.body).toMatch(/the planned deload week/);
+    expect(block.body).not.toMatch(/\b(green|blue|orange|red|colou?r)\b/i);
+  });
 });
 
 describe("Overload 2.0 A4 guidance (OVE-359, spec §12, RD-A4-50)", () => {
@@ -226,14 +454,19 @@ describe("Overload 2.0 A4 guidance (OVE-359, spec §12, RD-A4-50)", () => {
     expect(header).toMatch(/<h1[^>]*\{\.\.\.tourAnchor\("page-history"\)\}/);
   });
 
-  it("the Settings step stays on the Take a tour row (settings-replay)", () => {
-    expect(step("settings").route).toBe("/settings");
-    expect(step("settings").targets).toEqual([{ anchor: "settings-replay" }]);
+  it("A5: the Settings step points at the gear on You, and Settings → Take a tour opens Help at Guided tours", () => {
+    expect(step("settings").route).toBe("/you");
+    expect(step("settings").targets).toEqual([{ anchor: "you-settings" }]);
+    expect(step("settings").body).toBe(
+      "Your account, appearance and data live behind the gear on You. Take a tour in Settings opens Guided tours, where any tour replays.",
+    );
     const row = fs.readFileSync(
       path.join(SRC, "components/settings/take-tour-row.tsx"),
       "utf8",
     );
-    expect(row).toContain('tourAnchor("settings-replay")');
+    expect(row).toContain('TAKE_TOUR_HREF = "/you/help?section=tours"');
+    expect(row).toMatch(/href=\{TAKE_TOUR_HREF\}/);
+    expect(row).not.toMatch(/useTour|\.start\(/);
   });
 });
 
@@ -267,5 +500,7 @@ describe("every anchor names a control the app renders", () => {
     );
     expect(rail).toMatch(/tourAnchor\(d\.tourAnchor\)/);
     expect(rail).toMatch(/tourAnchor\(c\.tourAnchor\)/);
+    // Help & guides in the footer (A5): the rail and sidebar only.
+    expect(rail).toMatch(/tourAnchor\(l\.tourAnchor\)/);
   });
 });

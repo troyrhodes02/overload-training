@@ -67,22 +67,25 @@ export function tabAtRoot(state: NavState | undefined, tab: TourTab): boolean {
 }
 
 /**
- * True when the tab's stack holds its root and exactly one screen above it,
- * the named one: Settings over You (Overload 2.0 A4, RD-A4-29), where Take a
- * tour now lives. The tour may start there because going back to the root
- * pops only that one screen, which the lifter asked to leave.
+ * True when the focused tab is `tab` and every screen stacked above its root
+ * is one `allowed` accepts, with the top one among them: Help & guides over
+ * You (Overload 2.0 A5, RD-A5-16), reached from You's "?" or from Settings →
+ * Take a tour, possibly with a Help topic or article above it. A tour started
+ * there goes back to You's root first: it pops only the read-only screens the
+ * lifter started it from, never a form, and never another tab's stack.
  */
-export function oneAboveTabRoot(
+export function onlyAboveTabRoot(
   state: NavState | undefined,
   tab: TourTab,
-  screen: string,
+  allowed: (screen: string) => boolean,
 ): boolean {
   // The focused tab, not the first route of that name: it is where the
   // lifter is.
   const route = focused(tabsState(state));
   if (route?.name !== tab) return false;
   const routes = route.state?.routes;
-  if (!routes || routes.length !== 2) return false;
+  if (!routes || routes.length < 2) return false;
   const top = route.state?.index ?? routes.length - 1;
-  return top === 1 && routes[1].name === screen;
+  if (top !== routes.length - 1) return false;
+  return routes.slice(1).every((r) => allowed(r.name));
 }

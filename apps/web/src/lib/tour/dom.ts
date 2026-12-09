@@ -35,20 +35,27 @@ export function findAvailableAnchor(
   return null;
 }
 
-export type FoundTarget = ResolvedTarget & { el: HTMLElement };
+export type FoundTarget = ResolvedTarget & { el: HTMLElement; note?: false };
+
+/** A note step (Overload 2.0 A5, RD-A5-17): shown with no target at all. */
+export type FoundNote = { note: true; body: string };
+
+/** What a step shows once it is ready: a real target, or a note. */
+export type Shown = FoundTarget | FoundNote;
 
 /**
  * Polls (every 50 ms) until the browser is on the step's route and one of its
- * targets is available; null after `timeoutMs` or when aborted.
+ * targets is available (a note needs only the route); null after
+ * `timeoutMs` or when aborted.
  */
 export function waitForTarget(
   step: TourStep,
   opts: { timeoutMs: number; signal: AbortSignal },
-): Promise<FoundTarget | null> {
+): Promise<Shown | null> {
   return new Promise((resolve) => {
     const deadline = Date.now() + opts.timeoutMs;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const done = (value: FoundTarget | null) => {
+    const done = (value: Shown | null) => {
       if (timer !== undefined) clearTimeout(timer);
       opts.signal.removeEventListener("abort", onAbort);
       resolve(value);
@@ -56,6 +63,9 @@ export function waitForTarget(
     const onAbort = () => done(null);
     const tick = () => {
       if (opts.signal.aborted) return done(null);
+      if (window.location.pathname === step.route && step.kind === "note") {
+        return done({ note: true, body: step.body });
+      }
       if (window.location.pathname === step.route) {
         // One scan per candidate: remember what the predicate found.
         const seen = new Map<TourAnchor, HTMLElement>();

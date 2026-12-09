@@ -1,6 +1,7 @@
 import { BuildingComplex, Dumbbell } from "lucide-react";
 import { PLAN_ROOT_COPY } from "@overload/shared/plan/plan-root";
 import { GroupedList, IconTile, Row } from "@/components/layered/grouped-list";
+import { tourAnchor } from "@/lib/tour/steps";
 
 /**
  * Plan → Training resources (Overload 2.0 A2, design.md §6; A4 P1,
@@ -24,7 +25,11 @@ export function TrainingResources() {
     },
   ];
   return (
-    <section aria-labelledby="training-resources" className="space-y-2">
+    <section
+      aria-labelledby="training-resources"
+      className="space-y-2"
+      {...tourAnchor("plan-resources")}
+    >
       <h2
         id="training-resources"
         className="text-[12px] leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase"

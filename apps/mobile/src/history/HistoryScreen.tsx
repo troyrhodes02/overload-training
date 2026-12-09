@@ -42,6 +42,7 @@ import { SegmentedControl } from "../ui/SegmentedControl";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
 import { DateColumnRow } from "../ui/DateColumnRow";
+import { TourAnchor } from "../tour/anchors";
 import { GroupedList, ListRow } from "../ui/GroupedList";
 import { NewBestTag } from "../ui/NewBestTag";
 import { SectionLabel } from "../ui/SectionLabel";
@@ -314,7 +315,7 @@ function HistoryListScreen({ viewSwitch }: { viewSwitch: React.ReactNode }) {
         ) : null}
         {weeks.map((w, i) => (
           <View key={w ?? "current"} style={{ gap: spacing.xl }}>
-            <WeekSection week={w} today={today} />
+            <WeekSection week={w} today={today} tourFirstRow={i === 0} />
             {/*
               Earlier blocks sit under the first week: the end of a
               continuous list keeps moving, so they stay reachable here.
@@ -366,7 +367,20 @@ function HistoryListScreen({ viewSwitch }: { viewSwitch: React.ReactNode }) {
 }
 
 /** One week of the continuous list: its label, block line, and rows. */
-function WeekSection({ week, today }: { week: string | null; today: string }) {
+function WeekSection({
+  week,
+  today,
+  tourFirstRow = false,
+}: {
+  week: string | null;
+  today: string;
+  /**
+   * Overload 2.0 A5: the first section's first finished workout is the
+   * Fix a logged workout tour's "Open a workout" target. A week without one
+   * leaves the step to its words.
+   */
+  tourFirstRow?: boolean;
+}) {
   const { spacing } = useTheme();
   const query = useHistoryWeek(week);
   const data = query.isPlaceholderData ? undefined : query.data;
@@ -397,6 +411,14 @@ function WeekSection({ week, today }: { week: string | null; today: string }) {
     );
   }
   const rows = newestFirst(historyRows(data));
+  const tourRow = tourFirstRow
+    ? rows.findIndex(
+        (r) =>
+          r.kind === "workout" &&
+          r.state === "complete" &&
+          r.loggedSessionId !== null,
+      )
+    : -1;
   return (
     <View style={{ gap: spacing.sm }}>
       <View style={{ gap: spacing.xxs, paddingHorizontal: spacing.xs }}>
@@ -416,29 +438,44 @@ function WeekSection({ week, today }: { week: string | null; today: string }) {
       ) : (
         <Surface padded={false}>
           {rows.map((row, i) => (
-            <HistoryRowView
-              key={row.key}
-              row={row}
-              week={data}
-              today={today}
-              first={i === 0}
-              onPress={
-                openable(row) && row.kind === "workout"
-                  ? () =>
-                      router.push(
-                        loggedWorkoutHref(row.loggedSessionId!) +
-                          (row.state === "in_progress" ? "?inProgress=1" : ""),
-                      )
-                  : row.kind === "cardio" && row.target
-                    ? () => router.push(cardioHref(row.target!))
-                    : undefined
-              }
-            />
+            <MaybeAnchor key={row.key} on={i === tourRow}>
+              <HistoryRowView
+                row={row}
+                week={data}
+                today={today}
+                first={i === 0}
+                onPress={
+                  openable(row) && row.kind === "workout"
+                    ? () =>
+                        router.push(
+                          loggedWorkoutHref(row.loggedSessionId!) +
+                            (row.state === "in_progress"
+                              ? "?inProgress=1"
+                              : ""),
+                        )
+                    : row.kind === "cardio" && row.target
+                      ? () => router.push(cardioHref(row.target!))
+                      : undefined
+                }
+              />
+            </MaybeAnchor>
           ))}
         </Surface>
       )}
     </View>
   );
+}
+
+/** The tour's "Open a workout" target (Overload 2.0 A5), or the row alone. */
+function MaybeAnchor({
+  on,
+  children,
+}: {
+  on: boolean;
+  children: React.ReactNode;
+}) {
+  if (!on) return <>{children}</>;
+  return <TourAnchor name="history-first-row">{children}</TourAnchor>;
 }
 
 /** A server date's column: "MON" over "9" (the server's date, UTC-formatted). */

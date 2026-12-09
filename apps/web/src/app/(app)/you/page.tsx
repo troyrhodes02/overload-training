@@ -15,6 +15,7 @@ import { getMySocial } from "@/lib/social/profiles";
 import { getSocialCounts } from "@/lib/social/invitations";
 import { privacyLine, SOCIAL_COPY } from "@overload/shared/social/copy";
 import { YOU_COPY } from "@overload/shared/social/you";
+import { tourAnchor, type TourAnchor } from "@/lib/tour/steps";
 
 export const metadata = { title: "You · Overload" };
 
@@ -41,25 +42,32 @@ export default async function YouPage() {
     label: string;
     icon: LucideIcon;
     count: number;
+    /** The Share with a friend tour's step on this row. */
+    tourAnchor: TourAnchor;
   }[] = [
     {
       href: "/people",
       label: YOU_COPY.friendsRow,
       icon: Users,
       count: counts?.incomingRequests ?? 0,
+      tourAnchor: "you-friends",
     },
     {
       href: "/shared",
       label: SOCIAL_COPY.sharedWithMe,
       icon: Inbox,
       count: counts?.pendingInvitations ?? 0,
+      tourAnchor: "you-shared",
     },
   ];
 
   return (
     <section className="mx-auto max-w-2xl space-y-6">
       <header className="flex items-center justify-between gap-3">
-        <h1 className="text-[28px] leading-[34px] font-semibold tracking-[-0.02em]">
+        <h1
+          className="text-[28px] leading-[34px] font-semibold tracking-[-0.02em]"
+          {...tourAnchor("you-title")}
+        >
           You
         </h1>
         <div className="flex gap-2">
@@ -67,6 +75,7 @@ export default async function YouPage() {
             href="/you/help"
             aria-label="Help"
             title="Help"
+            {...tourAnchor("you-help")}
             className="grid size-11 place-items-center rounded-full border border-edge-strong bg-card text-text-secondary hover:text-foreground"
           >
             <CircleQuestionMark
@@ -79,6 +88,7 @@ export default async function YouPage() {
             href="/settings"
             aria-label="Settings"
             title="Settings"
+            {...tourAnchor("you-settings")}
             className="grid size-11 place-items-center rounded-full border border-edge-strong bg-card text-text-secondary hover:text-foreground"
           >
             <Settings aria-hidden className="size-5" strokeWidth={1.75} />
@@ -134,6 +144,7 @@ export default async function YouPage() {
               <li key={r.href}>
                 <Link
                   href={r.href}
+                  {...tourAnchor(r.tourAnchor)}
                   className="flex min-h-12 items-center gap-3 px-4 text-[15px] hover:bg-surface-raised"
                 >
                   <Icon

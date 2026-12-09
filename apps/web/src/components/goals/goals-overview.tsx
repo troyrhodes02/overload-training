@@ -8,7 +8,6 @@ import { GOALS_COPY } from "@overload/shared/goals/goal-card";
 import { Button } from "@/components/ui/button";
 import { GroupedList, Row } from "@/components/layered/grouped-list";
 import { StickyActions } from "@/components/plan/plan-bits";
-import { tourAnchor } from "@/lib/tour/steps";
 import { GoalCard } from "./goal-card";
 import { GoalReachedCard } from "./goal-reached-card";
 
@@ -40,11 +39,7 @@ export function GoalsOverview({
       aria-labelledby="goals-title"
     >
       <div className="flex items-center justify-between gap-3">
-        <h1
-          id="goals-title"
-          className={GOALS_TITLE}
-          {...tourAnchor("page-goals")}
-        >
+        <h1 id="goals-title" className={GOALS_TITLE}>
           {GOALS_COPY.title}
         </h1>
         {empty ? null : (

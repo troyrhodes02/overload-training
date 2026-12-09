@@ -50,6 +50,7 @@ jest.mock("sonner", () => ({
 import { articlesFor, articlesInTopic } from "@overload/shared/help/catalog";
 import { HELP_COPY } from "@overload/shared/help/copy";
 import { HELP_TOPICS } from "@overload/shared/help/topics";
+import { LISTED_TOURS, tourCardLabel } from "@overload/shared/tour/tours";
 
 const ACCOUNT = { userId: "11111111-1111-4111-8111-111111111111" };
 const FACT = { everyWeeks: 6, blockName: "Strength Block 2" };
@@ -89,7 +90,7 @@ beforeEach(() => {
 const params = <T,>(p: T) => ({ params: Promise.resolve(p) });
 
 describe("signed in: /you/help", () => {
-  it("home resolves the account first, then shows search, chips, topics and Still stuck", async () => {
+  it("home resolves the account first, then shows search, chips, Guided tours, topics and Still stuck", async () => {
     const { default: Page } = await import("@/app/(app)/you/help/page");
     const html = await renderHtml(await Page());
     expect(mockRequireAccount).toHaveBeenCalledTimes(1);
@@ -107,8 +108,21 @@ describe("signed in: /you/help", () => {
     expect(text(html)).toContain("Still stuck?");
     expect(html).toContain('href="/feedback?category=question"');
     expect(html).toContain("mailto:");
-    // Guided tours are A5 PR 5 (RD-A5-75).
-    expect(text(html)).not.toMatch(/Guided tours/);
+    // Guided tours (A5 PR 5): the four listed tours, as the phone row and
+    // the desktop reading pane's grid; never What moved (the invitation's).
+    expect(html).toContain('data-help-tours="row"');
+    expect(html).toContain('data-help-tours="grid"');
+    for (const t of LISTED_TOURS) {
+      expect(html).toContain(`aria-label="${tourCardLabel(t)}"`);
+      expect(html).toContain(`data-tour-start="${t.id}"`);
+      expect(text(html)).toContain(
+        `${t.title} ${HELP_COPY.sec(t.seconds)} · ${HELP_COPY.replayAnyTime}`,
+      );
+    }
+    expect(html).not.toContain('data-tour-start="whats-moved"');
+    // Guided tours sits above Topics on a phone.
+    const t = text(html);
+    expect(t.indexOf("Guided tours")).toBeLessThan(t.indexOf("Topics"));
   });
 
   it("a refused account never reaches the catalogue (requireAccount throws or redirects)", async () => {

@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { GroupedList, IconTile, Row } from "@/components/layered/grouped-list";
+import { tourAnchor } from "@/lib/tour/steps";
 import {
   DayCell,
   DayPreview,
@@ -47,6 +48,7 @@ export function ChangeThisWeek({ week }: { week: ThisWeekDto }) {
             title={CHANGE_THIS_WEEK_COPY.row}
             subtitle={CHANGE_THIS_WEEK_COPY.rowSubtitle}
             onClick={() => setOpen(true)}
+            data={tourAnchor("plan-change-week")}
           />
         </GroupedList>
       ) : null}

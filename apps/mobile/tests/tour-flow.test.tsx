@@ -1,7 +1,8 @@
 /**
- * Pitch 21k spec §13 "tour-flow": the native tour on the real Expo Router,
- * with the app's own RootNavigator and the real Today, Plan, History, Goals,
- * and More route files, so every anchor here is the one the app renders. Only
+ * Pitch 21k spec §13 "tour-flow", with Overload 2.0 A5's five tours (spec
+ * §12, OVE-365): the native tours on the real Expo Router, with the app's own
+ * RootNavigator and the real Today, Plan, History, Goals, More, Settings and
+ * Help route files, so every anchor here is the one the app renders. Only
  * the native tab bar (UIKit) is a stack stand-in, as in navigation.test.tsx,
  * and measurement is injected (Jest has no layout). The API is a mock that
  * records every request, so the tour's writes, and the absence of any
@@ -21,11 +22,18 @@ import {
 import type { DashboardDto } from "@overload/shared/contracts/logging";
 import type { TodayDto } from "@overload/shared/contracts/views";
 import {
-  TOUR_CONTENT,
   TOUR_LOGGING_NO_START_BODY,
   TOUR_NATIVE_BODIES,
   TOUR_NATIVE_INTRO,
 } from "@overload/shared/tour/content";
+import { HELP_COPY } from "@overload/shared/help/copy";
+import {
+  LISTED_TOURS,
+  tourCardLabel,
+  tourDefinition,
+  tourLengthWords,
+  type TourId,
+} from "@overload/shared/tour/tours";
 import { ApiError } from "../src/api/errors";
 import { createQueryClient, QUERY_KEYS } from "../src/api/queries";
 import { RootNavigator } from "../src/app-state/RootNavigator";
@@ -36,6 +44,8 @@ import HistoryRoute from "../src/app/(tabs)/history/index";
 import GoalsRoute from "../src/app/(tabs)/goals/index";
 import MoreRoute from "../src/app/(tabs)/more/index";
 import SettingsRoute from "../src/app/(tabs)/more/settings";
+import HelpRoute from "../src/app/(tabs)/more/help/index";
+import HelpArticleRoute from "../src/app/(tabs)/more/help/[articleId]";
 import {
   resetTourAutoStartForTests,
   TourProvider,
@@ -136,7 +146,9 @@ const writes = () =>
 
 // ── Routes: the real screens under the real root navigator.
 // The tour's own start, as the More row calls it, for the refusal test.
-const probe: { start: ((mode?: "manual" | "auto") => boolean) | null } = {
+const probe: {
+  start: ((mode?: "manual" | "auto", tourId?: TourId) => boolean) | null;
+} = {
   start: null,
 };
 function Probe() {
@@ -173,9 +185,12 @@ const routes = {
   "(tabs)/goals/_layout": () => <Stack />,
   "(tabs)/goals/index": GoalsRoute,
   "(tabs)/goals/new": label("New goal form"),
+  "(tabs)/plan/form": label("Half-filled plan form"),
   "(tabs)/more/_layout": () => <Stack />,
   "(tabs)/more/index": MoreRoute,
   "(tabs)/more/settings": SettingsRoute,
+  "(tabs)/more/help/index": HelpRoute,
+  "(tabs)/more/help/[articleId]": HelpArticleRoute,
   "workout/[loggedSessionId]/index": label("The workout"),
 };
 
@@ -232,10 +247,12 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
+let rendered: Awaited<ReturnType<typeof renderRouter>> | null = null;
 async function open(initialUrl = "/more") {
   client.setQueryData(QUERY_KEYS.appConfig, config);
   client.setQueryData(QUERY_KEYS.me, me);
   const r = await renderRouter(routes, { initialUrl, wrapper: Wrapper });
+  rendered = r;
   await settle(30);
   return r;
 }
@@ -249,7 +266,8 @@ async function settle(ms: number) {
   }
 }
 
-const cardTitle = () => screen.getByRole("header", { name: /, step \d of 9$/ });
+const cardTitle = () =>
+  screen.getByRole("header", { name: /, step \d+ of \d+$/ });
 const press = async (name: string) => {
   await fireEvent.press(screen.getByRole("button", { name }));
   await settle(40);
@@ -260,77 +278,164 @@ const spotlit = () =>
   screen.queryByTestId("tour-spotlight", { includeHiddenElements: true });
 
 /**
- * Overload 2.0 A4 (RD-A4-16, RD-A4-29): Take a tour lives in Settings, behind
- * You's gear. Opening it from there goes back to You's root before the tour
- * runs, so the tour still walks the tab roots.
+ * Overload 2.0 A5 (RD-A5-16, RD-A5-19): tours replay from Help & guides,
+ * pushed on You by its "?". A card there goes back to You's root before the
+ * tour runs, so the tour still walks the tab roots.
  */
-async function openTourIntro() {
-  await press("Settings");
-  await press("Take a tour");
+async function openTourIntro(id: TourId = "first-workout") {
+  await press("Help");
+  await press(tourCardLabel(tourDefinition(id)));
   expect(screen.getByText(TOUR_NATIVE_INTRO.title)).toBeTruthy();
 }
 
-async function startTour() {
-  await openTourIntro();
+async function startTour(id: TourId = "first-workout") {
+  await openTourIntro(id);
   await press("Start tour");
 }
 
-const steps = TOUR_CONTENT.filter(
-  (s) => s.id !== "plan-import" && s.id !== "plan-billing",
-);
+type Seen = { title: string; path: string; lit: boolean };
 
-describe("a full run", () => {
-  it("goes through all nine steps on their own tabs, highlights real anchors, and Done records completed once", async () => {
+/** Walks the running tour to Done, recording each step as it is shown. */
+async function walk(): Promise<Seen[]> {
+  const seen: Seen[] = [];
+  for (let guard = 0; guard < 20; guard++) {
+    await settle(200);
+    const title = cardTitle();
+    seen.push({
+      title: title.props.children,
+      path: rendered!.getPathname(),
+      lit: spotlit() !== null,
+    });
+    const done = screen.queryByRole("button", { name: "Done" });
+    if (done) {
+      await press("Done");
+      return seen;
+    }
+    await press("Next");
+  }
+  throw new Error("The tour never ended");
+}
+
+const FIRST_WORKOUT: Seen[] = [
+  { title: "Today", path: "/today", lit: true },
+  // No week read in this mock: the block card isn't there, so in words.
+  { title: "Your block", path: "/today", lit: false },
+  { title: "Logging a workout", path: "/today", lit: true },
+  // A Free-shaped Today has no call to point at: in words.
+  { title: "Calls", path: "/today", lit: false },
+  { title: "Change today", path: "/today", lit: true },
+  { title: "In the workout", path: "/today", lit: false },
+];
+
+describe("each tour runs start to finish (A5 spec §12)", () => {
+  it.each([
+    ["first-workout", FIRST_WORKOUT],
+    [
+      "fix-logged-workout",
+      [
+        { title: "History", path: "/history", lit: true },
+        // No finished workout in this mock: explained in words.
+        { title: "Open a workout", path: "/history", lit: false },
+        { title: "Edit workout", path: "/history", lit: false },
+        { title: "Correct", path: "/history", lit: false },
+      ],
+    ],
+    [
+      "plan-week",
+      [
+        { title: "Plan", path: "/plan", lit: true },
+        // No plan in this mock: the block card and its week row are absent.
+        { title: "Your block", path: "/plan", lit: false },
+        { title: "Change this week", path: "/plan", lit: false },
+        { title: "Training resources", path: "/plan", lit: true },
+      ],
+    ],
+    [
+      "share-friend",
+      [
+        { title: "You", path: "/more", lit: true },
+        { title: "Friends", path: "/more", lit: true },
+        { title: "Shared with you", path: "/more", lit: true },
+        { title: "Sharing a workout", path: "/more", lit: false },
+        { title: "Profile & privacy", path: "/more", lit: true },
+      ],
+    ],
+  ] as [TourId, Seen[]][])(
+    "%s from its Help card: back to You first, its steps on their tabs, Done records completed once and returns to You",
+    async (id, expected) => {
+      const r = await open();
+      await press("Help");
+      expect(r.getPathname()).toBe("/more/help");
+      await press(tourCardLabel(tourDefinition(id)));
+      // The card went back to You's root before the tour began (RD-A5-16).
+      expect(r.getPathname()).toBe("/more");
+      await press("Start tour");
+      expect(await walk()).toEqual(expected);
+      expect(overlay()).toBeNull();
+      expect(r.getPathname()).toBe("/more");
+      expect(writes()).toEqual([
+        'PUT /me/tour/outcome {"outcome":"completed"}',
+      ]);
+    },
+  );
+
+  it("What moved in Overload 2.0 starts by id (the invitation's way in, PR 6) and walks Today, History, Plan and You", async () => {
     const r = await open();
-    await startTour();
-
-    const seen: { title: string; path: string; lit: boolean }[] = [];
-    for (let i = 0; i < steps.length; i++) {
-      seen.push({
-        title: cardTitle().props.children,
-        path: r.getPathname(),
-        lit: spotlit() !== null,
-      });
-      await press(i === steps.length - 1 ? "Done" : "Next");
-    }
-    expect(seen).toEqual([
+    let started = false;
+    await act(async () => {
+      started = probe.start!("manual", "whats-moved");
+    });
+    await settle(30);
+    expect(started).toBe(true);
+    await press("Start tour");
+    expect(await walk()).toEqual([
       { title: "Today", path: "/today", lit: true },
-      { title: "Logging a workout", path: "/today", lit: true },
       { title: "Getting around", path: "/today", lit: false },
-      { title: "Plan", path: "/plan", lit: true },
       { title: "History", path: "/history", lit: true },
-      { title: "Goals", path: "/goals", lit: true },
-      { title: "Exercises", path: "/plan", lit: true },
-      { title: "Gyms", path: "/plan", lit: true },
+      { title: "Training resources", path: "/plan", lit: true },
       { title: "Settings", path: "/more", lit: true },
+      { title: "Help & guides", path: "/more", lit: true },
     ]);
-    // Each anchored step measured its real anchor.
-    for (const a of [
-      "today-header",
-      "today-start",
-      "plan-header",
-      "history-header",
-      "goals-header",
-      "plan-exercises",
-      "plan-gyms",
-      "more-settings",
-    ]) {
-      expect(measured).toContain(a);
-    }
-    expect(overlay()).toBeNull();
     expect(r.getPathname()).toBe("/more");
     expect(writes()).toEqual(['PUT /me/tour/outcome {"outcome":"completed"}']);
   });
 
-  it("shows the shared words and the native adaptations", async () => {
+  it("an article's Take the tour starts its tour from You's root (What's new → What moved)", async () => {
+    const r = await open();
+    await act(async () => router.push("/more/help/whats-new-in-overload-2"));
+    await settle(30);
+    const def = tourDefinition("whats-moved");
+    await press(HELP_COPY.takeTour(tourLengthWords(def)));
+    expect(r.getPathname()).toBe("/more");
+    await press("Start tour");
+    expect(cardTitle().props.children).toBe("Today");
+    expect(
+      screen.getByText(/What moved in Overload 2\.0 · 1 of 6/i),
+    ).toBeTruthy();
+  });
+
+  it("each step names its tour and place: 'Your first workout · 1 of 6'", async () => {
     await open();
     await startTour();
-    expect(screen.getByText(steps[0].body)).toBeTruthy();
+    expect(screen.getByText("Your first workout · 1 of 6")).toBeTruthy();
+    expect(cardTitle().props.accessibilityHint).toBe(
+      "Highlighting the Today greeting",
+    );
+  });
+
+  it("shows the shared words and the native adaptations", async () => {
+    await open();
+    await startTour("first-workout");
     await press("Next");
-    expect(screen.getByText(steps[1].body)).toBeTruthy();
+    await settle(200);
     await press("Next");
-    expect(screen.getByText(TOUR_NATIVE_BODIES.navigation!)).toBeTruthy();
-    await press("Next");
+    expect(
+      screen.getByText(
+        "Start opens the workout one exercise at a time. On each card you enter the weight and reps you lifted, and Overload uses them to tell you when to progress, hold, or deload.",
+      ),
+    ).toBeTruthy();
+    await press("Skip tour");
+    await startTour("plan-week");
     expect(screen.getByText(TOUR_NATIVE_BODIES.plan!)).toBeTruthy();
   });
 
@@ -345,13 +450,49 @@ describe("a full run", () => {
   });
 });
 
-describe("skip, Not now, and replay", () => {
-  it("Skip mid-way records skipped once and returns to More", async () => {
+describe("Help & guides and Settings (RD-A5-19)", () => {
+  it("Help lists the four tours, never marked done", async () => {
+    await open("/more/help");
+    for (const t of LISTED_TOURS) {
+      expect(
+        screen.getByRole("button", { name: tourCardLabel(t) }),
+      ).toBeTruthy();
+    }
+    expect(
+      screen.queryByRole("button", { name: /What moved in Overload 2\.0/ }),
+    ).toBeNull();
+  });
+
+  it("Settings → Take a tour lands on Help at Guided tours, starting nothing", async () => {
     const r = await open();
-    await startTour();
+    await press("Settings");
+    await press("Take a tour");
+    expect(r.getPathname()).toBe("/more/help");
+    expect(r.getSearchParams()).toEqual({ section: "tours" });
+    expect(screen.getByText(HELP_COPY.guidedTours)).toBeTruthy();
+    expect(overlay()).toBeNull();
+    // A tour from there still goes back to You's root, popping Help and
+    // Settings only.
+    await press(tourCardLabel(tourDefinition("share-friend")));
+    expect(r.getPathname()).toBe("/more");
+    await press("Start tour");
+    expect(cardTitle().props.children).toBe("You");
+  });
+});
+
+describe("skip, Not now, and replay", () => {
+  it("Skip mid-way records skipped once and returns to You", async () => {
+    const r = await open();
+    // What moved isn't listed in Help: start it the invitation's way.
+    await act(async () => {
+      probe.start!("manual", "whats-moved");
+    });
+    await settle(30);
+    await press("Start tour");
     await press("Next");
     await press("Next");
     await press("Next"); // on Plan
+    await settle(200);
     expect(r.getPathname()).toBe("/plan");
     await press("Skip tour");
     expect(overlay()).toBeNull();
@@ -362,7 +503,7 @@ describe("skip, Not now, and replay", () => {
   it("Not now on the intro records nothing", async () => {
     const r = await open();
     await openTourIntro();
-    // Starting from Settings went back to You first (RD-A4-29).
+    // Starting from Help went back to You first (RD-A5-16).
     expect(r.getPathname()).toBe("/more");
     await press(TOUR_NATIVE_INTRO.dismiss);
     expect(overlay()).toBeNull();
@@ -371,13 +512,11 @@ describe("skip, Not now, and replay", () => {
 
   it("replays after completion and after a skip, each recording its own outcome", async () => {
     await open();
-    await startTour();
-    for (let i = 0; i < steps.length; i++) {
-      await press(i === steps.length - 1 ? "Done" : "Next");
-    }
+    await startTour("fix-logged-workout");
+    await walk();
     await startTour();
     await press("Skip tour");
-    await startTour();
+    await startTour("plan-week");
     await press("Skip tour");
     expect(writes()).toEqual([
       'PUT /me/tour/outcome {"outcome":"completed"}',
@@ -388,12 +527,12 @@ describe("skip, Not now, and replay", () => {
 
   it("repeated Next and Skip taps make one move and one write", async () => {
     await open();
-    await startTour();
+    await startTour("share-friend");
     const next = screen.getByRole("button", { name: "Next" });
     await fireEvent.press(next);
     await fireEvent.press(next);
     await settle(40);
-    expect(cardTitle().props.children).toBe("Logging a workout");
+    expect(cardTitle().props.children).toBe("Friends");
     const skip = screen.getByRole("button", { name: "Skip tour" });
     await fireEvent.press(skip);
     await fireEvent.press(skip);
@@ -427,6 +566,8 @@ describe("targets that aren't there", () => {
     await open();
     await startTour();
     await press("Next");
+    await settle(200);
+    await press("Next");
     expect(cardTitle().props.accessibilityHint).toBe(
       "Highlighting today's plan",
     );
@@ -439,32 +580,34 @@ describe("targets that aren't there", () => {
     await startTour();
     await press("Next");
     await settle(200);
+    await press("Next");
+    await settle(200);
     expect(cardTitle().props.children).toBe("Logging a workout");
     expect(spotlit()).toBeNull();
     expect(screen.getByText(TOUR_LOGGING_NO_START_BODY)).toBeTruthy();
     expect(screen.getByText("Find this in the Today tab.")).toBeTruthy();
     // Still advanceable.
     await press("Next");
-    expect(cardTitle().props.children).toBe("Getting around");
+    await settle(200);
+    expect(cardTitle().props.children).toBe("Calls");
   });
 
   it("an anchor that never measures falls back after the bounded wait", async () => {
-    rects = { "goals-header": null };
+    rects = { "more-friends": null };
     const r = await open();
-    await startTour();
-    for (let i = 0; i < 5; i++) await press("Next");
+    await startTour("share-friend");
+    await press("Next");
     await settle(200);
-    expect(r.getPathname()).toBe("/goals");
-    expect(cardTitle().props.children).toBe("Goals");
+    expect(r.getPathname()).toBe("/more");
+    expect(cardTitle().props.children).toBe("Friends");
     expect(spotlit()).toBeNull();
-    expect(screen.getByText("Find this in the Goals tab.")).toBeTruthy();
+    expect(screen.getByText("Find this in You.")).toBeTruthy();
   });
 
   it("an anchor that mounts late is found once it is there", async () => {
     rects = { "history-header": null };
     await open();
-    await startTour();
-    for (let i = 0; i < 4; i++) await press("Next");
+    await startTour("fix-logged-workout");
     // Locating History: not measurable yet.
     expect(screen.queryByRole("header", { name: /^History, step/ })).toBeNull();
     delete rects["history-header"];
@@ -476,30 +619,29 @@ describe("targets that aren't there", () => {
   it("a target off the window is never highlighted", async () => {
     rects = { "plan-header": { x: 16, y: 2000, width: 300, height: 40 } };
     await open();
-    await startTour();
-    for (let i = 0; i < 3; i++) await press("Next");
+    await startTour("plan-week");
     await settle(200);
     expect(cardTitle().props.children).toBe("Plan");
     expect(spotlit()).toBeNull();
   });
 
   it("a tab the lifter left open is not popped: the step is shown in words", async () => {
-    const r = await open("/goals");
-    await act(async () => router.push("/goals/new"));
+    const r = await open("/plan");
+    await act(async () => router.push("/plan/form"));
     await settle(20);
-    expect(screen.getByText("New goal form")).toBeTruthy();
+    expect(screen.getByText("Half-filled plan form")).toBeTruthy();
     await act(async () => router.navigate("/more"));
     await settle(20);
-    await startTour();
-    for (let i = 0; i < 5; i++) await press("Next");
-    expect(cardTitle().props.children).toBe("Goals");
-    expect(screen.getByText("Find this in the Goals tab.")).toBeTruthy();
-    expect(r.getPathname()).not.toBe("/goals");
+    await startTour("plan-week");
+    await settle(200);
+    expect(cardTitle().props.children).toBe("Plan");
+    expect(screen.getByText("Find this in the Plan tab.")).toBeTruthy();
+    expect(r.getPathname()).not.toBe("/plan");
     await press("Skip tour");
     // The form is still there.
-    await act(async () => router.navigate("/goals/new"));
+    await act(async () => router.navigate("/plan/form"));
     await settle(20);
-    expect(screen.getByText("New goal form")).toBeTruthy();
+    expect(screen.getByText("Half-filled plan form")).toBeTruthy();
   });
 });
 
@@ -527,6 +669,8 @@ describe("following the target (review fixes)", () => {
   it("names Start or Resume for VoiceOver on the logging step", async () => {
     await open();
     await startTour();
+    await press("Next");
+    await settle(200);
     await press("Next");
     expect(cardTitle().props.accessibilityHint).toBe(
       "Highlighting the Start or Resume workout button",
@@ -586,29 +730,43 @@ describe("interruptions", () => {
     expect(screen.getByText("The workout")).toBeTruthy();
     let started = true;
     await act(async () => {
-      started = probe.start!("manual");
+      started = probe.start!("manual", "plan-week");
     });
     await settle(20);
     expect(started).toBe(false);
     expect(alert).toHaveBeenCalledWith(
       "Finish what you're doing first",
-      "Then open Take a tour in Settings.",
+      "Then start the tour again from Help & guides.",
     );
     expect(overlay()).toBeNull();
-    // Back on More, with nothing over the tabs, it starts.
+    // Back on You, with nothing over the tabs, it starts.
     await act(async () => router.back());
     await settle(20);
     await openTourIntro();
     expect(writes()).toEqual([]);
   });
+
+  it("refuses from a You screen that isn't Help (it would pop a form)", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const r = await open();
+    await press("Settings");
+    let started = true;
+    await act(async () => {
+      started = probe.start!("manual", "plan-week");
+    });
+    await settle(20);
+    expect(started).toBe(false);
+    expect(alert).toHaveBeenCalled();
+    expect(r.getPathname()).toBe("/more/settings");
+  });
 });
 
 describe("zero training data mutations", () => {
-  it("a full run and a skip send nothing but the tour's own write", async () => {
+  it("runs of every tour and a skip send nothing but the tour's own write", async () => {
     await open();
-    await startTour();
-    for (let i = 0; i < steps.length; i++) {
-      await press(i === steps.length - 1 ? "Done" : "Next");
+    for (const t of LISTED_TOURS) {
+      await startTour(t.id);
+      await walk();
     }
     await startTour();
     await press("Next");
@@ -651,6 +809,19 @@ describe("the automatic first-login tour (gated, RD-15)", () => {
     expect(writes()).toEqual([
       "POST /me/tour/offered null",
       'PUT /me/tour/outcome {"outcome":"skipped"}',
+    ]);
+  });
+
+  it("the first-run tour is Your first workout (RD-A5-18)", async () => {
+    me = meDto({ tour: { autoStart: true } });
+    config = appConfig({ tourAutoStart: true });
+    const r = await open("/today");
+    await press("Start tour");
+    expect(await walk()).toEqual(FIRST_WORKOUT);
+    expect(r.getPathname()).toBe("/more");
+    expect(writes()).toEqual([
+      "POST /me/tour/offered null",
+      'PUT /me/tour/outcome {"outcome":"completed"}',
     ]);
   });
 

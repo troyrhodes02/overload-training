@@ -11,10 +11,11 @@ import {
 import { loadHistoryWeekAction } from "@/app/(app)/history/actions";
 import { CardioHistoryLine } from "@/components/cardio/cardio-history-line";
 import { GroupedList, Row } from "@/components/layered/grouped-list";
+import { tourAnchor } from "@/lib/tour/steps";
 import { NewBestTag } from "@/components/layered/new-best-tag";
 import { Tag } from "@/components/layered/tag";
 import { DateColumn } from "./date-column";
-import { weekRows } from "./week-rows";
+import { latestFinished, weekRows } from "./week-rows";
 
 /**
  * History → Workouts (A4 design.md §6 H1; RD-A4-6, amended): weeks stacked
@@ -49,6 +50,11 @@ export function HistoryWeeks({
   const [ended, setEnded] = useState(false);
 
   const next = ended ? null : weeks[weeks.length - 1].prevWeekStart;
+  // The tours' Open a workout step points at the newest finished workout.
+  const tourRowId =
+    weeks
+      .map((w) => latestFinished(weekRows(w, todayIso)))
+      .find((id) => id !== null) ?? null;
 
   const loadEarlier = useCallback(async () => {
     if (!next || inFlight.current) return;
@@ -99,6 +105,7 @@ export function HistoryWeeks({
           todayIso={todayIso}
           selectedId={selectedId}
           selectedWide={selectedWide}
+          tourRowId={tourRowId}
         />
       ))}
 
@@ -143,11 +150,14 @@ export function WeekSection({
   todayIso,
   selectedId,
   selectedWide = false,
+  tourRowId = null,
 }: {
   week: HistoryWeekDto;
   todayIso: string;
   selectedId: string | null;
   selectedWide?: boolean;
+  /** The row the tours' Open a workout step points at, if it is here. */
+  tourRowId?: string | null;
 }) {
   const rows = weekRows(week, todayIso);
   const label = historyWeekLabel(week, todayIso);
@@ -216,6 +226,11 @@ export function WeekSection({
                     : false
                 }
                 label={r.spoken}
+                data={
+                  tourRowId !== null && r.loggedSessionId === tourRowId
+                    ? tourAnchor("history-first-row")
+                    : undefined
+                }
                 lead={lead}
                 title={r.name}
                 titleClassName={

@@ -73,13 +73,16 @@ export default function MoreScreen() {
             }}
           >
             <View style={{ flex: 1 }}>
-              <ScreenHeader title={YOU_COPY.title} />
+              <ScreenHeader title={YOU_COPY.title} tourAnchor="more-header" />
             </View>
-            <HeaderButton
-              symbol="questionmark.circle"
-              label="Help"
-              onPress={() => router.push("/more/help")}
-            />
+            {/* A5: the tours' Help & guides step points here. */}
+            <TourAnchor name="more-help">
+              <HeaderButton
+                symbol="questionmark.circle"
+                label="Help"
+                onPress={() => router.push("/more/help")}
+              />
+            </TourAnchor>
             {/* A4 RD-A4-29: the tour's Settings step points here. */}
             <TourAnchor name="more-settings">
               <HeaderButton
@@ -197,6 +200,7 @@ export default function MoreScreen() {
                   : undefined
               }
               accessory="chevron"
+              tourAnchor="more-friends"
               onPress={() => router.push("/more/friends")}
             />
             <ListRow
@@ -207,6 +211,7 @@ export default function MoreScreen() {
                   : undefined
               }
               accessory="chevron"
+              tourAnchor="more-shared"
               onPress={() => router.push("/more/shared-with-me")}
             />
           </GroupedList>

@@ -4,6 +4,7 @@ import { libFile, relToWeb, walkCode } from "../support/code-roots";
 import {
   TOUR_ANCHORS,
   TOUR_STEPS,
+  tourSteps,
   type TourStep,
   type TourTarget,
 } from "@/lib/tour/steps";
@@ -46,42 +47,43 @@ const MECHANISM = [
 ];
 
 it("a data-only step is visited in order, and Back returns to the step before it", () => {
-  // A future pitch's step, written exactly as the registry's own.
-  const target: TourTarget = { anchor: "page-goals" };
+  // A future pitch's step, written exactly as the registry's own, added to
+  // the Fix a logged workout tour (Overload 2.0 A5).
+  const target: TourTarget = { anchor: "page-history" };
   const history: TourStep = {
     id: "exercise-history",
-    route: "/goals",
+    route: "/history",
     targets: [target],
     title: "Exercise history",
     body: "See how a lift has gone over time.",
   };
-  const registry = [...TOUR_STEPS];
-  registry.splice(registry.findIndex((s) => s.id === "goals") + 1, 0, history);
+  const registry = [...tourSteps("fix-logged-workout")];
+  registry.splice(
+    registry.findIndex((s) => s.id === "history-open") + 1,
+    0,
+    history,
+  );
 
   const steps = stepsForLayout(registry, "desktop");
   const visited: string[] = [];
   const skipped = new Set<string>();
   for (let i = 0; i < steps.length; i = nextIndex(steps, skipped, i, 1)) {
-    // Every target is "on screen" in this walk.
-    expect(resolveTarget(steps[i], () => true)).not.toBeNull();
+    // Every target is "on screen" in this walk; a note needs none.
+    if (steps[i].kind !== "note") {
+      expect(resolveTarget(steps[i], () => true)).not.toBeNull();
+    }
     visited.push(steps[i].id);
   }
   expect(visited).toEqual([
-    "today",
-    "logging",
-    "plan",
-    "plan-import",
     "history",
-    "goals",
+    "history-open",
     "exercise-history",
-    "exercises",
-    "gyms",
-    "plan-billing",
-    "settings",
+    "edit-workout",
+    "correct",
   ]);
   const at = steps.findIndex((s) => s.id === "exercise-history");
-  expect(steps[nextIndex(steps, skipped, at, -1)].id).toBe("goals");
-  expect(counter(steps, skipped, at)).toEqual({ position: 7, total: 11 });
+  expect(steps[nextIndex(steps, skipped, at, -1)].id).toBe("history-open");
+  expect(counter(steps, skipped, at)).toEqual({ position: 3, total: 5 });
 });
 
 it("the mechanism files contain no step ids, step routes, anchor names, or copy", () => {
@@ -101,13 +103,19 @@ it("the mechanism files contain no step ids, step routes, anchor names, or copy"
   expect(offenders).toEqual([]);
 });
 
-it("only the provider reads the registry's steps (as an overridable default)", () => {
+it("only the provider reads a tour's steps (as an overridable default)", () => {
   // The web source and the shared package (Pitch 21b), where the steps' words
   // now live.
   const readers = walkCode()
     .filter((f) => /\bTOUR_STEPS\b/.test(code(f)))
     .map(rel);
-  expect(readers.sort()).toEqual(
+  expect(readers.sort()).toEqual(["src/lib/tour/steps.ts"]);
+  // A tour's steps reach the mechanism only through the provider's
+  // overridable default (Overload 2.0 A5).
+  const tourReaders = walkCode()
+    .filter((f) => /\btourSteps\b/.test(code(f)))
+    .map(rel);
+  expect(tourReaders.sort()).toEqual(
     ["src/components/tour/tour-provider.tsx", "src/lib/tour/steps.ts"].sort(),
   );
   // The shared words are read only by the web registry, which joins them to
@@ -121,7 +129,7 @@ it("only the provider reads the registry's steps (as an overridable default)", (
   const provider = code(
     path.join(REPO_ROOT, "src/components/tour/tour-provider.tsx"),
   );
-  expect(provider).toMatch(/steps = TOUR_STEPS/);
+  expect(provider).toMatch(/stepsFor = tourSteps/);
 });
 
 it("no third-party tour library is a dependency (standing resolution)", () => {

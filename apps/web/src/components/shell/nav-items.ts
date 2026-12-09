@@ -68,13 +68,11 @@ export const DESTINATIONS: readonly Destination[] = [
         href: "/exercises",
         label: "Exercises",
         icon: Dumbbell,
-        tourAnchor: "nav-exercises",
       },
       {
         href: "/gyms",
         label: "Gyms",
         icon: BuildingComplex,
-        tourAnchor: "nav-gyms",
       },
     ],
   },
@@ -83,7 +81,6 @@ export const DESTINATIONS: readonly Destination[] = [
     href: "/goals",
     label: "Goals",
     icon: Target,
-    tourAnchor: "nav-goals",
   },
   {
     id: "you",
@@ -107,6 +104,8 @@ export const HELP_LINK: NavLink = {
   href: "/you/help",
   label: "Help & guides",
   icon: CircleQuestionMark,
+  // The tours' Help & guides step points here on the rail and sidebar.
+  tourAnchor: "nav-help",
 };
 export const WHATS_NEW_LINK: NavLink = {
   href: "/settings/whats-new",

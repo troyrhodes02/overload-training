@@ -6,13 +6,17 @@ import {
   CircleCheck,
   CirclePlay,
   CircleQuestionMark,
+  Compass,
   FileText,
   Mail,
   MessageSquare,
   NotebookPen,
+  Play,
   Search,
   Share2,
   Shield,
+  Sparkles,
+  SquarePen,
   Target,
   TrendingUp,
   Users,
@@ -48,6 +52,11 @@ export const HELP_ICONS = {
   topicSharing: Users,
   topicAccount: CircleCheck,
   topicPrivacy: Shield,
+  // The guided tours' discs and the article's Take the tour (A5 PR 5).
+  tour: Compass,
+  start: Play,
+  tourFixWorkout: SquarePen,
+  whatsNew: Sparkles,
 } as const satisfies Partial<Record<IconConcept, LucideIcon>>;
 
 export type HelpIconConcept = keyof typeof HELP_ICONS;

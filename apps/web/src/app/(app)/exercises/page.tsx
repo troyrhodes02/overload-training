@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { tourAnchor } from "@/lib/tour/steps";
 import { Plus } from "lucide-react";
 import { Tag } from "@/components/layered/tag";
 import { Button } from "@/components/ui/button";
@@ -33,10 +32,7 @@ export default async function ExerciseLibraryPage({ searchParams }: PageProps) {
   return (
     <section className="space-y-4 pb-20 md:pb-0">
       <div className="flex items-center justify-between gap-3">
-        <h1
-          className="text-[28px] leading-[34px] font-semibold tracking-[-0.02em]"
-          {...tourAnchor("page-exercises")}
-        >
+        <h1 className="text-[28px] leading-[34px] font-semibold tracking-[-0.02em]">
           Exercises
         </h1>
         <Button asChild variant="outline" className="hidden md:inline-flex">

@@ -15,6 +15,7 @@ import { webRelatedArticles } from "@/lib/help/web-catalog";
 import { cn } from "@/lib/utils";
 import { ArticleBody, type HelpBlockFact } from "./article-body";
 import { ArticleShare } from "./article-share";
+import { ArticleTourButton } from "./tour-cards";
 import { HELP_ICONS } from "./help-icons";
 import {
   HELP_TITLE,
@@ -52,7 +53,8 @@ export function articleLinks(
  * 2.0" (and a quiet Pro caption), the answer first, steps and callouts, the
  * primary deep link, Related, and Still stuck. Signed in, the deload callout
  * names the lifter's own block and a lift's link names the lift; the public
- * web always shows the general words. Guided tours join in A5 PR 5.
+ * web always shows the general words. Signed in, an article with a tour
+ * offers "Take the N-second tour" beside its deep link (A5 PR 5).
  */
 export function ArticleView({
   article,
@@ -80,6 +82,8 @@ export function ArticleView({
   inAppShell?: boolean;
 }) {
   const personal = surface === "app";
+  // The article's tour (design §9): signed in only; the public web has none.
+  const tour = surface === "app" ? (article.tour ?? null) : null;
   const topic = helpTopic(article.topic);
   const links = articleLinks(article, surface, personal ? exercise : null);
   const related = webRelatedArticles(article, inAppShell);
@@ -119,7 +123,7 @@ export function ArticleView({
         blockFact={personal ? blockFact : null}
       />
 
-      {links.length > 0 ? (
+      {links.length > 0 || tour ? (
         <div className="flex flex-wrap gap-2">
           {links.map((l, i) => (
             <Button
@@ -134,6 +138,7 @@ export function ArticleView({
               </Link>
             </Button>
           ))}
+          {tour ? <ArticleTourButton tourId={tour} /> : null}
         </div>
       ) : null}
 

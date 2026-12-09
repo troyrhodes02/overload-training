@@ -22,6 +22,7 @@ import {
 } from "@overload/shared/plan/library";
 import { useRefetchWhenFocused } from "../api/training";
 import { dateColumn } from "../history/HistoryScreen";
+import { TourAnchor } from "../tour/anchors";
 import { Banner } from "../ui/Banner";
 import { GroupedList, ListRow } from "../ui/GroupedList";
 import { HeaderCapsule } from "../ui/HeaderCapsule";
@@ -139,25 +140,26 @@ export function PlanScreen() {
  * row below, so it isn't repeated.
  */
 function TrainingResources() {
+  // Overload 2.0 A5: the Plan your week and What moved tours point here.
   return (
-    <GroupedList header={PLAN_ROOT_COPY.trainingResources}>
-      <ListRow
-        iconTile={icons.exercises.sf}
-        title={PLAN_ROOT_COPY.exercises}
-        subtitle={PLAN_ROOT_COPY.exercisesSubtitle}
-        accessory="chevron"
-        tourAnchor="plan-exercises"
-        onPress={() => router.push("/plan/exercises")}
-      />
-      <ListRow
-        iconTile={icons.gyms.sf}
-        title={PLAN_ROOT_COPY.gyms}
-        subtitle={PLAN_ROOT_COPY.gymsSubtitle}
-        accessory="chevron"
-        tourAnchor="plan-gyms"
-        onPress={() => router.push("/plan/gyms")}
-      />
-    </GroupedList>
+    <TourAnchor name="plan-resources">
+      <GroupedList header={PLAN_ROOT_COPY.trainingResources}>
+        <ListRow
+          iconTile={icons.exercises.sf}
+          title={PLAN_ROOT_COPY.exercises}
+          subtitle={PLAN_ROOT_COPY.exercisesSubtitle}
+          accessory="chevron"
+          onPress={() => router.push("/plan/exercises")}
+        />
+        <ListRow
+          iconTile={icons.gyms.sf}
+          title={PLAN_ROOT_COPY.gyms}
+          subtitle={PLAN_ROOT_COPY.gymsSubtitle}
+          accessory="chevron"
+          onPress={() => router.push("/plan/gyms")}
+        />
+      </GroupedList>
+    </TourAnchor>
   );
 }
 
@@ -247,58 +249,60 @@ function ActivePlan({
     <View style={{ gap: spacing.xl }}>
       {/* OVE-341: the block card, then This Week directly under it. Share
           is a compact action inside the card, not a row of its own. */}
-      <Surface style={{ gap: spacing.xs }}>
-        <View
-          accessible
-          accessibilityLabel={[
-            summary.name,
-            "active",
-            range,
-            positionLine(block),
-            cadenceLine(block),
-            splitLine(summary),
-            attention,
-          ]
-            .filter(Boolean)
-            .join(", ")}
-          style={{ gap: spacing.xs }}
-        >
+      <TourAnchor name="plan-block">
+        <Surface style={{ gap: spacing.xs }}>
           <View
-            style={{
-              flexDirection: "row",
-              alignItems: "flex-start",
-              gap: spacing.sm,
-            }}
+            accessible
+            accessibilityLabel={[
+              summary.name,
+              "active",
+              range,
+              positionLine(block),
+              cadenceLine(block),
+              splitLine(summary),
+              attention,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+            style={{ gap: spacing.xs }}
           >
-            <Text variant="headline" style={{ flex: 1 }}>
-              {summary.name}
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "flex-start",
+                gap: spacing.sm,
+              }}
+            >
+              <Text variant="headline" style={{ flex: 1 }}>
+                {summary.name}
+              </Text>
+              <Chip label="Active" tone="primary" />
+            </View>
+            {range ? (
+              <Text variant="callout" tone="muted">
+                {range}
+              </Text>
+            ) : null}
+            <Text variant="bodyStrong">{positionLine(block)}</Text>
+            <Text variant="callout" tone="muted">
+              {cadenceLine(block)}
             </Text>
-            <Chip label="Active" tone="primary" />
+            <Text variant="callout" tone="muted">
+              {splitLine(summary)}
+            </Text>
+            {attention ? (
+              <Text variant="callout" tone="muted">
+                {attention}
+              </Text>
+            ) : null}
           </View>
-          {range ? (
-            <Text variant="callout" tone="muted">
-              {range}
-            </Text>
-          ) : null}
-          <Text variant="bodyStrong">{positionLine(block)}</Text>
-          <Text variant="callout" tone="muted">
-            {cadenceLine(block)}
-          </Text>
-          <Text variant="callout" tone="muted">
-            {splitLine(summary)}
-          </Text>
-          {attention ? (
-            <Text variant="callout" tone="muted">
-              {attention}
-            </Text>
-          ) : null}
-        </View>
-        {/* Pitch 27B (RD-7, RD-33): share the whole block — Send in
+          {/* Pitch 27B (RD-7, RD-33): share the whole block — Send in
             Overload, Copy link, or Share via… on the share screen. */}
-        <ShareBlockAction
-          onPress={() => router.push(shareWorkoutHref("block", summary.id))}
-        />
-      </Surface>
+          <ShareBlockAction
+            onPress={() => router.push(shareWorkoutHref("block", summary.id))}
+          />
+        </Surface>
+      </TourAnchor>
 
       <View style={{ gap: spacing.sm }}>
         <WeekHeader block={block} loading={moving} onWeek={onWeek} />
@@ -342,6 +346,7 @@ function ActivePlan({
               title={CHANGE_THIS_WEEK_COPY.row}
               subtitle={CHANGE_THIS_WEEK_COPY.rowSubtitle}
               accessory="chevron"
+              tourAnchor="plan-change-week"
               accessibilityHint="Opens this week's days to swap or skip a workout"
               onPress={() => router.push("/plan-this-week")}
             />
