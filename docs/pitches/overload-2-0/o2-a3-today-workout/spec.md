@@ -127,6 +127,106 @@ An older app ignores it; a new app reading an older server uses the default step
 - **Web unit:** the card, runner and Wing-It tests updated for the new layout; new cases for the steppers, the step chip, Up next, All exercises, the action rules and the summary's Free/Pro split.
 - **iPhone:** the workout tests updated; new `workout-a3.test.tsx` (editor steppers and chip, pinned Log set, actions rules, Up next, All exercises jump and finish, VoiceOver actions, summary header).
 
+## A3 Spotlight — the Progress Spotlight and goal rings (OVE-349)
+
+Design: `design.md` §10. Preview: `preview.spotlight.tsx` (11 frames; it matches the `preview.*` exclusion like every preview). References: `p3t-todayScroll-*`, `p3e-freeToday-*` and `p3w-dToday-*`.
+
+### 11. API and shared contracts (additive, optional)
+
+- **`TodayDto.spotlight?: SpotlightDto | null`.**
+  - Absent when an older server answers; null when the account has no finished workout with a logged set.
+  - Computed only for the full Today read. `?fields=core` leaves it out, as it does the calls.
+- **`SpotlightDto`** in `packages/shared/src/contracts/views.ts`:
+
+```ts
+export type SpotlightDto = {
+  exerciseId: string;
+  exerciseName: string;
+  historyHref: string; // the web path; the app maps it to its own route
+  rule: 1 | 2 | 3 | 4;
+  /** "today" for rules 1 and 3, "last_workout" for 2, "recent" for 4. */
+  source: { kind: "today" | "last_workout" | "recent"; dateIso: IsoDate | null; dateLabel: string | null };
+  state: "progress" | "hold_flat" | "deload" | "new_best" | "insufficient" | "free";
+  bodyweight: boolean;
+  /** Free fields: always present when the lift has a loaded or reps record. */
+  bestSet: { weightLbs: number | null; reps: number; dateIso: IsoDate; dateLabel: string } | null;
+  previousBest: { weightLbs: number | null; reps: number; dateIso: IsoDate; dateLabel: string } | null; // rule 2 only
+  /** Pro fields (progression_insights). Null on a Free account, with `locked` set. */
+  value: { amount: number; unit: "lb" | "reps"; caption: string } | null; // e1RM, or most reps
+  change: { amount: number; sinceDateIso: IsoDate; sinceLabel: string } | null;
+  sparkline: { value: number; scheduledDeload: boolean }[] | null; // at most 8, oldest first
+  call: { tag: ProgressionTag | null; recommendation: RecommendationDto | null } | null;
+  locked: Capability | null;
+  /** One sentence for VoiceOver and screen readers, built on the server from the gated fields. */
+  accessibilityLabel: string;
+};
+```
+
+### 12. Shared logic: `packages/shared/src/progression/spotlight.ts` (pure)
+
+- `chooseSpotlight(input, { insights: boolean })` returns `{ exerciseId, rule } | null`, following design §10.2.
+  - Input: today's planned exercises with their (gated) tags, in order; the last finished workout's performed exercises with `newBest` flags, in order; and the most recent lift.
+  - With `insights: false`, rules 1 and 3 are skipped **before** any tag is read, so a Free result can't depend on a call. The tags passed for a Free account are null anyway.
+- `isNewBest(lastBest, priorBest)`: true when the last workout's best working set (`bestWorkingSet`, the one best-set rule) has a strictly higher e1RM than every earlier finished performance. The first performance is never a new best, because there is nothing to beat.
+  - Bodyweight: strictly more reps than the earlier best.
+- `spotlightChange(points)`: latest minus the first of the last 8 points outside scheduled-deload weeks, and neutral within ±1 lb (or 0 reps).
+- `spotlightSentence(dto)`: the accessible sentence (design §10.5).
+- No stored value and no new formula: e1RM comes from `estimateOneRepMax` through the existing trend.
+
+### 13. Server: `apps/web/src/lib/progression/spotlight.ts`
+
+`getSpotlight(account, today, plannedProgression, entitlement)` is called from `getTodayView` after the calls are computed:
+
+1. **Last finished workout:** one scoped read of the latest `complete` `LoggedSession` with a logged set, with its exercises that have sets, in position order.
+2. **Best-set flags:** for those exercises only, one scoped read of their finished working sets before that workout, plus the workout's own sets. `isNewBest` per exercise.
+3. **Choose:** `chooseSpotlight`, with today's calls from the already-gated `plannedProgression`.
+4. **Fill:** `getExerciseHistory(account, exerciseId)`, the gated read, for the chosen lift. Every field comes from it:
+   - `bestSet` from records;
+   - `value` from `trend.e1rm.latest` (or `trend.reps` for bodyweight);
+   - `sparkline` and `change` from the e1RM (or reps) trend points;
+   - `call` from `plannedProgression` (rules 1 and 3) or from `history.next`.
+   - On a Free account the gated read returns these as null with `locked`, so the Spotlight copies nulls and sets `state: "free"`.
+
+**Guards:**
+
+- It calls no ungated builder (`gatherRows`, `describeScope`, `getExerciseProgression`), and the existing guard test is extended to this module.
+- A read failure is caught and returns `spotlight: null` with a logged error (no personal data), so Today never fails because of it. The clients render the failed state only when the field is absent from a full read.
+- **Cost:** at most three scoped reads plus one history read per Today load; the data per account is small (CLAUDE.md).
+
+### 14. Web
+
+- **`components/today/spotlight.tsx`** (server component):
+  - the card from design §10.3, as one `Link` to `historyHref`, with the `aria-label` from `accessibilityLabel`;
+  - the sparkline is a small client island using Recharts (`LineChart`, no axes, no tooltip, `isAnimationActive={false}`).
+- **Placement:** on the Today page under the workout card, inside a `Suspense` boundary with a skeleton. On desktop, the top of the right column.
+- **Free:** the existing quiet upgrade note's words ("The e1RM trend and today's call are part of Pro.").
+- **Rings:** the web ring already keeps "86%" on one line. Add a test that pins it.
+
+### 15. iPhone
+
+- **`src/today/Spotlight.tsx`:**
+  - a `Pressable` wrapping a `Surface`, with `accessibilityRole="link"` and the server's `accessibilityLabel`;
+  - it navigates to the Exercise history route for `exerciseId`;
+  - a sparkline drawn with `react-native-svg` (a `Polyline`, no axes), reusing `TrendChart`'s scaling helper.
+- **Placement:** `TodaySections` places it under the workout card.
+- **`Ring`:** the size grows with `useWindowDimensions().fontScale`, so the centre label fits on one line at every text size; `numberOfLines={1}` stays. The goal card stacks the ring above its text when `fontScale >= 1.35`.
+
+### 16. Tests
+
+- **Unit, shared:**
+  - `chooseSpotlight` for every rule and tie, and Free skipping rules 1 and 3 even when tags are supplied;
+  - `isNewBest`: equal isn't new, a first performance isn't new, bodyweight;
+  - `spotlightChange`, neutral band and deload points excluded;
+  - `spotlightSentence`.
+- **Integration (embedded Postgres):**
+  - **Pro:** a deload lift today beats a new best set; a new best set beats a progress lift; a rest day falls to rule 2 or 4; Wing-It and added exercises can win rule 2 or 4.
+  - **Free:** the same fixtures give rule 2 or 4, and every Pro field is null with `locked` set, through `getTodayView` and through the mobile `GET /today` (a direct API call gets no Pro value).
+  - **Scheduled deload week:** the call is the engine's, so rule 1 never fires from a reactive deload that the week suppresses.
+- **Isolation:** a second account's Spotlight never names, counts or reflects the first account's exercises. Its workouts don't affect the first's best-set detection.
+- **Web:** the card renders each state; the link points to the history; the Free card has no value, pill, sparkline or call.
+- **iPhone:** the same, plus `Ring` at font scales 1, 1.35 and 2 keeps "86%" whole (no ellipsis), and the goal card stacks.
+- **Visual:** the `overload-visual-review` comparison against the references above, in both themes.
+
 ## Resolved Decisions
 
 | #        | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Rationale and authority                                                                                                                                                                                           |
@@ -156,6 +256,18 @@ An older app ignores it; a new app reading an older server uses the default step
 | RD-A3-23 | The step chip and the reps stepper show numbers only ("± 5", "± 1"); their spoken names keep the units ("Weight step, 5 pounds", "One rep more") (OVE-340).                                                                                                                                                                                                                                                                                                                                     | Owner's device acceptance: the fields already name the units, and "± 5 lb ⌄" truncated on the phone                                                                                                               |
 | RD-A3-24 | Plan reads, on both clients: the heading, the active block card (with Share block inside it), This week, Sessions, Training resources, then the Plan Library. On the web the top half reads the phone's plan overview (`getPlanOverview`) only when a block is active, and only when it names the same block as the Library read; both clients show the same dated week, states and wording. The Library keeps its drafts, archived blocks, New mesocycle, Clone previous and Import (OVE-341). | Owner's device acceptance; one overview read keeps the clients from disagreeing                                                                                                                                   |
 | RD-A3-25 | The icon map gains `share` (Lucide `share-2`, SF `square.and.arrow.up`) for sharing a block or workout outward, distinct from `send` (paper plane) for sending to a friend (OVE-341).                                                                                                                                                                                                                                                                                                           | The share buttons already draw `share-2`; the iPhone needed its SF pair                                                                                                                                           |
+| RD-A3-26 | The Spotlight is one optional `TodayDto` field, computed in `getTodayView`; no new endpoint. | Today is one read on both clients; additive and backward compatible (CLAUDE.md mobile rules) |
+| RD-A3-27 | Every Pro number comes from the gated `getExerciseHistory` / `plannedProgression`; Free ranking skips rules 1 and 3 before reading any tag. | CLAUDE.md: a Free account never receives a Pro result, even by calling the API; OD-6 / design.md §5 Free |
+| RD-A3-28 | No page dots, swipe or rotation. | OD-6 option A; the boards' dots belong to option B |
+| RD-A3-29 | The falling state is shown by the Deload call plus a negative change pill; no new engine value is exposed. | phase-3-architecture §10 allows exposing the stall value, but the pill and call already say it, and nothing new crosses the API (judgment) |
+| RD-A3-30 | "New best set" means a strictly higher best-working-set e1RM (or reps, bodyweight) than every earlier finished performance, using `bestWorkingSet`. | One best-set rule (Exercise history records; CLAUDE.md "never write a second formula") |
+| RD-A3-31 | A Spotlight read failure yields `spotlight: null` and never fails Today. | Today must load; the clients show the failed line only when the field is absent from a full read |
+| RD-A3-32 | The iPhone `Ring` scales with `fontScale`, and the goal card stacks at ≥ 1.35. | The owner's "86% on a single line"; phase-3-architecture §10 |
+| RD-A3-33 | The New best set card keeps the lift's next call line (Pro), and its pill says what it measures: "e1RM +7 lb since Oct 22", because the big number there is a set, not an e1RM. | The preview's question; one unambiguous number per pill (judgment) |
+| RD-A3-34 | Free's source line is "From your last workout" or "Last trained …", never "In today's workout". | Free uses rules 2 and 4 only (RD-A3-27); the Free board's line was illustrative |
+| RD-A3-35 | The sparkline keeps a flat `accentSoft` area under the line, and the latest point is a plain filled dot with no halo. | The boards, with OD-15 |
+| RD-A3-36 | The failed state is a small card with the line and a 44-point Retry. | Visible and reachable (judgment) |
+| RD-A3-37 | Hold — trend flat uses the shipped stalled-call tag (deload pair with the minus icon). Desktop Goals use rings, and the footer says "Exercise history ›", where the desktop board differs. | Shipped `CallTag`; design §4 and §10.3 over a stale board detail |
 
 ## Visual acceptance
 
