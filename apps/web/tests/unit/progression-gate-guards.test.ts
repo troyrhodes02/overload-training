@@ -58,3 +58,23 @@ it("scripts never use an ungated builder either", () => {
     .map(rel);
   expect(offenders).toEqual([]);
 });
+
+it("the Today Spotlight reads only the gated readers (Overload 2.0 A3, OVE-352)", () => {
+  // spec §13: no ungated builder, no raw history gathering of its own for Pro
+  // values, and its Pro numbers come from getExerciseHistory (gateHistory).
+  const spotlight = code(path.join(SRC, "lib/progression/spotlight.ts"));
+  expect(spotlight).not.toMatch(UNGATED);
+  expect(spotlight).not.toMatch(
+    /\b(gatherOpenEndedRows|getQualifyingSessionE1rms|computeExerciseHistory|computePlannedProgression)\b/,
+  );
+  expect(spotlight).toMatch(/\bgetExerciseHistory\(/);
+  // The capability is checked by name, never by plan.
+  expect(spotlight).toMatch(/can\(resolved, "progression_insights"\)/);
+  expect(spotlight).not.toMatch(/\bplan\s*===|"pro"|'pro'/);
+  // No raw client: only the acting account's scoped one.
+  expect(spotlight).not.toMatch(/from\s+["']@\/lib\/db["']/);
+  // And the Today view reaches it only through getSpotlight.
+  const today = code(path.join(SRC, "lib/views/today.ts"));
+  expect(today).toMatch(/\bgetSpotlight\(/);
+  expect(today).not.toMatch(UNGATED);
+});

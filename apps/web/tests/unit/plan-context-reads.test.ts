@@ -29,8 +29,26 @@ describe("plan-context reads (A3b)", () => {
   });
 
   it("an open-ended row takes its block's deload week, if it has a block (review #2)", () => {
+    // Since OVE-352's review the week rule lives in one shared mapping
+    // (strength-rows.ts over performanceWeek, history.ts), which every
+    // strength read uses; its behaviour is pinned in spotlight-shared.test.ts.
     expect(read("lib/progression/queries.ts")).toMatch(
-      /export async function gatherOpenEndedRows[\s\S]*?scheduledDeload = startDate[\s\S]*?isScheduledDeloadWeek/,
+      /export async function gatherOpenEndedRows[\s\S]*?strengthFactsOf\(le\)/,
+    );
+    expect(read("lib/progression/strength-rows.ts")).toMatch(
+      /openEnded: le\.plannedSets === null/,
+    );
+    const history = fs.readFileSync(
+      path.join(
+        process.cwd(),
+        "..",
+        "..",
+        "packages/shared/src/progression/history.ts",
+      ),
+      "utf8",
+    );
+    expect(history).toMatch(
+      /export function performanceWeek[\s\S]*?start \|\| !opts\.openEnded[\s\S]*?isScheduledDeloadWeek/,
     );
   });
 

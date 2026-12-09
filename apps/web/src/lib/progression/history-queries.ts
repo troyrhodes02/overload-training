@@ -35,7 +35,10 @@ import {
   type RowAnchor,
 } from "./recurring";
 import { prescriptionOf } from "@overload/shared/progression/recurring";
-import { resolveEntitlement } from "@/lib/entitlements/resolve";
+import {
+  entitlementFor,
+  type RequestEntitlement,
+} from "@/lib/entitlements/resolve";
 import { gateHistory } from "@/lib/entitlements/gate";
 import type {
   ExerciseHistoryDto,
@@ -203,11 +206,20 @@ const toJudgedRow = (r: PerformanceRow): JudgedHistoryRow => ({
 export async function getExerciseHistory(
   account: Account,
   exerciseId: string,
-  opts: { scope?: string | null; allSessions?: boolean } = {},
+  opts: {
+    scope?: string | null;
+    allSessions?: boolean;
+    /**
+     * The request's entitlement (the Today view's Spotlight, OVE-352): used
+     * only when it was resolved for this very account object, else resolved
+     * fresh (entitlementFor), so a foreign one never decides this gate.
+     */
+    entitlement?: RequestEntitlement;
+  } = {},
 ): Promise<ExerciseHistoryDto | null> {
   const dto = await computeExerciseHistory(account, exerciseId, opts);
   if (!dto) return null;
-  const resolved = await resolveEntitlement(account);
+  const resolved = await entitlementFor(account, opts.entitlement);
   return gateHistory(dto, resolved);
 }
 

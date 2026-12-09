@@ -168,6 +168,7 @@ export type SpotlightDto = {
   - Input: today's planned exercises with their (gated) tags, in order; the last finished workout's performed exercises with `newBest` flags, in order; and the most recent lift.
   - With `insights: false`, rules 1 and 3 are skipped **before** any tag is read, so a Free result can't depend on a call. The tags passed for a Free account are null anyway.
 - `isNewBest(lastBest, priorBest)`: true when the last workout's best working set (`bestWorkingSet`, the one best-set rule) has a strictly higher e1RM than every earlier finished performance. The first performance is never a new best, because there is nothing to beat.
+- `newBestOf({ last, prior })` judges it on Exercise history's own terms: the same rows (`strengthFactsOf`, the mapping `gatherRows` and `gatherOpenEndedRows` use), population (`recordPopulation`) and best-set rule (`bestRecordSet`), so the Spotlight and the records never disagree (review of #483).
   - Bodyweight: strictly more reps than the earlier best.
 - `spotlightChange(points)`: latest minus the first of the last 8 points outside scheduled-deload weeks, and neutral within ±1 lb (or 0 reps).
 - `spotlightSentence(dto)`: the accessible sentence (design §10.5).
@@ -199,7 +200,7 @@ export type SpotlightDto = {
   - the card from design §10.3, as one `Link` to `historyHref`, with the `aria-label` from `accessibilityLabel`;
   - the sparkline is a small client island using Recharts (`LineChart`, no axes, no tooltip, `isAnimationActive={false}`).
 - **Placement:** on the Today page under the workout card, inside a `Suspense` boundary with a skeleton. On desktop, the top of the right column.
-- **Free:** the existing quiet upgrade note's words ("The e1RM trend and today's call are part of Pro.").
+- **Free:** the existing quiet upgrade note's words ("The e1RM trend and today's call are part of Pro."); for a bodyweight lift, "The trend and today's call are part of Pro." (`spotlightLockedLine`, shared by both clients).
 - **Rings:** the web ring already keeps "86%" on one line. Add a test that pins it.
 
 ### 15. iPhone
@@ -209,7 +210,7 @@ export type SpotlightDto = {
   - it navigates to the Exercise history route for `exerciseId`;
   - a sparkline drawn with `react-native-svg` (a `Polyline`, no axes), reusing `TrendChart`'s scaling helper.
 - **Placement:** `TodaySections` places it under the workout card.
-- **`Ring`:** the size grows with `useWindowDimensions().fontScale`, so the centre label fits on one line at every text size; `numberOfLines={1}` stays. The goal card stacks the ring above its text when `fontScale >= 1.35`.
+- **`Ring`:** a goal ring (`growWithText`, Today's goal card) grows with `useWindowDimensions().fontScale`; every other ring (the workout card, the exercise card, the summary) grows at most 1.35×. The labels grow by the same factor as the box and no more (`maxFontSizeMultiplier`), so the centre label fits on one line at every text size; `numberOfLines={1}` stays. The goal card stacks the ring above its text when `fontScale >= 1.35`.
 
 ### 16. Tests
 
@@ -224,7 +225,7 @@ export type SpotlightDto = {
   - **Scheduled deload week:** the call is the engine's, so rule 1 never fires from a reactive deload that the week suppresses.
 - **Isolation:** a second account's Spotlight never names, counts or reflects the first account's exercises. Its workouts don't affect the first's best-set detection.
 - **Web:** the card renders each state; the link points to the history; the Free card has no value, pill, sparkline or call.
-- **iPhone:** the same, plus `Ring` at font scales 1, 1.35 and 2 keeps "86%" whole (no ellipsis), and the goal card stacks.
+- **iPhone:** the same, plus a goal ring and a workout ring at font scales 1, 1.35 and 3.1 keep their labels whole (no ellipsis), and the goal card stacks.
 - **Visual:** the `overload-visual-review` comparison against the references above, in both themes.
 
 ## Resolved Decisions
@@ -262,7 +263,7 @@ export type SpotlightDto = {
 | RD-A3-29 | The falling state is shown by the Deload call plus a negative change pill; no new engine value is exposed. | phase-3-architecture §10 allows exposing the stall value, but the pill and call already say it, and nothing new crosses the API (judgment) |
 | RD-A3-30 | "New best set" means a strictly higher best-working-set e1RM (or reps, bodyweight) than every earlier finished performance, using `bestWorkingSet`. | One best-set rule (Exercise history records; CLAUDE.md "never write a second formula") |
 | RD-A3-31 | A Spotlight read failure yields `spotlight: null` and never fails Today. | Today must load; the clients show the failed line only when the field is absent from a full read |
-| RD-A3-32 | The iPhone `Ring` scales with `fontScale`, and the goal card stacks at ≥ 1.35. | The owner's "86% on a single line"; phase-3-architecture §10 |
+| RD-A3-32 | The iPhone goal ring scales with `fontScale` (`growWithText`), other rings grow at most 1.35× with their labels capped to the same factor, and the goal card stacks at ≥ 1.35. | The owner's "86% on a single line"; phase-3-architecture §10; review of #483 (an unbounded workout ring crowded the workout header at AX5) |
 | RD-A3-33 | The New best set card keeps the lift's next call line (Pro), and its pill says what it measures: "e1RM +7 lb since Oct 22", because the big number there is a set, not an e1RM. | The preview's question; one unambiguous number per pill (judgment) |
 | RD-A3-34 | Free's source line is "From your last workout" or "Last trained …", never "In today's workout". | Free uses rules 2 and 4 only (RD-A3-27); the Free board's line was illustrative |
 | RD-A3-35 | The sparkline keeps a flat `accentSoft` area under the line, and the latest point is a plain filled dot with no halo. | The boards, with OD-15 |

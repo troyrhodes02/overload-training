@@ -27,6 +27,8 @@ import {
   loadedSets,
   sessionE1rm,
 } from "./e1rm";
+import { isScheduledDeloadWeek } from "./deload";
+import { mesocycleWeekForDate } from "../plan/calendar";
 import { RIR_MAX } from "../logging/rir";
 
 /** Rows shown in Sessions before "View all" (R16). Display constant, Bucket C. */
@@ -111,6 +113,53 @@ function chronological<
 
 const bySetNumber = (a: WorkingSet, b: WorkingSet) => a.setNumber - b.setNumber;
 
+/** The block a performance's workout belongs to (none for a Wing-It workout). */
+export type PerformanceBlock = {
+  startDateIso: string | null;
+  deloadEveryWeeks: number;
+} | null;
+
+/**
+ * A performance's effective mesocycle week and whether it falls in a
+ * scheduled-deload week — the one rule every strength read uses (the
+ * engine's rows, the open-ended rows, and the Spotlight's new-best flags).
+ * A planned performance in a block with no start date reads as week 1; an
+ * open-ended one (a Wing-It workout's, or one added to a planned workout) is
+ * then never a deload week, and a Wing-It workout has no block at all.
+ */
+export function performanceWeek(
+  block: PerformanceBlock,
+  dateIso: string,
+  opts: { openEnded: boolean },
+): { week: number; scheduledDeload: boolean } {
+  const start = block?.startDateIso ?? null;
+  const week = start ? (mesocycleWeekForDate(start, dateIso) ?? 1) : 1;
+  const scheduledDeload =
+    start || !opts.openEnded
+      ? isScheduledDeloadWeek(week, block?.deloadEveryWeeks ?? 0)
+      : false;
+  return { week, scheduledDeload };
+}
+
+/**
+ * A performance's sets as working and extra sets (R7, R21): with a plan,
+ * sets 1 to `plannedSets` are working sets and later ones are extras (shown,
+ * never judged or a record); an open-ended performance (`plannedSets` null)
+ * has no plan, so every set is a working set. Order is kept.
+ */
+export function splitWorkingSets<S extends { setNumber: number }>(
+  sets: S[],
+  plannedSets: number | null,
+): { workingSets: S[]; extraSets: S[] } {
+  if (plannedSets === null) return { workingSets: sets.slice(), extraSets: [] };
+  return {
+    workingSets: sets.filter(
+      (s) => s.setNumber >= 1 && s.setNumber <= plannedSets,
+    ),
+    extraSets: sets.filter((s) => s.setNumber > plannedSets),
+  };
+}
+
 /**
  * The sets that can hold a record (R7, R21, R22): the planned working sets of
  * FINISHED workouts outside scheduled-deload weeks — the same population Goals
@@ -164,6 +213,31 @@ export function repRecordFrontier(
 }
 
 /**
+ * The best set of a record population (R8, R11), the one rule the records,
+ * every goal and the Spotlight's new best set share: loaded, `bestWorkingSet`
+ * (highest e1RM, earliest on a tie; bodyweight sets never count); bodyweight,
+ * the most reps in one set (earliest on a tie). `sets` must be chronological
+ * (as recordPopulation returns them).
+ */
+export function bestRecordSet<T extends RecordSet>(
+  sets: T[],
+  externalLoad: true,
+): (T & { weightLbs: number }) | null;
+export function bestRecordSet<T extends RecordSet>(
+  sets: T[],
+  externalLoad: boolean,
+): T | null;
+export function bestRecordSet<T extends RecordSet>(
+  sets: T[],
+  externalLoad: boolean,
+): T | null {
+  if (externalLoad) return bestWorkingSet(loadedSets(sets));
+  let most: T | null = null;
+  for (const s of sets) if (!most || s.reps > most.reps) most = s;
+  return most;
+}
+
+/**
  * The records of one scope (spec §4), or null when no set can hold one.
  * Loaded: Best set = `bestWorkingSet` (highest e1RM, earliest tie — the same
  * "best set" every session e1RM and every goal uses, R8); Best e1RM = its
@@ -176,12 +250,11 @@ export function computeRecords(
 ): ExerciseRecords | null {
   const population = recordPopulation(rows);
   if (!externalLoad) {
-    let most: RecordSet | null = null;
-    for (const s of population) if (!most || s.reps > most.reps) most = s;
+    const most = bestRecordSet(population, false);
     return most ? { kind: "bodyweight", mostReps: most } : null;
   }
   const loaded = loadedSets(population);
-  const bestSet = bestWorkingSet(loaded);
+  const bestSet = bestRecordSet(loaded, true);
   if (!bestSet) return null;
   let heaviest = loaded[0];
   for (const s of loaded) {

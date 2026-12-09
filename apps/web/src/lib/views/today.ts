@@ -11,7 +11,11 @@ import {
   getPlannedProgression,
   getSessionProgressionSummary,
 } from "@/lib/progression/queries";
-import { resolveRequestEntitlement } from "@/lib/entitlements/resolve";
+import {
+  resolveRequestEntitlement,
+  type RequestEntitlement,
+} from "@/lib/entitlements/resolve";
+import { getSpotlight } from "@/lib/progression/spotlight";
 import { reconcileGoalCompletionsSafely } from "@/lib/goals/goals";
 import {
   countActiveGoals,
@@ -83,6 +87,19 @@ export async function getTodayView(
      * page never sets it.
      */
     core?: boolean;
+    /**
+     * Overload 2.0 A3 Spotlight: false leaves the Spotlight out of this read
+     * because the caller streams it itself through `getTodaySpotlight` (the
+     * web page's Suspense boundary). Default true.
+     */
+    spotlight?: boolean;
+    /**
+     * The request's entitlement when the caller already resolves it (the web
+     * page, which hands the same one to `getTodaySpotlight`), so it is
+     * resolved once per request. Used only when it belongs to this very
+     * account object; otherwise resolved here.
+     */
+    entitlement?: RequestEntitlement | Promise<RequestEntitlement>;
   } = {},
 ): Promise<TodayDto> {
   // One instant for the greeting's clock and the entitlement.
@@ -90,7 +107,7 @@ export async function getTodayView(
   const [dashboard, facts, entitlement] = await Promise.all([
     getTodayDashboard(account),
     getGreetingFacts(account, now),
-    opts.core ? null : resolveRequestEntitlement(account, now),
+    opts.core ? null : requestEntitlement(account, now, opts.entitlement),
   ]);
   // Earlier days' workouts still in progress (Pitch 21g OVE-228), in the core
   // fields too — except a workout the dashboard already shows as its own day
@@ -153,30 +170,32 @@ export async function getTodayView(
   const completedSessionId = completedDay?.loggedSessionId ?? null;
 
   // Independent reads, together (as the page's blocks once rendered them),
-  // all after the reconciliation above.
-  const [plannedProgression, sessionSummary, sessionGoals, goals] =
-    await Promise.all([
-      day
-        ? Promise.all(
-            day.exercises.map(async (e) => ({
+  // all after the reconciliation above. The Spotlight (spec §13) needs the
+  // day's calls, so it starts as soon as they are in, alongside the rest.
+  const plannedRead: Promise<TodayDto["plannedProgression"]> = day
+    ? Promise.all(
+        day.exercises.map(async (e) => ({
+          exerciseId: e.exerciseId,
+          // Today's workout's own call (Prescription-Aware Intelligence
+          // RD-11): its recurring workout, its copied or planned range.
+          progression: await getPlannedProgression(
+            account,
+            {
               exerciseId: e.exerciseId,
-              // Today's workout's own call (Prescription-Aware Intelligence
-              // RD-11): its recurring workout, its copied or planned range.
-              progression: await getPlannedProgression(
-                account,
-                {
-                  exerciseId: e.exerciseId,
-                  sessionId: day.sessionId,
-                  loggedSessionId: day.loggedSessionId,
-                },
-                {
-                  scheduledDeloadWeek: day.scheduledDeloadWeek,
-                  entitlement,
-                },
-              ),
-            })),
-          )
-        : Promise.resolve([]),
+              sessionId: day.sessionId,
+              loggedSessionId: day.loggedSessionId,
+            },
+            {
+              scheduledDeloadWeek: day.scheduledDeloadWeek,
+              entitlement,
+            },
+          ),
+        })),
+      )
+    : Promise.resolve([]);
+  const [plannedProgression, sessionSummary, sessionGoals, goals, spotlight] =
+    await Promise.all([
+      plannedRead,
       completedSessionId
         ? getSessionProgressionSummary(account, completedSessionId, {
             entitlement,
@@ -196,6 +215,17 @@ export async function getTodayView(
             activeTotal,
           }))
         : Promise.resolve(null),
+      // Overload 2.0 A3 Spotlight (spec §13): after the calls, from the
+      // gated reads only. A failed read (logged inside, no personal data)
+      // answers `spotlight: null` (RD-A3-31): Today always loads, and the
+      // field is never absent from a full read of this server.
+      opts.spotlight === false
+        ? Promise.resolve(undefined)
+        : plannedRead.then(
+            async (planned) =>
+              (await getSpotlight(account, today, planned, entitlement)) ??
+              null,
+          ),
     ]);
 
   return {
@@ -209,5 +239,40 @@ export async function getTodayView(
     unfinishedWorkouts,
     wingIt,
     recent,
+    ...(spotlight === undefined ? {} : { spotlight }),
   };
+}
+
+/**
+ * The Spotlight for a Today view already read with `spotlight: false` (the
+ * web page streams it in its own Suspense boundary): the same server read,
+ * on that view's day and calls. Null for nothing to show; undefined when the
+ * read failed, so the web page (and only it) can show the failed line with
+ * Retry. `getTodayView`, which the mobile API serializes, answers null then.
+ */
+export async function getTodaySpotlight(
+  account: Account,
+  view: Pick<TodayDto, "today" | "plannedProgression">,
+  entitlement?: RequestEntitlement | Promise<RequestEntitlement>,
+) {
+  let resolved: RequestEntitlement;
+  try {
+    resolved = await requestEntitlement(account, undefined, entitlement);
+  } catch {
+    // The same failure rule as the read itself (RD-A3-31): never fail Today.
+    return undefined;
+  }
+  return getSpotlight(account, view.today, view.plannedProgression, resolved);
+}
+
+/** The caller's entitlement when it is this account's, else a fresh one. */
+async function requestEntitlement(
+  account: Account,
+  now: Date | undefined,
+  given: RequestEntitlement | Promise<RequestEntitlement> | undefined,
+): Promise<RequestEntitlement> {
+  const e = given ? await given : null;
+  return e && e.account === account
+    ? e
+    : resolveRequestEntitlement(account, now);
 }

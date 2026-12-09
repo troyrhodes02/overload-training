@@ -42,6 +42,7 @@ import {
   sessionE1rm,
 } from "@overload/shared/progression/e1rm";
 import { exerciseHistoryHref } from "./history-href";
+import { strengthFactsOf } from "./strength-rows";
 import {
   buildRecommendation,
   insufficientNote,
@@ -203,48 +204,25 @@ export async function gatherRows(
   return les.flatMap((le) => {
     const plan = planSnapshot(le);
     if (!plan) return []; // unreachable: a planned workout keeps its plan
-    const scheduledForIso = toIsoDate(le.loggedSession.scheduledFor);
-    const startDate = le.loggedSession.mesocycle?.startDate
-      ? toIsoDate(le.loggedSession.mesocycle.startDate)
-      : null;
-    const week = startDate
-      ? (mesocycleWeekForDate(startDate, scheduledForIso) ?? 1)
-      : 1;
-    const deloadEvery = le.loggedSession.mesocycle?.deloadEveryWeeks ?? 0;
-    const scheduledDeload = isScheduledDeloadWeek(week, deloadEvery);
-
-    const workingSets = le.sets
-      .filter((s) => s.setNumber >= 1 && s.setNumber <= plan.plannedSets)
-      .map((s) => ({
-        setNumber: s.setNumber,
-        weightLbs: s.weightLbs === null ? null : Number(s.weightLbs),
-        reps: s.reps,
-        rir: s.rir,
-      }));
-    const extraSets = le.sets
-      .filter((s) => s.setNumber > plan.plannedSets)
-      .map((s) => ({
-        setNumber: s.setNumber,
-        weightLbs: s.weightLbs === null ? null : Number(s.weightLbs),
-        reps: s.reps,
-        rir: s.rir,
-      }));
+    // The one mapping every strength read uses (strength-rows.ts): date,
+    // week, scheduled-deload flag, and working and extra sets.
+    const { week, perf, extraSets } = strengthFactsOf(le);
     const completed =
       le.loggedSession.status === "complete" &&
-      workingSets.length >= plan.plannedSets;
+      perf.workingSets.length >= plan.plannedSets;
 
     return {
       perf: {
-        loggedExerciseId: le.id,
-        dateIso: scheduledForIso,
+        loggedExerciseId: perf.loggedExerciseId,
+        dateIso: perf.dateIso,
         week,
-        scheduledDeload,
-        gymId: le.gymId,
+        scheduledDeload: perf.scheduledDeload,
+        gymId: perf.gymId,
         complete: completed,
         finished: le.loggedSession.status === "complete",
         repMin: plan.repMin,
         repMax: plan.repMax,
-        workingSets,
+        workingSets: perf.workingSets,
       },
       loggedSessionId: le.loggedSessionId,
       gymName: le.gym?.name ?? null,
@@ -319,38 +297,18 @@ export async function gatherOpenEndedRows(
   return les.map((le) => {
     // A Wing-It workout has no block, so never a deload week. An exercise
     // added to a planned workout (A3b) sits in its block's week like the
-    // rest of that workout (review #2).
-    const dateIso = toIsoDate(le.loggedSession.scheduledFor);
-    const startDate = le.loggedSession.mesocycle?.startDate
-      ? toIsoDate(le.loggedSession.mesocycle.startDate)
-      : null;
-    const scheduledDeload = startDate
-      ? isScheduledDeloadWeek(
-          mesocycleWeekForDate(startDate, dateIso) ?? 1,
-          le.loggedSession.mesocycle?.deloadEveryWeeks ?? 0,
-        )
-      : false;
-    const workingSets = le.sets.map((s) => ({
-      setNumber: s.setNumber,
-      weightLbs: s.weightLbs === null ? null : Number(s.weightLbs),
-      reps: s.reps,
-      rir: s.rir,
-    }));
+    // rest of that workout (review #2). No plan: every set is a working set
+    // (strength-rows.ts, the one mapping every strength read uses).
+    const { perf } = strengthFactsOf(le);
     return {
-      perf: {
-        loggedExerciseId: le.id,
-        dateIso,
-        scheduledDeload,
-        gymId: le.gymId,
-        workingSets,
-      },
+      perf,
       loggedSessionId: le.loggedSessionId,
       gymName: le.gym?.name ?? null,
       gymArchived: le.gym?.deletedAt != null,
       extraSets: [],
       plannedExerciseId: le.plannedExerciseId,
       plannedExerciseName: le.plannedExercise.name,
-      plannedSets: workingSets.length,
+      plannedSets: perf.workingSets.length,
       sessionName: loggedWorkoutName(le.loggedSession),
       createdAtIso: le.createdAt.toISOString(),
       finished: le.loggedSession.status === "complete",

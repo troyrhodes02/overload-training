@@ -1,4 +1,4 @@
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { router } from "expo-router";
 import type { RecentWorkoutDto } from "@overload/shared/contracts/views";
 import { formatPlanDate } from "@overload/shared/plan/calendar";
@@ -16,6 +16,12 @@ import { loggedWorkoutHref } from "../workout/routes";
 const TODAY_GOAL_LIMIT = 3;
 
 /**
+ * At this text size and above the goal card stacks its ring above its text
+ * (Overload 2.0 A3, RD-A3-32), so the grown ring never squeezes the words.
+ */
+export const GOAL_CARD_STACK_SCALE = 1.35;
+
+/**
  * Today's Goals section (Overload 2.0 A3; design.md §5.2 GoalCard,
  * p3t-todayScroll-*): up to three active goals, each a ring with its one-line
  * percent, the target, and the current e1RM. Read from the Goals tab's own
@@ -25,6 +31,8 @@ const TODAY_GOAL_LIMIT = 3;
  */
 export function TodayGoals() {
   const { spacing } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale >= GOAL_CARD_STACK_SCALE;
   const goals = useGoals();
   const active = goals.data?.active ?? null;
   if (!active) return null;
@@ -63,13 +71,15 @@ export function TodayGoals() {
             style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
           >
             <Surface
+              testID="today-goal-card"
               style={{
-                flexDirection: "row",
-                alignItems: "center",
+                flexDirection: stacked ? "column" : "row",
+                alignItems: stacked ? "flex-start" : "center",
                 gap: spacing.md,
               }}
             >
               <Ring
+                growWithText
                 value={(g.percent ?? 0) / 100}
                 label={g.percent === null ? "—" : `${g.percent}%`}
                 accessibilityLabel={
@@ -78,8 +88,12 @@ export function TodayGoals() {
                     : `${g.percent} percent of goal`
                 }
               />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text variant="label" tone="muted" numberOfLines={1}>
+              <View style={stacked ? { gap: 2 } : { flex: 1, gap: 2 }}>
+                <Text
+                  variant="label"
+                  tone="muted"
+                  numberOfLines={stacked ? undefined : 1}
+                >
                   {`Goal · ${g.exerciseName}`}
                 </Text>
                 <Text variant="headline">{g.targetLabel}</Text>
