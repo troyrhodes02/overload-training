@@ -11,7 +11,7 @@ import { createGym } from "@/lib/gyms/gyms";
 import { logSet } from "@/lib/logging/logged-sets";
 import { completeWorkout, startOrResumeWorkout } from "@/lib/logging/sessions";
 import { getTodayDashboard, getWeekSchedule } from "@/lib/logging/queries";
-import { addSession, moveSession } from "@/lib/plan/sessions";
+import { addSession, duplicateSession, moveSession } from "@/lib/plan/sessions";
 import { updateMesocycleDetails } from "@/lib/plan/mesocycles";
 import { addDays, isoWeekday, todayIso } from "@overload/shared/plan/calendar";
 
@@ -244,5 +244,71 @@ describe("the guard (OVE-138)", () => {
       lengthWeeks: "6",
       deloadEveryWeeks: "6",
     });
+  });
+});
+
+describe("replace onto an occupied day (Overload 2.0 A4b RD-2)", () => {
+  it("is refused on the active block for add and duplicate; the occupant keeps its day", async () => {
+    const { meso, session } = await trainedActiveBlock();
+    const pull = await addSession(account, {
+      mesocycleId: meso.id,
+      name: "Pull",
+      dayOfWeek: otherDay(isoWeekday(start)),
+    });
+    for (const op of [
+      () =>
+        addSession(account, {
+          mesocycleId: meso.id,
+          name: "Legs",
+          dayOfWeek: isoWeekday(start),
+          replace: true,
+        }),
+      () =>
+        duplicateSession(account, {
+          sessionId: pull.id,
+          dayOfWeek: isoWeekday(start),
+          replace: true,
+        }),
+    ]) {
+      await expect(op()).rejects.toMatchObject({
+        code: "invalid_state_transition",
+      });
+    }
+    // Without replace it is still the conflict that names the occupant.
+    await expect(
+      addSession(account, {
+        mesocycleId: meso.id,
+        name: "Legs",
+        dayOfWeek: isoWeekday(start),
+      }),
+    ).rejects.toMatchObject({
+      code: "conflict",
+      details: { occupiedBy: session.name },
+    });
+    const sessions = await account.db.session.findMany({
+      where: { mesocycleId: meso.id },
+      orderBy: { createdAt: "asc" },
+    });
+    expect(sessions.map((s) => [s.id, s.dayOfWeek])).toEqual([
+      [session.id, isoWeekday(start)],
+      [pull.id, otherDay(isoWeekday(start))],
+    ]);
+  });
+
+  it("on a draft, replace still moves the occupant off the schedule", async () => {
+    const { meso, session } = await trainedActiveBlock("draft");
+    await addSession(account, {
+      mesocycleId: meso.id,
+      name: "Legs",
+      dayOfWeek: isoWeekday(start),
+      replace: true,
+    });
+    expect(
+      (
+        await account.db.session.findUniqueOrThrow({
+          where: { id: session.id },
+        })
+      ).dayOfWeek,
+    ).toBeNull();
   });
 });

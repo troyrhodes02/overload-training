@@ -1,7 +1,12 @@
 import "server-only";
 import { DomainError, isUuid } from "@/lib/actions/result";
 import type { Account } from "@/lib/data/account";
-import { dayName } from "@overload/shared/plan/calendar";
+import {
+  ACTIVE_DAY_LOCKED,
+  PLAN_BUILDER_COPY,
+} from "@overload/shared/plan/builder-copy";
+import { sameMembers } from "@overload/shared/plan/order";
+import type { MesocycleStatusValue } from "@overload/shared/enums";
 import {
   copyName,
   DEFAULT_DELOAD_EVERY_WEEKS,
@@ -33,8 +38,10 @@ import { createMesocycle } from "./mesocycles";
  * Invariants:
  *  - Zero or one session per weekday (spec D14). Placing a session on an
  *    occupied day never overwrites silently: without `replace` it is a
- *    `conflict` naming the occupant; with `replace` the occupant moves to
- *    "Not on the schedule" — it is kept, never deleted (spec D15, D56).
+ *    `conflict` naming the occupant; with `replace` on a draft the occupant
+ *    moves to "Not on the schedule" — it is kept, never deleted (spec D15,
+ *    D56). On the ACTIVE block `replace` is refused (A4b RD-2): a session's
+ *    weekday never changes there (OVE-138).
  *  - Removing a session or a planned exercise is plan authoring: it deletes
  *    plan rows only, never an Exercise, a Gym, or another mesocycle's rows
  *    (spec D24, D25, D53). Logged history references sessions with
@@ -66,13 +73,10 @@ export async function requireEditableSession(
 }
 
 /**
- * Why an active block's weekdays are fixed (OVE-138 / audit F-T5). The
- * schedule is derived from the current plan for every week, and a logged
- * workout is matched to its occurrence by (session, date), so moving a
- * session's day would turn weeks already trained into "missed" days.
+ * Why an active block's weekdays are fixed (OVE-138 / audit F-T5); the words
+ * live in the shared builder copy (A4b RD-14).
  */
-export const ACTIVE_DAY_LOCKED =
-  "This block is active, so its training days can't move — that would rewrite the weeks you've already trained. Make the change in a new block instead.";
+export { ACTIVE_DAY_LOCKED };
 
 function parseDay(raw: unknown): number | null {
   const day = parseDayOfWeek(raw);
@@ -82,12 +86,16 @@ function parseDay(raw: unknown): number | null {
 
 /**
  * Frees `dayOfWeek` for `sessionId` (null = a new session). If another session
- * holds the day: without `replace`, a conflict naming it; with `replace`, that
- * session moves off the schedule.
+ * holds the day: without `replace`, a conflict naming it; with `replace` on a
+ * draft, that session moves off the schedule. `status` is the LOCKED block's:
+ * on the active block `replace` is refused (A4b RD-2), because moving the
+ * occupant off its weekday would turn the weeks it was trained into missed
+ * days (OVE-138), the same reason moveSession refuses a day change there.
  */
 export async function clearDayFor(
   input: {
     mesocycleId: string;
+    status: MesocycleStatusValue;
     dayOfWeek: number | null;
     replace: boolean;
     sessionId?: string;
@@ -107,8 +115,14 @@ export async function clearDayFor(
   if (!input.replace) {
     throw new DomainError(
       "conflict",
-      `${dayName(input.dayOfWeek)} already has ${occupant.name}.`,
+      PLAN_BUILDER_COPY.occupiedDayTitle(input.dayOfWeek, occupant.name),
       { occupiedBy: occupant.name, dayOfWeek: String(input.dayOfWeek) },
+    );
+  }
+  if (input.status === "active") {
+    throw new DomainError(
+      "invalid_state_transition",
+      PLAN_BUILDER_COPY.activeDayTaken(input.dayOfWeek, occupant.name),
     );
   }
   await tx.session.update({
@@ -118,16 +132,22 @@ export async function clearDayFor(
   return { displacedId: occupant.id };
 }
 
-/** A day taken between the read and the write → the same conflict. */
+/**
+ * A day taken between the read and the write → the same conflict. Exported
+ * for callers that compose in their own transaction (the mobile adapters'
+ * keyed writes), which map the error once that transaction has ended.
+ */
+export function sessionDayRaceError(error: unknown): DomainError | null {
+  return isUniqueViolation(error)
+    ? new DomainError(
+        "conflict",
+        "That day already has a session. Review and try again.",
+      )
+    : null;
+}
+
 function dayRace<T>(tx: Db | undefined, run: () => Promise<T>): Promise<T> {
-  return mapDbErrors(tx, run, (error) =>
-    isUniqueViolation(error)
-      ? new DomainError(
-          "conflict",
-          "That day already has a session. Review and try again.",
-        )
-      : null,
-  );
+  return mapDbErrors(tx, run, sessionDayRaceError);
 }
 
 /** New sessions go after the existing ones (stable order, spec review #6). */
@@ -157,7 +177,12 @@ export async function addSession(
     inTx(account, tx, async (t) => {
       const m = await requireEditableMesocycle(account, input.mesocycleId, t);
       await clearDayFor(
-        { mesocycleId: m.id, dayOfWeek, replace: input.replace === true },
+        {
+          mesocycleId: m.id,
+          status: m.status,
+          dayOfWeek,
+          replace: input.replace === true,
+        },
         t,
       );
       const session = await t.session.create({
@@ -206,6 +231,7 @@ export async function moveSession(
       const { displacedId } = await clearDayFor(
         {
           mesocycleId: s.mesocycleId,
+          status: s.mesocycleStatus,
           dayOfWeek,
           replace: input.replace === true,
           sessionId: s.id,
@@ -238,6 +264,7 @@ export async function duplicateSession(
       await clearDayFor(
         {
           mesocycleId: source.mesocycleId,
+          status: source.mesocycleStatus,
           dayOfWeek,
           replace: input.replace === true,
         },
@@ -268,6 +295,19 @@ export async function duplicateSession(
   );
 }
 
+/**
+ * Logged history references sessions with onDelete: Restrict, so removing a
+ * trained session fails; exported for composing callers (see above).
+ */
+export function removeSessionError(error: unknown): DomainError | null {
+  return isForeignKeyViolation(error)
+    ? new DomainError(
+        "invalid_state_transition",
+        PLAN_BUILDER_COPY.sessionHasHistory,
+      )
+    : null;
+}
+
 /** Deletes the session and (by cascade) its planned exercises. */
 export async function removeSession(
   account: Account,
@@ -285,14 +325,7 @@ export async function removeSession(
         await t.session.delete({ where: { id: s.id } });
         return { id: s.id, mesocycleId: s.mesocycleId };
       }),
-    // Logged history references sessions with onDelete: Restrict.
-    (error) =>
-      isForeignKeyViolation(error)
-        ? new DomainError(
-            "invalid_state_transition",
-            "This session has logged workouts and can't be removed.",
-          )
-        : null,
+    removeSessionError,
   );
 }
 
@@ -369,15 +402,20 @@ async function requireNotInSession(
   }
 }
 
-/** A duplicate inserted between the check and the write → the same error. */
+/**
+ * A duplicate inserted between the check and the write → the same error.
+ * Exported for composing callers (see sessionDayRaceError).
+ */
+export function slotRaceError(error: unknown): DomainError | null {
+  return isUniqueViolation(error)
+    ? new DomainError("validation_error", ALREADY_IN_SESSION, {
+        exerciseId: ALREADY_IN_SESSION,
+      })
+    : null;
+}
+
 function slotRace<T>(tx: Db | undefined, run: () => Promise<T>): Promise<T> {
-  return mapDbErrors(tx, run, (error) =>
-    isUniqueViolation(error)
-      ? new DomainError("validation_error", ALREADY_IN_SESSION, {
-          exerciseId: ALREADY_IN_SESSION,
-        })
-      : null,
-  );
+  return mapDbErrors(tx, run, slotRaceError);
 }
 
 function parsePlan(raw: {
@@ -537,6 +575,64 @@ export async function moveSessionExercise(
   });
 }
 
+const ORDER_INVALID = "Send the session's planned exercises in order.";
+const ORDER_CHANGED =
+  "The exercises in this session changed. Review and try again.";
+
+/** A list of distinct UUIDs, or a validation_error on `order`. */
+function parseOrder(raw: unknown): string[] {
+  if (!Array.isArray(raw) || !raw.every((id) => isUuid(id))) {
+    throw invalid({ order: ORDER_INVALID });
+  }
+  const ids = raw as string[];
+  if (new Set(ids).size !== ids.length) {
+    throw invalid({ order: ORDER_INVALID });
+  }
+  return ids;
+}
+
+/**
+ * Absolute reorder (A4b spec §9.1, RD-3): `order` must be exactly the
+ * session's current slot ids (a permutation). Positions are rewritten 0..n-1
+ * in that order, under the block lock. A list that doesn't match (a slot added
+ * or removed elsewhere) is a `conflict` and changes nothing. Re-sending the
+ * same order is a no-op, so a retry is safe. The web keeps the relative
+ * moveSessionExercise above.
+ */
+export async function reorderSessionExercises(
+  account: Account,
+  input: { sessionId: string; order: unknown },
+  tx?: Db,
+): Promise<{ id: string; order: string[] }> {
+  const order = parseOrder(input.order);
+  return inTx(account, tx, async (t) => {
+    const session = await requireEditableSession(account, input.sessionId, t);
+    const slots = await t.sessionExercise.findMany({
+      where: { sessionId: session.id },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+      select: { id: true, position: true },
+    });
+    if (
+      !sameMembers(
+        slots.map((s) => s.id),
+        order,
+      )
+    ) {
+      throw new DomainError("conflict", ORDER_CHANGED);
+    }
+    const position = new Map(slots.map((s) => [s.id, s.position]));
+    for (const [i, id] of order.entries()) {
+      if (position.get(id) !== i) {
+        await t.sessionExercise.update({
+          where: { id },
+          data: { position: i },
+        });
+      }
+    }
+    return { id: session.id, order };
+  });
+}
+
 /* ------------------------------------------------------------------------ */
 /* Shared templates (Friends & Workout Sharing, Pitch 27 spec §7.4)          */
 /* ------------------------------------------------------------------------ */
@@ -601,6 +697,7 @@ export async function importSharedSession(
   });
 
   let mesocycleId: string;
+  let status: MesocycleStatusValue = "draft";
   let createdMesocycle = false;
   if (input.mesocycleId === null) {
     const created = await createMesocycle(
@@ -617,11 +714,15 @@ export async function importSharedSession(
     mesocycleId = created.id;
     createdMesocycle = true;
   } else {
-    mesocycleId = (
-      await requireEditableMesocycle(account, input.mesocycleId, tx)
-    ).id;
+    const locked = await requireEditableMesocycle(
+      account,
+      input.mesocycleId,
+      tx,
+    );
+    mesocycleId = locked.id;
+    status = locked.status;
   }
-  await clearDayFor({ mesocycleId, dayOfWeek, replace: false }, tx);
+  await clearDayFor({ mesocycleId, status, dayOfWeek, replace: false }, tx);
   const session = await tx.session.create({
     data: {
       userId: account.userId,

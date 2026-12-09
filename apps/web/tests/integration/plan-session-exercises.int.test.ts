@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { DomainError } from "@/lib/actions/result";
 import { listExercises } from "@/lib/exercises/queries";
 import { activateMesocycle } from "@/lib/plan/mesocycles";
@@ -6,6 +7,7 @@ import {
   addSessionExercise,
   moveSessionExercise,
   removeSessionExercise,
+  reorderSessionExercises,
   replaceSessionExercise,
   updateSessionExercise,
 } from "@/lib/plan/sessions";
@@ -394,5 +396,117 @@ describe("archived mesocycles are read-only", () => {
     ]) {
       expect((await fails(op)).code).toBe("invalid_state_transition");
     }
+    // Overload 2.0 A4b: the absolute reorder too.
+    expect(
+      (
+        await fails(
+          reorderSessionExercises(account, {
+            sessionId: session.id,
+            order: [slot.id],
+          }),
+        )
+      ).code,
+    ).toBe("invalid_state_transition");
+  });
+});
+
+describe("absolute reorder (Overload 2.0 A4b spec §9.1, RD-3)", () => {
+  async function threeSlots() {
+    const { m, s, bench, incline, fly } = await setup();
+    const ids: string[] = [];
+    for (const e of [bench, incline, fly]) {
+      ids.push(
+        (
+          await addSessionExercise(account, {
+            sessionId: s.id,
+            exerciseId: e.id,
+            ...plan,
+          })
+        ).id,
+      );
+    }
+    return { m, s, ids };
+  }
+
+  it("applies a permutation, positions 0..n-1", async () => {
+    const { s, ids } = await threeSlots();
+    const [a, b, c] = ids;
+    expect(
+      await reorderSessionExercises(account, {
+        sessionId: s.id,
+        order: [c, a, b],
+      }),
+    ).toEqual({ id: s.id, order: [c, a, b] });
+    expect(await order(s.id)).toEqual([
+      ["Cable Fly", 0],
+      ["Barbell Bench Press", 1],
+      ["Incline Dumbbell Press", 2],
+    ]);
+  });
+
+  it("the same order again is a no-op (no row is written)", async () => {
+    const { s, ids } = await threeSlots();
+    await reorderSessionExercises(account, { sessionId: s.id, order: ids });
+    const before = await prisma().sessionExercise.findMany({
+      where: { sessionId: s.id },
+      orderBy: { position: "asc" },
+    });
+    await reorderSessionExercises(account, { sessionId: s.id, order: ids });
+    expect(
+      await prisma().sessionExercise.findMany({
+        where: { sessionId: s.id },
+        orderBy: { position: "asc" },
+      }),
+    ).toEqual(before);
+  });
+
+  it("a stale list is a conflict and changes nothing", async () => {
+    const { s, ids } = await threeSlots();
+    const [a, b, c] = ids;
+    const before = await order(s.id);
+    for (const stale of [
+      [b, a],
+      [c, b, a, randomUUID()],
+      [c, b, randomUUID()],
+    ]) {
+      expect(
+        (
+          await fails(
+            reorderSessionExercises(account, { sessionId: s.id, order: stale }),
+          )
+        ).code,
+      ).toBe("conflict");
+    }
+    expect(await order(s.id)).toEqual(before);
+  });
+
+  it("duplicates, non-UUIDs, and a non-list are validation errors on `order`", async () => {
+    const { s, ids } = await threeSlots();
+    const [a, b] = ids;
+    for (const bad of [[a, a, b], [a, b, "nope"], [a, b, 7], a, null]) {
+      const e = await fails(
+        reorderSessionExercises(account, { sessionId: s.id, order: bad }),
+      );
+      expect([e.code, Object.keys(e.details ?? {})]).toEqual([
+        "validation_error",
+        ["order"],
+      ]);
+    }
+  });
+
+  it("works on the active block too", async () => {
+    const { session, slot } = await createReadyDraft({ status: "active" });
+    const extra = await createTestExercise({ name: "Cable Fly" });
+    const added = await addSessionExercise(account, {
+      sessionId: session.id,
+      exerciseId: extra.id,
+      ...plan,
+    });
+    await reorderSessionExercises(account, {
+      sessionId: session.id,
+      order: [added.id, slot.id],
+    });
+    expect((await order(session.id)).map(([, p]) => p)).toEqual([0, 1]);
+    expect((await order(session.id))[0][0]).toBe("Cable Fly");
   });
 });
