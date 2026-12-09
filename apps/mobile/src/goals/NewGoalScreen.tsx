@@ -324,22 +324,20 @@ function GoalForm({
           size={56}
         />
         <View style={{ flex: 1, gap: spacing.xxs }}>
-          <Text size="lg" weight="semibold">
-            {ctx.exercise.name}
-          </Text>
-          <Text size="sm" tone="muted">
+          <Text variant="headline">{ctx.exercise.name}</Text>
+          <Text variant="caption" tone="muted">
             {ctx.exercise.meta}
           </Text>
         </View>
       </View>
       {errors.exerciseId ? (
-        <Text size="sm" tone="destructive" accessibilityRole="alert">
+        <Text variant="callout" tone="destructive" accessibilityRole="alert">
           {errors.exerciseId}
         </Text>
       ) : null}
       {ctx.gymVariable ? (
         <View style={{ gap: spacing.sm }}>
-          <Text size="sm" weight="medium">
+          <Text variant="label" tone="muted">
             Measured at
           </Text>
           <ChipGroup
@@ -354,7 +352,11 @@ function GoalForm({
             }}
           />
           {errors.gymId ? (
-            <Text size="sm" tone="destructive" accessibilityRole="alert">
+            <Text
+              variant="callout"
+              tone="destructive"
+              accessibilityRole="alert"
+            >
               {errors.gymId}
             </Text>
           ) : null}
@@ -393,7 +395,7 @@ function GoalForm({
           />
         </View>
       </View>
-      <Text size="sm" tone="muted">
+      <Text variant="caption" tone="muted">
         {"Progress is your best session's e1RM against this target's."}
       </Text>
       <Button

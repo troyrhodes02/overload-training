@@ -1,7 +1,8 @@
-import { Fragment, useCallback } from "react";
-import { Pressable, View } from "react-native";
+import { useCallback } from "react";
+import { View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import type { ActiveGoalDto } from "@overload/shared/contracts/goals";
+import { icons } from "@overload/shared/design/icons";
+import { GOALS_COPY } from "@overload/shared/goals/goal-card";
 import { GOAL_KEYS, useGoals } from "../api/goals";
 import { useRefetchWhenFocused } from "../api/training";
 import { Banner } from "../ui/Banner";
@@ -10,23 +11,23 @@ import { GroupedList, ListRow } from "../ui/GroupedList";
 import { LoadErrorState } from "../ui/LoadErrorState";
 import { clearNotice, useNotice } from "../ui/notice-store";
 import { SkeletonCard } from "../ui/Skeleton";
-import { StateView } from "../ui/StateView";
-import { Chip, Surface } from "../ui/Surface";
+import { Surface } from "../ui/Surface";
+import { Symbol } from "../ui/Symbol";
 import { TabScreen } from "../ui/TabScreen";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
-import { GoalProgressBar } from "./GoalProgressBar";
+import { GoalCard } from "./GoalCard";
 import { GoalReachedCard } from "./GoalReachedCard";
-import { activeGoalLabel, goalTitle, progressText } from "./goal-model";
 
 export const goalHref = (goalId: string) =>
   `/goals/${encodeURIComponent(goalId)}`;
 
 /**
- * G1 Goals, the Goals tab root (Pitch 21i design §6, §15): the one-time
- * "Goal reached" cards, the active goals with the web's percent, the goal
- * history, and New goal. The server ran the web's completion check before
- * answering, so a met target is a card here, never an active 100%.
+ * G1 Goals, the Goals tab root (Pitch 21i design §6, §15; Overload 2.0 A4
+ * design.md §8 G1, RD-A4-14): the one-time calm "Goal reached" cards, the
+ * active goals as GoalCards with one-line rings, the goal history, and New
+ * goal. The server ran the web's completion check before answering, so a
+ * met target is a card here, never an active 100%.
  */
 export function GoalsScreen() {
   const { spacing } = useTheme();
@@ -48,7 +49,10 @@ export function GoalsScreen() {
           retrying={query.isFetching}
         />
       ) : (
-        <SkeletonCard rows={3} />
+        <View style={{ gap: spacing.md }}>
+          <SkeletonCard rows={2} />
+          <SkeletonCard rows={2} />
+        </View>
       );
     }
     const empty = data.active.length === 0 && data.reached.length === 0;
@@ -82,18 +86,22 @@ export function GoalsScreen() {
           <GoalReachedCard key={g.goalId} goal={g} />
         ))}
         {empty ? (
-          <StateView
-            icon="target"
-            title="No goals yet."
-            message="Set a weight × reps target for a lift to track it here."
-          />
+          <GoalsEmpty />
         ) : data.active.length > 0 ? (
-          <ActiveGoals goals={data.active} />
+          <View style={{ gap: spacing.md }}>
+            {data.active.map((g) => (
+              <GoalCard
+                key={g.goalId}
+                goal={g}
+                onPress={() => router.push(goalHref(g.goalId))}
+              />
+            ))}
+          </View>
         ) : null}
         {data.historyCount > 0 ? (
           <GroupedList>
             <ListRow
-              title="Goal history"
+              title={GOALS_COPY.history}
               value={String(data.historyCount)}
               accessory="chevron"
               accessibilityHint="Reached and archived goals"
@@ -101,19 +109,20 @@ export function GoalsScreen() {
             />
           </GroupedList>
         ) : null}
-        <Button
-          label="New goal"
-          size="lg"
-          onPress={() => router.push("/goals/new")}
-        />
+        {empty ? null : (
+          <Button
+            label={GOALS_COPY.newGoal}
+            size="lg"
+            onPress={() => router.push("/goals/new")}
+          />
+        )}
       </View>
     );
   })();
 
   return (
     <TabScreen
-      eyebrow="Strength targets"
-      title="Goals"
+      title={GOALS_COPY.title}
       tourAnchor="goals-header"
       onRefresh={() => query.refetch()}
     >
@@ -122,72 +131,39 @@ export function GoalsScreen() {
   );
 }
 
-function ActiveGoals({ goals }: { goals: ActiveGoalDto[] }) {
+/**
+ * No goal at all (design.md G1, preview `GoalsEmpty`): one card with the
+ * target icon, the sentence, and New goal.
+ */
+function GoalsEmpty() {
   const { colors, spacing } = useTheme();
   return (
-    <Surface padded={false} style={{ overflow: "hidden" }}>
-      {goals.map((g, i) => (
-        <Fragment key={g.goalId}>
-          {i > 0 ? (
-            <View
-              style={{
-                height: 1,
-                marginLeft: spacing.lg,
-                backgroundColor: colors.border,
-              }}
-            />
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={activeGoalLabel(g)}
-            accessibilityHint="Opens this goal"
-            onPress={() => router.push(goalHref(g.goalId))}
-            style={({ pressed }) => ({
-              padding: spacing.lg,
-              gap: spacing.sm,
-              opacity: pressed ? 0.7 : 1,
-            })}
-          >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "baseline",
-                gap: spacing.md,
-              }}
-            >
-              <Text weight="medium" style={{ flex: 1 }} numberOfLines={2}>
-                {goalTitle(g)}
-              </Text>
-              {g.percent !== null ? (
-                <Text size="xl" weight="semibold">
-                  {progressText(g)}
-                </Text>
-              ) : null}
-            </View>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.sm,
-              }}
-            >
-              <Text size="sm" tone="muted">
-                {g.targetLabel}
-              </Text>
-              {g.exerciseArchived || g.gymArchived ? (
-                <Chip label="Archived" tone="muted" />
-              ) : null}
-            </View>
-            {g.percent !== null ? (
-              <GoalProgressBar percent={g.percent} />
-            ) : (
-              <Text size="sm" tone="muted">
-                {progressText(g)}
-              </Text>
-            )}
-          </Pressable>
-        </Fragment>
-      ))}
+    <Surface style={{ alignItems: "center", gap: spacing.xs }}>
+      <Symbol
+        name={icons.goals.sf as never}
+        size={26}
+        color={colors.textSecondary}
+      />
+      <Text
+        variant="bodyStrong"
+        align="center"
+        accessibilityRole="header"
+        style={{ marginTop: spacing.sm }}
+      >
+        {GOALS_COPY.emptyTitle}
+      </Text>
+      <Text
+        variant="callout"
+        tone="muted"
+        align="center"
+        style={{ marginBottom: spacing.md }}
+      >
+        {GOALS_COPY.emptyBody}
+      </Text>
+      <Button
+        label={GOALS_COPY.newGoal}
+        onPress={() => router.push("/goals/new")}
+      />
     </Surface>
   );
 }

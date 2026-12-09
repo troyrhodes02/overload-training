@@ -4,6 +4,10 @@ import type {
   GoalHistoryDto,
   GoalReachedDto,
 } from "@overload/shared/contracts/goals";
+import {
+  goalOutcomeLine,
+  goalScopeFootnote,
+} from "@overload/shared/goals/goal-card";
 
 /**
  * Goals' pure presentation (Pitch 21i design G1–G5). Every number is the
@@ -33,9 +37,9 @@ export function activeGoalLabel(g: ActiveGoalDto): string {
   return parts.join(", ");
 }
 
-/** "Reached Nov 3, 2026" or "Archived Nov 3, 2026". */
+/** "Reached Nov 3, 2026" or "Archived Nov 3, 2026" (the shared words). */
 export function outcomeLine(g: GoalHistoryDto): string {
-  return `${g.outcome === "completed" ? "Reached" : "Archived"} ${g.archivedLabel}`;
+  return goalOutcomeLine(g);
 }
 
 /**
@@ -95,11 +99,9 @@ export function archiveGoalConfirmation(g: GoalContextDto): {
   };
 }
 
-/** The scope line under an active goal's numbers (the web's words). */
+/** The scope line under an active goal's numbers (the shared words). */
 export function scopeFootnote(g: GoalContextDto): string {
-  return g.gymName
-    ? `Only sessions at ${g.gymName} count toward this goal. Epley estimate, same as the trend.`
-    : "Best session across all gyms. Epley estimate, same as the trend.";
+  return goalScopeFootnote(g);
 }
 
 /** The note under an active goal whose exercise or gym is archived. */
