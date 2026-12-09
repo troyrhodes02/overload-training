@@ -18,6 +18,7 @@ export function TabScreen({
   tourAnchor,
   header,
   trailing,
+  onNearEnd,
   children,
 }: {
   eyebrow?: string;
@@ -34,6 +35,11 @@ export function TabScreen({
   header?: React.ReactNode;
   /** Header capsules on the title's row (ScreenHeader). */
   trailing?: React.ReactNode;
+  /**
+   * Overload 2.0 A4 (RD-A4-6): called while the lifter scrolls within a
+   * screen's height of the end, so a continuous list loads what comes next.
+   */
+  onNearEnd?: () => void;
   children: React.ReactNode;
 }) {
   const { colors, spacing } = useTheme();
@@ -42,6 +48,17 @@ export function TabScreen({
   return (
     <ScrollView
       {...tour.scrollProps}
+      onScroll={(e) => {
+        tour.scrollProps.onScroll(e);
+        if (!onNearEnd) return;
+        const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+        if (
+          contentOffset.y + layoutMeasurement.height >=
+          contentSize.height - layoutMeasurement.height
+        ) {
+          onNearEnd();
+        }
+      }}
       contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={{

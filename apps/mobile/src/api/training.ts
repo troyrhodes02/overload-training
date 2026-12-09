@@ -12,6 +12,10 @@ import type {
   LogCardioResponseDto,
 } from "@overload/shared/contracts/cardio";
 import type { GymsResponseDto } from "@overload/shared/contracts/gyms";
+import {
+  LOGGED_EXERCISES_PATH,
+  type LoggedExerciseListDto,
+} from "@overload/shared/contracts/exercise-history";
 import type {
   HistoryMonthDto,
   HistoryWeekDto,
@@ -69,6 +73,12 @@ export const TRAINING_KEYS = {
     ["history-week", week ?? "current"] as const,
   historyWorkout: (loggedSessionId: string) =>
     ["history-workout", loggedSessionId] as const,
+  /**
+   * Overload 2.0 A4: History → Exercises (`GET /history/exercises`). Built
+   * from logged sets, so every training write marks it stale
+   * (markDerivedStale's "history" prefix).
+   */
+  loggedExercises: ["history", "exercises"] as const,
   /**
    * Pitch 26: one month of History. Its own prefix, never "history-week":
    * applyConfirmedCompletion rewrites week answers by shape (spec RD-26).
@@ -306,6 +316,18 @@ export function useHistoryWeek(week: string | null) {
   });
 }
 
+/** Overload 2.0 A4: every lift the account has logged (`GET /history/exercises`). */
+export function useLoggedExercises(opts: { enabled?: boolean } = {}) {
+  const api = useApi();
+  return useQuery<LoggedExerciseListDto, ApiError>({
+    enabled: opts.enabled ?? true,
+    staleTime: OVERVIEW_STALE_MS,
+    queryKey: TRAINING_KEYS.loggedExercises,
+    queryFn: ({ signal }) =>
+      api.request<LoggedExerciseListDto>(LOGGED_EXERCISES_PATH, { signal }),
+  });
+}
+
 /** Pitch 26: one month of History (`GET /history/calendar?month=`). */
 export function useHistoryMonth(month: string | null) {
   const api = useApi();
@@ -394,6 +416,8 @@ export function markDerivedStale(client: QueryClient): Promise<void> {
       "goal-form",
       "exercise-history",
       "this-week",
+      // Overload 2.0 A4: History → Exercises (["history", "exercises"]).
+      "history",
     ].map((key) => client.invalidateQueries({ queryKey: [key], ...stale })),
   ).then(() => undefined);
 }

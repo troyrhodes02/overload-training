@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { ActionSheetIOS, Pressable, ScrollView, View } from "react-native";
 import { PullRefresh } from "../ui/PullRefresh";
 import { Stack, router, useFocusEffect } from "expo-router";
 import type {
@@ -7,6 +7,7 @@ import type {
   ExerciseRecordsDto,
 } from "@overload/shared/contracts/exercise-history";
 import type { ExerciseGoalsDto } from "@overload/shared/contracts/goals";
+import { icons } from "@overload/shared/design/icons";
 import { formatLoad } from "@overload/shared/progression/history-format";
 import { useExerciseHistory } from "../api/goals";
 import { ApiError } from "../api/errors";
@@ -20,12 +21,13 @@ import { ProgressChip } from "../insights/ProgressChip";
 import { classificationLine } from "../library/library-model";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
-import { ChipGroup } from "../ui/ChipGroup";
 import { GroupedList, ListRow } from "../ui/GroupedList";
 import { haptic } from "../ui/haptics";
 import { LoadErrorState } from "../ui/LoadErrorState";
 import { clearNotice, useNotice } from "../ui/notice-store";
-import { SectionHeader } from "../ui/ScreenHeader";
+import { RecordTile } from "../ui/RecordTile";
+import { SectionLabel } from "../ui/SectionLabel";
+import { Symbol } from "../ui/Symbol";
 import { SkeletonCard } from "../ui/Skeleton";
 import { StateView } from "../ui/StateView";
 import { Chip, Surface } from "../ui/Surface";
@@ -33,12 +35,13 @@ import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
 import { callView } from "../workout/insight-model";
 import { TrendChart } from "./TrendChart";
-import { TrendSection } from "./TrendSection";
+import { TrendCard } from "./TrendCard";
 import {
   exerciseDetailHrefIn,
   historySections,
   isNoGymScope,
   loggedWorkoutHrefIn,
+  recordTiles,
   scopeName,
   scopeOptions,
   sessionCall,
@@ -122,7 +125,8 @@ export function ExerciseHistoryScreen({
   const e = exercise.data;
   return (
     <>
-      <Stack.Screen options={{ title: "History" }} />
+      {/* A4 (design H5): the nav title is the exercise's name, truncated. */}
+      <Stack.Screen options={{ title: e?.name ?? "History" }} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: colors.background }}
@@ -147,24 +151,29 @@ export function ExerciseHistoryScreen({
             }
           />
         ) : null}
-        <View style={{ gap: spacing.sm }}>
-          <View style={{ gap: spacing.xs }}>
-            <Text
-              size="xl"
-              weight="semibold"
-              tone={e?.isArchived ? "muted" : "default"}
-              accessibilityRole="header"
-            >
-              {e?.name ?? " "}
+        <View style={{ gap: spacing.xs, paddingHorizontal: spacing.xs }}>
+          <Text
+            variant="title2"
+            tone={e?.isArchived ? "muted" : "default"}
+            accessibilityRole="header"
+          >
+            {e?.name ?? " "}
+          </Text>
+          {e ? (
+            <Text variant="caption" tone="muted">
+              {classificationLine(e)}
             </Text>
-            {e ? <Text tone="muted">{classificationLine(e)}</Text> : null}
-            {e && (e.isCustom || e.isArchived) ? (
-              <View style={{ flexDirection: "row", gap: spacing.sm }}>
-                {e.isCustom ? <Chip label="Custom" /> : null}
-                {e.isArchived ? <Chip label="Archived" /> : null}
-              </View>
-            ) : null}
-          </View>
+          ) : null}
+          {e && (e.isCustom || e.isArchived) ? (
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              {e.isCustom ? <Chip label="Custom" /> : null}
+              {e.isArchived ? <Chip label="Archived" /> : null}
+            </View>
+          ) : null}
+        </View>
+        {body}
+        <View style={{ gap: spacing.sm }}>
+          <SectionLabel>About</SectionLabel>
           <GroupedList>
             <ListRow
               title="About this exercise"
@@ -175,9 +184,102 @@ export function ExerciseHistoryScreen({
             />
           </GroupedList>
         </View>
-        {body}
       </ScrollView>
     </>
+  );
+}
+
+/** The gym pill (A4 design H5): the selected gym, opening the others. */
+function GymPill({
+  label,
+  options,
+  selected,
+  onScope,
+}: {
+  label: string;
+  options: { value: string; label: string }[];
+  selected: string;
+  onScope: (key: string) => void;
+}) {
+  const { colors, spacing, radius } = useTheme();
+  const many = options.length > 1;
+  const choose = () => {
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: "Records and trend for",
+        options: [...options.map((o) => o.label), "Cancel"],
+        cancelButtonIndex: options.length,
+      },
+      (index) => {
+        const chosen = options[index];
+        if (chosen && chosen.value !== selected) onScope(chosen.value);
+      },
+    );
+  };
+  const face = (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: spacing.xs,
+        minHeight: 36,
+        paddingHorizontal: spacing.md,
+        borderRadius: radius.full,
+        borderWidth: 1,
+        borderColor: colors.edge,
+        backgroundColor: colors.surfaceRaised,
+      }}
+    >
+      <Symbol
+        name={icons.gym.sf as never}
+        size={13}
+        color={colors.textSecondary}
+      />
+      <Text variant="callout" weight="medium">
+        {label}
+      </Text>
+      {many ? (
+        <Symbol
+          name={icons.moveDown.sf as never}
+          size={11}
+          color={colors.textSecondary}
+        />
+      ) : null}
+    </View>
+  );
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        flexWrap: "wrap",
+        gap: spacing.sm,
+      }}
+    >
+      {many ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Gym: ${label}`}
+          accessibilityHint="Chooses the gym whose records and trend are shown"
+          onPress={choose}
+          hitSlop={4}
+          style={({ pressed }) => ({
+            minHeight: 44,
+            justifyContent: "center",
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          {face}
+        </Pressable>
+      ) : (
+        <View accessible accessibilityLabel={`Gym: ${label}`}>
+          {face}
+        </View>
+      )}
+      <Text variant="caption" tone="muted" style={{ flexShrink: 1 }}>
+        Records and trend for this gym
+      </Text>
+    </View>
   );
 }
 
@@ -214,25 +316,12 @@ function HistoryBody({
         />
       ) : null}
       {h.gymVariable && h.selectedScope ? (
-        <View style={{ gap: spacing.sm }}>
-          <Text size="sm" tone="muted">
-            History at
-          </Text>
-          {h.scopes.length > 1 ? (
-            <ChipGroup
-              label="History at"
-              layout="row"
-              options={scopeOptions(h)}
-              selected={[h.selectedScope.key]}
-              onToggle={onScope}
-            />
-          ) : (
-            <Text weight="medium">{h.selectedScope.label}</Text>
-          )}
-          <Text size="sm" tone="muted">
-            Machines differ between gyms, so each gym keeps its own records.
-          </Text>
-        </View>
+        <GymPill
+          label={h.selectedScope.label}
+          options={scopeOptions(h)}
+          selected={h.selectedScope.key}
+          onScope={onScope}
+        />
       ) : null}
 
       {s.empty ? (
@@ -243,35 +332,35 @@ function HistoryBody({
         />
       ) : s.next.length > 0 ? (
         <View style={{ gap: spacing.sm }}>
-          <SectionHeader title="Next time" />
-          {s.next.map((line, i) => (
-            <View key={i} style={{ gap: spacing.xs }}>
-              {line.label ? (
-                <Text size="sm" weight="medium">
-                  {line.label}
-                </Text>
-              ) : null}
-              {line.kind === "no_gym" ? (
-                <Text size="sm" tone="muted">
-                  Calls for machines are made per gym.
-                </Text>
-              ) : line.next.recommendation ? (
-                <InsightBlock
-                  view={{
-                    kind: "call",
-                    ...callView(line.next.recommendation, line.next.tag),
-                  }}
-                  expanded={expanded === i}
-                  onToggle={() => setExpanded((x) => (x === i ? null : i))}
-                  onRetry={() => {}}
-                />
-              ) : line.next.insufficientNote ? (
-                <Text size="sm" tone="muted">
-                  {line.next.insufficientNote}
-                </Text>
-              ) : null}
-            </View>
-          ))}
+          <SectionLabel>Next time</SectionLabel>
+          <Surface style={{ gap: spacing.md }}>
+            {s.next.map((line, i) => (
+              <View key={i} style={{ gap: spacing.xs }}>
+                {line.label ? (
+                  <Text variant="bodyStrong">{line.label}</Text>
+                ) : null}
+                {line.kind === "no_gym" ? (
+                  <Text variant="callout" tone="muted">
+                    Calls for machines are made per gym.
+                  </Text>
+                ) : line.next.recommendation ? (
+                  <InsightBlock
+                    view={{
+                      kind: "call",
+                      ...callView(line.next.recommendation, line.next.tag),
+                    }}
+                    expanded={expanded === i}
+                    onToggle={() => setExpanded((x) => (x === i ? null : i))}
+                    onRetry={() => {}}
+                  />
+                ) : line.next.insufficientNote ? (
+                  <Text variant="callout" tone="muted">
+                    {line.next.insufficientNote}
+                  </Text>
+                ) : null}
+              </View>
+            ))}
+          </Surface>
         </View>
       ) : null}
 
@@ -279,11 +368,11 @@ function HistoryBody({
         <ProNote surface="exercise-history" message={HISTORY_PRO_NOTE} />
       ) : null}
 
-      {s.records ? <Records records={s.records} scopeName={gymName} /> : null}
+      {s.records ? <Records records={s.records} /> : null}
 
       {!s.empty ? (
-        <TrendSection
-          view={s.trend}
+        <TrendCard
+          history={h}
           scopeName={gymName}
           noGymScope={noGym}
           chart={(v) => (
@@ -300,10 +389,8 @@ function HistoryBody({
 
       {!s.empty ? (
         <View style={{ gap: spacing.sm }}>
-          <SectionHeader
-            title={gymName ? `Sessions · ${gymName}` : "Sessions"}
-          />
-          <Text size="sm" tone="muted">
+          <SectionLabel>Sessions</SectionLabel>
+          <Text variant="caption" tone="muted">
             {noGym
               ? "Machine calls are made per gym, so these sessions have none."
               : "The call each session led to, from your sets as they are now."}
@@ -432,63 +519,66 @@ function SessionRow({
   );
 }
 
-function Records({
-  records,
-  scopeName: gym,
-}: {
-  records: ExerciseRecordsDto;
-  scopeName: string | null;
-}) {
+/**
+ * Records as tiles (A4 design H5, RD-A4-10): two by two; a Pro value the
+ * server withheld is a locked tile, never a number. "All rep records" (Pro
+ * only: the server sent the table) opens the full list in place.
+ */
+function Records({ records }: { records: ExerciseRecordsDto }) {
   const { spacing } = useTheme();
+  const [allReps, setAllReps] = useState(false);
+  const tiles = recordTiles(records);
+  const pairs: (typeof tiles)[] = [];
+  for (let i = 0; i < tiles.length; i += 2) pairs.push(tiles.slice(i, i + 2));
+  const reps =
+    records.kind === "loaded" && records.repRecords !== null
+      ? records.repRecords
+      : null;
   return (
     <View style={{ gap: spacing.sm }}>
-      <SectionHeader title={gym ? `Records · ${gym}` : "Records"} />
-      {records.kind === "bodyweight" ? (
-        <GroupedList>
-          <ListRow
-            title="Most reps in a set"
-            value={`${records.mostReps.reps} reps`}
-            subtitle={records.mostReps.dateLabel}
+      <SectionLabel>Records</SectionLabel>
+      <View style={{ gap: spacing.sm }}>
+        {pairs.map((pair, i) => (
+          <View key={i} style={{ flexDirection: "row", gap: spacing.sm }}>
+            {pair.map((t) => (
+              <RecordTile
+                key={t.key}
+                label={t.label}
+                value={t.value}
+                unit={t.unit}
+                note={t.note}
+                locked={t.locked}
+                spoken={t.spoken}
+              />
+            ))}
+            {pair.length === 1 && tiles.length > 1 ? (
+              <View style={{ flex: 1 }} />
+            ) : null}
+          </View>
+        ))}
+      </View>
+      {reps && reps.length > 0 ? (
+        <View style={{ alignItems: "flex-start" }}>
+          <Button
+            label={allReps ? "Hide rep records" : "All rep records"}
+            variant="text"
+            accessibilityState={{ expanded: allReps }}
+            onPress={() => setAllReps((v) => !v)}
           />
-        </GroupedList>
-      ) : (
-        <GroupedList>
-          <ListRow
-            title="Best set"
-            value={`${formatLoad(records.bestSet.weightLbs)} × ${records.bestSet.reps} lb`}
-            subtitle={records.bestSet.dateLabel}
-          />
-          <ListRow
-            title="Best e1RM · estimate"
-            value={
-              records.bestE1rm === null
-                ? "— Part of Pro"
-                : `${records.bestE1rm} lb`
-            }
-            subtitle={
-              records.bestE1rm === null
-                ? undefined
-                : `from ${formatLoad(records.bestSet.weightLbs)} × ${records.bestSet.reps}`
-            }
-          />
-          <ListRow
-            title="Heaviest weight"
-            value={`${formatLoad(records.heaviest.weightLbs)} × ${records.heaviest.reps}`}
-            subtitle={records.heaviest.dateLabel}
-          />
-          {records.repRecords !== null && records.repRecords.length > 0 ? (
+        </View>
+      ) : null}
+      {reps && allReps ? (
+        <GroupedList footer="Most reps at this weight or heavier">
+          {reps.map((r) => (
             <ListRow
-              title="Rep records"
-              subtitle="Most reps at this weight or heavier"
-              value={records.repRecords
-                .map((r) => `${formatLoad(r.weightLbs)} lb × ${r.reps}`)
-                .join("\n")}
-              valuePlacement="below"
+              key={`${r.weightLbs}-${r.reps}`}
+              title={`${formatLoad(r.weightLbs)} lb`}
+              value={`× ${r.reps}`}
             />
-          ) : null}
+          ))}
         </GroupedList>
-      )}
-      <Text size="sm" tone="muted">
+      ) : null}
+      <Text variant="caption" tone="muted">
         {"Working sets of finished workouts. Deload weeks don't count."}
       </Text>
     </View>
@@ -514,8 +604,8 @@ function Goals({
   if (goals.bodyweight && !goals.active && goals.past.length === 0) {
     return (
       <View style={{ gap: spacing.sm }}>
-        <SectionHeader title="Goals" />
-        <Text size="sm" tone="muted">
+        <SectionLabel>Goals</SectionLabel>
+        <Text variant="caption" tone="muted">
           {"Bodyweight lifts don't take weight × reps goals."}
         </Text>
       </View>
@@ -523,7 +613,7 @@ function Goals({
   }
   return (
     <View style={{ gap: spacing.sm }}>
-      <SectionHeader title="Goals" />
+      <SectionLabel>Goals</SectionLabel>
       <GroupedList>
         {goals.active ? (
           <ListRow

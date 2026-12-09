@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
-import { parseIsoDate } from "@overload/shared/plan/calendar";
-import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import { View } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
+import { router, useLocalSearchParams } from "expo-router";
 import type {
   HistoryWeekDto,
   LoggedHistoryDay,
@@ -16,22 +16,37 @@ import type {
   WeekDayDto,
   WeekDayState,
 } from "@overload/shared/contracts/logging";
+import { useHistoryWeek, useRefetchWhenFocused } from "../api/training";
 import {
-  TRAINING_KEYS,
-  useHistoryWeek,
-  useRefetchWhenFocused,
-} from "../api/training";
+  HISTORY_COPY,
+  HISTORY_SEGMENTS,
+  historyBlockLine,
+  historyRowChip,
+  historyRowMeta,
+  historyWeekLabel,
+  dateColumnParts,
+  NEW_BEST_COPY,
+} from "@overload/shared/progression/logged-exercise-list";
 import { CARDIO_LABEL, STATE_LABEL, STATE_TONE } from "./day-state";
+import { useAccountToday } from "./account-today";
 import { HistoryCalendarScreen } from "./HistoryCalendarScreen";
+import { HistoryExercisesView } from "./HistoryExercisesView";
 import { HistoryFrame } from "./HistoryFrame";
-import { setHistoryView, useHistoryView } from "./view-store";
+import {
+  historyViewParam,
+  setHistoryView,
+  useHistoryView,
+  type HistoryView,
+} from "./view-store";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
+import { DateColumnRow } from "../ui/DateColumnRow";
 import { GroupedList, ListRow } from "../ui/GroupedList";
-import { Chip, Surface, type ChipTone } from "../ui/Surface";
-import { Symbol } from "../ui/Symbol";
-import { SkeletonCard } from "../ui/Skeleton";
+import { NewBestTag } from "../ui/NewBestTag";
+import { SectionLabel } from "../ui/SectionLabel";
+import { Chip, Surface } from "../ui/Surface";
+import { Skeleton, SkeletonCard } from "../ui/Skeleton";
 import { LoadErrorState } from "../ui/LoadErrorState";
 import { StateView } from "../ui/StateView";
 import { Text } from "../ui/Text";
@@ -155,12 +170,26 @@ export function historyRows(week: HistoryWeekDto): HistoryRow[] {
     .map(({ order: _o, ...row }) => row as HistoryRow);
 }
 
-/** The week header's second line. */
+/** The week header's second line (the shared block line, A4 design H1). */
 export function weekSubtitle(week: HistoryWeekDto): string {
-  if (week.view.kind === "active") {
-    return `${week.view.blockName} · Week ${week.view.weekNumber} of ${week.view.lengthWeeks}`;
-  }
-  return week.view.blocks.map((b) => b.name).join(" · ");
+  return historyBlockLine(week.view);
+}
+
+/**
+ * A week's rows newest date first (A4 design H1: the boards stack the week
+ * newest first); on one date, lifting stays before cardio.
+ */
+export function newestFirst(rows: HistoryRow[]): HistoryRow[] {
+  return rows
+    .map((row, i) => ({ row, i }))
+    .sort((a, b) =>
+      a.row.dateIso === b.row.dateIso
+        ? a.i - b.i
+        : a.row.dateIso < b.row.dateIso
+          ? 1
+          : -1,
+    )
+    .map((x) => x.row);
 }
 
 const openable = (row: HistoryRow) =>
@@ -169,56 +198,76 @@ const openable = (row: HistoryRow) =>
   (row.state === "complete" || row.state === "in_progress");
 
 /**
- * H1 History (Pitch 21e design §6, §15; RD-15): all-time, one week per
- * request, from the server's week (the web's getHistoryWeek). ‹ and › stop
- * where the server says; Earlier blocks jumps to a past block's first week.
+ * H1 History (Pitch 21e design §6; Overload 2.0 A4 design H1, RD-A4-1):
+ * Workouts · Calendar · Exercises. `/history?view=exercises` (the Spotlight's
+ * "All exercises") selects a segment; the choice is then kept for the run.
  */
 export function HistoryScreen() {
   const view = useHistoryView();
+  const params = useLocalSearchParams<{ view?: string }>();
+  const fromLink = historyViewParam(params?.view);
+  useEffect(() => {
+    if (fromLink) setHistoryView(fromLink);
+  }, [fromLink]);
   const viewSwitch = (
-    <SegmentedControl
-      label="History view"
-      options={HISTORY_VIEWS}
+    <SegmentedControl<HistoryView>
+      label={HISTORY_COPY.segmentsLabel}
+      options={HISTORY_SEGMENTS.map((s) => ({ value: s.key, label: s.label }))}
       value={view}
       onChange={setHistoryView}
     />
   );
-  return view === "calendar" ? (
-    <HistoryCalendarScreen viewSwitch={viewSwitch} />
-  ) : (
-    <HistoryListScreen viewSwitch={viewSwitch} />
-  );
+  if (view === "calendar") {
+    return <HistoryCalendarScreen viewSwitch={viewSwitch} />;
+  }
+  if (view === "exercises") {
+    return <HistoryExercisesView viewSwitch={viewSwitch} />;
+  }
+  return <HistoryListScreen viewSwitch={viewSwitch} />;
 }
 
-const HISTORY_VIEWS = [
-  { value: "list", label: "List" },
-  { value: "calendar", label: "Calendar" },
-] as const;
-
-/** The week list (Pitch 21e), unchanged apart from the switch above it. */
+/**
+ * Workouts (A4 RD-A4-6): weeks newest first in one continuous scroll. Each
+ * week is still one read of the shipped one-week API (`GET /history?week=`);
+ * the week before loads as the lifter nears the end (or with the button
+ * that ends the list), and "That's everything." follows the earliest week.
+ * Earlier blocks start the list at a past block's first week.
+ */
 function HistoryListScreen({ viewSwitch }: { viewSwitch: React.ReactNode }) {
   const { spacing } = useTheme();
-  const [week, setWeek] = useState<string | null>(null);
-  const query = useHistoryWeek(week);
-  useRefetchWhenFocused(TRAINING_KEYS.historyWeek(week));
-  const data = query.data;
-  const failure = query.error;
-  const retry = () => void query.refetch();
+  const client = useQueryClient();
+  const today = useAccountToday();
+  // The first week shown (null: this week) and the earlier weeks loaded.
+  const [weeks, setWeeks] = useState<(string | null)[]>([null]);
+  const head = useHistoryWeek(weeks[0]);
+  const last = useHistoryWeek(weeks[weeks.length - 1]);
+  useRefetchWhenFocused(["history-week"]);
+  const headData = head.isPlaceholderData ? undefined : head.data;
+  const lastData = last.isPlaceholderData ? undefined : last.data;
+
+  const loadEarlier = () => {
+    const prev = lastData?.prevWeekStart ?? null;
+    if (!prev || weeks.includes(prev)) return;
+    setWeeks((w) => (w.includes(prev) ? w : [...w, prev]));
+  };
+  const jumpTo = (weekStart: string | null) => setWeeks([weekStart]);
+  const refresh = () =>
+    client.refetchQueries({ queryKey: ["history-week"], type: "active" });
 
   const body = (() => {
-    if (!data) {
+    if (!headData) {
       // A failed week never strands the lifter (review #3): retry it, or go
       // back to this week.
-      return query.isError ? (
+      return head.isError ? (
         <LoadErrorState
-          error={failure}
-          subject={week ? "That week" : "History"}
-          request={week ? `GET /history?week=${week}` : "GET /history"}
-          onRetry={retry}
-          retrying={query.isFetching}
+          error={head.error}
+          subject={weeks[0] ? "That week" : "History"}
+          request={weeks[0] ? `GET /history?week=${weeks[0]}` : "GET /history"}
+          onRetry={() => void head.refetch()}
+          retrying={head.isFetching}
           secondaryAction={
-            week
-              ? { label: "Back to this week", onPress: () => setWeek(null) }
+            weeks[0]
+              ? { label: "Back to this week", onPress: () => jumpTo(null) }
               : undefined
           }
         />
@@ -226,272 +275,235 @@ function HistoryListScreen({ viewSwitch }: { viewSwitch: React.ReactNode }) {
         <SkeletonCard rows={5} />
       );
     }
-    if (!data.hasAnyHistory) {
+    if (!headData.hasAnyHistory) {
       return (
         <StateView
           icon="clock.arrow.circlepath"
-          title="No workouts yet."
-          message="Finish your first workout and it shows up here, week by week, for as long as you train."
+          title={HISTORY_COPY.neverTitle}
+          message={HISTORY_COPY.neverBody}
         />
       );
     }
-    const rows = historyRows(data);
-    // Moving to another week: the shown week stays, dimmed, until the new
-    // one arrives (a failure falls through to the state above).
-    const moving = query.isPlaceholderData && query.isFetching;
     return (
       <View style={{ gap: spacing.xl }}>
-        <WeekHeader
-          week={data}
-          loading={moving}
-          // This week is the plain read, so its cached answer is reused.
-          onMove={(to) => setWeek(to === data.thisWeekStart ? null : to)}
-        />
-        {query.isError ? (
+        {weeks[0] !== null ? (
+          <View style={{ alignItems: "flex-start" }}>
+            <Button
+              label="Back to this week"
+              variant="text"
+              onPress={() => jumpTo(null)}
+            />
+          </View>
+        ) : null}
+        {head.isError ? (
           <Banner message="Couldn't refresh this week. Pull to try again." />
         ) : null}
-        <View style={{ opacity: moving ? 0.5 : 1 }}>
-          {rows.length === 0 ? (
-            <Surface>
-              <Text tone="muted" align="center">
-                Nothing logged this week.
-              </Text>
-            </Surface>
+        {weeks.map((w, i) => (
+          <View key={w ?? "current"} style={{ gap: spacing.xl }}>
+            <WeekSection week={w} today={today} />
+            {/*
+              Earlier blocks sit under the first week: the end of a
+              continuous list keeps moving, so they stay reachable here.
+            */}
+            {i === 0 && headData.earlierBlocks.length > 0 ? (
+              <GroupedList header={HISTORY_COPY.earlierBlocks}>
+                {headData.earlierBlocks.map((b) => (
+                  <ListRow
+                    key={b.mesocycleId}
+                    title={b.name}
+                    subtitle={b.rangeLabel}
+                    accessory="chevron"
+                    accessibilityHint="Opens this block's first week"
+                    onPress={() => jumpTo(b.weekStart)}
+                  />
+                ))}
+              </GroupedList>
+            ) : null}
+          </View>
+        ))}
+        {lastData ? (
+          lastData.prevWeekStart === null ? (
+            <Text variant="caption" tone="muted" align="center">
+              {HISTORY_COPY.everything}
+            </Text>
           ) : (
-            <Surface padded={false}>
-              {rows.map((row, i) => (
-                <HistoryRowView
-                  key={row.key}
-                  row={row}
-                  first={i === 0}
-                  onPress={
-                    openable(row) && row.kind === "workout"
-                      ? () =>
-                          router.push(
-                            loggedWorkoutHref(row.loggedSessionId!) +
-                              (row.state === "in_progress"
-                                ? "?inProgress=1"
-                                : ""),
-                          )
-                      : row.kind === "cardio" && row.target
-                        ? () => router.push(cardioHref(row.target!))
-                        : undefined
-                  }
-                />
-              ))}
-            </Surface>
-          )}
-        </View>
-        {data.earlierBlocks.length > 0 ? (
-          <GroupedList header="Earlier blocks">
-            {data.earlierBlocks.map((b) => (
-              <ListRow
-                key={b.mesocycleId}
-                title={b.name}
-                subtitle={b.rangeLabel}
-                accessory="chevron"
-                accessibilityHint="Opens this block's first week"
-                onPress={() => setWeek(b.weekStart)}
+            <View style={{ alignItems: "center" }}>
+              <Button
+                label={HISTORY_COPY.loadEarlier}
+                variant="text"
+                onPress={loadEarlier}
               />
-            ))}
-          </GroupedList>
+            </View>
+          )
         ) : null}
       </View>
     );
   })();
 
   return (
-    <HistoryFrame viewSwitch={viewSwitch} onRefresh={() => query.refetch()}>
+    <HistoryFrame
+      viewSwitch={viewSwitch}
+      onRefresh={refresh}
+      onNearEnd={loadEarlier}
+    >
       {body}
     </HistoryFrame>
   );
 }
 
-function WeekHeader({
-  week,
-  loading,
-  onMove,
-}: {
-  week: HistoryWeekDto;
-  loading: boolean;
-  onMove: (weekStart: string) => void;
-}) {
-  const { colors, radius, spacing, controlHeight } = useTheme();
-  const subtitle = weekSubtitle(week);
-  const arrow = (direction: "prev" | "next", target: string | null) => {
-    const disabled = target === null || loading;
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          direction === "prev" ? "Previous week" : "Next week"
-        }
-        accessibilityState={{ disabled }}
-        disabled={disabled}
-        onPress={() => target && onMove(target)}
-        style={({ pressed }) => ({
-          width: controlHeight.touchMin,
-          height: controlHeight.touchMin,
-          borderRadius: radius.lg,
-          backgroundColor: colors.secondary,
-          alignItems: "center",
-          justifyContent: "center",
-          opacity: disabled ? 0.4 : pressed ? 0.7 : 1,
-        })}
-      >
-        <Symbol
-          name={direction === "prev" ? "chevron.left" : "chevron.right"}
-          size={16}
-          color={colors.foreground}
-          weight="semibold"
-        />
-      </Pressable>
-    );
-  };
-  return (
-    <View style={{ gap: spacing.sm }}>
-      <Surface
-        padded={false}
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: spacing.sm,
-          padding: spacing.xs + 2,
-        }}
-      >
-        {arrow("prev", week.prevWeekStart)}
-        <View style={{ flex: 1, alignItems: "center", gap: spacing.xxs }}>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing.xs,
-            }}
-          >
-            <Text weight="semibold" accessibilityRole="header">
-              {week.rangeLabel}
-            </Text>
-            {loading ? (
-              <ActivityIndicator size="small" color={colors.mutedForeground} />
-            ) : null}
-          </View>
-          {subtitle ? (
-            <Text size="xs" tone="muted" align="center">
-              {subtitle}
-            </Text>
-          ) : null}
-        </View>
-        {arrow("next", week.nextWeekStart)}
-      </Surface>
-      {!week.isThisWeek ? (
-        <View style={{ alignItems: "flex-end" }}>
+/** One week of the continuous list: its label, block line, and rows. */
+function WeekSection({ week, today }: { week: string | null; today: string }) {
+  const { spacing } = useTheme();
+  const query = useHistoryWeek(week);
+  const data = query.isPlaceholderData ? undefined : query.data;
+  if (!data) {
+    return query.isError ? (
+      <View testID="history-week-failed" style={{ gap: spacing.sm }}>
+        <Text variant="callout" tone="muted">
+          {HISTORY_COPY.earlierFailed}
+        </Text>
+        <View style={{ alignItems: "flex-start" }}>
           <Button
-            label="This week"
-            variant="text"
-            onPress={() => onMove(week.thisWeekStart)}
+            label={HISTORY_COPY.retry}
+            variant="secondary"
+            loading={query.isFetching}
+            onPress={() => void query.refetch()}
           />
         </View>
-      ) : null}
+      </View>
+    ) : (
+      <View
+        testID="history-week-loading"
+        accessibilityLabel="Loading"
+        style={{ gap: spacing.sm }}
+      >
+        <Skeleton width={90} height={12} />
+        <SkeletonCard rows={1} />
+      </View>
+    );
+  }
+  const rows = newestFirst(historyRows(data));
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <View style={{ gap: spacing.xxs, paddingHorizontal: spacing.xs }}>
+        <SectionLabel>{historyWeekLabel(data, today)}</SectionLabel>
+        <Text variant="caption" tone="muted">
+          {weekSubtitle(data)}
+        </Text>
+      </View>
+      {rows.length === 0 ? (
+        <Surface>
+          <Text tone="muted" align="center">
+            {data.view.kind === "active"
+              ? HISTORY_COPY.emptyActiveWeek
+              : HISTORY_COPY.emptyWeek}
+          </Text>
+        </Surface>
+      ) : (
+        <Surface padded={false}>
+          {rows.map((row, i) => (
+            <HistoryRowView
+              key={row.key}
+              row={row}
+              week={data}
+              today={today}
+              first={i === 0}
+              onPress={
+                openable(row) && row.kind === "workout"
+                  ? () =>
+                      router.push(
+                        loggedWorkoutHref(row.loggedSessionId!) +
+                          (row.state === "in_progress" ? "?inProgress=1" : ""),
+                      )
+                  : row.kind === "cardio" && row.target
+                    ? () => router.push(cardioHref(row.target!))
+                    : undefined
+              }
+            />
+          ))}
+        </Surface>
+      )}
     </View>
   );
 }
 
-const SHORT_WEEKDAY = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  timeZone: "UTC",
-});
-
 /** A server date's column: "MON" over "9" (the server's date, UTC-formatted). */
 export function dateColumn(iso: string): { weekday: string; day: string } {
-  const date = parseIsoDate(iso);
-  if (!date) return { weekday: "", day: iso };
-  return {
-    weekday: SHORT_WEEKDAY.format(date).toUpperCase(),
-    day: String(date.getUTCDate()),
-  };
+  const parts = dateColumnParts(iso);
+  return { weekday: parts.weekday.toUpperCase(), day: parts.day };
 }
 
-/** One row of the week: the date column, what it was, and its state as a word. */
+/**
+ * One row of the week (A4 design H1): the date column, the name, the meta
+ * line from the server's facts ("Northside Strength · 9 sets"), New best,
+ * and the state chip for anything but Done. Without facts (an older server)
+ * a row shows its name and state only.
+ */
 function HistoryRowView({
   row,
+  week,
+  today,
   first,
   onPress,
 }: {
   row: HistoryRow;
+  week: HistoryWeekDto;
+  today: string;
   first: boolean;
   onPress?: () => void;
 }) {
-  const { colors, spacing } = useTheme();
-  const col = dateColumn(row.dateIso);
-  const title = row.kind === "workout" ? row.sessionName : row.label;
-  const state =
-    row.kind === "workout" ? STATE_LABEL[row.state] : (row.state ?? null);
-  const tone: ChipTone =
-    row.kind === "workout"
-      ? STATE_TONE[row.state]
-      : row.state === "Done"
-        ? "progress"
-        : "muted";
-  const content = (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.md,
-        minHeight: 60,
-        paddingHorizontal: spacing.md,
-        paddingVertical: spacing.sm,
-        borderTopWidth: first ? 0 : 1,
-        borderTopColor: colors.border,
-      }}
-    >
-      <View style={{ width: 40, alignItems: "center" }}>
-        <Text
-          size="xs"
-          weight="medium"
-          tone="muted"
-          style={{ letterSpacing: 0.6 }}
-        >
-          {col.weekday}
-        </Text>
-        <Text size="lg" weight="semibold">
-          {col.day}
-        </Text>
-      </View>
-      <View style={{ flex: 1, gap: spacing.xxs }}>
-        <Text weight="medium">{title}</Text>
-        {row.kind === "cardio" ? (
-          <Text size="sm" tone="muted">
-            Cardio
-          </Text>
-        ) : null}
-      </View>
-      {state ? <Chip label={state} tone={tone} /> : null}
-      {onPress ? (
-        <Symbol name="chevron.right" size={13} color={colors.mutedForeground} />
-      ) : null}
-    </View>
-  );
-  const label = `${title}, ${row.dateLabel}${state ? `, ${state}` : ""}`;
-  return onPress ? (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={
-        row.kind === "workout"
-          ? "Opens this workout"
-          : row.target?.mode === "edit"
+  if (row.kind === "cardio") {
+    const chip = row.state && row.state !== "Done" ? row.state : null;
+    return (
+      <DateColumnRow
+        dateIso={row.dateIso}
+        title="Cardio"
+        meta={row.label}
+        first={first}
+        trailing={chip ? <Chip label={chip} /> : null}
+        onPress={onPress}
+        accessibilityLabel={`${row.label}, ${row.dateLabel}${row.state ? `, ${row.state}` : ""}`}
+        accessibilityHint={
+          row.target?.mode === "edit"
             ? "Opens this cardio to correct it"
             : "Opens this cardio to log it"
+        }
+      />
+    );
+  }
+  const facts = row.loggedSessionId
+    ? week.rowFacts?.[row.loggedSessionId]
+    : undefined;
+  const isToday = row.dateIso === today;
+  const meta = historyRowMeta({ state: row.state, facts, isToday });
+  const chip = historyRowChip(row.state, isToday);
+  const newBest = facts?.newBest === true;
+  const label = [
+    row.sessionName,
+    row.dateLabel,
+    meta,
+    newBest ? NEW_BEST_COPY.spoken : null,
+    STATE_LABEL[row.state],
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <DateColumnRow
+      dateIso={row.dateIso}
+      title={row.sessionName}
+      accentTitle={isToday && row.state === "upcoming"}
+      meta={meta}
+      first={first}
+      trailing={
+        newBest ? (
+          <NewBestTag />
+        ) : chip ? (
+          <Chip label={STATE_LABEL[chip]} tone={STATE_TONE[chip]} />
+        ) : null
       }
       onPress={onPress}
-      style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
-    >
-      {content}
-    </Pressable>
-  ) : (
-    <View accessible accessibilityLabel={label}>
-      {content}
-    </View>
+      accessibilityLabel={label}
+      accessibilityHint="Opens this workout"
+    />
   );
 }
