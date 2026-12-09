@@ -54,6 +54,7 @@ import { UnfinishedWorkouts } from "./UnfinishedWorkouts";
 import { QuietActions, QuietActionsContext } from "./quiet-actions";
 import { TodayHeader } from "./TodayHeader";
 import { TodayGoals, TodayRecent } from "./TodaySections";
+import { TodayProgress } from "./Spotlight";
 import { Ring } from "../ui/Ring";
 import {
   setRing,
@@ -113,6 +114,7 @@ export function TodayView() {
             todayInsights.data,
           )}
           view={today.data}
+          full={todayInsights}
           week={thisWeek.data?.week ?? null}
           onReloadWeek={() => {
             void thisWeek.refetch();
@@ -168,6 +170,7 @@ function wingItPlacement(dashboard: DashboardDto): WingItPlacement {
 function TodayContent({
   calls,
   view,
+  full,
   week,
   onReloadWeek,
   stale,
@@ -179,6 +182,12 @@ function TodayContent({
   calls: PlannedProgressionDto[] | null;
   wingItStarter: WingItStarter;
   view: TodayDto;
+  /** The full `GET /today` (the gated read): the Spotlight comes from it. */
+  full: {
+    data: TodayDto | undefined;
+    isError: boolean;
+    refetch: () => unknown;
+  };
   /** This block week (OVE-241), or null with none (no strip then). */
   week: ThisWeekDto | null;
   onReloadWeek: () => void;
@@ -298,6 +307,9 @@ function TodayContent({
           onStart={() => void wingItStarter.run(view.wingIt)}
         />
       )}
+      {/* Overload 2.0 A3 Spotlight: under the workout, above Goals, from the
+          full read (the web's right column; design.md §10.1). */}
+      <TodayProgress view={view} full={full} />
       {/* Overload 2.0 A3: Goals (not while a missed day waits) and Recent. */}
       {view.dashboard.kind === "missed_day" ? null : <TodayGoals />}
       <TodayRecent recent={view.recent} />

@@ -1,7 +1,25 @@
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { Text } from "./Text";
 import { useTheme } from "./ThemeProvider";
+
+/**
+ * The ring's box at the lifter's text size (Overload 2.0 A3, RD-A3-32): the
+ * centre label follows Dynamic Type, so the box and stroke grow with the font
+ * scale (never shrink below `size`) and the label always fits on one line —
+ * "86%" never truncates. The label's own font size stays the base one: the
+ * system scales it by the same factor as the box.
+ */
+export function ringGeometry(size: number, stroke: number, fontScale: number) {
+  const scale = Math.max(1, Number.isFinite(fontScale) ? fontScale : 1);
+  const box = Math.round(size * scale);
+  return {
+    box,
+    stroke: stroke * scale,
+    labelSize: Math.max(12, Math.round(size * 0.24)),
+    labelLineHeight: Math.max(16, Math.round(size * 0.3)),
+  };
+}
 
 /**
  * The Layered progress ring (Overload 2.0 design.md §5.1): a 4-point
@@ -12,11 +30,11 @@ import { useTheme } from "./ThemeProvider";
  */
 export function Ring({
   value,
-  size = 56,
+  size: baseSize = 56,
   label,
   sublabel,
   accessibilityLabel,
-  stroke = 4,
+  stroke: baseStroke = 4,
 }: {
   /** 0–1. */
   value: number;
@@ -29,6 +47,10 @@ export function Ring({
   stroke?: number;
 }) {
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const g = ringGeometry(baseSize, baseStroke, fontScale);
+  const size = g.box;
+  const stroke = g.stroke;
   const r = (size - stroke) / 2;
   const circumference = 2 * Math.PI * r;
   const v = Math.min(1, Math.max(0, value));
@@ -38,6 +60,7 @@ export function Ring({
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(v * 100) }}
+      testID="ring"
       style={{
         width: size,
         height: size,
@@ -78,8 +101,8 @@ export function Ring({
             variant="headline"
             numberOfLines={1}
             style={{
-              fontSize: Math.max(15, Math.round(size * 0.3)),
-              lineHeight: Math.max(18, Math.round(size * 0.34)),
+              fontSize: Math.max(15, Math.round(baseSize * 0.3)),
+              lineHeight: Math.max(18, Math.round(baseSize * 0.34)),
             }}
           >
             {label}
@@ -98,9 +121,10 @@ export function Ring({
           variant="bodyStrong"
           numberOfLines={1}
           adjustsFontSizeToFit={false}
+          testID="ring-label"
           style={{
-            fontSize: Math.max(12, Math.round(size * 0.24)),
-            lineHeight: Math.max(16, Math.round(size * 0.3)),
+            fontSize: g.labelSize,
+            lineHeight: g.labelLineHeight,
           }}
         >
           {label}

@@ -11,7 +11,11 @@ import {
   getPlannedProgression,
   getSessionProgressionSummary,
 } from "@/lib/progression/queries";
-import { resolveRequestEntitlement } from "@/lib/entitlements/resolve";
+import {
+  resolveRequestEntitlement,
+  type RequestEntitlement,
+} from "@/lib/entitlements/resolve";
+import { getSpotlight } from "@/lib/progression/spotlight";
 import { reconcileGoalCompletionsSafely } from "@/lib/goals/goals";
 import {
   countActiveGoals,
@@ -83,6 +87,12 @@ export async function getTodayView(
      * page never sets it.
      */
     core?: boolean;
+    /**
+     * Overload 2.0 A3 Spotlight: false leaves the Spotlight out of this read
+     * because the caller streams it itself through `getTodaySpotlight` (the
+     * web page's Suspense boundary). Default true.
+     */
+    spotlight?: boolean;
   } = {},
 ): Promise<TodayDto> {
   // One instant for the greeting's clock and the entitlement.
@@ -198,6 +208,20 @@ export async function getTodayView(
         : Promise.resolve(null),
     ]);
 
+  // Overload 2.0 A3 Spotlight (spec §13): after the calls, from the gated
+  // reads only. A failed read (logged inside, no personal data) answers
+  // `spotlight: null` (RD-A3-31): Today always loads, and the field is never
+  // absent from a full read of this server.
+  const spotlight =
+    opts.spotlight === false
+      ? undefined
+      : ((await getSpotlight(
+          account,
+          today,
+          plannedProgression,
+          entitlement,
+        )) ?? null);
+
   return {
     today,
     greeting,
@@ -209,5 +233,28 @@ export async function getTodayView(
     unfinishedWorkouts,
     wingIt,
     recent,
+    ...(spotlight === undefined ? {} : { spotlight }),
   };
+}
+
+/**
+ * The Spotlight for a Today view already read with `spotlight: false` (the
+ * web page streams it in its own Suspense boundary): the same server read,
+ * on that view's day and calls. Null for nothing to show; undefined when the
+ * read failed, so the web page (and only it) can show the failed line with
+ * Retry. `getTodayView`, which the mobile API serializes, answers null then.
+ */
+export async function getTodaySpotlight(
+  account: Account,
+  view: Pick<TodayDto, "today" | "plannedProgression">,
+  entitlement?: RequestEntitlement,
+) {
+  let resolved: RequestEntitlement;
+  try {
+    resolved = entitlement ?? (await resolveRequestEntitlement(account));
+  } catch {
+    // The same failure rule as the read itself (RD-A3-31): never fail Today.
+    return undefined;
+  }
+  return getSpotlight(account, view.today, view.plannedProgression, resolved);
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { LayeredCard } from "@/components/layered/card";
@@ -6,6 +6,10 @@ import { TodayHeader } from "@/components/today/today-header";
 import { WorkoutCard } from "@/components/today/workout-card";
 import { TodayGoals } from "@/components/today/today-goals";
 import { TodayRecent } from "@/components/today/today-recent";
+import {
+  SpotlightSectionSkeleton,
+  TodaySpotlight,
+} from "@/components/today/spotlight";
 import { MissedDayPrompt } from "@/components/logging/missed-day-prompt";
 import { UnfinishedWorkouts } from "@/components/logging/unfinished-workouts";
 import type { DashboardTodayDto } from "@/lib/logging/queries";
@@ -22,7 +26,7 @@ import { SessionGoalRows } from "@/components/goals/session-goal-rows";
 import { dashboardShowsGoals } from "@overload/shared/goals/dashboard";
 import { CardioCards, CardioFocal } from "@/components/cardio/cardio-today";
 import { requireAccount } from "@/lib/data/account";
-import { getTodayView } from "@/lib/views/today";
+import { getTodaySpotlight, getTodayView } from "@/lib/views/today";
 import { getThisWeek } from "@/lib/logging/this-week";
 import { ThisWeekStrip } from "@/components/logging/this-week-strip";
 import { tourAnchor } from "@/lib/tour/steps";
@@ -161,10 +165,15 @@ export default async function TodayPage() {
   // exercise's call, the summary, and the goals — reconciled before goals are
   // read (Goals R54) — exactly what GET /api/mobile/v1/today returns.
   // This week's strip (OVE-240): the same effective schedule, read alongside.
+  // The Spotlight (Overload 2.0 A3) streams in its own Suspense boundary, so
+  // the view leaves it out and the page starts its read right after.
   const [view, week] = await Promise.all([
-    getTodayView(account),
+    getTodayView(account, { spotlight: false }),
     getThisWeek(account),
   ]);
+  // Only with a finished workout: without one there is nothing to feature.
+  const spotlight =
+    (view.recent ?? []).length > 0 ? getTodaySpotlight(account, view) : null;
   const dash = view.dashboard;
   // Today's own block sits under the week strip; another selected day shows
   // its preview there instead. No strip with no active block week.
@@ -203,11 +212,20 @@ export default async function TodayPage() {
   // the workout on every state but a missed day; on desktop they form the
   // right column (p3w-dToday-*).
   const showGoals = dashboardShowsGoals(dash.kind);
+  // The Spotlight needs a finished workout, so Recent is never empty when it
+  // has something to show; without one there is no Progress section at all.
+  const hasFinished = (view.recent ?? []).length > 0;
   // No empty landmark when there is nothing to show (A3 review).
-  const hasSide =
-    (showGoals && view.goals !== null) || (view.recent ?? []).length > 0;
+  const hasSide = (showGoals && view.goals !== null) || hasFinished;
   const side = (
     <>
+      {/* Overload 2.0 A3: the Progress Spotlight under the workout (phone)
+          and at the top of the right column (desktop, p3w-dToday-*). */}
+      {spotlight ? (
+        <Suspense fallback={<SpotlightSectionSkeleton />}>
+          <TodaySpotlight load={spotlight} />
+        </Suspense>
+      ) : null}
       {showGoals && view.goals ? <TodayGoals goals={view.goals} /> : null}
       <TodayRecent recent={view.recent ?? []} />
     </>
@@ -221,7 +239,10 @@ export default async function TodayPage() {
     >
       <section className="space-y-6">{main}</section>
       {hasSide ? (
-        <aside aria-label="Goals and recent workouts" className="space-y-6">
+        <aside
+          aria-label="Progress, goals and recent workouts"
+          className="space-y-6"
+        >
           {side}
         </aside>
       ) : null}
