@@ -55,7 +55,7 @@ export function WorkoutShareMenu({
         </DropdownMenuContent>
       </DropdownMenu>
       {error ? (
-        <p role="alert" className="mt-1 text-sm text-destructive">
+        <p role="alert" className="mt-1 text-sm text-destructive-text">
           {error}
         </p>
       ) : null}

@@ -237,3 +237,84 @@ describe("the web workout summary", () => {
     await expect(render()).rejects.toThrow("NOT_FOUND");
   });
 });
+
+/**
+ * Overload 2.0 A4 (design §10, RD-A4-22, RD-A4-23): a lift that set a new
+ * best set gets the New best set card on the summary, whose Make a progress
+ * card opens the composer for that set; an older server (no `newBestSet`)
+ * shows none. The card the composer makes never says best (Pitch 28); the
+ * words here are the lifter's own summary.
+ */
+describe("the summary's New best set card (A4)", () => {
+  const withBest = () =>
+    detail({
+      exercises: [
+        {
+          ...detail().exercises[0]!,
+          newBestSet: {
+            loggedSetId: "s-2",
+            weightLbs: 185,
+            reps: 8,
+            previousBest: { weightLbs: 180, reps: 8, dateIso: "2026-11-19" },
+          },
+        },
+      ],
+    });
+
+  it("shows the lift, the set, the best it beat and the card entry for that set", async () => {
+    mockDetail.mockResolvedValue(withBest());
+    mockSummary.mockResolvedValue(summary(false));
+    await render();
+    const cards = document.querySelectorAll(
+      '[data-testid="new-best-set-card"]',
+    );
+    expect(cards).toHaveLength(1);
+    const card = cards[0]!;
+    expect(card.textContent).toContain("New best set");
+    expect(card.textContent).toContain("Barbell Bench Press");
+    expect(card.textContent).toContain("185 × 8");
+    expect(card.textContent).toContain("Your best was 180 × 8 on Nov 19");
+    const link = card.querySelector("a")!;
+    expect(link.getAttribute("href")).toBe("/cards/set/s-2");
+    expect(link.getAttribute("aria-label")).toBe(
+      "Make a progress card of your new best Barbell Bench Press set",
+    );
+  });
+
+  it("comes before Next time, and the summary keeps its own card entry", async () => {
+    mockDetail.mockResolvedValue(withBest());
+    mockSummary.mockResolvedValue(summary(false));
+    const text = await render();
+    expect(text.indexOf("New best set")).toBeLessThan(
+      text.indexOf("Next time"),
+    );
+    const hrefs = [...document.querySelectorAll("a")].map((a) =>
+      a.getAttribute("href"),
+    );
+    expect(hrefs).toContain("/cards/workout/ls-1");
+  });
+
+  it("an older server or a lift with no new best shows no card", async () => {
+    mockDetail.mockResolvedValue(detail());
+    mockSummary.mockResolvedValue(summary(true));
+    const text = await render();
+    expect(
+      document.querySelector('[data-testid="new-best-set-card"]'),
+    ).toBeNull();
+    expect(text).not.toContain("New best");
+    expect(text).not.toContain("Your best was");
+  });
+
+  it("a Free account sees the card too (Free data) beside the one Pro note", async () => {
+    mockDetail.mockResolvedValue(withBest());
+    mockSummary.mockResolvedValue(summary(true));
+    const text = await render();
+    expect(
+      document.querySelector('[data-testid="new-best-set-card"]'),
+    ).not.toBeNull();
+    expect(text).toContain(
+      "What to do next time on each lift, and why, is part of Pro.",
+    );
+    expect(text).not.toContain(call!.action);
+  });
+});

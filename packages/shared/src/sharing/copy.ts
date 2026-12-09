@@ -63,6 +63,12 @@ export const SHARE_COPY = {
   openField: "Link or code",
   open: "Open",
   openInvalid: "Enter a share link or a 20-character code.",
+  // Overload 2.0 A4 (design §11): the inbox's More ways to share group, on
+  // both clients (the iPhone's shipped words, now shared).
+  moreWays: "More ways to share",
+  openLinkOrCode: "Open a link or code",
+  openLinkOrCodeHelp: "Paste a link or code someone sent you",
+  linksShared: "Links you've shared",
   listTitle: "Shared workouts",
   listHelp:
     "Links you've shared. Anyone with a link can add their own copy until it expires or you stop sharing.",

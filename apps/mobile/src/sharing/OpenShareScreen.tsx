@@ -38,7 +38,7 @@ export function OpenShareScreen() {
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
       >
-        <Text size="sm" tone="muted">
+        <Text variant="callout" tone="muted">
           {SHARE_COPY.openHelp}
         </Text>
         <TextField

@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { WorkoutShareMenu } from "@/components/sharing/workout-share-menu";
 import { cn } from "@/lib/utils";
 import { AddedTag } from "@/components/workout/added-tag";
+import { NewBestSetCard } from "@/components/history/new-best-set-card";
 
 export const metadata = { title: "Workout complete · Overload" };
 
@@ -50,6 +51,12 @@ export default async function WorkoutSummaryPage({
   ]);
   const header = summaryHeader(detail);
   const hasSets = detail.exercises.some((e) => e.sets.length > 0);
+  // A4 (design §10, RD-A4-22): each lift that set a new best set, on the
+  // records' rule (the record's optional `newBestSet`; absent from an older
+  // server or an unfinished workout, so nothing shows then).
+  const newBests = detail.exercises.flatMap((e) =>
+    e.newBestSet ? [{ exercise: e, best: e.newBestSet }] : [],
+  );
 
   // Pair each recorded exercise with its next-time call: in order AND by
   // performed exercise, so a mismatch shows no call, never another lift's.
@@ -96,6 +103,22 @@ export default async function WorkoutSummaryPage({
           </p>
         </div>
       </div>
+
+      {newBests.length > 0 ? (
+        <div
+          className={cn("grid gap-3", newBests.length > 1 && "md:grid-cols-2")}
+        >
+          {newBests.map(({ exercise: e, best }) => (
+            <NewBestSetCard
+              key={e.loggedExerciseId}
+              exerciseName={e.performedName}
+              best={best}
+              referenceIso={detail.dateIso}
+              cardHref={`/cards/set/${best.loggedSetId}`}
+            />
+          ))}
+        </div>
+      ) : null}
 
       {hasSets ? (
         <div className="space-y-2">

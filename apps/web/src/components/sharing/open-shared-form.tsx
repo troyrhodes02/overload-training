@@ -11,6 +11,7 @@ import { SHARE_COPY } from "@overload/shared/sharing/copy";
 /**
  * Pitch 27 S3: a pasted link (any host) or a typed code → the share page.
  * Parsing is the shared rule; the server resolves the code itself.
+ * Overload 2.0 A4 (design §11): a Layered field and Open, as shipped.
  */
 export function OpenSharedForm() {
   const router = useRouter();
@@ -28,13 +29,17 @@ export function OpenSharedForm() {
   }
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4">
-      <h1 className="font-semibold">{SHARE_COPY.openTitle}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {SHARE_COPY.openHelp}
-      </p>
+    <section className="grid gap-3">
+      <div className="grid gap-1">
+        <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">
+          {SHARE_COPY.openTitle}
+        </h1>
+        <p className="text-[15px] leading-[21px] text-text-secondary">
+          {SHARE_COPY.openHelp}
+        </p>
+      </div>
       <form
-        className="mt-4 flex flex-col gap-2 sm:flex-row"
+        className="layered-card flex flex-col gap-2 rounded-card p-4 sm:flex-row"
         onSubmit={submit}
         noValidate
       >
@@ -44,6 +49,7 @@ export function OpenSharedForm() {
           </Label>
           <Input
             id="share-code"
+            className="h-12 rounded-control bg-surface-raised font-mono tracking-[0.04em]"
             placeholder={SHARE_COPY.openField}
             autoComplete="off"
             autoCapitalize="characters"
@@ -60,13 +66,13 @@ export function OpenSharedForm() {
             <p
               id="share-code-error"
               role="alert"
-              className="text-sm text-destructive"
+              className="text-[13px] leading-[18px] text-destructive-text"
             >
               {SHARE_COPY.openInvalid}
             </p>
           ) : null}
         </div>
-        <Button type="submit" className="sm:self-start">
+        <Button type="submit" className="h-12 rounded-full px-6 sm:self-start">
           {SHARE_COPY.open}
         </Button>
       </form>

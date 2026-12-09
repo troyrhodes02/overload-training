@@ -208,7 +208,7 @@ export function TrimControls({
             flexDirection: "row",
             overflow: "hidden",
             borderRadius: radius.md,
-            backgroundColor: colors.secondary,
+            backgroundColor: colors.surfaceRaised,
           }}
         >
           {frames

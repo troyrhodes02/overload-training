@@ -155,12 +155,12 @@ export function TemplatePager({
                 height: 7,
                 borderRadius: 4,
                 backgroundColor:
-                  t === template ? colors.foreground : colors.border,
+                  t === template ? colors.foreground : colors.edgeStrong,
               }}
             />
           ))}
         </View>
-        <Text size="sm" weight="medium" testID="card-template-name">
+        <Text variant="bodyStrong" testID="card-template-name">
           {name}
         </Text>
       </View>
@@ -193,12 +193,17 @@ export function PositionGrid({
           width: cell * 3 + 8,
         }}
       >
-        <Text size="sm" tone="muted" accessibilityRole="header">
+        <Text
+          variant="label"
+          tone="muted"
+          style={{ textTransform: "uppercase" }}
+          accessibilityRole="header"
+        >
           {CARD_COPY.position.label}
         </Text>
         <Text
-          size="sm"
-          weight="medium"
+          variant="caption"
+          tone="muted"
           testID="card-position-name"
           importantForAccessibility="no"
           accessibilityElementsHidden
@@ -237,7 +242,9 @@ export function PositionGrid({
               style={({ pressed }) => ({
                 width: cell,
                 height: cell,
-                borderRadius: 8,
+                borderRadius: 10,
+                borderWidth: selected ? 0 : 1,
+                borderColor: colors.edge,
                 padding: 7,
                 justifyContent:
                   row === "top"
@@ -251,12 +258,15 @@ export function PositionGrid({
                     : col === "center"
                       ? "center"
                       : "flex-end",
+                // Layered (A4 design §10): the raised cell, the accent fill
+                // when chosen; disabled turns inset, never a fade.
                 backgroundColor: selected
-                  ? colors.primary
-                  : pressed && !disabled
-                    ? colors.secondaryPressed
-                    : colors.secondary,
-                opacity: disabled ? 0.5 : 1,
+                  ? disabled
+                    ? colors.surfaceInset
+                    : colors.primary
+                  : pressed || disabled
+                    ? colors.surfaceInset
+                    : colors.surfaceRaised,
               })}
             >
               <View
@@ -264,9 +274,10 @@ export function PositionGrid({
                   width: 16,
                   height: 6,
                   borderRadius: 2,
-                  backgroundColor: selected
-                    ? colors.primaryForeground
-                    : colors.mutedForeground,
+                  backgroundColor:
+                    selected && !disabled
+                      ? colors.primaryForeground
+                      : colors.textSecondary,
                 }}
               />
             </Pressable>
@@ -306,6 +317,15 @@ export function Chip({
 }) {
   const { colors, spacing, controlHeight } = useTheme();
   const showCheck = role === "switch" && selected;
+  // Layered (A4 design §10): a raised pill with an edge; chosen is the
+  // accent wash and edge with accent text (no glow, OD-15); disabled keeps
+  // its shape with secondary text, never a fade.
+  const on = selected && !disabled;
+  const ink = disabled
+    ? colors.textSecondary
+    : on
+      ? colors.accentText
+      : colors.foreground;
   return (
     <Pressable
       accessibilityRole={role}
@@ -331,15 +351,13 @@ export function Chip({
         gap: spacing.xs,
         paddingHorizontal: spacing.md,
         borderRadius: 999,
-        backgroundColor:
-          pressed && !disabled
-            ? selected
-              ? colors.primaryPressed
-              : colors.secondaryPressed
-            : selected
-              ? colors.primary
-              : colors.secondary,
-        opacity: disabled ? 0.5 : 1,
+        borderWidth: 1,
+        borderColor: on ? colors.accentEdge : colors.edge,
+        backgroundColor: on
+          ? colors.accentSoft
+          : pressed && !disabled
+            ? colors.surfaceInset
+            : colors.surfaceRaised,
       })}
     >
       {thumbnail ? (
@@ -349,22 +367,11 @@ export function Chip({
           accessibilityIgnoresInvertColors
         />
       ) : null}
-      {icon && !thumbnail ? (
-        <Symbol
-          name={icon}
-          size={16}
-          color={selected ? colors.primaryForeground : colors.foreground}
-        />
-      ) : null}
+      {icon && !thumbnail ? <Symbol name={icon} size={16} color={ink} /> : null}
       {showCheck ? (
-        <Symbol
-          name="checkmark"
-          size={14}
-          weight="semibold"
-          color={colors.primaryForeground}
-        />
+        <Symbol name="checkmark" size={14} weight="semibold" color={ink} />
       ) : null}
-      <Text size="sm" weight="medium" tone={selected ? "inverse" : "default"}>
+      <Text variant="bodyStrong" style={{ color: ink }}>
         {label}
       </Text>
     </Pressable>
@@ -381,7 +388,12 @@ export function ChipRow({
   const { spacing } = useTheme();
   return (
     <View style={{ gap: spacing.xs }}>
-      <Text size="sm" tone="muted" accessibilityRole="header">
+      <Text
+        variant="label"
+        tone="muted"
+        style={{ textTransform: "uppercase" }}
+        accessibilityRole="header"
+      >
         {label}
       </Text>
       <View
@@ -406,7 +418,7 @@ export function ExportProgress({ fraction }: { fraction: number }) {
         style={{
           height: 6,
           borderRadius: 3,
-          backgroundColor: colors.secondary,
+          backgroundColor: colors.surfaceRaised,
           overflow: "hidden",
         }}
       >
@@ -418,7 +430,7 @@ export function ExportProgress({ fraction }: { fraction: number }) {
           }}
         />
       </View>
-      <Text size="sm" tone="muted" testID="card-video-progress">
+      <Text variant="caption" tone="muted" testID="card-video-progress">
         {CARD_COPY.making(percent)}
       </Text>
     </View>

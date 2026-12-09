@@ -88,7 +88,7 @@ export function SharedWorkoutsScreen() {
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
         refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}
       >
-        <Text size="sm" tone="muted">
+        <Text variant="callout" tone="muted">
           {SHARE_COPY.listHelp}
         </Text>
         {failure ? <Banner message={failure} /> : null}

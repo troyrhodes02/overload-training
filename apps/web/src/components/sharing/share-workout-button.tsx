@@ -12,7 +12,8 @@ import {
 } from "@/app/(app)/shared/actions";
 import { PeopleSearch } from "@/components/social/people-search";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { LayeredCard } from "@/components/layered/card";
+import { Tag } from "@/components/layered/tag";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -138,13 +139,16 @@ export function ShareWorkoutButton({
       {disabledReason ? (
         <p
           id="share-disabled-hint"
-          className="mt-1 text-xs text-muted-foreground"
+          className="mt-1 text-[13px] leading-[18px] text-text-secondary"
         >
           {disabledReason}
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="mt-1 text-sm text-destructive">
+        <p
+          role="alert"
+          className="mt-1 text-[13px] leading-[18px] text-destructive-text"
+        >
           {error}
         </p>
       ) : null}
@@ -252,36 +256,66 @@ function ShareDialog({
     >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle className="text-[17px] leading-[22px] font-semibold">
             {share.kind === "block"
               ? SHARE_COPY.blockDialogTitle
               : SHARE_COPY.dialogTitle}
           </DialogTitle>
+          {/* A4 design §11: the kind tag, the title and the summary line. */}
           <DialogDescription asChild>
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-foreground">
-                <Badge variant="secondary">
-                  {SHARE_KIND_LABEL[share.kind]}
-                </Badge>
-                <span className="font-medium">{share.title}</span>
-              </div>
-              <p>
+            <div className="grid justify-items-start gap-1 pt-1">
+              <Tag tone="neutral">{SHARE_KIND_LABEL[share.kind]}</Tag>
+              <span className="text-[22px] leading-7 font-semibold tracking-[-0.02em] text-foreground">
+                {share.title}
+              </span>
+              <span className="text-[13px] leading-[18px] text-text-secondary tabular-nums">
                 {share.kind === "block"
                   ? `${share.exerciseCount} exercises across the block`
                   : shareSummaryLine(share.kind, share.exerciseCount)}
-              </p>
+              </span>
             </div>
           </DialogDescription>
         </DialogHeader>
 
         {stage === "actions" ? (
-          <div className="space-y-4">
-            <div className="grid gap-2">
-              <Button type="button" onClick={() => setStage("pick")}>
+          <div className="grid gap-3">
+            <LayeredCard className="p-3.5">
+              <p className="text-[14px] leading-5 text-text-secondary">
+                {shareExplanation(share.kind)}
+              </p>
+            </LayeredCard>
+            <div className="grid gap-1 rounded-control bg-surface-raised px-3.5 py-3">
+              <p className="text-[15px]">
+                <span className="text-text-secondary">
+                  {SHARE_COPY.codeLabel}{" "}
+                </span>
+                <span
+                  aria-hidden
+                  className="font-mono font-medium tracking-[0.08em] tabular-nums"
+                >
+                  {code}
+                </span>
+                <span className="sr-only">{spokenShareCode(share.code)}</span>
+              </p>
+              <p className="font-mono text-xs break-all text-text-secondary">
+                {share.url}
+              </p>
+            </div>
+            <div className="grid gap-2.5 pt-1">
+              <Button
+                type="button"
+                className="h-12 rounded-full"
+                onClick={() => setStage("pick")}
+              >
                 <Send aria-hidden />
                 {SHARE_COPY.sendInOverload}
               </Button>
-              <Button type="button" variant="outline" onClick={copyLink}>
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-11 rounded-full"
+                onClick={copyLink}
+              >
                 {notice === SHARE_COPY.linkCopied ? (
                   <Check aria-hidden />
                 ) : (
@@ -289,7 +323,12 @@ function ShareDialog({
                 )}
                 {SHARE_COPY.copyLink}
               </Button>
-              <Button type="button" variant="outline" onClick={shareVia}>
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-11 rounded-full"
+                onClick={shareVia}
+              >
                 <Share2 aria-hidden />
                 {SHARE_COPY.shareVia}
               </Button>
@@ -297,30 +336,10 @@ function ShareDialog({
             <p
               role="status"
               aria-live="polite"
-              className="min-h-5 text-sm text-muted-foreground"
+              className="min-h-5 text-center text-[13px] leading-[18px] text-text-secondary"
             >
               {notice}
             </p>
-            <p className="text-sm text-muted-foreground">
-              {shareExplanation(share.kind)}
-            </p>
-            <div className="space-y-1 border-t border-border pt-4 text-sm">
-              <p>
-                <span className="text-muted-foreground">
-                  {SHARE_COPY.codeLabel}{" "}
-                </span>
-                <span
-                  aria-hidden
-                  className="font-mono font-medium tracking-wide tabular-nums"
-                >
-                  {code}
-                </span>
-                <span className="sr-only">{spokenShareCode(share.code)}</span>
-              </p>
-              <p className="break-all font-mono text-xs text-muted-foreground">
-                {share.url}
-              </p>
-            </div>
           </div>
         ) : null}
 
@@ -335,13 +354,15 @@ function ShareDialog({
 
         {stage === "confirm" && recipient ? (
           <div className="space-y-3">
-            <div className="rounded-xl border border-border bg-card p-4">
-              <p className="text-sm text-muted-foreground">
+            <LayeredCard className="grid gap-0.5">
+              <p className="text-[13px] leading-[18px] text-text-secondary">
                 {SOCIAL_COPY.pickRecipient}
               </p>
-              <p className="font-medium">{personLabel(recipient)}</p>
-            </div>
-            <p className="text-sm">
+              <p className="text-[15px] font-semibold">
+                {personLabel(recipient)}
+              </p>
+            </LayeredCard>
+            <p className="text-[15px] leading-[21px]">
               {SOCIAL_COPY.confirmBody(
                 recipient.displayName ?? `@${recipient.username}`,
                 title,
@@ -352,8 +373,8 @@ function ShareDialog({
 
         {stage === "sent" ? (
           <div role="status" className="space-y-1">
-            <p className="font-medium">{sentLine}</p>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-[15px] font-semibold">{sentLine}</p>
+            <p className="text-[13px] leading-[18px] text-text-secondary">
               {SOCIAL_COPY.sentHelp}
             </p>
           </div>
@@ -363,9 +384,9 @@ function ShareDialog({
           <div
             role="alertdialog"
             aria-labelledby="stop-sharing-title"
-            className="rounded-md border p-3"
+            className="layered-panel rounded-panel p-3.5"
           >
-            <p id="stop-sharing-title" className="text-sm">
+            <p id="stop-sharing-title" className="text-[15px] leading-[21px]">
               {SHARE_COPY.stopConfirmTitle} {SHARE_COPY.stopSharingHelp}
             </p>
             <div className="mt-3 flex gap-2">
@@ -373,6 +394,7 @@ function ShareDialog({
                 type="button"
                 variant="destructive"
                 size="sm"
+                className="rounded-full"
                 disabled={pending}
                 onClick={stop}
               >
@@ -382,6 +404,7 @@ function ShareDialog({
                 type="button"
                 variant="ghost"
                 size="sm"
+                className="rounded-full"
                 onClick={() => setStage("actions")}
               >
                 {SHARE_COPY.keep}
@@ -393,7 +416,7 @@ function ShareDialog({
         {stage === "stopped" ? (
           <p
             role="status"
-            className="rounded-md border bg-muted/40 p-3 text-sm"
+            className="layered-panel rounded-panel p-3.5 text-[15px] leading-[21px]"
           >
             {SHARE_COPY.stopped}
           </p>
@@ -410,7 +433,7 @@ function ShareDialog({
             <Button
               type="button"
               variant="ghost"
-              className="text-destructive hover:text-destructive"
+              className="h-11 rounded-full text-destructive-text hover:text-destructive-text"
               onClick={() => setStage("stop")}
             >
               {SHARE_COPY.stop}
@@ -419,6 +442,7 @@ function ShareDialog({
             <Button
               type="button"
               variant="ghost"
+              className="h-11 rounded-full"
               onClick={() => setStage(stage === "confirm" ? "pick" : "actions")}
             >
               Back
@@ -427,12 +451,22 @@ function ShareDialog({
             <span />
           )}
           {stage === "confirm" ? (
-            <Button type="button" disabled={pending} onClick={send}>
+            <Button
+              type="button"
+              className="h-11 rounded-full"
+              disabled={pending}
+              onClick={send}
+            >
               <Send aria-hidden />
               {SOCIAL_COPY.send}
             </Button>
           ) : (
-            <Button type="button" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="secondary"
+              className="h-11 rounded-full"
+              onClick={() => onOpenChange(false)}
+            >
               {SHARE_COPY.done}
             </Button>
           )}
@@ -458,21 +492,21 @@ function RecipientPicker({ onPick }: { onPick: (p: PersonDto) => void }) {
     <div className="space-y-4">
       {friends && friends.length > 0 ? (
         <section className="space-y-2">
-          <h3 className="px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <h3 className="px-1 text-xs leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase">
             {SOCIAL_COPY.friends}
           </h3>
-          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+          <ul className="layered-card divide-y divide-edge overflow-hidden rounded-card">
             {friends.map((p) => (
               <li key={p.username}>
                 <button
                   type="button"
                   onClick={() => onPick(p)}
-                  className="flex min-h-14 w-full flex-col justify-center px-4 py-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  className="flex min-h-14 w-full flex-col justify-center px-4 py-2 text-left outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                 >
-                  <span className="truncate text-sm font-medium">
+                  <span className="truncate text-[15px] font-semibold">
                     {p.displayName ?? `@${p.username}`}
                   </span>
-                  <span className="truncate text-sm text-muted-foreground">
+                  <span className="truncate text-[13px] leading-[18px] text-text-secondary">
                     @{p.username}
                   </span>
                 </button>

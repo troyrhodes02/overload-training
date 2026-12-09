@@ -322,3 +322,121 @@ describe("summaryRows", () => {
     expect(goalProgressLabel({ ...goal, percentAfter: null })).toBeNull();
   });
 });
+
+/**
+ * Overload 2.0 A4 (design §10, RD-A4-22, RD-A4-23): a lift that set a new
+ * best set gets the New best set card, whose Make a progress card opens the
+ * composer on that set; the summary's own Make a progress card opens the
+ * set picker for the workout; lift names open the exercise page over the
+ * workout. An older server (no `newBestSet`) shows no card.
+ */
+describe("new best set and progress cards (A4)", () => {
+  const withBest = (): LoggedWorkoutDetailViewDto => ({
+    detail: {
+      ...detail,
+      finished: true,
+      exercises: detail.exercises.map((e) =>
+        e.loggedExerciseId === "le-bench"
+          ? {
+              ...e,
+              historyHref: "/history/exercises/ex-bench",
+              newBestSet: {
+                loggedSetId: "s-1-185-8",
+                weightLbs: 185,
+                reps: 8,
+                previousBest: {
+                  weightLbs: 180,
+                  reps: 8,
+                  dateIso: "2026-11-11",
+                },
+              },
+            }
+          : e,
+      ),
+    },
+    summary: proSummary,
+    goals: [],
+  });
+
+  it("shows the card with the set and the best it beat, never on another lift", async () => {
+    const view = withBest();
+    serve({ [CORE]: { ...view, summary: null }, [FULL]: view });
+    await open();
+    const cards = screen.getAllByTestId("new-best-set-card");
+    expect(cards).toHaveLength(1);
+    expect(screen.getByText("New best set")).toBeTruthy();
+    expect(screen.getByTestId("new-best-set-figure")).toHaveTextContent(
+      "185 × 8",
+    );
+    expect(screen.getByText("Your best was 180 × 8 on Nov 11")).toBeTruthy();
+  });
+
+  it("Make a progress card on the card opens the composer for that set", async () => {
+    const view = withBest();
+    serve({ [CORE]: { ...view, summary: null }, [FULL]: view });
+    await open();
+    await fireEvent.press(
+      screen.getByLabelText(
+        "Make a progress card of your new best Barbell Bench Press set",
+      ),
+    );
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      "/progress-card?kind=set&id=s-1-185-8",
+    );
+  });
+
+  it("the summary's Make a progress card opens the set picker for the workout", async () => {
+    serve({ [CORE]: full(null), [FULL]: full(proSummary) });
+    await open();
+    expect(screen.queryByTestId("new-best-set-card")).toBeNull();
+    await fireEvent.press(screen.getByText("Make a progress card"));
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      "/progress-card?kind=workout&id=ls-1",
+    );
+  });
+
+  it("an older server (no newBestSet) shows no card and the card never says best", async () => {
+    serve({ [CORE]: full(null), [FULL]: full(proSummary) });
+    await open();
+    expect(screen.queryByText("New best set")).toBeNull();
+    expect(screen.queryByText(/Your best was/)).toBeNull();
+  });
+
+  it("a workout with no sets offers no progress card", async () => {
+    const empty: LoggedWorkoutDetailViewDto = {
+      detail: {
+        ...detail,
+        exercises: [detail.exercises[2]!],
+      },
+      summary: null,
+      goals: [],
+    };
+    serve({ [CORE]: empty, [FULL]: empty });
+    await open();
+    expect(screen.queryByText("Make a progress card")).toBeNull();
+  });
+
+  it("a lift name opens its exercise page over the workout, on the workout's gym", async () => {
+    const view = full(proSummary);
+    view.detail = {
+      ...detail,
+      exercises: detail.exercises.map((e) =>
+        e.loggedExerciseId === "le-row"
+          ? { ...e, historyHref: "/history/exercises/ex-row?gym=gym-1" }
+          : e,
+      ),
+    };
+    serve({ [CORE]: { ...view, summary: null }, [FULL]: view });
+    await open();
+    await fireEvent.press(screen.getByText("Barbell Bench Press"));
+    expect(mockRouter.push).toHaveBeenCalledWith("/exercise-history/ex-bench");
+    await fireEvent.press(
+      screen.getByText(
+        "Seated Cable Row · swapped from Wide-Grip Lat Pulldown",
+      ),
+    );
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      "/exercise-history/ex-row?scope=gym-1",
+    );
+  });
+});

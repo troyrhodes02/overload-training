@@ -385,7 +385,7 @@ function SetPicker({
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
       >
-        <Text size="sm" tone="muted">
+        <Text variant="callout" tone="muted">
           {CARD_COPY.pickerIntro}
         </Text>
         {data.exercises
@@ -1048,7 +1048,11 @@ function Composer({
                     ) : null}
                   </ChipRow>
                   {isVideo && videoClip && media.kind === "video" ? (
-                    <Text size="sm" tone="muted" testID="card-export-line">
+                    <Text
+                      variant="caption"
+                      tone="muted"
+                      testID="card-export-line"
+                    >
                       {cardExportLine(videoClip, media.seconds, CARD_COPY)}
                     </Text>
                   ) : null}
@@ -1060,7 +1064,7 @@ function Composer({
                 disabled={busy}
               />
               {kit.pick && !kit.support.video ? (
-                <Text size="sm" tone="muted">
+                <Text variant="caption" tone="muted">
                   {CARD_COPY.needsUpdate}
                 </Text>
               ) : null}
@@ -1092,11 +1096,15 @@ function Composer({
                 ))}
               </ChipRow>
               {!hasDisplayName && !hasUsername ? (
-                <Text size="sm" tone="muted">
+                <Text variant="caption" tone="muted">
                   {CARD_COPY.identityMissing}
                 </Text>
               ) : null}
-              <Text size="sm" tone="muted">
+              <Text
+                variant="caption"
+                tone="muted"
+                style={{ paddingHorizontal: spacing.xs }}
+              >
                 {isVideo ? CARD_COPY.exportNoteVideo : CARD_COPY.exportNote}
               </Text>
             </>
@@ -1110,9 +1118,10 @@ function Composer({
             paddingHorizontal: spacing.lg,
             paddingTop: spacing.sm,
             paddingBottom: Math.max(insets.bottom, spacing.lg),
+            // Pinned chrome (A4 design §10): the solid glass and its edge.
             borderTopWidth: 1,
-            borderTopColor: colors.border,
-            backgroundColor: colors.background,
+            borderTopColor: colors.glassEdge,
+            backgroundColor: colors.glassSolid,
           }}
         >
           {inTrim && media?.kind === "video" && videoClip && trimFrom ? (

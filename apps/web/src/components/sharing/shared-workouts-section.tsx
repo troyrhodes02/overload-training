@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { Check, Copy } from "lucide-react";
 import { revokeShareAction } from "@/app/(app)/share/actions";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/layered/tag";
 import { Button } from "@/components/ui/button";
 import {
   SHARE_COPY,
@@ -54,25 +54,32 @@ export function SharedWorkoutsSection({
 
   return (
     <section aria-labelledby="shares-heading" className="space-y-2">
-      <h2 id="shares-heading" className="text-base font-semibold">
+      <h2
+        id="shares-heading"
+        className="px-1 text-xs leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase"
+      >
         {SHARE_COPY.listTitle}
       </h2>
-      <p className="text-sm text-muted-foreground">{SHARE_COPY.listHelp}</p>
+      <p className="px-1 text-[13px] leading-[18px] text-text-secondary">
+        {SHARE_COPY.listHelp}
+      </p>
       {live.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{SHARE_COPY.listEmpty}</p>
+        <p className="px-1 text-[15px] leading-[21px] text-text-secondary">
+          {SHARE_COPY.listEmpty}
+        </p>
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+        <ul className="layered-card divide-y divide-edge overflow-hidden rounded-card">
           {live.map((s) => (
-            <li key={s.id} className="p-3">
+            <li key={s.id} className="px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-medium">{s.title}</span>
-                    <Badge variant="secondary">
-                      {SHARE_KIND_LABEL[s.kind]}
-                    </Badge>
+                    <span className="text-base leading-[22px] font-semibold">
+                      {s.title}
+                    </span>
+                    <Tag tone="neutral">{SHARE_KIND_LABEL[s.kind]}</Tag>
                   </div>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-[13px] leading-[18px] text-text-secondary">
                     {shareExpiryLine(s.expiresAt, timeZone)}
                   </p>
                 </div>
@@ -98,7 +105,7 @@ export function SharedWorkoutsSection({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="text-destructive hover:text-destructive"
+                    className="text-destructive-text hover:text-destructive-text"
                     onClick={() => setConfirm(s.id)}
                   >
                     {SHARE_COPY.stop}
@@ -109,7 +116,7 @@ export function SharedWorkoutsSection({
                 <div
                   role="alertdialog"
                   aria-label={SHARE_COPY.stopConfirmTitle}
-                  className="mt-3 rounded-md border border-border p-3 text-sm"
+                  className="layered-panel mt-3 rounded-panel p-3.5 text-[15px] leading-[21px]"
                 >
                   {SHARE_COPY.stopConfirmTitle} {SHARE_COPY.stopConfirmBody}
                   <div className="mt-2 flex gap-2">
@@ -138,7 +145,7 @@ export function SharedWorkoutsSection({
         </ul>
       )}
       {error ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive-text">
           {error}
         </p>
       ) : null}

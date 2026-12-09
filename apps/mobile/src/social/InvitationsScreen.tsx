@@ -18,9 +18,12 @@ import { haptic } from "../ui/haptics";
 import { LoadErrorState } from "../ui/LoadErrorState";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { SkeletonCard } from "../ui/Skeleton";
+import { Surface } from "../ui/Surface";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
 import { invitationHref } from "../sharing/share-model";
+import { SHARE_COPY } from "@overload/shared/sharing/copy";
+import { icons } from "@overload/shared/design/icons";
 
 const line = (i: InvitationSummaryDto, dir: "in" | "out") =>
   `${INVITATION_KIND_LABEL[i.kind]} · ${i.summary} · ${
@@ -32,7 +35,9 @@ const line = (i: InvitationSummaryDto, dir: "in" | "out") =>
 /**
  * N7 Shared with me / Shared by me (Pitch 27B design §4): pending first, a
  * status word on every sent item, and Withdraw on a pending send (asked
- * first). Links stay under Shared links (27A M5).
+ * first). Links stay under Shared links (27A M5). Overload 2.0 A4 (design
+ * §11; RD-A4-24): restyled only, in Layered (Pending and Earlier sections,
+ * icon tiles, the sent list as one card); what each row says is unchanged.
  */
 export function InvitationsScreen({
   initial = "with",
@@ -110,14 +115,17 @@ export function InvitationsScreen({
           )
         ) : tab === "with" ? (
           d.incoming.length === 0 ? (
-            <Text tone="muted">{SOCIAL_COPY.nothingShared}</Text>
+            <Text variant="callout" tone="muted">
+              {SOCIAL_COPY.nothingShared}
+            </Text>
           ) : (
             <>
               {pending.length > 0 ? (
-                <GroupedList>
+                <GroupedList header="Pending">
                   {pending.map((i) => (
                     <ListRow
                       key={i.id}
+                      iconTile={icons.sharedInbox.sf}
                       title={i.title}
                       subtitle={line(i, "in")}
                       accessory="chevron"
@@ -131,6 +139,7 @@ export function InvitationsScreen({
                   {earlier.map((i) => (
                     <ListRow
                       key={i.id}
+                      iconTile={icons.sharedInbox.sf}
                       title={i.title}
                       subtitle={line(i, "in")}
                       value={INVITATION_STATUS_LABEL[i.status]}
@@ -141,13 +150,24 @@ export function InvitationsScreen({
             </>
           )
         ) : d.outgoing.length === 0 ? (
-          <Text tone="muted">{SOCIAL_COPY.nothingSent}</Text>
+          <Text variant="callout" tone="muted">
+            {SOCIAL_COPY.nothingSent}
+          </Text>
         ) : (
-          <View style={{ gap: spacing.md }}>
-            {d.outgoing.map((i) => (
-              <View key={i.id} style={{ gap: spacing.xxs }}>
-                <Text weight="medium">{i.title}</Text>
-                <Text size="sm" tone="muted">
+          <Surface padded={false}>
+            {d.outgoing.map((i, n) => (
+              <View
+                key={i.id}
+                style={{
+                  gap: spacing.xxs,
+                  paddingHorizontal: spacing.lg,
+                  paddingVertical: spacing.md,
+                  borderTopWidth: n === 0 ? 0 : 1,
+                  borderTopColor: colors.edge,
+                }}
+              >
+                <Text variant="bodyStrong">{i.title}</Text>
+                <Text variant="caption" tone="muted">
                   {line(i, "out")} · {INVITATION_STATUS_LABEL[i.status]}
                 </Text>
                 {i.status === "pending" ? (
@@ -163,18 +183,20 @@ export function InvitationsScreen({
                 ) : null}
               </View>
             ))}
-          </View>
+          </Surface>
         )}
         {/* Pitch 27C RD-18: the link tools moved here from the You hub. */}
-        <GroupedList header="More ways to share">
+        <GroupedList header={SHARE_COPY.moreWays}>
           <ListRow
-            title="Open a link or code"
-            subtitle="Paste a link or code someone sent you"
+            iconTile={icons.openShared.sf}
+            title={SHARE_COPY.openLinkOrCode}
+            subtitle={SHARE_COPY.openLinkOrCodeHelp}
             accessory="chevron"
             onPress={() => router.push("/more/open-share")}
           />
           <ListRow
-            title="Links you've shared"
+            iconTile={icons.shareLink.sf}
+            title={SHARE_COPY.linksShared}
             accessory="chevron"
             onPress={() => router.push("/more/shares")}
           />

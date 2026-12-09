@@ -155,9 +155,9 @@ export function TrimPanel({
       role="group"
       aria-labelledby="card-trim-title"
       data-testid="card-trim-panel"
-      className="space-y-3 rounded-xl border border-border bg-card p-3"
+      className="layered-panel space-y-3 rounded-panel p-3.5"
     >
-      <p id="card-trim-title" className="text-sm font-medium">
+      <p id="card-trim-title" className="text-[15px] leading-5 font-semibold">
         {CARD_COPY.trim.title}
       </p>
       <div
@@ -173,7 +173,7 @@ export function TrimPanel({
           ] as const
         ).map(([label, t]) => (
           <span key={label}>
-            <span className="text-muted-foreground">{label} </span>
+            <span className="text-text-secondary">{label} </span>
             {formatClipTime(t)}
           </span>
         ))}
@@ -190,7 +190,7 @@ export function TrimPanel({
       >
         <div
           aria-hidden
-          className="absolute inset-0 flex overflow-hidden rounded-md bg-muted"
+          className="absolute inset-0 flex overflow-hidden rounded-[10px] bg-surface-raised"
         >
           {frames?.map((src, i) => (
             // eslint-disable-next-line @next/next/no-img-element -- in-memory frames
@@ -226,19 +226,19 @@ export function TrimPanel({
       </div>
       <div
         aria-hidden
-        className="flex justify-between text-xs tabular-nums text-muted-foreground"
+        className="flex justify-between text-xs tabular-nums text-text-secondary"
       >
         <span>0:00</span>
         <span>{CARD_COPY.trim.limit}</span>
         <span>{formatClipLength(seconds)}</span>
       </div>
-      <p id="card-trim-keys" className="text-xs text-muted-foreground">
+      <p id="card-trim-keys" className="text-xs text-text-secondary">
         {CARD_COPY.trim.keysHint}
       </p>
       <div className="grid grid-cols-3 gap-2">
         <Button
           variant="outline"
-          className="h-11"
+          className="h-11 rounded-full"
           aria-label={CARD_COPY.trim.cancelLabel}
           disabled={disabled}
           onClick={onCancel}
@@ -247,14 +247,18 @@ export function TrimPanel({
         </Button>
         <Button
           variant="outline"
-          className="h-11"
+          className="h-11 rounded-full"
           disabled={disabled || isDefaultCardClip(clip, seconds)}
           onClick={onReset}
         >
           <RotateCcw aria-hidden className="size-4" />
           {CARD_COPY.trim.reset}
         </Button>
-        <Button className="h-11" disabled={disabled} onClick={onDone}>
+        <Button
+          className="h-11 rounded-full"
+          disabled={disabled}
+          onClick={onDone}
+        >
           {CARD_COPY.trim.done}
         </Button>
       </div>

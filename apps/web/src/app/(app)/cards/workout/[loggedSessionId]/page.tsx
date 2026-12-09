@@ -1,16 +1,23 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { requireAccount } from "@/lib/data/account";
 import { getWorkoutCardSets } from "@/lib/cards/sources";
 import { CardNotice } from "@/components/cards/card-notice";
 import { CARD_COPY } from "@overload/shared/cards/copy";
 import { formatCardSet } from "@overload/shared/cards/content";
+import { LayeredCard } from "@/components/layered/card";
+import { GroupedList, Row } from "@/components/layered/grouped-list";
+import { BACK_LINK, TITLE } from "@/components/cards/card-classes";
 
 export const metadata = { title: "Choose a set · Overload" };
 
-/** W3 — pick the one set a card shows (Pitch 28). Nothing is stored. */
+/**
+ * W3 — pick the one set a card shows (Pitch 28). Nothing is stored. The
+ * iPhone summary's and the web summary's Make a progress card land here
+ * (A4 design §10); restyled in Layered only (RD-A4-31).
+ */
 export default async function ChooseSetPage({
   params,
 }: {
@@ -34,42 +41,43 @@ export default async function ChooseSetPage({
   }
   const workout = result.source;
   return (
-    <section className="space-y-5">
-      <Link
-        href={backHref}
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground"
-      >
-        <ChevronLeft aria-hidden className="size-4" /> {workout.title}
-      </Link>
-      <div className="space-y-1">
-        <h1 className="text-lg font-semibold">{CARD_COPY.pickerTitle}</h1>
-        <p className="text-sm text-muted-foreground">{CARD_COPY.pickerIntro}</p>
+    <section className="grid gap-4">
+      <div className="grid gap-1">
+        <Link href={backHref} className={BACK_LINK}>
+          <ChevronLeft aria-hidden className="size-4" /> {workout.title}
+        </Link>
+        <h1 className={TITLE}>{CARD_COPY.pickerTitle}</h1>
+        <p className="text-[15px] leading-[21px] text-text-secondary">
+          {CARD_COPY.pickerIntro}
+        </p>
       </div>
       {workout.exercises.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{CARD_COPY.noSets}</p>
+        <LayeredCard>
+          <p className="text-[15px] leading-[21px] text-text-secondary">
+            {CARD_COPY.noSets}
+          </p>
+        </LayeredCard>
       ) : (
         workout.exercises.map((e) => (
-          <div key={e.loggedExerciseId} className="space-y-2">
-            <h2 className="text-sm font-semibold">{e.exerciseName}</h2>
-            <ul className="divide-y divide-border rounded-lg border border-border bg-card text-sm tabular-nums">
+          <div key={e.loggedExerciseId} className="grid gap-1.5">
+            <h2 className="px-1 text-[17px] leading-[22px] font-semibold">
+              {e.exerciseName}
+            </h2>
+            <GroupedList label={e.exerciseName}>
               {e.sets.map((s) => (
-                <li key={s.loggedSetId}>
-                  <Link
-                    href={`/cards/set/${s.loggedSetId}`}
-                    className="flex min-h-11 items-center gap-3 px-4 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    <span className="flex-1 text-muted-foreground">
-                      Set {s.setNumber}
+                <Row
+                  key={s.loggedSetId}
+                  href={`/cards/set/${s.loggedSetId}`}
+                  title={`Set ${s.setNumber}`}
+                  titleClassName="font-medium text-text-secondary"
+                  trail={
+                    <span className="text-[15px] font-semibold tabular-nums">
+                      {formatCardSet(s.weightLbs, s.reps)}
                     </span>
-                    <span>{formatCardSet(s.weightLbs, s.reps)}</span>
-                    <ChevronRight
-                      aria-hidden
-                      className="size-4 text-muted-foreground"
-                    />
-                  </Link>
-                </li>
+                  }
+                />
               ))}
-            </ul>
+            </GroupedList>
           </div>
         ))
       )}
