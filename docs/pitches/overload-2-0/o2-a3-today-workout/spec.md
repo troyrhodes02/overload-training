@@ -129,7 +129,7 @@ An older app ignores it; a new app reading an older server uses the default step
 
 ## A3 Spotlight — the Progress Spotlight and goal rings (OVE-349)
 
-Design: `design.md` §10. Preview: the Spotlight frames in `preview.tsx`. References: `p3t-todayScroll-*`, `p3e-freeToday-*` and `p3w-dToday-*`.
+Design: `design.md` §10. Preview: `preview.spotlight.tsx` (11 frames; it matches the `preview.*` exclusion like every preview). References: `p3t-todayScroll-*`, `p3e-freeToday-*` and `p3w-dToday-*`.
 
 ### 11. API and shared contracts (additive, optional)
 
@@ -263,6 +263,11 @@ export type SpotlightDto = {
 | RD-A3-30 | "New best set" means a strictly higher best-working-set e1RM (or reps, bodyweight) than every earlier finished performance, using `bestWorkingSet`. | One best-set rule (Exercise history records; CLAUDE.md "never write a second formula") |
 | RD-A3-31 | A Spotlight read failure yields `spotlight: null` and never fails Today. | Today must load; the clients show the failed line only when the field is absent from a full read |
 | RD-A3-32 | The iPhone `Ring` scales with `fontScale`, and the goal card stacks at ≥ 1.35. | The owner's "86% on a single line"; phase-3-architecture §10 |
+| RD-A3-33 | The New best set card keeps the lift's next call line (Pro), and its pill says what it measures: "e1RM +7 lb since Oct 22", because the big number there is a set, not an e1RM. | The preview's question; one unambiguous number per pill (judgment) |
+| RD-A3-34 | Free's source line is "From your last workout" or "Last trained …", never "In today's workout". | Free uses rules 2 and 4 only (RD-A3-27); the Free board's line was illustrative |
+| RD-A3-35 | The sparkline keeps a flat `accentSoft` area under the line, and the latest point is a plain filled dot with no halo. | The boards, with OD-15 |
+| RD-A3-36 | The failed state is a small card with the line and a 44-point Retry. | Visible and reachable (judgment) |
+| RD-A3-37 | Hold — trend flat uses the shipped stalled-call tag (deload pair with the minus icon). Desktop Goals use rings, and the footer says "Exercise history ›", where the desktop board differs. | Shipped `CallTag`; design §4 and §10.3 over a stale board detail |
 
 ## Visual acceptance
 
