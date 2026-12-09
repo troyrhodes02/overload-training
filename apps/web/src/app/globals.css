@@ -91,8 +91,6 @@
   --attention: #a15c00;
   --elevation-card: 0px 1px 2px 0px #0c12200d, 0px 16px 32px -22px #0c122057;
   --elevation-float: 0px 12px 30px -18px #0c12204d;
-  --elevation-glow-primary: 0px 10px 22px -12px #0159fd99;
-  --elevation-glow-current: 0px 8px 18px -10px #0159fdb3;
 }
 
 .dark {
@@ -151,8 +149,6 @@
   --attention: #e0a33a;
   --elevation-card: 0px 22px 44px -24px #000000f2;
   --elevation-float: 0px 16px 36px -18px #00000099;
-  --elevation-glow-primary: 0px 12px 28px -12px #1a66ffd9;
-  --elevation-glow-current: 0px 10px 22px -10px #1a66fff2;
 }
 
 /* System default: follow the OS when no explicit mode class is set. */
@@ -213,8 +209,6 @@
     --attention: #e0a33a;
     --elevation-card: 0px 22px 44px -24px #000000f2;
     --elevation-float: 0px 16px 36px -18px #00000099;
-    --elevation-glow-primary: 0px 12px 28px -12px #1a66ffd9;
-    --elevation-glow-current: 0px 10px 22px -10px #1a66fff2;
   }
 }
 
@@ -285,8 +279,6 @@
 
   --shadow-card: var(--elevation-card);
   --shadow-float: var(--elevation-float);
-  --shadow-glow-primary: var(--elevation-glow-primary);
-  --shadow-glow-current: var(--elevation-glow-current);
 
   /* Motion presets (packages/shared/src/design/motion.ts). */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);

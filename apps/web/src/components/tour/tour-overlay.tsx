@@ -227,7 +227,7 @@ export function TourOverlay({
           onPointerDownOutside={(e) => e.preventDefault()}
           onInteractOutside={(e) => e.preventDefault()}
           className={cn(
-            "fixed z-50 flex flex-col gap-3 rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-lg outline-none",
+            "fixed z-50 flex flex-col gap-3 rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-float outline-none",
             "duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none",
             isPhone
               ? dockTop

@@ -24,7 +24,7 @@ This is the approved visual and interaction contract for Overload 2.0 on the web
 **Not this:**
 
 - a generic dark fitness dashboard;
-- neon, loud gradients or glow everywhere;
+- neon, loud gradients, or any colored glow or halo (OD-15: buttons and the current position included);
 - mascots, confetti, streaks or badges for gamification;
 - an AI persona;
 - motivational copy.
@@ -80,11 +80,10 @@ Semantic names are shared by both clients. Hex values with an alpha suffix (`#RR
 | `glassEdge`                                 | `#ffffff1a`                                                      | `#0c122017`                                                       |
 | `elevation.card`                            | inner highlight, 1 px `edgeStrong` ring, `0 22 44 -24 #000000f2` | 1 px ring `#0c12201a`, `0 1 2 #0c12200d`, `0 16 32 -22 #0c122057` |
 | `elevation.float` (tab bar, sheet, Log set) | 1 px glass edge, `0 16 36 -18 #00000099`                         | 1 px glass edge, `0 12 30 -18 #0c12204d`                          |
-| `glow.primary` (primary button only)        | `0 12 28 -12 accent@85%`                                         | `0 10 22 -12 accent@60%`                                          |
-| `glow.current` (today cell, current set)    | `0 10 22 -10 accent@95%`                                         | `0 8 18 -10 accent@70%`                                           |
 | `topLight`                                  | 1 px gradient line at the top of hero cards (`#a0c3ffcc` centre) | `#0159fd4d` centre                                                |
 
 - **On iPhone,** shadows map to `shadowColor`/`shadowOpacity`/`shadowRadius`/`shadowOffset`.
+- **No glow (OD-15, 2026-12-08, OVE-347).** The `glow.primary` and `glow.current` levels are withdrawn. A primary button is a solid accent fill with no shadow. The current set is marked by `accentSoft` with the `accentEdge`, and today's cell by its solid accent fill. Elevation is neutral (`card`, `float`) and belongs to surfaces, never to buttons. iOS has no shadow spread, so a glow that a negative spread tucks under a web button is a full halo on the iPhone.
 - **Card gradients** are drawn with `react-native-svg` (RD-4).
 - **The tab bar, sheets and header buttons** use the system's own material, which is glass on current iOS.
 
@@ -177,7 +176,7 @@ Every screen is built from these. Each is listed with its web primitive (`apps/w
 | `Panel`                       | Inset `surfaceRaised`, radius 16, 1 px inner `edgeStrong`, inner highlight. Used for the recommendation panel, the current set and the next-time panel.                                                                                                                                                 |
 | `Row` / `GroupedList`         | Rows ≥ 52 px: leading icon tile (36 px, radius 10, `surfaceRaised`), title (`bodyStrong`), subtitle (`caption`), trailing value, badge or chevron. Hairline `edge` dividers inset to the text.                                                                                                          |
 | `SectionLabel`                | `label` role, `textSecondary`, optional trailing text link in `accentText` (sentence case, 13.5 px).                                                                                                                                                                                                    |
-| `Button`                      | Variants: `primary` (accent fill, `onAccent`, `glow.primary`, pill), `secondary` (`surfaceRaised` with 1 px `edgeStrong`), `quiet` (no fill, `text`, icon + label; for Swap day, Skip workout, Wing-It), `text` (`accentText`), `destructive`. Sizes: lg 52, md 44, sm 36 (sm only with a 44 hit area). |
+| `Button`                      | Variants: `primary` (solid accent fill, `onAccent`, pill, no shadow; hover and press deepen the fill, disabled is `surfaceInset` with `textSecondary`, OD-15), `secondary` (`surfaceRaised` with 1 px `edgeStrong`), `quiet` (no fill, `text`, icon + label; for Swap day, Skip workout, Wing-It), `text` (`accentText`), `destructive`. Sizes: lg 52, md 44, sm 36 (sm only with a 44 hit area). |
 | `IconButton` / header capsule | 40 px circle; glass on floating chrome, `surfaceRaised` elsewhere; 44 hit area.                                                                                                                                                                                                                         |
 | `Chip` / `Tag`                | Height 24 to 26, radius full, 13 px semibold. Progress, Deload, Hold — trend flat, New best set, Proposed, Pro, and neutral. Hold with no qualifier shows no tag.                                                                                                                                       |
 | `SegmentedControl`            | Track `surfaceRaised`, selected segment `surface` (light) or `surfaceStrong` (dark) with `elevation.card`; 36 px; text `bodyStrong` 14.                                                                                                                                                                 |

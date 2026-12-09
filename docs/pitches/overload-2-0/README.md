@@ -72,6 +72,7 @@ These come from the program brief and the owner's approval of Phase 3. They are 
 | OD-12 | **Landing page:** Layered design, the actual iPhone TestFlight beta wording, new screenshots and OG image, Help links, accurate Free/Pro. Public "CODE BLIZZY" language is removed; admin labels become neutral historical terms; campaign data, valid discounts and enum values are kept. Nothing unshipped is advertised. |
 | OD-13 | **Increments:** steppers use increments suited to the equipment rather than one universal 5 lb step. Typing any valid value always works. The engine's recommendation step is unchanged. |
 | OD-14 | No rest timer, no AI coach. Production, `main`, Production OTA and TestFlight are not authorized. Staging web, staging OTA and new staging development builds are. |
+| OD-15 | **No glow (2026-12-08, OVE-347).** Buttons are solid Overload blue with no halo, glow or blurred shadow, on both clients and in both themes. The `glow.primary` and `glow.current` tokens are withdrawn. Elevation is neutral and only for surfaces (cards, the tab bar, sheets, dialogs). Pressed is a deeper fill; disabled is `surfaceInset` with `textSecondary` (A1-16) on both clients. The blue itself is unchanged. |
 
 ### Run decisions (RD)
 

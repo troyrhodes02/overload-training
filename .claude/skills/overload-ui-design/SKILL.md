@@ -35,7 +35,7 @@ Copy is restrained. The only warm touch is the one greeting line on Today (for e
 **Avoid:**
 - a generic dark fitness dashboard;
 - grids of small widgets or a wall of stats;
-- neon, loud gradients, or glow on anything but the primary button and the current position;
+- neon, loud gradients, or any glow or halo, buttons included (OD-15): a primary button is a solid fill with no shadow;
 - mascots, illustrations and whimsical empty states;
 - streaks, badges for gamification and confetti;
 - an AI coach persona;

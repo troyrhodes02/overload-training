@@ -7,7 +7,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Text } from "./Text";
-import { elevationStyle, mix, tint, type Theme } from "./theme";
+import { mix, tint, type Theme } from "./theme";
 import { useTheme } from "./ThemeProvider";
 
 export type ButtonVariant =
@@ -32,8 +32,11 @@ export type ButtonProps = Omit<PressableProps, "children" | "style"> & {
  * a test measures every variant's label against its effective background in
  * both appearances. Pressing deepens the fill (or, for a text button, lays a
  * quiet accent wash behind a slightly stronger label) instead of fading the
- * whole button, so the label stays at AA while a finger is on it. Disabled stays a 50% fade:
- * clearly inactive, and outside the contrast rule for inactive controls.
+ * whole button, so the label stays at AA while a finger is on it. Disabled
+ * (and loading) is the Layered inactive look, as on the web (A1-16): a
+ * filled button turns `surfaceInset` with a `textSecondary` label, a text
+ * button keeps no fill with a `textSecondary` label. Never a fade, and the
+ * pressed look never applies.
  */
 export function buttonAppearance(
   theme: Theme,
@@ -42,7 +45,17 @@ export function buttonAppearance(
 ): { background: string; label: string; opacity: number } {
   const { colors } = theme;
   const pressed = !!state.pressed && !state.disabled;
-  const opacity = state.disabled ? 0.5 : 1;
+  const opacity = 1;
+  if (state.disabled) {
+    return {
+      background:
+        variant === "primary" || variant === "secondary"
+          ? colors.surfaceInset
+          : "transparent",
+      label: colors.textSecondary,
+      opacity,
+    };
+  }
   switch (variant) {
     case "primary":
       return {
@@ -73,8 +86,10 @@ export function buttonAppearance(
 
 /**
  * One button for the app: primary, secondary, and text variants, in the
- * Layered shape (Overload 2.0 design.md §5.1): a pill, the primary at 52 with
- * its accent glow, the secondary on a raised surface with an edge.
+ * Layered shape (Overload 2.0 design.md §5.1): a pill, the primary at 52 as a
+ * solid accent fill with no glow or shadow (OD-15, OVE-347: iOS has no
+ * shadow spread, so a glow reads as a halo), the secondary on a raised
+ * surface with an edge.
  */
 export function Button({
   label,
@@ -114,9 +129,6 @@ export function Button({
             ...(variant === "secondary"
               ? { borderWidth: 1, borderColor: colors.edgeStrong }
               : null),
-            ...(variant === "primary" && !isDisabled
-              ? elevationStyle(theme, "glowPrimary")
-              : null),
             paddingHorizontal: filled ? 20 : 4,
             alignItems: "center",
             justifyContent: "center",
@@ -139,11 +151,8 @@ export function Button({
           {loading ? (
             <ActivityIndicator
               size="small"
-              color={
-                variant === "primary"
-                  ? colors.primaryForeground
-                  : colors.mutedForeground
-              }
+              // Loading is disabled, so the spinner takes the inactive label.
+              color={buttonAppearance(theme, variant, { disabled: true }).label}
             />
           ) : null}
           <Text
