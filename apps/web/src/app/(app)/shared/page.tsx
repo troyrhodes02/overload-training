@@ -1,6 +1,15 @@
 import Link from "next/link";
-import { Inbox } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Download, Inbox } from "lucide-react";
+import {
+  GroupedList,
+  IconTile,
+  ROW_SHELL,
+  ROW_TITLE,
+  Row,
+} from "@/components/layered/grouped-list";
+import { SectionLabel } from "@/components/layered/section-label";
+import { Tag } from "@/components/layered/tag";
+import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { requireAccount } from "@/lib/data/account";
 import { listInvitations } from "@/lib/social/invitations";
@@ -13,6 +22,7 @@ import {
   SOCIAL_COPY,
   personLabel,
 } from "@overload/shared/social/copy";
+import { SHARE_COPY } from "@overload/shared/sharing/copy";
 import type { InvitationSummaryDto } from "@overload/shared/contracts/social";
 
 export const metadata = { title: "Shared · Overload" };
@@ -24,7 +34,7 @@ function dateLabel(iso: string): string {
   });
 }
 
-function Row({
+function InvitationRow({
   item,
   direction,
 }: {
@@ -37,18 +47,22 @@ function Row({
       : SOCIAL_COPY.toLine(personLabel(item.person))
   }`;
   const body = (
-    <div className="min-w-0 flex-1">
-      <p className="truncate font-medium">{item.title}</p>
-      <p className="truncate text-sm text-muted-foreground">{line}</p>
-    </div>
+    <>
+      <IconTile icon={Inbox} />
+      <span className="grid min-w-0 flex-1 gap-0.5">
+        <span className={cn(ROW_TITLE, "truncate")}>{item.title}</span>
+        <span className="truncate text-[13px] leading-[18px] text-text-secondary">
+          {line}
+        </span>
+      </span>
+    </>
   );
   return (
-    <li className="flex min-h-16 items-center gap-3 px-4 py-3">
-      <Inbox aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    <li className={cn(ROW_SHELL, "min-h-16")}>
       {direction === "in" ? (
         <Link
           href={`/shared/${item.id}`}
-          className="flex min-w-0 flex-1 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="-my-3 -ml-4 flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
           {body}
         </Link>
@@ -56,13 +70,13 @@ function Row({
         body
       )}
       {item.status === "pending" && direction === "in" ? (
-        <span className="text-sm text-muted-foreground">
+        <span className="text-[13px] text-text-secondary tabular-nums">
           {dateLabel(item.createdAt)}
         </span>
       ) : (
-        <Badge variant={item.status === "pending" ? "default" : "secondary"}>
+        <Tag tone={item.status === "pending" ? "accent" : "neutral"}>
           {INVITATION_STATUS_LABEL[item.status]}
-        </Badge>
+        </Tag>
       )}
       {direction === "out" && item.status === "pending" ? (
         <InvitationButton id={item.id} op="withdraw" />
@@ -71,7 +85,19 @@ function Row({
   );
 }
 
-/** Pitch 27B W5: Shared with me and Shared by me (with 27A's links). */
+const LIST =
+  "layered-card divide-y divide-edge overflow-hidden rounded-card p-0 text-card-foreground";
+const SEGMENTS =
+  "h-11 w-full rounded-control bg-surface-raised p-1 ring-1 ring-edge ring-inset group-data-[orientation=horizontal]/tabs:h-11";
+const SEGMENT =
+  "min-h-9 rounded-[10px] text-[15px] font-semibold text-text-secondary hover:text-foreground dark:text-text-secondary dark:hover:text-foreground data-[state=active]:bg-surface data-[state=active]:text-foreground data-[state=active]:ring-1 data-[state=active]:ring-edge-strong group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-surface-strong dark:data-[state=active]:text-foreground";
+
+/**
+ * Pitch 27B W5: Shared with me and Shared by me (with 27A's links).
+ * Overload 2.0 A4 (design §11; RD-A4-24): restyled only, in Layered, and
+ * Shared with me gains More ways to share → Open a link or code (`/share`),
+ * as on iPhone. What each row says is unchanged.
+ */
 export default async function SharedPage({
   searchParams,
 }: {
@@ -86,58 +112,74 @@ export default async function SharedPage({
   const pending = incoming.filter((i) => i.status === "pending");
   const earlier = incoming.filter((i) => i.status !== "pending");
   return (
-    <section className="mx-auto max-w-2xl space-y-6 pb-20 md:pb-0">
-      <h1 className="text-2xl font-semibold tracking-tight">Shared</h1>
-      <Tabs defaultValue={sp.tab === "by" ? "by" : "with"}>
-        <TabsList>
-          <TabsTrigger value="with">
+    <section className="mx-auto grid max-w-2xl gap-5 pb-20 md:pb-0">
+      <h1 className="text-[28px] leading-[34px] font-semibold tracking-[-0.02em]">
+        Shared
+      </h1>
+      <Tabs defaultValue={sp.tab === "by" ? "by" : "with"} className="gap-0">
+        <TabsList className={SEGMENTS}>
+          <TabsTrigger value="with" className={SEGMENT}>
             {SOCIAL_COPY.sharedWithMe}
             {pending.length > 0 ? (
-              <Badge variant="secondary" className="ml-1 tabular-nums">
+              <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-soft px-1.5 text-[12px] text-accent-text tabular-nums">
                 {pending.length}
-              </Badge>
+              </span>
             ) : null}
           </TabsTrigger>
-          <TabsTrigger value="by">{SOCIAL_COPY.sharedByMe}</TabsTrigger>
+          <TabsTrigger value="by" className={SEGMENT}>
+            {SOCIAL_COPY.sharedByMe}
+          </TabsTrigger>
         </TabsList>
-        <TabsContent value="with" className="space-y-4 pt-4">
+        <TabsContent value="with" className="grid gap-5 pt-5">
           {incoming.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="px-1 text-[15px] leading-[21px] text-text-secondary">
               {SOCIAL_COPY.nothingShared}
             </p>
           ) : (
             <>
               {pending.length > 0 ? (
-                <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-                  {pending.map((i) => (
-                    <Row key={i.id} item={i} direction="in" />
-                  ))}
-                </ul>
-              ) : null}
-              {earlier.length > 0 ? (
-                <details className="rounded-xl border border-border bg-card">
-                  <summary className="cursor-pointer px-4 py-3 text-sm text-muted-foreground">
-                    Earlier
-                  </summary>
-                  <ul className="divide-y divide-border border-t border-border">
-                    {earlier.map((i) => (
-                      <Row key={i.id} item={i} direction="in" />
+                <div className="grid gap-1.5">
+                  <SectionLabel>Pending</SectionLabel>
+                  <ul className={LIST}>
+                    {pending.map((i) => (
+                      <InvitationRow key={i.id} item={i} direction="in" />
                     ))}
                   </ul>
-                </details>
+                </div>
+              ) : null}
+              {earlier.length > 0 ? (
+                <div className="grid gap-1.5">
+                  <SectionLabel>Earlier</SectionLabel>
+                  <ul className={LIST}>
+                    {earlier.map((i) => (
+                      <InvitationRow key={i.id} item={i} direction="in" />
+                    ))}
+                  </ul>
+                </div>
               ) : null}
             </>
           )}
+          <div className="grid gap-1.5">
+            <SectionLabel>{SHARE_COPY.moreWays}</SectionLabel>
+            <GroupedList>
+              <Row
+                href="/share"
+                lead={<IconTile icon={Download} />}
+                title={SHARE_COPY.openLinkOrCode}
+                subtitle={SHARE_COPY.openLinkOrCodeHelp}
+              />
+            </GroupedList>
+          </div>
         </TabsContent>
-        <TabsContent value="by" className="space-y-6 pt-4">
+        <TabsContent value="by" className="grid gap-6 pt-5">
           {outgoing.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="px-1 text-[15px] leading-[21px] text-text-secondary">
               {SOCIAL_COPY.nothingSent}
             </p>
           ) : (
-            <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+            <ul className={LIST}>
               {outgoing.map((i) => (
-                <Row key={i.id} item={i} direction="out" />
+                <InvitationRow key={i.id} item={i} direction="out" />
               ))}
             </ul>
           )}

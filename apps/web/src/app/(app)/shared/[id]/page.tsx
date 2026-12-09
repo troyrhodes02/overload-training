@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/layered/tag";
 import { Button } from "@/components/ui/button";
 import { requireAccount } from "@/lib/data/account";
 import { DomainError } from "@/lib/actions/result";
@@ -50,23 +50,23 @@ export default async function InvitationPage({
   if (!inv) notFound();
   const p = inv.preview;
   return (
-    <section className="mx-auto max-w-2xl space-y-4 pb-20 md:pb-0">
+    <section className="mx-auto grid max-w-2xl gap-4 pb-20 md:pb-0">
       <header>
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="text-xs leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase">
           {SOCIAL_COPY.sharedWithMe}
         </p>
         {p.status === "live" ? (
           <>
             <div className="mt-1 flex items-center justify-between gap-3">
-              <h1 className="min-w-0 text-xl font-semibold tracking-tight">
+              <h1 className="min-w-0 text-[22px] leading-7 font-semibold tracking-[-0.02em]">
                 {p.title}
               </h1>
-              <Badge variant="secondary">{INVITATION_KIND_LABEL[p.kind]}</Badge>
+              <Tag tone="neutral">{INVITATION_KIND_LABEL[p.kind]}</Tag>
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-[13px] leading-[18px] text-text-secondary">
               {SOCIAL_COPY.fromLine(personLabel(inv.from))}
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-2 text-[14px] leading-5 text-text-secondary">
               {p.kind === "template"
                 ? SHARE_COPY.previewTemplate
                 : p.kind === "structure"
@@ -75,18 +75,18 @@ export default async function InvitationPage({
             </p>
           </>
         ) : (
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-text-secondary">
             {SOCIAL_COPY.fromLine(personLabel(inv.from))}
           </p>
         )}
       </header>
 
       {p.status !== "live" ? (
-        <div className="space-y-3 rounded-xl border border-border bg-card p-4">
-          <p role="status" className="font-medium">
+        <div className="space-y-3 layered-card rounded-card p-4">
+          <p role="status" className="text-[15px] font-semibold">
             {STATE_LINE[inv.status === "pending" ? "unavailable" : inv.status]}
           </p>
-          <Button asChild variant="outline">
+          <Button asChild variant="secondary" className="h-11 rounded-full">
             <Link href="/shared">{SOCIAL_COPY.sharedWithMe}</Link>
           </Button>
         </div>

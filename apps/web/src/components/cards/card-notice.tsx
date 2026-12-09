@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { CARD_COPY } from "@overload/shared/cards/copy";
+import { LayeredCard } from "@/components/layered/card";
+import { BACK_LINK, TITLE } from "./card-classes";
 
 /** A record that can't be a card (yet): the design's sentence and a way back. */
 export function CardNotice({
@@ -15,15 +17,16 @@ export function CardNotice({
   backLabel: string;
 }) {
   return (
-    <section className="space-y-4">
-      <Link
-        href={backHref}
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground"
-      >
-        <ChevronLeft aria-hidden className="size-4" /> {backLabel}
-      </Link>
-      <h1 className="text-lg font-semibold">{title}</h1>
-      <p className="text-sm text-muted-foreground">{text}</p>
+    <section className="grid gap-3">
+      <div className="grid gap-1">
+        <Link href={backHref} className={BACK_LINK}>
+          <ChevronLeft aria-hidden className="size-4" /> {backLabel}
+        </Link>
+        <h1 className={TITLE}>{title}</h1>
+      </div>
+      <LayeredCard>
+        <p className="text-[15px] leading-[21px] text-text-secondary">{text}</p>
+      </LayeredCard>
     </section>
   );
 }

@@ -12,7 +12,7 @@ export function SharedExerciseList({
   exercises: SharedExerciseDto[];
 }) {
   return (
-    <ol className="divide-y divide-border rounded-xl border border-border bg-card">
+    <ol className="layered-card divide-y divide-edge overflow-hidden rounded-card">
       {exercises.map((e) => (
         <li
           key={e.position}
@@ -21,19 +21,22 @@ export function SharedExerciseList({
         >
           <span
             aria-hidden
-            className="w-5 pt-0.5 text-right text-sm text-muted-foreground tabular-nums"
+            className="w-5 pt-0.5 text-right text-[13px] leading-[21px] text-text-secondary tabular-nums"
           >
             {e.position}
           </span>
           <div aria-hidden className="min-w-0 flex-1">
-            <p className="font-medium leading-snug">{e.name}</p>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-[15px] leading-[21px] font-semibold">{e.name}</p>
+            <p className="text-[13px] leading-[18px] text-text-secondary">
               {muscleGroupLabel(e.primaryMuscle)}
               {e.custom ? " · Custom" : ""}
               {e.available ? "" : " · Not available"}
             </p>
           </div>
-          <span aria-hidden className="pt-0.5 text-sm font-medium tabular-nums">
+          <span
+            aria-hidden
+            className="pt-0.5 text-[15px] leading-[21px] font-medium text-text-secondary tabular-nums"
+          >
             {sharedSchemeLine(e)}
           </span>
         </li>

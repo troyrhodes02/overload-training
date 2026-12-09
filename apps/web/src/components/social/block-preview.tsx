@@ -9,7 +9,7 @@ import { SHARE_COPY, sharedSchemeLine } from "@overload/shared/sharing/copy";
 export function BlockPreview({ block }: { block: SharedBlockDto }) {
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-text-secondary">
         {block.lengthWeeks} {block.lengthWeeks === 1 ? "week" : "weeks"} ·
         deload every{" "}
         {block.deloadEveryWeeks === 1
@@ -18,14 +18,11 @@ export function BlockPreview({ block }: { block: SharedBlockDto }) {
       </p>
       <ol className="space-y-3">
         {block.sessions.map((s, i) => (
-          <li
-            key={`${s.name}-${i}`}
-            className="rounded-xl border border-border bg-card p-4"
-          >
-            <p className="text-sm text-muted-foreground">
+          <li key={`${s.name}-${i}`} className="layered-card rounded-card p-4">
+            <p className="text-sm text-text-secondary">
               {s.dayOfWeek ? dayName(s.dayOfWeek) : SHARE_COPY.notScheduledDay}
             </p>
-            <h3 className="font-medium">{s.name}</h3>
+            <h3 className="text-[15px] font-semibold">{s.name}</h3>
             {s.exercises.length > 0 ? (
               <ul className="mt-2 space-y-1">
                 {s.exercises.map((e) => (
@@ -36,23 +33,23 @@ export function BlockPreview({ block }: { block: SharedBlockDto }) {
                     <span className="min-w-0">
                       {e.name}
                       {e.custom ? (
-                        <span className="text-muted-foreground"> · custom</span>
+                        <span className="text-text-secondary"> · custom</span>
                       ) : null}
                       {!e.available ? (
-                        <span className="text-destructive">
+                        <span className="text-destructive-text">
                           {" "}
                           · not available
                         </span>
                       ) : null}
                     </span>
-                    <span className="shrink-0 tabular-nums text-muted-foreground">
+                    <span className="shrink-0 tabular-nums text-text-secondary">
                       {sharedSchemeLine(e)}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="mt-2 text-sm text-text-secondary">
                 No exercises yet.
               </p>
             )}
@@ -60,11 +57,11 @@ export function BlockPreview({ block }: { block: SharedBlockDto }) {
         ))}
       </ol>
       {block.cardio.length > 0 ? (
-        <ul className="space-y-1 rounded-xl border border-border bg-card p-4 text-sm">
+        <ul className="layered-card space-y-1 rounded-card p-4 text-sm">
           {block.cardio.map((c, i) => (
             <li key={i} className="flex justify-between gap-3">
               <span>{dayName(c.dayOfWeek)}</span>
-              <span className="text-muted-foreground">
+              <span className="text-text-secondary">
                 {SHARE_COPY.cardioLine(c.type, c.durationMin)}
               </span>
             </li>

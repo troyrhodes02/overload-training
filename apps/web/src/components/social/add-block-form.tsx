@@ -57,25 +57,28 @@ export function AddBlockForm({
   return (
     <section
       aria-labelledby="add-block-heading"
-      className="rounded-xl border border-border bg-card p-4"
+      className="layered-card rounded-card p-4"
     >
-      <h2 id="add-block-heading" className="font-semibold">
+      <h2
+        id="add-block-heading"
+        className="text-[17px] leading-[22px] font-semibold"
+      >
         {SHARE_COPY.addBlock}
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
+      <p className="mt-1 text-sm text-text-secondary">
         {SHARE_COPY.addBlockHelp} {SHARE_COPY.customNote}
       </p>
       {blockedReason ? (
-        <p className="mt-3 text-sm text-destructive">{blockedReason}</p>
+        <p className="mt-3 text-sm text-destructive-text">{blockedReason}</p>
       ) : null}
       {error ? (
-        <p role="alert" className="mt-3 text-sm text-destructive">
+        <p role="alert" className="mt-3 text-sm text-destructive-text">
           {error}
         </p>
       ) : null}
       <Button
         type="button"
-        className="mt-4 w-full sm:w-auto"
+        className="mt-4 h-12 w-full rounded-full sm:w-auto sm:px-6"
         disabled={pending || blockedReason !== null}
         onClick={submit}
       >

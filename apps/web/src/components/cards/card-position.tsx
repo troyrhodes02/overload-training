@@ -7,6 +7,7 @@ import {
 } from "@overload/shared/cards/content";
 import { CARD_COPY } from "@overload/shared/cards/copy";
 import { cn } from "@/lib/utils";
+import { CONTROL_LABEL } from "./card-classes";
 
 /**
  * Pitch 28 R4 — the Position control on the web (design §18.4, RD-71): a
@@ -58,12 +59,12 @@ export function PositionGrid({
 
   return (
     <div className="space-y-2">
-      <div className="flex max-w-[9.5rem] items-center justify-between gap-3 text-sm">
-        <p id="card-position-label" className="font-medium">
+      <div className="flex max-w-[9.5rem] items-center justify-between gap-3">
+        <p id="card-position-label" className={CONTROL_LABEL}>
           {CARD_COPY.position.label}
         </p>
         <span
-          className="text-muted-foreground"
+          className="text-[13px] leading-[18px] font-medium text-text-secondary"
           data-testid="card-position-name"
         >
           {CARD_COPY.position.names[value]}
@@ -96,10 +97,10 @@ export function PositionGrid({
               onClick={() => onChange(p)}
               onKeyDown={onKeyDown}
               className={cn(
-                "flex size-11 rounded-md border p-2 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50",
+                "flex size-11 rounded-[10px] p-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default motion-reduce:transition-none",
                 on
-                  ? "border-primary bg-primary"
-                  : "border-border bg-secondary hover:bg-accent",
+                  ? "bg-primary"
+                  : "bg-surface-raised ring-1 ring-edge ring-inset hover:bg-surface-inset",
                 row === "top"
                   ? "items-start"
                   : row === "middle"
@@ -116,7 +117,7 @@ export function PositionGrid({
                 aria-hidden
                 className={cn(
                   "h-1.5 w-4 rounded-full",
-                  on ? "bg-primary-foreground" : "bg-muted-foreground/50",
+                  on ? "bg-primary-foreground" : "bg-edge-strong",
                 )}
               />
             </button>

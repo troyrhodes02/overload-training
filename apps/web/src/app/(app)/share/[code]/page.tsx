@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Link2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Link as LinkIcon } from "lucide-react";
+import { Tag } from "@/components/layered/tag";
 import { Button } from "@/components/ui/button";
 import { requireAccount } from "@/lib/data/account";
 import { getSharePreview } from "@/lib/sharing/preview";
@@ -34,12 +34,19 @@ export default async function SharedWorkoutPage({
   if (!preview || preview.status === "unavailable") {
     return (
       <section className="mx-auto max-w-2xl">
-        <div className="rounded-xl border border-border bg-card p-6 text-center">
-          <Link2 aria-hidden className="mx-auto size-5 text-muted-foreground" />
-          <p role="alert" className="mt-3 font-medium">
+        <div className="layered-card rounded-card p-6 text-center">
+          <LinkIcon
+            aria-hidden
+            className="mx-auto size-5 text-text-secondary"
+          />
+          <p role="alert" className="mt-3 text-[15px] font-semibold">
             {preview ? SHARE_COPY.unavailable : SHARE_COPY.invalid}
           </p>
-          <Button asChild variant="outline" className="mt-4">
+          <Button
+            asChild
+            variant="secondary"
+            className="mt-4 h-11 rounded-full"
+          >
             <Link href="/share">{SHARE_COPY.openTitle}</Link>
           </Button>
         </div>
@@ -49,18 +56,18 @@ export default async function SharedWorkoutPage({
 
   const blocked = preview.exercises.some((e) => !e.available);
   return (
-    <section className="mx-auto max-w-2xl space-y-4 pb-20 md:pb-0">
+    <section className="mx-auto grid max-w-2xl gap-4 pb-20 md:pb-0">
       <header>
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="text-xs leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase">
           {SHARE_COPY.previewEyebrow}
         </p>
         <div className="mt-1 flex items-center justify-between gap-3">
-          <h1 className="min-w-0 text-xl font-semibold tracking-tight">
+          <h1 className="min-w-0 text-[22px] leading-7 font-semibold tracking-[-0.02em]">
             {preview.title}
           </h1>
-          <Badge variant="secondary">{SHARE_KIND_LABEL[preview.kind]}</Badge>
+          <Tag tone="neutral">{SHARE_KIND_LABEL[preview.kind]}</Tag>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-2 text-[14px] leading-5 text-text-secondary">
           {preview.kind === "template"
             ? SHARE_COPY.previewTemplate
             : preview.kind === "structure"
@@ -68,7 +75,7 @@ export default async function SharedWorkoutPage({
               : SHARE_COPY.previewBlock}
         </p>
         {preview.isOwn ? (
-          <p className="mt-1 text-sm text-muted-foreground">{SHARE_COPY.own}</p>
+          <p className="mt-1 text-sm text-text-secondary">{SHARE_COPY.own}</p>
         ) : null}
       </header>
       {preview.kind === "block" && preview.block ? (

@@ -39,7 +39,7 @@ export function InvitationButton({
         {op === "withdraw" ? SOCIAL_COPY.withdraw : SOCIAL_COPY.decline}
       </Button>
       {error ? (
-        <span role="alert" className="text-sm text-destructive">
+        <span role="alert" className="text-sm text-destructive-text">
           {error}
         </span>
       ) : null}

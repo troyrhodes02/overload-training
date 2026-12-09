@@ -11,6 +11,7 @@ import { FlipHorizontal2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { CHIP } from "./card-classes";
 import type { CardFraming } from "@overload/shared/cards/content";
 import { CARD_COPY } from "@overload/shared/cards/copy";
 import {
@@ -241,25 +242,26 @@ export function AdjustPanel({
       role="group"
       aria-labelledby="card-adjust-title"
       data-testid="card-adjust-panel"
-      className="space-y-3 rounded-xl border border-border bg-card p-3"
+      className="layered-panel space-y-3 rounded-panel p-3.5"
     >
       <div className="flex items-center justify-between gap-3">
-        <p id="card-adjust-title" className="text-sm font-medium">
+        <p
+          id="card-adjust-title"
+          className="text-[15px] leading-5 font-semibold"
+        >
           {CARD_COPY.adjust.webTitle}
         </p>
-        <Button size="sm" className="h-9" onClick={onDone}>
+        <Button size="sm" className="h-9 rounded-full" onClick={onDone}>
           {CARD_COPY.adjust.done}
         </Button>
       </div>
-      <p id="card-adjust-hint" className="text-sm text-muted-foreground">
+      <p id="card-adjust-hint" className="text-sm text-text-secondary">
         {CARD_COPY.adjust.webHint}
       </p>
       <div className="space-y-1">
         <div className="flex items-center justify-between text-sm">
           <label htmlFor="card-adjust-zoom">{CARD_COPY.adjust.zoom}</label>
-          <span className="text-muted-foreground tabular-nums">
-            {percent} %
-          </span>
+          <span className="text-text-secondary tabular-nums">{percent} %</span>
         </div>
         <input
           id="card-adjust-zoom"
@@ -287,20 +289,19 @@ export function AdjustPanel({
               onChange(setCardFramingMode(framing, v, media));
             }
           }}
-          variant="outline"
           disabled={disabled}
           aria-label={CARD_COPY.adjust.modeLabel}
+          className="gap-2"
         >
-          <ToggleGroupItem value="fill" className="h-11 px-3">
+          <ToggleGroupItem value="fill" className={CHIP}>
             {CARD_COPY.adjust.fill}
           </ToggleGroupItem>
-          <ToggleGroupItem value="fit" className="h-11 px-3">
+          <ToggleGroupItem value="fit" className={CHIP}>
             {CARD_COPY.adjust.fit}
           </ToggleGroupItem>
         </ToggleGroup>
         <Toggle
-          variant="outline"
-          className="h-11 px-3"
+          className={CHIP}
           pressed={framing.flip}
           disabled={disabled}
           onPressedChange={() => onChange(flipCardFraming(framing, media))}
@@ -310,7 +311,7 @@ export function AdjustPanel({
         </Toggle>
         <Button
           variant="ghost"
-          className="h-11"
+          className="h-11 rounded-full"
           disabled={disabled || isDefaultCardFraming(framing)}
           onClick={() => onChange(resetCardFraming())}
         >

@@ -40,7 +40,7 @@ function Problem({
   return (
     <div
       role="alert"
-      className="mt-4 flex gap-2 rounded-md border border-border p-3 text-sm"
+      className="layered-panel mt-4 flex gap-2 rounded-panel p-3.5 text-sm"
     >
       <AlertCircle
         aria-hidden
@@ -133,12 +133,12 @@ export function AddToPlanForm({
   return (
     <section
       aria-labelledby="add-heading"
-      className="rounded-xl border border-border bg-card p-4"
+      className="layered-card rounded-card p-4"
     >
-      <h2 id="add-heading" className="font-semibold">
+      <h2 id="add-heading" className="text-[17px] leading-[22px] font-semibold">
         {SHARE_COPY.addToPlan}
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
+      <p className="mt-1 text-sm text-text-secondary">
         {SHARE_COPY.addToPlanHelp}
         {hasCustom ? ` ${SHARE_COPY.customNote}` : ""}
       </p>
@@ -186,12 +186,12 @@ export function AddToPlanForm({
         </div>
         {error ? <Problem message={error} /> : null}
         {blockedReason ? (
-          <p className="mt-4 text-sm text-muted-foreground">{blockedReason}</p>
+          <p className="mt-4 text-sm text-text-secondary">{blockedReason}</p>
         ) : null}
         <div className="mt-4 flex justify-end">
           <Button
             type="submit"
-            className="w-full sm:w-auto"
+            className="h-12 w-full rounded-full sm:w-auto sm:px-6"
             disabled={pending || blockedReason !== null}
           >
             {SHARE_COPY.addToPlan}
@@ -277,12 +277,15 @@ export function RecordWorkoutForm({
   return (
     <section
       aria-labelledby="record-heading"
-      className="rounded-xl border border-border bg-card p-4"
+      className="layered-card rounded-card p-4"
     >
-      <h2 id="record-heading" className="font-semibold">
+      <h2
+        id="record-heading"
+        className="text-[17px] leading-[22px] font-semibold"
+      >
         {SHARE_COPY.record}
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
+      <p className="mt-1 text-sm text-text-secondary">
         {SHARE_COPY.recordHelp}
       </p>
       <form onSubmit={submit}>
@@ -307,7 +310,7 @@ export function RecordWorkoutForm({
                   {SHARE_COPY.noGym}{" "}
                   <Link
                     href="/gyms"
-                    className="font-medium text-primary underline-offset-4 hover:underline"
+                    className="font-medium text-accent-text underline-offset-4 hover:underline"
                   >
                     {SHARE_COPY.addGymFirst}
                   </Link>
@@ -333,12 +336,12 @@ export function RecordWorkoutForm({
         </div>
         {error ? <Problem message={error} resume={resume} /> : null}
         {blockedReason ? (
-          <p className="mt-4 text-sm text-muted-foreground">{blockedReason}</p>
+          <p className="mt-4 text-sm text-text-secondary">{blockedReason}</p>
         ) : null}
         <div className="mt-4 flex justify-end">
           <Button
             type="submit"
-            className="w-full sm:w-auto"
+            className="h-12 w-full rounded-full sm:w-auto sm:px-6"
             disabled={pending || noGym || blockedReason !== null}
           >
             {SHARE_COPY.record}
