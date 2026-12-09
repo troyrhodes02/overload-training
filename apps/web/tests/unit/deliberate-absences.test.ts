@@ -201,6 +201,52 @@ describe("the plan carries no weights, gyms, or performance (Split & Mesocycle B
     expect(offending).toEqual([]);
   });
 
+  it("the iPhone plan builder never chooses exercises or numbers either (A4b)", () => {
+    // Overload 2.0 A4b spec §12 "Guard": the native builder's screens, models
+    // and hooks. Favorites are allowed here: the exercise picker shows the
+    // lifter's own stars (design X1), which is not choosing for them.
+    const mobile = path.resolve(REPO_ROOT, "..", "mobile");
+    const planDir = path.join(mobile, "src", "plan");
+    const walk = (dir: string): string[] =>
+      fs
+        .readdirSync(dir, { withFileTypes: true })
+        .flatMap((e) =>
+          e.isDirectory()
+            ? walk(path.join(dir, e.name))
+            : /\.tsx?$/.test(e.name)
+              ? [path.join(dir, e.name)]
+              : [],
+        );
+    const targets = [
+      ...walk(planDir),
+      path.join(mobile, "src", "api", "plan-builder.ts"),
+    ];
+    const rel = (f: string) => path.relative(mobile, f);
+    expect(targets.map(rel)).toEqual(
+      expect.arrayContaining([
+        "src/api/plan-builder.ts",
+        "src/plan/builder-model.ts",
+        "src/plan/SetsRepsScreen.tsx",
+        "src/plan/NewBlockScreen.tsx",
+      ]),
+    );
+    const offending = targets
+      .filter((f) =>
+        /generate(Program|Plan|Mesocycle|Session)|suggest|recommend|defaultSets|defaultReps/i.test(
+          // Code only: comments explain what must never happen.
+          fs
+            .readFileSync(f, "utf8")
+            .replace(/\/\*[\s\S]*?\*\//g, "")
+            .replace(/\/\/.*$/gm, "")
+            // The cardio activity-name chips are the shared Cardio Logging
+            // list (also on the web's cardio forms), not a plan suggestion.
+            .replace(/CARDIO_TYPE_SUGGESTIONS/g, ""),
+        ),
+      )
+      .map(rel);
+    expect(offending).toEqual([]);
+  });
+
   it("no missed-day, completion, or day-shift behavior in the PLAN modules", () => {
     // Guided Workout Logging owns this behavior in src/lib/logging/*; the plan
     // authoring modules must stay clear of it.
