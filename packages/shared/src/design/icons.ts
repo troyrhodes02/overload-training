@@ -108,6 +108,22 @@ export const icons = {
   included: { lucide: "check", sf: "checkmark" },
   /** The web-only Admin row for an allowlisted account (A4 S1, RD-A4-20). */
   admin: { lucide: "shield", sf: "shield" },
+  // A4 slice 5 (RD-A4-45): the icons the shipped card composer and share
+  // screens already drew, mapped as their Layered restyle requires.
+  /** Copy a share link. */
+  copyLink: { lucide: "copy", sf: "doc.on.doc" },
+  /** A share link (Links you've shared; a link that isn't available). */
+  shareLink: { lucide: "link", sf: "link" },
+  /** The composer: change the photo or video. */
+  changeMedia: { lucide: "refresh-cw", sf: "arrow.triangle.2.circlepath" },
+  /** The composer: adjust the photo or video's framing. */
+  adjustMedia: { lucide: "crop", sf: "crop" },
+  /** The composer: trim a video. */
+  trimVideo: { lucide: "scissors", sf: "scissors" },
+  /** The composer: a video background. */
+  video: { lucide: "film", sf: "film" },
+  /** The composer: reset the framing or the trim. */
+  resetMedia: { lucide: "rotate-ccw", sf: "arrow.counterclockwise" },
 } as const satisfies Record<string, IconSpec>;
 
 export type IconConcept = keyof typeof icons;
