@@ -321,7 +321,7 @@ describe("bodyweight progression: rep-range rule, no load math", () => {
     expect(occ.suggestion).toBeNull();
     // No trend line exists for reps-only lifts, but their history page does
     // (Exercise History & PR Intelligence R4): the card links to it.
-    expect(occ.historyHref).toBe(`/exercises/${plan.exerciseId}`);
+    expect(occ.historyHref).toBe(`/history/exercises/${plan.exerciseId}`);
 
     expect(
       await getQualifyingSessionE1rms(account, plan.exerciseId, null),

@@ -74,7 +74,7 @@ const SET = {
 };
 
 describe("Free exercise history renders logged data, not Pro values", () => {
-  it("records: best set and heaviest stay; the estimate reads 'Part of Pro'; no rep-record table", () => {
+  it("records: best set and heaviest stay; the estimate and rep records are locked tiles with no number; no rep-record table", () => {
     const free: ExerciseRecordsDto = {
       kind: "loaded",
       bestSet: SET,
@@ -87,8 +87,18 @@ describe("Free exercise history renders logged data, not Pro values", () => {
     );
     expect(html).toContain("185 × 8");
     expect(html).toContain("Part of Pro");
-    expect(html).not.toContain("Rep records");
+    // A4 (RD-A4-10): the locked tiles name the record and never a number.
+    const locked = [
+      ...html.matchAll(/<div[^>]*data-locked="true"[^>]*>(.*?)<\/div>/g),
+    ].map((m) => m[0]);
+    expect(locked).toHaveLength(2);
+    expect(locked.join(" ")).toContain("Best e1RM");
+    expect(locked.join(" ")).toContain("Rep records");
+    for (const tile of locked) {
+      expect(tile.replace(/<[^>]+>/g, " ")).not.toMatch(/\b\d+\b/);
+    }
     expect(html).not.toContain("<table");
+    expect(html).not.toContain("All rep records");
   });
 
   it("records: Pro shows the estimate and the rep-record frontier", () => {

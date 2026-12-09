@@ -1,12 +1,14 @@
 import type {
   ExerciseHistoryDto,
   ExerciseHistoryViewDto,
+  ExerciseRecordsDto,
   HistoryNextDto,
   SessionCallKind,
   SessionRowDto,
   TrendDto,
 } from "@overload/shared/contracts/exercise-history";
 import {
+  formatLoad,
   formatRirLine,
   formatSetLine,
 } from "@overload/shared/progression/history-format";
@@ -19,13 +21,17 @@ import { chipFor, type InsightChip } from "../workout/insight-model";
  * with the shared formatters. It never estimates, compares, or fills a gap.
  */
 
-/** Which stack a history screen lives in (RD-12): its links stay there. */
-export type HistoryStack = "goals" | "plan" | "more" | "root";
+/**
+ * Which stack a history screen lives in (RD-12): its links stay there.
+ * Overload 2.0 A4 adds the History tab's own stack (RD-A4-11).
+ */
+export type HistoryStack = "goals" | "plan" | "more" | "history" | "root";
 
 const BASE: Record<Exclude<HistoryStack, "root">, string> = {
   goals: "/goals",
   plan: "/plan",
   more: "/more",
+  history: "/history",
 };
 
 /** X2 in a stack (root: over the workout). */
@@ -41,12 +47,25 @@ export function exerciseHistoryHref(
   return scope ? `${base}?scope=${encodeURIComponent(scope)}` : base;
 }
 
+/**
+ * The machine scope a server `historyHref` carries (`?gym=`), so the exercise
+ * page opens on that gym; null for a lift without one.
+ */
+export function scopeFromHistoryHref(historyHref: string): string | null {
+  const m = /[?&]gym=([^&#]+)/.exec(historyHref);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
 /** H2 in the same stack, or null over a workout (RD-12: no second editor). */
 export function loggedWorkoutHrefIn(
   stack: HistoryStack,
   loggedSessionId: string,
 ): string | null {
   if (stack === "root") return null;
+  // The History stack's own record route (`history/[loggedSessionId]`).
+  if (stack === "history") {
+    return `/history/${encodeURIComponent(loggedSessionId)}`;
+  }
   return `${BASE[stack]}/logged/${encodeURIComponent(loggedSessionId)}`;
 }
 
@@ -63,6 +82,8 @@ export function exerciseDetailHrefIn(
       return `/plan/exercise/${id}`;
     case "more":
       return `/more/exercises/${id}`;
+    case "history":
+      return `/history/exercise/${id}`;
     default:
       return `/exercise/${id}`;
   }
@@ -139,7 +160,9 @@ export function sessionLines(
 export type TrendView =
   | {
       kind: "series";
-      series: "e1rm" | "reps";
+      series: "e1rm" | "weight" | "reps";
+      /** A loaded lift's Reps trend: the reps of each session's best set. */
+      bestSetReps?: boolean;
       trend: TrendDto;
       unit: "lb" | "reps";
       title: string;
@@ -187,7 +210,13 @@ export function trendFootnote(
       ? ` at ${scopeName}`
       : "";
   const what =
-    view.series === "e1rm" ? "Epley estimate" : "most reps in a working set";
+    view.series === "e1rm"
+      ? "Epley estimate"
+      : view.series === "weight"
+        ? "heaviest working set"
+        : view.bestSetReps
+          ? "reps of each session's best set"
+          : "most reps in a working set";
   const deload = view.trend.points.some((p) => p.scheduledDeload)
     ? " · □ deload week"
     : "";
@@ -202,7 +231,12 @@ export function trendSentence(
   if (pts.length === 0) return "No finished workouts yet.";
   if (pts.length === 1) {
     const v = pts[0].value;
-    const single = view.series === "e1rm" ? `e1RM ${v} lb` : `${v} reps`;
+    const single =
+      view.series === "e1rm"
+        ? `e1RM ${v} lb`
+        : view.series === "weight"
+          ? `${v} lb`
+          : `${v} reps`;
     return `One session so far: ${single}. The trend starts at two.`;
   }
   return null;
@@ -270,4 +304,195 @@ export function historySections(view: ExerciseHistoryViewDto) {
     sessions: h.sessions,
     goals: view.goals,
   };
+}
+
+/** One segment of the trend card (Overload 2.0 A4 RD-A4-9). */
+export type TrendSegment = {
+  key: "e1rm" | "weight" | "reps";
+  label: string;
+  /** Free: the server withheld this series; the segment shows a lock. */
+  locked: boolean;
+  view: Extract<TrendView, { kind: "series" }> | null;
+};
+
+/** The words shown in place of a chart when a locked segment is chosen. */
+export const TREND_LOCKED_COPY = "The e1RM and weight trends are part of Pro.";
+
+/**
+ * The trend card's segments (A4 RD-A4-9): a loaded lift has e1RM · Weight
+ * (and Reps when the server sends a reps trend); each one the server withheld
+ * (Free) is a locked segment that never shows a number. A bodyweight lift has
+ * the Reps trend only, without segments. `initial` is the first segment with
+ * a series (Free: Reps when sent, else the locked e1RM). Only what came is
+ * drawn; nothing is estimated here.
+ */
+export function trendSegments(
+  h: ExerciseHistoryDto,
+): { segments: TrendSegment[]; initial: TrendSegment["key"] } | null {
+  if (!h.hasHistory || !h.selectedScope) return null;
+  const series = (
+    key: TrendSegment["key"],
+    trend: TrendDto,
+  ): Extract<TrendView, { kind: "series" }> =>
+    key === "e1rm"
+      ? {
+          kind: "series",
+          series: "e1rm",
+          trend,
+          unit: "lb",
+          title: "e1RM",
+          latestLabel: "Current",
+        }
+      : key === "weight"
+        ? {
+            kind: "series",
+            series: "weight",
+            trend,
+            unit: "lb",
+            title: "Weight",
+            latestLabel: "Last",
+          }
+        : {
+            kind: "series",
+            series: "reps",
+            trend,
+            unit: "reps",
+            // A loaded lift's Reps is each session's best set (the server's
+            // `bestSetRepsPoints`); a bodyweight lift's is its most reps.
+            title: h.externalLoad ? "Reps (best set)" : "Most reps in a set",
+            latestLabel: "Last",
+            bestSetReps: h.externalLoad,
+          };
+  const segments: TrendSegment[] = [];
+  if (h.externalLoad) {
+    segments.push({
+      key: "e1rm",
+      label: "e1RM",
+      locked: h.trend.e1rm === null,
+      view: h.trend.e1rm ? series("e1rm", h.trend.e1rm) : null,
+    });
+    segments.push({
+      key: "weight",
+      label: "Weight",
+      locked: h.trend.weight === null,
+      view: h.trend.weight ? series("weight", h.trend.weight) : null,
+    });
+  }
+  if (h.trend.reps) {
+    segments.push({
+      key: "reps",
+      label: "Reps",
+      locked: false,
+      view: series("reps", h.trend.reps),
+    });
+  }
+  if (segments.length === 0) return null;
+  const open = segments.find((sg) => !sg.locked);
+  return { segments, initial: (open ?? segments[0]).key };
+}
+
+/** One record tile (A4 RD-A4-10). A locked tile carries no value at all. */
+export type RecordTileView = {
+  key: string;
+  label: string;
+  value: string | null;
+  unit: string | null;
+  note: string | null;
+  locked: boolean;
+  spoken: string;
+};
+
+const spokenSet = (weightLbs: number, reps: number) =>
+  `${formatLoad(weightLbs)} pounds for ${reps}`;
+
+/**
+ * The records as tiles (A4 design H5, RD-A4-10): Best set, Best e1RM,
+ * Heaviest, and Rep records as a count with its load range; a bodyweight
+ * lift has one tile, Most reps in a set. A Pro value the server withheld
+ * (null) is a locked tile: "Part of Pro", never a number.
+ */
+export function recordTiles(r: ExerciseRecordsDto): RecordTileView[] {
+  if (r.kind === "bodyweight") {
+    return [
+      {
+        key: "most-reps",
+        label: "Most reps in a set",
+        value: String(r.mostReps.reps),
+        unit: "reps",
+        note: r.mostReps.dateLabel,
+        locked: false,
+        spoken: `Most reps in a set, ${r.mostReps.reps} reps, ${r.mostReps.dateLabel}`,
+      },
+    ];
+  }
+  const best = r.bestSet;
+  const heavy = r.heaviest;
+  const tiles: RecordTileView[] = [
+    {
+      key: "best-set",
+      label: "Best set",
+      value: `${formatLoad(best.weightLbs)} × ${best.reps}`,
+      unit: null,
+      note: best.dateLabel,
+      locked: false,
+      spoken: `Best set, ${spokenSet(best.weightLbs, best.reps)}, ${best.dateLabel}`,
+    },
+    r.bestE1rm === null
+      ? {
+          key: "best-e1rm",
+          label: "Best e1RM",
+          value: null,
+          unit: null,
+          note: null,
+          locked: true,
+          spoken: "Best estimated 1RM, part of Pro",
+        }
+      : {
+          key: "best-e1rm",
+          label: "Best e1RM",
+          value: String(r.bestE1rm),
+          unit: "lb",
+          note: `estimate · ${best.dateLabel}`,
+          locked: false,
+          spoken: `Best estimated 1RM, ${r.bestE1rm} pounds, estimate from ${best.dateLabel}`,
+        },
+    {
+      key: "heaviest",
+      label: "Heaviest",
+      value: formatLoad(heavy.weightLbs),
+      unit: "lb",
+      note: `for ${heavy.reps} · ${heavy.dateLabel}`,
+      locked: false,
+      spoken: `Heaviest, ${spokenSet(heavy.weightLbs, heavy.reps)}, ${heavy.dateLabel}`,
+    },
+  ];
+  if (r.repRecords === null) {
+    tiles.push({
+      key: "rep-records",
+      label: "Rep records",
+      value: null,
+      unit: null,
+      note: null,
+      locked: true,
+      spoken: "Rep records, part of Pro",
+    });
+  } else if (r.repRecords.length > 0) {
+    const loads = r.repRecords.map((x) => x.weightLbs);
+    const lo = Math.min(...loads);
+    const hi = Math.max(...loads);
+    const range =
+      lo === hi
+        ? `${formatLoad(hi)} lb`
+        : `${formatLoad(lo)}–${formatLoad(hi)} lb`;
+    tiles.push({
+      key: "rep-records",
+      label: "Rep records",
+      value: String(r.repRecords.length),
+      unit: null,
+      note: range,
+      locked: false,
+      spoken: `Rep records, ${r.repRecords.length}, from ${range.replace("–", " to ").replace("lb", "pounds")}`,
+    });
+  }
+  return tiles;
 }

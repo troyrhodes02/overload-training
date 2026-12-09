@@ -21,7 +21,11 @@ import {
 } from "@overload/shared/progression/spotlight-display";
 import { icons } from "@overload/shared/design/icons";
 import { yScale } from "../exercise-history/chart-model";
-import { exerciseHistoryHref } from "../exercise-history/history-model";
+import {
+  exerciseHistoryHref,
+  scopeFromHistoryHref,
+} from "../exercise-history/history-model";
+import { setHistoryView } from "../history/view-store";
 import { ProgressChip } from "../insights/ProgressChip";
 import { chipFor } from "../workout/insight-model";
 import { SectionLabel } from "../ui/SectionLabel";
@@ -48,20 +52,25 @@ const SPARK_PAD = 6;
 
 /** The web path's scope (`?gym=`), as the app's history route takes it. */
 export function spotlightScope(historyHref: string): string | null {
-  const m = /[?&]gym=([^&#]+)/.exec(historyHref);
-  return m ? decodeURIComponent(m[1]) : null;
+  return scopeFromHistoryHref(historyHref);
 }
 
-/** Where the card opens: the lift's history in the Plan stack, where the exercises live. */
+/**
+ * Where the card opens: the lift's exercise page in the History stack
+ * (Overload 2.0 A4 RD-A4-11), on the Spotlight's gym.
+ */
 export function spotlightRoute(
   s: Pick<SpotlightDto, "exerciseId" | "historyHref">,
 ) {
   return exerciseHistoryHref(
-    "plan",
+    "history",
     s.exerciseId,
     spotlightScope(s.historyHref),
   );
 }
+
+/** "All exercises ›": History → Exercises (A4 RD-A4-12). */
+export const ALL_EXERCISES_ROUTE = "/history?view=exercises";
 
 /** The sparkline's points in a plot `width` × SPARK_HEIGHT (no axes). */
 export function sparklinePoints(values: number[], width: number) {
@@ -461,7 +470,10 @@ export function TodayProgress({
       <SectionLabel
         action={{
           label: `${SPOTLIGHT_COPY.allExercises} ›`,
-          onPress: () => router.push("/plan/exercises"),
+          onPress: () => {
+            setHistoryView("exercises");
+            router.push(ALL_EXERCISES_ROUTE);
+          },
         }}
       >
         {SPOTLIGHT_COPY.section}

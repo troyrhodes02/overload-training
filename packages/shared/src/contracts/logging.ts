@@ -294,6 +294,14 @@ export type LoggedWorkoutDetailDto = {
      * server.
      */
     primaryMuscle?: MuscleGroupValue;
+    /**
+     * Overload 2.0 A4 (spec §6.4, RD-A4-23): present only on a finished
+     * workout's exercise whose best working set here beat every earlier
+     * finished performance's best set, in the same scope (the gym for a
+     * machine). `loggedSetId` is the set a progress card opens on. Absent
+     * from an older server.
+     */
+    newBestSet?: NewBestSetDto;
     sets: {
       loggedSetId: string;
       setNumber: number;
@@ -306,6 +314,15 @@ export type LoggedWorkoutDetailDto = {
       extra: boolean;
     }[];
   }[];
+};
+
+/** A new best set and the best it beat (A4 spec §6.4). Free. */
+export type NewBestSetDto = {
+  loggedSetId: string;
+  /** Null for a bodyweight lift's set (most reps). */
+  weightLbs: number | null;
+  reps: number;
+  previousBest: { weightLbs: number | null; reps: number; dateIso: string };
 };
 
 export type MissedDayResolutionDto = {

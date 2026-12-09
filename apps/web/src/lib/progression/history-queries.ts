@@ -13,6 +13,7 @@ import {
   latestValue,
   projectedE1rmPoints,
   RECENT_SESSIONS,
+  bestSetRepsPoints,
   repsPoints,
   weightPoints,
   type HistoryRow,
@@ -445,7 +446,14 @@ async function computeExerciseHistory(
           : null,
       weight:
         externalLoad && selected ? trendOf(weightPoints(historyRows)) : null,
-      reps: !externalLoad && selected ? trendOf(repsPoints(historyRows)) : null,
+      // A4 (RD-A4-9): a loaded lift's Reps view is its best set's reps.
+      reps: selected
+        ? trendOf(
+            externalLoad
+              ? bestSetRepsPoints(historyRows)
+              : repsPoints(historyRows),
+          )
+        : null,
     },
     sessions: {
       rows: shown.map((r) => ({

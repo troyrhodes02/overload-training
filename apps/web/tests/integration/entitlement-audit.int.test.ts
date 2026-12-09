@@ -161,8 +161,10 @@ function expectFree(r: Awaited<ReturnType<typeof readAll>>) {
       { weightLbs: 185, reps: 8, rir: 2 },
     ]);
   }
-  // A loaded lift's reps trend is null on every plan (reps-only lifts have one).
-  expect(r.history.trend.reps).toBeNull();
+  // Overload 2.0 A4 (RD-A4-9): a loaded lift's Reps view is Free on every
+  // plan: the reps of each session's best set, the lifter's own logged
+  // numbers (no load, no estimate).
+  expect(r.history.trend.reps?.points.map((p) => p.value)).toEqual([8, 8]);
 }
 
 // ---------------------------------------------------------------------------

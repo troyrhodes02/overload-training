@@ -80,18 +80,27 @@ export type LoggedExerciseListItemDto = {
 export type LoggedExerciseListDto = {
   exercises: LoggedExerciseListItemDto[];
   /**
-   * Pro only (RD-A4-4): the call tag per exercise id, for the session each
-   * lift was most recently performed in. Absent entirely on a Free account
-   * (no nulls, no per-row lock); absent for Wing-It-only lifts and lifts with
-   * too little history. A plain hold is `"hold"` and renders no tag.
+   * Pro only (RD-A4-4): the call tag per exercise id, the call of each
+   * lift's most recent finished performance with a full prescription
+   * (planned sets and target reps). A lift last trained in Wing-It, or added
+   * to a planned workout, shows its latest planned performance's call.
+   * Absent entirely on a Free account (no nulls, no per-row lock). No entry
+   * for a lift with no planned performance, fewer finished planned
+   * performances than MIN_QUALIFYING_SESSIONS, too little qualifying history
+   * for the engine, or whose latest planned performance fell in a
+   * scheduled-deload week. A plain hold is `"hold"` and renders no tag.
    */
   calls?: Record<string, "progress" | "hold" | "hold_flat" | "deload">;
-  /** Set on a Free account: one Pro note ends the list. */
+  /**
+   * Free only: set when at least one lift has MIN_QUALIFYING_SESSIONS
+   * finished planned performances (Free data alone); one Pro note then ends
+   * the list. Absent on Pro and when no lift could have a call.
+   */
   locked?: Capability | null;
 };
 ```
 
-`calls` is built by `getExerciseListCalls(account, exercises)` in `apps/web/src/lib/progression/` behind `progression_insights`: it reuses the gated planned-progression path for each lift's most recent planned occurrence and never an ungated builder (`gatherRows`, `describeScope`, `getExerciseProgression`); the gating guard test covers it. Tests: a Free account's list and `GET /history/exercises` raw body contain no `calls`; a scheduled deload week suppresses reactive deload tags exactly as the engine does; isolation.
+`calls` is built by `getExerciseListCalls(account, targets)` in `apps/web/src/lib/progression/` behind `progression_insights`: `listLoggedExercises` picks, per lift, its most recent finished performance with a full prescription (`planSnapshot`: planned sets and target reps) as the target, and only for lifts with at least `MIN_QUALIFYING_SESSIONS` finished planned performances (Free data; fewer can never yield a call). Each target is read through the gated occurrence reader (`getOccurrenceProgression`, two scoped queries), never an ungated builder (`gatherRows`, `describeScope`, `getExerciseProgression`); the gating guard test covers it. Tests: a Free account's list and `GET /history/exercises` raw body contain no `calls`; a scheduled deload week suppresses reactive deload tags exactly as the engine does; isolation.
 
 `GET /api/mobile/v1/history/exercises` returns `LoggedExerciseListDto` through the standard pipeline (bearer token, version header, 401, 403 suspended, error shape). The static `history/exercises` segment takes precedence over `history/[loggedSessionId]` in both the route handlers and the web pages.
 
@@ -268,7 +277,7 @@ Help articles and "?" capsules (A5); a global search; new card templates or card
 | RD-A4-1 | History's segments are Workouts · Calendar · Exercises on both clients ("List" becomes Workouts); the web's Exercises segment is its own URL. | Architecture §3.1 History row and §5 item 4; `p3p-history-*`. |
 | RD-A4-2 | History → Exercises is backed by a new owner-only scoped read and `GET /history/exercises`; no migration. | Architecture §4 "Exercise records and trend: History → Exercises (New entry)" and its no-migration rule for A4; CLAUDE.md computed on read. |
 | RD-A4-3 | List meta lines: best set for loaded lifts, the stored working weight at the last gym for machines (else the best set there), most reps for bodyweight, the last date always. | The board's rows draw best set and machine weight; the records' best-set rule (RD-A3-30); baselines are read, never recomputed (CLAUDE.md). |
-| RD-A4-4 | Pro rows in History → Exercises carry the call tag the boards draw: the call for the session the lift was most recently performed in (one rule for a lift in two workouts), read through a new gated batch read `getExerciseListCalls(account, …)` in `lib/progression` that requires `progression_insights`, reuses the planned-progression path, and is never an ungated builder. Free gets no field (not nulls with a lock per row), and one Pro note ends the list. Wing-It-only lifts and insufficient history: no tag. | OD-2 (approved board detail `p3p-historyEx-*`, `p3w-dHistory-*`); CLAUDE.md Free/Pro and gated-read rules; the data per account is small (CLAUDE.md derived values). Amended 2026-12-09 at review: the first draft left the tags out, which deviated from an approved board. |
+| RD-A4-4 | Pro rows in History → Exercises carry the call tag the boards draw: the call of the lift's most recent finished performance with a full prescription (planned sets and target reps), so a lift last trained in Wing-It (or added to a planned workout) shows its latest planned occurrence's call. It is read through a new gated batch read `getExerciseListCalls(account, …)` in `lib/progression` that requires `progression_insights`, reads each target through the gated occurrence reader, and is never an ungated builder. Only lifts with at least `MIN_QUALIFYING_SESSIONS` finished planned performances are targets. Free gets no field (not nulls with a lock per row); one Pro note ends the list only when some lift is a target, judged from Free data alone, so the note never stands in for missing data. Wing-It-only lifts, insufficient history and a latest planned performance in a scheduled-deload week: no tag. | OD-2 (approved board detail `p3p-historyEx-*`, `p3w-dHistory-*`); CLAUDE.md Free/Pro and gated-read rules; the data per account is small (CLAUDE.md derived values). Amended 2026-12-09 at review: the first draft left the tags out, which deviated from an approved board. Refined 2026-12-09 at independent review of #486: the call target needs a full prescription, and the Free note needs a lift with enough planned history. |
 | RD-A4-5 | Search and the Recent / A–Z sort run on the client over the whole list. | CLAUDE.md: the data per account is small; no search service. |
 | RD-A4-6 | History stacks weeks newest first in one continuous scroll (the boards), loading each earlier week on demand through the existing one-week read (`getHistoryWeek` / `GET /history/week`); no new API. The preview's ‹ › capsules are superseded. | OD-2 (board detail); CLAUDE.md "reads one week at a time" is satisfied per load. Amended 2026-12-09 at review. |
 | RD-A4-7 | Week-row facts arrive as an optional `rowFacts` map on `HistoryWeekDto`; `WeekDayDto` (shared with Today) is untouched. | The mobile API additive rule; Today's reads stay as they are. |

@@ -14,12 +14,15 @@ import type { WeekDayDto } from "@overload/shared/contracts/logging";
 import type { CardioOccurrenceDto } from "@overload/shared/contracts/cardio";
 import { loggedWorkoutName } from "./snapshot";
 import { resolveRequestedWeek, weekStartFor } from "./history-week-math";
+import { splitWorkingSets } from "@overload/shared/progression/history";
+import { newBestSetsFor } from "@/lib/progression/logged-exercise-list";
 import type {
   BlockRef,
   LoggedHistoryDay,
   EarlierBlock,
   HistoryWeekView,
   HistoryWeekDto,
+  HistoryRowFactsDto,
   WingItHistoryRowDto,
 } from "@overload/shared/contracts/history";
 export type {
@@ -198,6 +201,11 @@ export async function getHistoryWeek(
     );
   }
 
+  const [earlier, rowFacts] = await Promise.all([
+    earlierBlocks(account, active?.id ?? null, anchorDow),
+    historyRowFacts(account, weekWorkoutIds(view)),
+  ]);
+
   return {
     weekStart,
     weekEnd,
@@ -207,9 +215,73 @@ export async function getHistoryWeek(
     prevWeekStart: weekStart > minWeekStart ? addDays(weekStart, -7) : null,
     nextWeekStart: weekStart < maxWeekStart ? addDays(weekStart, 7) : null,
     view,
-    earlierBlocks: await earlierBlocks(account, active?.id ?? null, anchorDow),
+    earlierBlocks: earlier,
     hasAnyHistory,
+    rowFacts,
   };
+}
+
+/** Every logged workout a week's view shows (planned, Wing-It, logged). */
+function weekWorkoutIds(view: HistoryWeekView): string[] {
+  if (view.kind === "active") {
+    return [
+      ...view.days
+        .map((d) => d.loggedSessionId)
+        .filter((id): id is string => id !== null),
+      ...(view.wingItWorkouts ?? []).map((w) => w.loggedSessionId),
+    ];
+  }
+  return view.days.flatMap((d) => d.workouts.map((w) => w.loggedSessionId));
+}
+
+/**
+ * Overload 2.0 A4 (spec §6.4, RD-A4-7): each logged workout's row facts —
+ * its gym as the workout record names it (a Wing-It workout's own; a planned
+ * one's first exercise's, else the workout's), its working-set count
+ * (`splitWorkingSets`: extras never count, as the summary counts), and
+ * whether a finished workout set a new best set (`newBestSetsFor`). Two
+ * scoped reads bounded by the week's workouts. Free; computed on read.
+ */
+export async function historyRowFacts(
+  account: Account,
+  loggedSessionIds: string[],
+): Promise<Record<string, HistoryRowFactsDto>> {
+  if (loggedSessionIds.length === 0) return {};
+  const [rows, newBest] = await Promise.all([
+    account.db.loggedSession.findMany({
+      where: { id: { in: loggedSessionIds } },
+      select: {
+        id: true,
+        kind: true,
+        gym: { select: { name: true } },
+        loggedExercises: {
+          orderBy: { position: "asc" },
+          select: {
+            plannedSets: true,
+            gym: { select: { name: true } },
+            sets: { select: { setNumber: true } },
+          },
+        },
+      },
+    }),
+    newBestSetsFor(account, loggedSessionIds),
+  ]);
+  const facts: Record<string, HistoryRowFactsDto> = {};
+  for (const r of rows) {
+    facts[r.id] = {
+      gymName:
+        r.kind === "wing_it"
+          ? (r.gym?.name ?? null)
+          : (r.loggedExercises[0]?.gym?.name ?? r.gym?.name ?? null),
+      workingSetCount: r.loggedExercises.reduce(
+        (n, le) =>
+          n + splitWorkingSets(le.sets, le.plannedSets).workingSets.length,
+        0,
+      ),
+      newBest: (newBest.get(r.id)?.size ?? 0) > 0,
+    };
+  }
+  return facts;
 }
 
 /** An active-block week's view, from its schedule and Wing-It workouts. */

@@ -63,9 +63,10 @@ describe("ExerciseRecords", () => {
   });
 
   it("is a record, not a reward: no tag colours, badges, icons, or 'new'", () => {
-    expect(html).not.toMatch(
-      /text-progress|text-deload|bg-progress|<svg|badge/i,
-    );
+    expect(html).not.toMatch(/text-progress|text-deload|bg-progress|badge/i);
+    // The one icon is "All rep records"'s disclosure chevron (A4, RD-A4-10).
+    expect(html.match(/<svg/g)).toHaveLength(1);
+    expect(html).toContain("lucide-chevron-right");
     expect(text(html)).not.toMatch(/new|!|PR\b/);
   });
 

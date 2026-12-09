@@ -207,7 +207,9 @@ export function SpotlightSection({
         <SectionLabel
           action={{
             label: `${SPOTLIGHT_COPY.allExercises} ›`,
-            href: "/exercises",
+            // A4: every logged lift lives in History → Exercises.
+            // The web route (the API path happens to match; it is not this).
+            href: "/history/exercises",
           }}
         >
           {SPOTLIGHT_COPY.section}

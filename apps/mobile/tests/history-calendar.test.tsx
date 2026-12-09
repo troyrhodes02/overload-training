@@ -168,9 +168,10 @@ describe.each(["light", "dark"] as const)(
           <HistoryScreen />
         </Providers>,
       );
-      expect(await screen.findByText("Nov 23 – 29")).toBeTruthy();
+      // A4: the Workouts segment (was "List") and the week's label.
+      expect(await screen.findByText("This week")).toBeTruthy();
       expect(
-        screen.getByLabelText("List").props.accessibilityState,
+        screen.getByLabelText("Workouts").props.accessibilityState,
       ).toMatchObject({ selected: true });
       await fireEvent.press(screen.getByLabelText("Calendar"));
       expect(await screen.findByText("November 2026")).toBeTruthy();

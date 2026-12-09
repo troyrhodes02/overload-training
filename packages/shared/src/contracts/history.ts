@@ -74,6 +74,23 @@ export type HistoryWeekDto = {
   earlierBlocks: EarlierBlock[];
   /** False when nothing has ever been logged and there is no active block. */
   hasAnyHistory: boolean;
+  /**
+   * Overload 2.0 A4 (spec §6.4, RD-A4-7): facts for each logged workout of
+   * the week, keyed by `loggedSessionId` (planned, Wing-It, logged weeks).
+   * Computed on read. Absent from an older server: rows show the name and
+   * state only.
+   */
+  rowFacts?: Record<string, HistoryRowFactsDto>;
+};
+
+/** One History row's facts (A4 spec §6.4). Free: the lifter's own sets. */
+export type HistoryRowFactsDto = {
+  /** The workout's gym as the workout record names it; null when none. */
+  gymName: string | null;
+  /** Working sets logged (extras never count), as the summary counts them. */
+  workingSetCount: number;
+  /** A finished workout that set a new best set on any lift (RD-A4-8). */
+  newBest: boolean;
 };
 
 /** A Wing-It workout in an active block's week (Pitch 25). */

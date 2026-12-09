@@ -1,5 +1,7 @@
 import { Pressable, View } from "react-native";
+import { icons } from "@overload/shared/design/icons";
 import { haptic } from "./haptics";
+import { Symbol } from "./Symbol";
 import { Text } from "./Text";
 import { useTheme } from "./ThemeProvider";
 
@@ -14,7 +16,12 @@ export function SegmentedControl<T extends string>({
   onChange,
 }: {
   label: string;
-  options: readonly { value: T; label: string }[];
+  /**
+   * `locked` (Overload 2.0 A4 RD-A4-9): a Pro segment the server withheld.
+   * It shows a lock, reads "part of Pro", and can still be chosen, so the
+   * card says what it holds instead of a number.
+   */
+  options: readonly { value: T; label: string; locked?: boolean }[];
   value: T;
   onChange: (value: T) => void;
 }) {
@@ -35,7 +42,7 @@ export function SegmentedControl<T extends string>({
           <Pressable
             key={o.value}
             accessibilityRole="button"
-            accessibilityLabel={o.label}
+            accessibilityLabel={o.locked ? `${o.label}, part of Pro` : o.label}
             accessibilityState={{ selected: on }}
             onPress={() => {
               if (on) return;
@@ -54,9 +61,24 @@ export function SegmentedControl<T extends string>({
               backgroundColor: on ? colors.segmentSelected : "transparent",
             }}
           >
-            <Text size="sm" weight="medium" tone={on ? "default" : "muted"}>
-              {o.label}
-            </Text>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing.xs,
+              }}
+            >
+              {o.locked ? (
+                <Symbol
+                  name={icons.locked.sf as never}
+                  size={12}
+                  color={on ? colors.foreground : colors.textSecondary}
+                />
+              ) : null}
+              <Text size="sm" weight="medium" tone={on ? "default" : "muted"}>
+                {o.label}
+              </Text>
+            </View>
           </Pressable>
         );
       })}

@@ -358,7 +358,8 @@ describe("after the server confirms a finish", () => {
       router.push("/history");
     });
     expect(screen.queryByText("In progress")).toBeNull();
-    expect(screen.getByText("Done")).toBeTruthy();
+    // A4: a Done row carries no chip; its spoken state says Done.
+    expect(screen.getByLabelText("Push, Sat, Nov 14, Done")).toBeTruthy();
   });
 
   it("the History tab, never opened before, shows Done", async () => {
@@ -368,7 +369,7 @@ describe("after the server confirms a finish", () => {
     await act(async () => {
       router.push("/history");
     });
-    await screen.findByText("Done");
+    await screen.findByLabelText("Push, Sat, Nov 14, Done");
     expect(screen.queryByText("In progress")).toBeNull();
   });
 

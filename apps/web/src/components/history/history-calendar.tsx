@@ -151,7 +151,7 @@ export function HistoryCalendar({
 
   return (
     <div className="space-y-4 md:flex md:items-start md:gap-6 md:space-y-0">
-      <div className="min-w-0 flex-1 space-y-3 rounded-lg border border-border bg-card p-3">
+      <div className="min-w-0 flex-1 space-y-3 layered-card rounded-card p-3">
         <MonthHeader month={month} titleId={titleId} />
         <div role="grid" aria-labelledby={titleId} className="w-full">
           <div role="row" className="grid grid-cols-7 pb-1">
@@ -160,7 +160,7 @@ export function HistoryCalendar({
                 key={w.long}
                 role="columnheader"
                 aria-label={w.long}
-                className="text-center text-xs text-muted-foreground"
+                className="text-center text-xs text-text-secondary"
               >
                 <span className="sm:hidden">{w.letter}</span>
                 <span className="hidden sm:inline">{w.short}</span>
@@ -203,7 +203,7 @@ export function HistoryCalendar({
         </div>
         <ul
           aria-label="What the marks mean"
-          className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"
+          className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-text-secondary"
         >
           {DAY_MARK_LEGEND.map((m) => (
             <li key={m.kind} className="flex items-center gap-1.5">
@@ -238,7 +238,7 @@ function MonthHeader({
       <Link
         href={calendarHref(target)}
         aria-label={dir === "prev" ? "Previous month" : "Next month"}
-        className="-m-2 flex size-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="-m-2 flex size-11 items-center justify-center rounded-md text-text-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <Icon className="size-4" />
       </Link>
@@ -264,7 +264,7 @@ function MonthHeader({
         <div className="text-right text-xs">
           <Link
             href={calendarHref(month.thisMonth)}
-            className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            className="text-text-secondary underline-offset-4 hover:text-foreground hover:underline"
           >
             This month
           </Link>
@@ -308,7 +308,7 @@ function DayCell({
       onClick={onSelect}
       onKeyDown={onKeyDown}
       onFocus={onFocus}
-      className="flex min-h-12 w-full flex-col items-center justify-start gap-1 rounded-md pt-1 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="flex min-h-12 w-full flex-col items-center justify-start gap-1 rounded-md pt-1 hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       <span
         className={cn(
@@ -327,9 +327,7 @@ function DayCell({
           <DayMark key={i} kind={m} />
         ))}
         {more ? (
-          <span className="text-[9px] leading-none text-muted-foreground">
-            +
-          </span>
+          <span className="text-[9px] leading-none text-text-secondary">+</span>
         ) : null}
       </span>
     </button>
@@ -349,7 +347,7 @@ function DayPanel({
 }) {
   const dayTitleId = useId();
   const note = (text: string) => (
-    <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+    <p className="layered-card rounded-card p-4 text-sm text-text-secondary">
       {text}
     </p>
   );
@@ -368,7 +366,7 @@ function DayPanel({
       {entries.length === 0 ? (
         note("Nothing logged or planned on this day.")
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+        <ul className="layered-card divide-y divide-edge rounded-card">
           {entries.map((e, i) => {
             const mark = entryMark(e);
             const context = entryContext(e);
@@ -384,20 +382,20 @@ function DayPanel({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{entryTitle(e)}</span>
                   {context ? (
-                    <span className="block truncate text-xs text-muted-foreground">
+                    <span className="block truncate text-xs text-text-secondary">
                       {context}
                     </span>
                   ) : null}
                 </span>
                 <span
-                  className={done ? "text-foreground" : "text-muted-foreground"}
+                  className={done ? "text-foreground" : "text-text-secondary"}
                 >
                   {state}
                 </span>
                 {isOpenable(e) ? (
                   <ChevronRight
                     aria-hidden
-                    className="size-4 self-center text-muted-foreground"
+                    className="size-4 self-center text-text-secondary"
                   />
                 ) : null}
               </div>
@@ -417,7 +415,7 @@ function DayPanel({
                       month,
                       date,
                     )}
-                    className="block hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="block hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     {row}
                   </Link>

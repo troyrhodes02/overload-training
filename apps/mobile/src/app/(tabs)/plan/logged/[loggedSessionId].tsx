@@ -14,6 +14,7 @@ export default function LoggedWorkoutInStackRoute() {
     <LoggedWorkoutScreen
       loggedSessionId={String(loggedSessionId)}
       inProgress={inProgress === "1"}
+      stack="plan"
     />
   );
 }

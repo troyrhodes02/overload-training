@@ -377,6 +377,16 @@ export function repsPoints(rows: HistoryRow[]): TrendPoint[] {
 }
 
 /**
+ * Reps view of a loaded lift (Overload 2.0 A4, RD-A4-9): the reps of each
+ * session's best set (`bestWorkingSet`: highest e1RM, earliest on a tie), so
+ * the line follows the same set the records and the e1RM view read. Free
+ * (no estimate, no load): the lifter's own logged reps.
+ */
+export function bestSetRepsPoints(rows: HistoryRow[]): TrendPoint[] {
+  return points(rows, (sets) => bestWorkingSet(loadedSets(sets))?.reps ?? null);
+}
+
+/**
  * Speculative "what-if" e1RM projected from reported RIR (OVE-80), for the
  * optional overlay on the e1RM view. A set's reserved reps are the lifter's
  * estimate of how many were left, so performed reps plus that reserve is the

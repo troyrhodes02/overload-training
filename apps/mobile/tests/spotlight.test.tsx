@@ -130,7 +130,7 @@ describe("the Spotlight card", () => {
     expect(spark.props.importantForAccessibility).toBe("no-hide-descendants");
     fireEvent.press(link);
     expect(mockRouter.push).toHaveBeenCalledWith(
-      "/plan/exercise-history/e-bench",
+      "/history/exercise-history/e-bench",
     );
   });
 
@@ -140,13 +140,13 @@ describe("the Spotlight card", () => {
         exerciseId: "e-press",
         historyHref: "/exercises/e-press?gym=g-1",
       }),
-    ).toBe("/plan/exercise-history/e-press?scope=g-1");
+    ).toBe("/history/exercise-history/e-press?scope=g-1");
     expect(
       spotlightRoute({
         exerciseId: "e-press",
         historyHref: "/exercises/e-press?gym=none",
       }),
-    ).toBe("/plan/exercise-history/e-press?scope=none");
+    ).toBe("/history/exercise-history/e-press?scope=none");
   });
 
   it("Hold — trend flat and Deload: their tags and signed or worded pills", async () => {
@@ -414,7 +414,7 @@ describe("Today's Progress section", () => {
     // The section's header (the card's call chip says "Progress" too).
     expect(screen.getByRole("header", { name: "Progress" })).toBeTruthy();
     fireEvent.press(screen.getByRole("button", { name: "All exercises ›" }));
-    expect(mockRouter.push).toHaveBeenCalledWith("/plan/exercises");
+    expect(mockRouter.push).toHaveBeenCalledWith("/history?view=exercises");
     expect(screen.getByRole("link")).toBeTruthy();
   });
 });

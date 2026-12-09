@@ -22,6 +22,15 @@ import {
   historyRows,
 } from "../src/history/HistoryScreen";
 import { LoggedWorkoutScreen } from "../src/history/LoggedWorkoutScreen";
+import {
+  resetHistoryViewForTests,
+  useHistoryView,
+} from "../src/history/view-store";
+import type { QueryClient } from "@tanstack/react-query";
+
+/** The account's today, as the Today read the app already holds says it. */
+const seedToday = (today: string) => (client: QueryClient) =>
+  client.setQueryData(TRAINING_KEYS.today, { today });
 
 const mockApi = { request: jest.fn() };
 jest.mock("../src/api/ApiProvider", () => ({ useApi: () => mockApi }));
@@ -31,12 +40,13 @@ jest.mock("../src/config/env", () => ({
   webOrigin: () => "https://staging.test",
 }));
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+let mockParams: Record<string, string> = {};
 jest.mock("expo-router", () => ({
   Stack: { Screen: () => null },
   get router() {
     return mockRouter;
   },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
   useFocusEffect: () => {},
 }));
 
@@ -143,69 +153,318 @@ function serve(routes: Record<string, unknown>) {
   });
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockParams = {};
+  resetHistoryViewForTests();
+});
+
+const lastWeek = (): HistoryWeekDto => ({
+  ...activeWeek(),
+  weekStart: "2026-11-02",
+  weekEnd: "2026-11-08",
+  rangeLabel: "Nov 2 – 8",
+  isThisWeek: false,
+  prevWeekStart: null,
+  nextWeekStart: "2026-11-09",
+  view: {
+    kind: "active",
+    blockName: "Block 3",
+    weekNumber: 1,
+    lengthWeeks: 5,
+    days: [
+      {
+        dateIso: "2026-11-04",
+        dayLabel: "Wed, Nov 4",
+        sessionName: "Upper",
+        state: "complete",
+        loggedSessionId: "ls-upper-1",
+      },
+    ],
+    cardio: [],
+  },
+});
 
 describe.each(["light", "dark"] as const)("History in %s", (scheme) => {
   beforeAll(() => {
     jest.spyOn(Appearance, "getColorScheme").mockReturnValue(scheme);
   });
 
-  it("shows this week with the server's states, and › is disabled at the bound", async () => {
+  it("shows this week, newest date first, with the server's states", async () => {
+    serve({ "/history": activeWeek() });
+    await render(
+      <Providers seed={seedToday("2026-11-12")}>
+        <HistoryScreen />
+      </Providers>,
+    );
+    expect(await screen.findByText("This week")).toBeTruthy();
+    expect(screen.getByText("Block 3 · Week 2 of 5")).toBeTruthy();
+    // An older server (no rowFacts): the name and state only.
+    const labels = [
+      "Legs, Sun, Nov 15, Upcoming",
+      "Push, Sat, Nov 14, In progress",
+      "Upper, Wed, Nov 11, Done",
+    ];
+    for (const l of labels) expect(screen.getByLabelText(l)).toBeTruthy();
+    const order = screen
+      .getAllByLabelText(/, (Upcoming|In progress|Done)$/)
+      .map((n) => n.props.accessibilityLabel);
+    expect(order).toEqual(labels);
+    // Done shows no chip; the others do.
+    expect(screen.queryByText("Done")).toBeNull();
+    expect(screen.getByText("In progress")).toBeTruthy();
+    expect(screen.queryByTestId("new-best-tag")).toBeNull();
+    // The week before loads on demand: no ‹ › week paging any more.
+    expect(
+      screen.getByRole("button", { name: "Show the week before" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Previous week" })).toBeNull();
+  });
+});
+
+describe("History rows with the server's facts (A4 design H1)", () => {
+  it("shows the gym and set count, New best instead of a chip, and today's plan", async () => {
+    serve({
+      "/history": {
+        ...activeWeek(),
+        rowFacts: {
+          "ls-upper": {
+            gymName: "Northside Strength",
+            workingSetCount: 9,
+            newBest: true,
+          },
+          "ls-push": { gymName: null, workingSetCount: 1, newBest: false },
+        },
+      },
+    });
+    await render(
+      <Providers seed={seedToday("2026-11-15")}>
+        <HistoryScreen />
+      </Providers>,
+    );
+    expect(
+      await screen.findByLabelText(
+        "Upper, Wed, Nov 11, Northside Strength · 9 sets, new best set, Done",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Northside Strength · 9 sets")).toBeTruthy();
+    expect(screen.getByText("New best")).toBeTruthy();
+    expect(
+      screen.getByLabelText("Push, Sat, Nov 14, 1 set, In progress"),
+    ).toBeTruthy();
+    // Today's planned workout: "Planned today", no chip.
+    expect(
+      screen.getByLabelText("Legs, Sun, Nov 15, Planned today, Upcoming"),
+    ).toBeTruthy();
+    expect(screen.queryByText("Upcoming")).toBeNull();
+  });
+
+  it("a cardio row is titled Cardio with its type and minutes", async () => {
+    serve({ "/history": block1Week() });
+    await render(
+      <Providers seed={seedToday("2026-11-12")}>
+        <HistoryScreen />
+      </Providers>,
+    );
+    expect(
+      await screen.findByLabelText("Run · 30 min, Wed, Jul 8, Done"),
+    ).toBeTruthy();
+    expect(screen.getByText("Cardio")).toBeTruthy();
+    expect(screen.getByText("Run · 30 min")).toBeTruthy();
+  });
+});
+
+describe("History's segments (A4 RD-A4-1)", () => {
+  it("Workouts · Calendar · Exercises, with Workouts first", async () => {
     serve({ "/history": activeWeek() });
     await render(
       <Providers>
         <HistoryScreen />
       </Providers>,
     );
-    expect(await screen.findByText("Nov 9 – 15")).toBeTruthy();
-    expect(screen.getByText("Block 3 · Week 2 of 5")).toBeTruthy();
-    expect(screen.getByLabelText("Upper, Wed, Nov 11, Done")).toBeTruthy();
+    await screen.findByText("This week");
+    for (const name of ["Workouts", "Calendar", "Exercises"]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    }
     expect(
-      screen.getByLabelText("Push, Sat, Nov 14, In progress"),
-    ).toBeTruthy();
-    expect(screen.getByLabelText("Legs, Sun, Nov 15, Upcoming")).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: "Next week" }).props.accessibilityState
-        .disabled,
+      screen.getByRole("button", { name: "Workouts" }).props.accessibilityState
+        .selected,
     ).toBe(true);
-    expect(screen.queryByRole("button", { name: "This week" })).toBeNull();
   });
-});
 
-describe("moving through all-time history", () => {
-  it("‹ asks for the previous week; Earlier blocks opens Block 1's first week", async () => {
+  it("?view=exercises opens Exercises", async () => {
+    mockParams = { view: "exercises" };
     serve({
       "/history": activeWeek(),
-      "/history?week=2026-11-02": {
-        ...activeWeek(),
-        rangeLabel: "Nov 2 – 8",
-        isThisWeek: false,
-      },
-      "/history?week=2026-07-06": block1Week(),
+      "/history/exercises": { exercises: [] },
     });
     await render(
       <Providers>
         <HistoryScreen />
       </Providers>,
     );
-    await screen.findByText("Nov 9 – 15");
-    await fireEvent.press(
-      screen.getByRole("button", { name: "Previous week" }),
+    expect(await screen.findByText("No lifts logged yet.")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Exercises" }).props.accessibilityState
+        .selected,
+    ).toBe(true);
+  });
+
+  it("the header search opens Exercises", async () => {
+    serve({
+      "/history": activeWeek(),
+      "/history/exercises": { exercises: [] },
+    });
+    let seen: string | null = null;
+    function Probe() {
+      seen = useHistoryView();
+      return null;
+    }
+    await render(
+      <Providers>
+        <Probe />
+        <HistoryScreen />
+      </Providers>,
     );
-    expect(await screen.findByText("Nov 2 – 8")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "This week" }));
-    expect(await screen.findByText("Nov 9 – 15")).toBeTruthy();
+    await screen.findByText("This week");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Search exercises" }),
+    );
+    expect(seen).toBe("exercises");
+    expect(await screen.findByText("No lifts logged yet.")).toBeTruthy();
+  });
+});
+
+describe("moving through all-time history", () => {
+  it("loads the week before into one list, ends with That's everything., and Earlier blocks restarts it", async () => {
+    serve({
+      "/history": activeWeek(),
+      "/history?week=2026-11-02": lastWeek(),
+      "/history?week=2026-07-06": block1Week(),
+    });
+    await render(
+      <Providers seed={seedToday("2026-11-12")}>
+        <HistoryScreen />
+      </Providers>,
+    );
+    await screen.findByText("This week");
+    expect(screen.queryByText("That's everything.")).toBeNull();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Show the week before" }),
+    );
+    // Both weeks in one list; the earliest one ends it.
+    expect(await screen.findByText("Last week")).toBeTruthy();
+    expect(screen.getByText("This week")).toBeTruthy();
+    expect(screen.getByLabelText("Upper, Wed, Nov 4, Done")).toBeTruthy();
+    expect(screen.getByLabelText("Upper, Wed, Nov 11, Done")).toBeTruthy();
+    expect(await screen.findByText("That's everything.")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Show the week before" }),
+    ).toBeNull();
+    expect(mockApi.request).toHaveBeenCalledWith(
+      "/history?week=2026-11-02",
+      expect.anything(),
+    );
+
     await fireEvent.press(screen.getByLabelText("Block 1, Jul 6 – Aug 9"));
     expect(await screen.findByText("Jul 6 – 12")).toBeTruthy();
-    // The old block's workout and cardio, as logged; ‹ stops at the first week.
+    // The old block's workout and cardio, as logged.
     expect(screen.getByLabelText("Upper, Wed, Jul 8, Done")).toBeTruthy();
     expect(
       screen.getByLabelText("Run · 30 min, Wed, Jul 8, Done"),
     ).toBeTruthy();
+    expect(screen.queryByText("This week")).toBeNull();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Back to this week" }),
+    );
+    expect(await screen.findByText("This week")).toBeTruthy();
+  });
+
+  it("a refetch across a week boundary starts the list over from the new week, losing none", async () => {
+    // Loaded: this week (Nov 9) and the week before (Nov 2).
+    serve({
+      "/history": activeWeek(),
+      "/history?week=2026-11-02": lastWeek(),
+    });
+    let client!: QueryClient;
+    await render(
+      <Providers
+        seed={(c) => {
+          client = c;
+          seedToday("2026-11-12")(c);
+        }}
+      >
+        <HistoryScreen />
+      </Providers>,
+    );
+    await screen.findByText("This week");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Show the week before" }),
+    );
+    expect(await screen.findByText("That's everything.")).toBeTruthy();
+    expect(screen.getByLabelText("Upper, Wed, Nov 4, Done")).toBeTruthy();
+
+    // The app stayed open into the next week: "this week" is now Nov 16,
+    // and Nov 9 is the week before it.
+    const nextWeek: HistoryWeekDto = {
+      ...activeWeek(),
+      weekStart: "2026-11-16",
+      weekEnd: "2026-11-22",
+      rangeLabel: "Nov 16 – 22",
+      thisWeekStart: "2026-11-16",
+      prevWeekStart: "2026-11-09",
+      view: {
+        kind: "active",
+        blockName: "Block 3",
+        weekNumber: 3,
+        lengthWeeks: 5,
+        days: [
+          {
+            dateIso: "2026-11-18",
+            dayLabel: "Wed, Nov 18",
+            sessionName: "Upper",
+            state: "upcoming",
+            loggedSessionId: null,
+          },
+        ],
+        cardio: [],
+      },
+    };
+    serve({
+      "/history": nextWeek,
+      "/history?week=2026-11-09": {
+        ...activeWeek(),
+        thisWeekStart: "2026-11-16",
+        isThisWeek: false,
+        nextWeekStart: "2026-11-16",
+      },
+      "/history?week=2026-11-02": {
+        ...lastWeek(),
+        thisWeekStart: "2026-11-16",
+      },
+    });
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ["history-week"] });
+    });
+
+    // The list starts over from the new week; the week in between is not
+    // skipped, it loads next as the week before.
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Upper, Wed, Nov 4, Done")).toBeNull(),
+    );
+    expect(screen.getByText("This week")).toBeTruthy();
+    expect(screen.queryByLabelText("Upper, Wed, Nov 11, Done")).toBeNull();
+    expect(screen.queryByText("That's everything.")).toBeNull();
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Show the week before" }),
+    );
     expect(
-      screen.getByRole("button", { name: "Previous week" }).props
-        .accessibilityState.disabled,
-    ).toBe(true);
+      await screen.findByLabelText("Upper, Wed, Nov 11, Done"),
+    ).toBeTruthy();
+    expect(mockApi.request).toHaveBeenCalledWith(
+      "/history?week=2026-11-09",
+      expect.anything(),
+    );
   });
 
   it("opens a logged workout; an in-progress one is marked for Resume", async () => {
@@ -227,26 +486,45 @@ describe("moving through all-time history", () => {
     );
   });
 
-  it("a week that fails to load offers a retry and the way back (review #3)", async () => {
-    serve({
-      "/history": activeWeek(),
-      "/history?week=2026-11-02": new ApiError("network", "offline"),
+  it("an earlier week that fails to load says so inline with Retry", async () => {
+    let fail = true;
+    mockApi.request.mockImplementation(async (raw: string) => {
+      const path = raw.replace(/\?fields=core$/, "");
+      if (path === "/history") return activeWeek();
+      if (path === "/history?week=2026-11-02") {
+        if (fail) throw new ApiError("network", "offline");
+        return lastWeek();
+      }
+      throw new ApiError("not_found", "nope", 404);
     });
+    await render(
+      <Providers seed={seedToday("2026-11-12")}>
+        <HistoryScreen />
+      </Providers>,
+    );
+    await screen.findByText("This week");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Show the week before" }),
+    );
+    expect(
+      await screen.findByText("Couldn't load the earlier week."),
+    ).toBeTruthy();
+    // This week stays.
+    expect(screen.getByLabelText("Upper, Wed, Nov 11, Done")).toBeTruthy();
+    fail = false;
+    await fireEvent.press(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Last week")).toBeTruthy();
+  });
+
+  it("a first week that fails to load offers a retry (review #3)", async () => {
+    serve({ "/history": new ApiError("network", "offline") });
     await render(
       <Providers>
         <HistoryScreen />
       </Providers>,
     );
-    await screen.findByText("Nov 9 – 15");
-    await fireEvent.press(
-      screen.getByRole("button", { name: "Previous week" }),
-    );
     expect(await screen.findByText("Can't reach Overload")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
-    await fireEvent.press(
-      screen.getByRole("button", { name: "Back to this week" }),
-    );
-    expect(await screen.findByText("Nov 9 – 15")).toBeTruthy();
   });
 
   it("a server without the History route says so, never 'There's nothing here.' (OVE-203)", async () => {
@@ -291,7 +569,11 @@ describe("moving through all-time history", () => {
     );
     expect(await screen.findByText("No workouts yet.")).toBeTruthy();
     expect(screen.getByRole("header", { name: "History" })).toBeTruthy();
-    expect(screen.getByText("Every workout you've logged")).toBeTruthy();
+    // A4: the title stands alone (no eyebrow), with the search capsule.
+    expect(screen.queryByText("Every workout you've logged")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Search exercises" }),
+    ).toBeTruthy();
   });
 
   it("rows keep lifting before cardio on the same date", () => {
@@ -491,6 +773,82 @@ describe("a logged workout (H2)", () => {
       await screen.findByRole("button", { name: "Resume workout" }),
     );
     expect(mockRouter.push).toHaveBeenCalledWith("/workout/ls-old");
+  });
+
+  it("an exercise name opens its page in the same stack, on the workout's gym", async () => {
+    const d = detail();
+    d.detail.exercises[0].historyHref = "/exercises/e1?gym=g-north";
+    serve({ "/history/ls-old": d });
+    await render(
+      <Providers>
+        <LoggedWorkoutScreen loggedSessionId="ls-old" inProgress={false} />
+      </Providers>,
+    );
+    await fireEvent.press(
+      await screen.findByRole("link", {
+        name: "Barbell Bench Press · archived",
+      }),
+    );
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      "/history/exercise-history/e1?scope=g-north",
+    );
+  });
+
+  it("in the Goals stack the name stays in Goals", async () => {
+    serve({ "/history/ls-old": detail() });
+    await render(
+      <Providers>
+        <LoggedWorkoutScreen
+          loggedSessionId="ls-old"
+          inProgress={false}
+          stack="goals"
+        />
+      </Providers>,
+    );
+    await fireEvent.press(
+      await screen.findByRole("link", {
+        name: "Chin-Up · swapped from Pull-Up",
+      }),
+    );
+    expect(mockRouter.push).toHaveBeenCalledWith("/goals/exercise-history/e2");
+  });
+
+  it("a new best set shows the tag, the best it beat, and Make a progress card", async () => {
+    const d = detail();
+    d.detail.exercises[0].newBestSet = {
+      loggedSetId: "s1",
+      weightLbs: 205,
+      reps: 8,
+      previousBest: { weightLbs: 195, reps: 8, dateIso: "2026-06-24" },
+    };
+    serve({ "/history/ls-old": d });
+    await render(
+      <Providers seed={seedToday("2026-07-10")}>
+        <LoggedWorkoutScreen loggedSessionId="ls-old" inProgress={false} />
+      </Providers>,
+    );
+    expect(await screen.findByText("New best set")).toBeTruthy();
+    expect(screen.getByText("Your best was 195 × 8 on Jun 24")).toBeTruthy();
+    await fireEvent.press(
+      screen.getByRole("button", {
+        name: "Make a progress card of your new best Barbell Bench Press set",
+      }),
+    );
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      "/progress-card?kind=set&id=s1",
+    );
+  });
+
+  it("without a new best set there is no tag and no card button", async () => {
+    serve({ "/history/ls-old": detail() });
+    await render(
+      <Providers>
+        <LoggedWorkoutScreen loggedSessionId="ls-old" inProgress={false} />
+      </Providers>,
+    );
+    await screen.findByText("Wednesday, July 8 · Old Gym");
+    expect(screen.queryByText("New best set")).toBeNull();
+    expect(screen.queryByText("Make a progress card")).toBeNull();
   });
 
   it("another account's or a missing workout reads as unavailable", async () => {

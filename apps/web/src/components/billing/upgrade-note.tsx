@@ -114,7 +114,7 @@ export function UpgradeNoteView({
   const action = (
     <Link
       href={UPGRADE_HREF}
-      className="rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="rounded-sm font-semibold text-accent-text underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       Explore Pro
     </Link>
@@ -126,16 +126,18 @@ export function UpgradeNoteView({
         aria-labelledby={title ? titleId : undefined}
         aria-label={title ? undefined : "Pro"}
         data-testid="upgrade-note"
-        className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3.5"
+        // Overload 2.0 A4 (RD-A4-28): the boards' tinted note, accentSoft
+        // with an accentEdge hairline; no glow (OD-15).
+        className="flex items-start justify-between gap-3 rounded-panel bg-accent-soft px-4 py-3.5 ring-1 ring-accent-edge ring-inset"
       >
         <div className="min-w-0 space-y-1">
           {title ? (
-            <h2 id={titleId} className="text-sm font-medium">
+            <h2 id={titleId} className="text-[15px] font-semibold">
               {title}
             </h2>
           ) : null}
-          <p className="text-sm text-muted-foreground">{message}</p>
-          <p className="pt-1 text-sm">{action}</p>
+          <p className="text-[15px] text-text-secondary">{message}</p>
+          <p className="pt-1 text-[15px]">{action}</p>
         </div>
         {dismiss}
       </section>

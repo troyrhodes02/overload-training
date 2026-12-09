@@ -3,7 +3,10 @@ import {
   formatRirLine,
   formatSetLine,
 } from "@overload/shared/progression/history-format";
-import { exerciseHistoryHref } from "@/lib/progression/history-href";
+import {
+  exerciseHistoryHref,
+  exerciseLibraryHref,
+} from "@/lib/progression/history-href";
 
 /** How a session's sets print on the exercise history (spec §13). */
 describe("formatSetLine", () => {
@@ -79,13 +82,20 @@ describe("formatLoad / exerciseHistoryHref", () => {
     expect(formatLoad(0.1 + 0.2)).toBe("0.3");
   });
   it("a machine opens on its gym — or its no-gym rows; anything else needs none", () => {
-    expect(exerciseHistoryHref("ex")).toBe("/exercises/ex");
+    // Overload 2.0 A4 (RD-A4-11): the page's home is History → Exercises.
+    expect(exerciseHistoryHref("ex")).toBe("/history/exercises/ex");
     expect(exerciseHistoryHref("ex", { gymId: "gym" })).toBe(
-      "/exercises/ex?gym=gym",
+      "/history/exercises/ex?gym=gym",
     );
     // Review audit of #90: a legacy machine row with no gym keeps its scope.
     expect(exerciseHistoryHref("ex", { gymId: null })).toBe(
-      "/exercises/ex?gym=none",
+      "/history/exercises/ex?gym=none",
+    );
+  });
+  it("the Plan library keeps /exercises/{id} for the same page", () => {
+    expect(exerciseLibraryHref("ex")).toBe("/exercises/ex");
+    expect(exerciseLibraryHref("ex", { gymId: "gym" })).toBe(
+      "/exercises/ex?gym=gym",
     );
   });
 });

@@ -2,14 +2,18 @@ import type {
   ExerciseRecordsDto,
   RecordSetDto,
 } from "@overload/shared/progression/history-types";
+import { ChevronRight } from "lucide-react";
 import { formatLoad } from "@overload/shared/progression/history-format";
+import { RecordTile } from "@/components/layered/record-tile";
 
 /**
- * The records of one scope (design doc §4.3, Screen 1; preview §02): one
- * bordered card of labelled rows — never a badge, an icon, a colour, or a
- * "new" marker (AC-3). Best set is what was lifted; Best e1RM is its estimate
- * and says so in words; Heaviest is a real completed set; rep records are the
- * rep-max frontier, so a lighter longer set never reads as "better".
+ * The records of one scope (Exercise History design §4.3; Overload 2.0 A4
+ * design §6 H5, RD-A4-10): four record tiles — Best set, Best e1RM (an
+ * estimate, and says so), Heaviest weight, and Rep records as a count with
+ * its load range — then "All rep records" for the full frontier table. A
+ * record is never a reward: no tag colour, badge or "new" marker (AC-3). On
+ * Free the withheld tiles say "Part of Pro" and render no number. Tiles sit
+ * two across, four across from 1024 px.
  */
 export function ExerciseRecords({
   records,
@@ -19,107 +23,131 @@ export function ExerciseRecords({
   /** The gym, for a machine or cable; null otherwise. */
   scopeName: string | null;
 }) {
+  const heading = (
+    <h2
+      id="records-heading"
+      className="px-1 text-xs leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase"
+    >
+      Records
+      {scopeName ? <span> · {scopeName}</span> : null}
+    </h2>
+  );
+  const footnote = (
+    <p className="px-1 text-[13px] text-text-secondary">
+      Working sets of finished workouts. Deload weeks don&apos;t count.
+    </p>
+  );
+
+  if (records.kind === "bodyweight") {
+    return (
+      <section aria-labelledby="records-heading" className="grid gap-2">
+        {heading}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <RecordTile
+            label="Most reps in a set"
+            value={records.mostReps.reps}
+            unit="reps"
+            note={records.mostReps.dateLabel}
+            spoken={`Most reps in a set, ${records.mostReps.reps} reps, ${records.mostReps.dateLabel}`}
+          />
+        </div>
+        {footnote}
+      </section>
+    );
+  }
+
+  const { bestSet, heaviest, bestE1rm, repRecords } = records;
+  const loads = repRecords?.map((r) => r.weightLbs) ?? [];
+  const range =
+    loads.length === 0
+      ? null
+      : Math.min(...loads) === Math.max(...loads)
+        ? `at ${formatLoad(loads[0])} lb`
+        : `${formatLoad(Math.min(...loads))}–${formatLoad(Math.max(...loads))} lb`;
   return (
-    <section aria-labelledby="records-heading" className="space-y-2">
-      <h2 id="records-heading" className="text-base font-medium">
-        Records
-        {scopeName ? (
-          <span className="font-normal text-muted-foreground">
-            {" "}
-            · {scopeName}
-          </span>
-        ) : null}
-      </h2>
-      <div className="divide-y divide-border rounded-lg border border-border bg-card">
-        {records.kind === "bodyweight" ? (
-          <Cell label="Most reps in a set">
-            <div className="flex items-baseline justify-between gap-2">
-              <Value large>
-                {records.mostReps.reps}
-                <Unit>reps</Unit>
-              </Value>
-              <Meta>{records.mostReps.dateLabel}</Meta>
-            </div>
-          </Cell>
-        ) : (
-          <>
-            <Cell label="Best set">
-              <div className="flex items-baseline justify-between gap-2">
-                <Value large>
-                  <SetText set={records.bestSet} />
-                  <Unit>lb</Unit>
-                </Value>
-                <Meta>{records.bestSet.dateLabel}</Meta>
-              </div>
-            </Cell>
-            <div className="grid grid-cols-2 divide-x divide-border">
-              <Cell label="Best e1RM · estimate">
-                {records.bestE1rm === null ? (
-                  <>
-                    <Value>
-                      <span className="text-muted-foreground">—</span>
-                    </Value>
-                    <Meta>Part of Pro</Meta>
-                  </>
-                ) : (
-                  <>
-                    <Value>
-                      {records.bestE1rm}
-                      <Unit>lb</Unit>
-                    </Value>
-                    <Meta>
-                      from <SetText set={records.bestSet} />
-                    </Meta>
-                  </>
-                )}
-              </Cell>
-              <Cell label="Heaviest weight">
-                <Value>
-                  <SetText set={records.heaviest} />
-                </Value>
-                <Meta>{records.heaviest.dateLabel}</Meta>
-              </Cell>
-            </div>
-            {/* The rep-record frontier is Pro (null when withheld on Free). */}
-            {records.repRecords !== null ? (
-              <div className="px-3.5 py-3">
-                <table className="w-full text-sm tabular-nums">
-                  <caption className="pb-1 text-left text-xs text-muted-foreground">
-                    Rep records · most reps at this weight or heavier
-                  </caption>
-                  <thead>
-                    <tr className="text-xs text-muted-foreground">
-                      <th scope="col" className="pb-0.5 text-left font-normal">
-                        Weight
-                      </th>
-                      <th scope="col" className="pb-0.5 text-right font-normal">
-                        Reps
-                      </th>
-                      <th scope="col" className="pb-0.5 text-right font-normal">
-                        Date
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {records.repRecords.map((r) => (
-                      <tr key={`${r.weightLbs}-${r.reps}`}>
-                        <td className="py-0.5">{formatLoad(r.weightLbs)} lb</td>
-                        <td className="py-0.5 text-right">{r.reps}</td>
-                        <td className="py-0.5 text-right text-xs text-muted-foreground">
-                          {r.dateLabel}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : null}
-          </>
-        )}
+    <section aria-labelledby="records-heading" className="grid gap-2">
+      {heading}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <RecordTile
+          label="Best set"
+          value={<SetText set={bestSet} />}
+          unit="lb"
+          note={bestSet.dateLabel}
+          spoken={`Best set, ${formatLoad(bestSet.weightLbs)} pounds for ${bestSet.reps}, ${bestSet.dateLabel}`}
+        />
+        <RecordTile
+          label="Best e1RM · estimate"
+          locked={bestE1rm === null}
+          value={bestE1rm ?? undefined}
+          unit="lb"
+          note={
+            <>
+              from <SetText set={bestSet} />
+            </>
+          }
+          spoken={`Best e1RM, an estimate, ${bestE1rm} pounds, from ${formatLoad(bestSet.weightLbs)} for ${bestSet.reps}`}
+        />
+        <RecordTile
+          label="Heaviest weight"
+          value={<SetText set={heaviest} />}
+          note={heaviest.dateLabel}
+          spoken={`Heaviest weight, ${formatLoad(heaviest.weightLbs)} pounds for ${heaviest.reps}, ${heaviest.dateLabel}`}
+        />
+        <RecordTile
+          label="Rep records"
+          locked={repRecords === null}
+          value={repRecords?.length}
+          note={range}
+          spoken={`Rep records, ${repRecords?.length ?? 0}${range ? `, ${range}` : ""}`}
+        />
       </div>
-      <p className="text-xs text-muted-foreground">
-        Working sets of finished workouts. Deload weeks don&apos;t count.
-      </p>
+      {/* The rep-record frontier is Pro (null when withheld on Free). */}
+      {repRecords !== null && repRecords.length > 0 ? (
+        <details className="layered-card group rounded-card">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-[15px] font-semibold text-accent-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+            All rep records
+            <ChevronRight
+              aria-hidden
+              className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+            />
+          </summary>
+          <div className="px-4 pb-3">
+            <table className="w-full text-[15px] tabular-nums">
+              <caption className="pb-1 text-left text-[13px] text-text-secondary">
+                Rep records · most reps at this weight or heavier
+              </caption>
+              <thead>
+                <tr className="text-[13px] text-text-secondary">
+                  <th scope="col" className="pb-0.5 text-left font-normal">
+                    Weight
+                  </th>
+                  <th scope="col" className="pb-0.5 text-right font-normal">
+                    Reps
+                  </th>
+                  <th scope="col" className="pb-0.5 text-right font-normal">
+                    Date
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {repRecords.map((r) => (
+                  <tr
+                    key={`${r.weightLbs}-${r.reps}`}
+                    className="border-t border-edge"
+                  >
+                    <td className="py-2">{formatLoad(r.weightLbs)} lb</td>
+                    <td className="py-2 text-right">{r.reps}</td>
+                    <td className="py-2 text-right text-[13px] text-text-secondary">
+                      {r.dateLabel}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      ) : null}
+      {footnote}
     </section>
   );
 }
@@ -129,56 +157,5 @@ function SetText({ set }: { set: RecordSetDto }) {
     <>
       {formatLoad(set.weightLbs)} × {set.reps}
     </>
-  );
-}
-
-function Cell({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5 px-3.5 py-3">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      {children}
-    </div>
-  );
-}
-
-function Value({
-  large = false,
-  children,
-}: {
-  large?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <span
-      className={
-        large
-          ? "text-xl font-semibold tabular-nums tracking-tight"
-          : "text-lg font-semibold tabular-nums tracking-tight"
-      }
-    >
-      {children}
-    </span>
-  );
-}
-
-function Unit({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="ml-0.5 text-xs font-normal tracking-normal text-muted-foreground">
-      {children}
-    </span>
-  );
-}
-
-function Meta({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="text-xs tabular-nums text-muted-foreground">
-      {children}
-    </span>
   );
 }
