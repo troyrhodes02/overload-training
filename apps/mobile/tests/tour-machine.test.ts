@@ -255,3 +255,61 @@ it("the counter counts every native step", () => {
   expect(stepCounter(0, 9)).toEqual({ position: 1, total: 9 });
   expect(stepCounter(8, 9)).toEqual({ position: 9, total: 9 });
 });
+
+it("a skipped step drops out of both numbers (RD-A5-124)", () => {
+  expect(stepCounter(2, 6, [1])).toEqual({ position: 2, total: 5 });
+  expect(stepCounter(0, 6, [1])).toEqual({ position: 1, total: 5 });
+});
+
+describe("an absent optional step is skipped (RD-A5-124)", () => {
+  const begin = () =>
+    run([{ type: "START", mode: "manual" }, { type: "BEGIN" }]).state;
+
+  it("ABSENT moves on to the next step with a fresh token, and remembers it", () => {
+    const s0 = begin();
+    const shown0 = run([found(s0.token)], s0).state;
+    const s1 = run([{ type: "NEXT" }], shown0).state;
+    const t = transition(s1, { type: "ABSENT", token: s1.token }, N);
+    expect(t.state).toMatchObject({
+      phase: "locating",
+      index: 2,
+      skipped: [1],
+    });
+    expect(t.state.token).toBe(s1.token + 1);
+    expect(t.effects).toEqual([]);
+    // Back from step 2 passes over the skipped step 1 to step 0.
+    const shown2 = run([found(t.state.token)], t.state).state;
+    expect(run([{ type: "BACK" }], shown2).state).toMatchObject({
+      phase: "locating",
+      index: 0,
+      dir: -1,
+    });
+  });
+
+  it("an absent last step completes the run", () => {
+    let s = begin();
+    s = run([found(s.token), { type: "NEXT" }], s).state;
+    s = run([found(s.token), { type: "NEXT" }], s).state;
+    const t = transition(s, { type: "ABSENT", token: s.token }, N);
+    expect(t.state.phase).toBe("idle");
+    expect(t.effects).toEqual([
+      { kind: "record", outcome: "completed" },
+      { kind: "return" },
+    ]);
+  });
+
+  it("going Back onto an absent first step shows the first step still there", () => {
+    let s = begin();
+    s = run([found(s.token), { type: "NEXT" }], s).state;
+    s = run([found(s.token), { type: "BACK" }], s).state;
+    const t = transition(s, { type: "ABSENT", token: s.token }, N);
+    expect(t.state).toMatchObject({ phase: "locating", index: 1, dir: 1 });
+  });
+
+  it("a stale ABSENT is dropped", () => {
+    const s = begin();
+    expect(transition(s, { type: "ABSENT", token: s.token - 1 }, N).state).toBe(
+      s,
+    );
+  });
+});

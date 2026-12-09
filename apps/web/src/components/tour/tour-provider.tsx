@@ -26,7 +26,7 @@ import {
   stepsForLayout,
   type TourLayout,
 } from "@/lib/tour/engine";
-import { waitForTarget, type Shown } from "@/lib/tour/dom";
+import { isAvailable, waitForTarget, type Shown } from "@/lib/tour/dom";
 import {
   markTourOfferedAction,
   recordTourOutcomeAction,
@@ -112,25 +112,31 @@ const REFIND = ["data-tour-start", "data-tour"] as const;
 /**
  * Back to the control that started a replay, else nowhere in particular.
  * When Done navigated back to the starting screen, that control was rendered
- * anew: it is found again by its own tour attribute (whatever it is).
+ * anew: it is found again by its own tour attribute (whatever it is), and
+ * only a copy the lifter can see counts (Help renders its Guided tours twice,
+ * one hidden at each width, RD-A5-123). `done` runs once focus has landed or
+ * the search has given up.
  */
-function restoreFocus(el: HTMLElement | null) {
+function restoreFocus(el: HTMLElement | null, done: () => void) {
   (document.activeElement as HTMLElement | null)?.blur?.();
-  if (!el) return;
-  if (el.isConnected) {
+  if (!el) return done();
+  if (el.isConnected && isAvailable(el)) {
     el.focus();
-    return;
+    return done();
   }
   const attr = REFIND.find((a) => el.getAttribute(a));
   const value = attr ? el.getAttribute(attr) : null;
-  if (!attr || !value) return;
+  if (!attr || !value) return done();
   const deadline = Date.now() + 3000;
   const retry = () => {
-    const again = document.querySelector<HTMLElement>(
-      `[${attr}="${CSS.escape(value)}"]`,
+    const again = [...document.querySelectorAll<HTMLElement>(`[${attr}]`)].find(
+      (c) => c.getAttribute(attr) === value && isAvailable(c),
     );
-    if (again) again.focus();
-    else if (Date.now() < deadline) setTimeout(retry, 50);
+    if (again) {
+      again.focus();
+      done();
+    } else if (Date.now() < deadline) setTimeout(retry, 50);
+    else done();
   };
   retry();
 }
@@ -156,6 +162,9 @@ export function TourProvider({
   const autoStarted = useRef(false);
   const offerSpent = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
+  // Set while a finished replay hands focus back (RD-A5-123).
+  const returningRef = useRef(false);
+  const returningFocus = useCallback(() => returningRef.current, []);
 
   const commit = useCallback((next: Run | null) => {
     runRef.current = next;
@@ -174,11 +183,20 @@ export function TourProvider({
       const ending = close();
       if (!ending) return;
       recordOutcome(outcome);
+      // Before Done's navigation, so the screen it lands on already knows
+      // the tour is bringing focus back (Help's Guided tours heading).
+      if (ending.returnFocus) returningRef.current = true;
       if (outcome === "completed" && currentUrl() !== ending.origin) {
         router.push(ending.origin);
       }
       // After the dialog (and its focus trap) has unmounted.
-      setTimeout(() => restoreFocus(ending.returnFocus), 0);
+      setTimeout(
+        () =>
+          restoreFocus(ending.returnFocus, () => {
+            returningRef.current = false;
+          }),
+        0,
+      );
     },
     [close, router],
   );
@@ -314,8 +332,9 @@ export function TourProvider({
     () => ({
       start: (tourId, opts) => start(tourId ?? FIRST_RUN_TOUR, opts),
       active: run !== null,
+      returningFocus,
     }),
-    [start, run],
+    [start, run, returningFocus],
   );
 
   const view = run

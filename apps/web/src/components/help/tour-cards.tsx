@@ -32,7 +32,8 @@ export function wantsToursSection(search: string): boolean {
  * horizontal snapping row on a phone and tablet, two columns in the desktop
  * reading pane. A card starts its tour; nothing marks a tour as done
  * (RD-A5-32). Opened with `?section=tours`, the visible section scrolls into
- * view and its label takes focus, once.
+ * view and its label takes focus, once, unless a finished tour is bringing
+ * focus back to its card (RD-A5-123).
  */
 export function GuidedTours({
   layout,
@@ -44,15 +45,18 @@ export function GuidedTours({
 }) {
   const label = useRef<HTMLHeadingElement>(null);
   const id = `help-tours-${layout}`;
+  const returningFocus = useOptionalTour()?.returningFocus;
 
   useEffect(() => {
     const el = label.current;
     if (!el || !wantsToursSection(window.location.search)) return;
     // Both layouts are rendered; only the one on screen at this width moves.
     if (el.getClientRects().length === 0) return;
+    // A finished tour is handing focus back to its card (RD-A5-123).
+    if (returningFocus?.()) return;
     el.scrollIntoView({ block: "start" });
     el.focus({ preventScroll: true });
-  }, []);
+  }, [returningFocus]);
 
   return (
     <section

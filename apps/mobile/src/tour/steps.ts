@@ -50,6 +50,8 @@ type NativePlacement = {
   readonly targets: readonly Target[];
   readonly where: string;
   readonly fallbackBody?: string;
+  /** Skipped, not said in words, when absent (RD-A5-124). */
+  readonly optional?: boolean;
 };
 
 const TODAY = "the Today tab";
@@ -94,11 +96,15 @@ const PLACEMENT: Record<TourStepId, NativePlacement | null> = {
     where: TODAY,
     fallbackBody: TOUR_LOGGING_NO_START_BODY,
   },
-  // Only a Pro account with a call shows one; otherwise said in words.
-  "today-call": anchored("today", TODAY, {
-    anchor: "today-call",
-    label: "the first call line",
-  }),
+  // Only a Pro account with a call shows one (design §13); otherwise the
+  // step is skipped, as on the web (RD-A5-124).
+  "today-call": {
+    ...anchored("today", TODAY, {
+      anchor: "today-call",
+      label: "the first call line",
+    }),
+    optional: true,
+  },
   "today-schedule": anchored("today", TODAY, {
     anchor: "today-schedule",
     label: "the schedule actions",
@@ -176,6 +182,7 @@ function placed(id: TourStepId): NativeTourStep | null {
     targets: place.targets,
     where: place.where,
     fallbackBody: place.fallbackBody,
+    ...(place.optional ? { optional: true } : {}),
   };
 }
 

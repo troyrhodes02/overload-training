@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
@@ -245,6 +245,20 @@ function HistoryListScreen({ viewSwitch }: { viewSwitch: React.ReactNode }) {
   useRefetchWhenFocused(["history-week"]);
   const headData = head.isPlaceholderData ? undefined : head.data;
   const lastData = last.isPlaceholderData ? undefined : last.data;
+  // Overload 2.0 A5 (RD-A5-125): the tour's Open a workout step points at
+  // the newest finished workout among every loaded week, as on the web. Each
+  // week reports whether it has one (null while it loads).
+  const [finished, setFinished] = useState<
+    Readonly<Record<string, boolean | null>>
+  >({});
+  const reportFinished = useCallback(
+    (key: string, has: boolean | null) =>
+      setFinished((prev) =>
+        prev[key] === has ? prev : { ...prev, [key]: has },
+      ),
+    [],
+  );
+  const tourWeek = tourWeekIndex(weeks.map((w) => finished[weekKey(w)]));
 
   // "This week" is keyed null, so a refetch after the app stayed open across
   // a week boundary makes it the NEW week while the earlier weeks keep their
@@ -314,8 +328,13 @@ function HistoryListScreen({ viewSwitch }: { viewSwitch: React.ReactNode }) {
           <Banner message="Couldn't refresh this week. Pull to try again." />
         ) : null}
         {weeks.map((w, i) => (
-          <View key={w ?? "current"} style={{ gap: spacing.xl }}>
-            <WeekSection week={w} today={today} tourFirstRow={i === 0} />
+          <View key={weekKey(w)} style={{ gap: spacing.xl }}>
+            <WeekSection
+              week={w}
+              today={today}
+              tourFirstRow={i === tourWeek}
+              onFinished={reportFinished}
+            />
             {/*
               Earlier blocks sit under the first week: the end of a
               continuous list keeps moving, so they stay reachable here.
@@ -366,25 +385,61 @@ function HistoryListScreen({ viewSwitch }: { viewSwitch: React.ReactNode }) {
   );
 }
 
+/** A loaded week's key in the list ("current" for this week). */
+const weekKey = (week: string | null) => week ?? "current";
+
+/**
+ * The week whose newest finished workout is the tour's "Open a workout"
+ * target (RD-A5-125): the first week with one, once every week above it is
+ * known to have none; -1 while a week above is still loading, or with none.
+ */
+export function tourWeekIndex(
+  finished: readonly (boolean | null | undefined)[],
+): number {
+  for (let i = 0; i < finished.length; i++) {
+    if (finished[i] === true) return i;
+    if (finished[i] !== false) return -1;
+  }
+  return -1;
+}
+
+/** The newest finished workout's row in a week's rows, or -1. */
+function firstFinishedRow(rows: HistoryRow[]): number {
+  return rows.findIndex(
+    (r) =>
+      r.kind === "workout" &&
+      r.state === "complete" &&
+      r.loggedSessionId !== null,
+  );
+}
+
 /** One week of the continuous list: its label, block line, and rows. */
 function WeekSection({
   week,
   today,
   tourFirstRow = false,
+  onFinished,
 }: {
   week: string | null;
   today: string;
   /**
-   * Overload 2.0 A5: the first section's first finished workout is the
-   * Fix a logged workout tour's "Open a workout" target. A week without one
-   * leaves the step to its words.
+   * Overload 2.0 A5: this week holds the newest finished workout loaded, so
+   * its row is the Fix a logged workout tour's "Open a workout" target. With
+   * none loaded the step is said in words.
    */
   tourFirstRow?: boolean;
+  /** Tells the list whether this week has a finished workout (RD-A5-125). */
+  onFinished?: (key: string, has: boolean | null) => void;
 }) {
   const { spacing } = useTheme();
   const query = useHistoryWeek(week);
   const data = query.isPlaceholderData ? undefined : query.data;
-  if (!data) {
+  const rows = data ? newestFirst(historyRows(data)) : null;
+  const has = rows ? firstFinishedRow(rows) >= 0 : null;
+  useEffect(() => {
+    onFinished?.(weekKey(week), has);
+  }, [onFinished, week, has]);
+  if (!data || !rows) {
     return query.isError ? (
       <View testID="history-week-failed" style={{ gap: spacing.sm }}>
         <Text variant="callout" tone="muted">
@@ -410,15 +465,7 @@ function WeekSection({
       </View>
     );
   }
-  const rows = newestFirst(historyRows(data));
-  const tourRow = tourFirstRow
-    ? rows.findIndex(
-        (r) =>
-          r.kind === "workout" &&
-          r.state === "complete" &&
-          r.loggedSessionId !== null,
-      )
-    : -1;
+  const tourRow = tourFirstRow ? firstFinishedRow(rows) : -1;
   return (
     <View style={{ gap: spacing.sm }}>
       <View style={{ gap: spacing.xxs, paddingHorizontal: spacing.xs }}>

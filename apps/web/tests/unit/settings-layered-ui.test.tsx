@@ -8,8 +8,8 @@ import type { BillingScreenDto } from "@/lib/billing/screen";
 /**
  * Overload 2.0 A4 Settings (spec §15 slice 4; RD-A4-17 to RD-A4-21; design.md
  * §9 S1, S2): the web Settings is the grouped list in the shared order, with
- * Appearance inline, Take a tour keeping the tour's `settings-replay` anchor,
- * the shipped export as a row, the Privacy Policy, Admin only for an
+ * Appearance inline, Take a tour as a row to Help's Guided tours (Overload
+ * 2.0 A5, RD-A5-19; it carries no tour anchor, RD-A5-114), the shipped export as a row, the Privacy Policy, Admin only for an
  * allowlisted account (cosmetic: /admin re-checks), Sign out through the
  * shipped action, and Delete account apart and last. The profile, privacy,
  * tour and duplicate Shared workouts sections are gone from the page; an old

@@ -12,6 +12,12 @@ export type TourApi = {
   /** Start a tour (the first-run tour when none is named). */
   start: (tourId?: TourId, opts?: { from?: string }) => void;
   active: boolean;
+  /**
+   * True while a finished replay is handing focus back to the control that
+   * started it (RD-A5-123): a screen that would move focus on mount (Help's
+   * `?section=tours`) leaves it to the tour. Stable across renders.
+   */
+  returningFocus: () => boolean;
 };
 
 export const TourContext = createContext<TourApi | null>(null);

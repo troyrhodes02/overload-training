@@ -95,6 +95,22 @@ describe("the native tours (A5 spec §12.1)", () => {
     );
   });
 
+  it("only Calls is skipped when absent (design §13: Pro accounts with a call; RD-A5-124)", () => {
+    const optional = new Set(
+      TOUR_IDS.flatMap((id) =>
+        nativeTourSteps(id)
+          .filter((s) => s.optional)
+          .map((s) => s.id),
+      ),
+    );
+    expect([...optional]).toEqual(["today-call"]);
+    // Every other anchored step still falls back to words (design §13, §23).
+    const history = nativeTourSteps("fix-logged-workout").find(
+      (s) => s.id === "history-open",
+    )!;
+    expect(history.optional).toBeUndefined();
+  });
+
   it("the first-run tour is Your first workout (RD-A5-18)", () => {
     expect(FIRST_RUN_TOUR).toBe("first-workout");
     expect(TOURS.find((t) => t.id === FIRST_RUN_TOUR)!.title).toBe(

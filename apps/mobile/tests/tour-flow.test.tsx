@@ -20,6 +20,7 @@ import {
   screen,
 } from "expo-router/testing-library";
 import type { DashboardDto } from "@overload/shared/contracts/logging";
+import type { PlannedProgressionDto } from "@overload/shared/contracts/progression";
 import type { TodayDto } from "@overload/shared/contracts/views";
 import {
   TOUR_LOGGING_NO_START_BODY,
@@ -116,11 +117,45 @@ const pending = (): DashboardDto => ({
   cardio: [],
 });
 let dashboard: DashboardDto | null = pending();
+// Today's calls (one per planned exercise), or none at all (the default).
+let calls: PlannedProgressionDto[] = [];
+const noCall: PlannedProgressionDto = {
+  tag: null,
+  rirEffect: null,
+  gymVariable: false,
+  suggestion: null,
+  hasTrend: true,
+  recommendation: null,
+  locked: null,
+};
+/** A Pro account's call on the bench: add weight, with the reason. */
+const PRO_CALL: PlannedProgressionDto = {
+  ...noCall,
+  tag: "progress",
+  suggestion: { lbs: 185, kind: "progress_increment" },
+  recommendation: {
+    kind: "progress",
+    tone: "strong",
+    action: "Try 185 lb today (+5 lb)",
+    evidence: "8 reps on every set, 2 sessions running",
+  },
+};
+/** A Free account: the call is withheld, with only the Pro note. */
+const FREE_CALL: PlannedProgressionDto = {
+  ...noCall,
+  locked: "progression_insights",
+};
 const today = (): TodayDto => ({
   today: "2026-11-25",
   greeting: "Good evening, Sam.",
   dashboard: dashboard!,
-  plannedProgression: [],
+  plannedProgression: dashboard
+    ? calls.map((progression, i) => ({
+        exerciseId: (dashboard as { exercises: { exerciseId: string }[] })
+          .exercises[i].exerciseId,
+        progression,
+      }))
+    : [],
   sessionSummary: null,
   sessionGoals: [],
   goals: null,
@@ -189,6 +224,7 @@ const routes = {
   "(tabs)/more/_layout": () => <Stack />,
   "(tabs)/more/index": MoreRoute,
   "(tabs)/more/settings": SettingsRoute,
+  "(tabs)/more/edit-profile": label("Half-filled profile form"),
   "(tabs)/more/help/index": HelpRoute,
   "(tabs)/more/help/[articleId]": HelpArticleRoute,
   "workout/[loggedSessionId]/index": label("The workout"),
@@ -219,6 +255,7 @@ beforeEach(() => {
   rects = {};
   measured.length = 0;
   dashboard = pending();
+  calls = [];
   outcomeAnswer = () => ({ outcome: "completed" });
   config = appConfig();
   me = meDto();
@@ -278,9 +315,10 @@ const spotlit = () =>
   screen.queryByTestId("tour-spotlight", { includeHiddenElements: true });
 
 /**
- * Overload 2.0 A5 (RD-A5-16, RD-A5-19): tours replay from Help & guides,
- * pushed on You by its "?". A card there goes back to You's root before the
- * tour runs, so the tour still walks the tab roots.
+ * Overload 2.0 A5 (RD-A5-16, RD-A5-19, RD-A5-127): tours replay from Help &
+ * guides, pushed on You by its "?". A card there shows the intro over Help;
+ * Start tour goes back to You's root before the first step, so the tour
+ * still walks the tab roots, and Not now leaves the lifter on Help.
  */
 async function openTourIntro(id: TourId = "first-workout") {
   await press("Help");
@@ -321,8 +359,8 @@ const FIRST_WORKOUT: Seen[] = [
   // No week read in this mock: the block card isn't there, so in words.
   { title: "Your block", path: "/today", lit: false },
   { title: "Logging a workout", path: "/today", lit: true },
-  // A Free-shaped Today has no call to point at: in words.
-  { title: "Calls", path: "/today", lit: false },
+  // No call on this Today (no calls read): Calls is skipped, as on the web
+  // (design §13: Pro accounts with a call; RD-A5-124).
   { title: "Change today", path: "/today", lit: true },
   { title: "In the workout", path: "/today", lit: false },
 ];
@@ -367,9 +405,11 @@ describe("each tour runs start to finish (A5 spec §12)", () => {
       await press("Help");
       expect(r.getPathname()).toBe("/more/help");
       await press(tourCardLabel(tourDefinition(id)));
-      // The card went back to You's root before the tour began (RD-A5-16).
-      expect(r.getPathname()).toBe("/more");
+      // The intro opens over Help (RD-A5-127)...
+      expect(r.getPathname()).toBe("/more/help");
       await press("Start tour");
+      // ...and Start tour went back to You's root first (RD-A5-16).
+      expect(r.getPathname()).not.toMatch(/^\/more\/help/);
       expect(await walk()).toEqual(expected);
       expect(overlay()).toBeNull();
       expect(r.getPathname()).toBe("/more");
@@ -406,8 +446,9 @@ describe("each tour runs start to finish (A5 spec §12)", () => {
     await settle(30);
     const def = tourDefinition("whats-moved");
     await press(HELP_COPY.takeTour(tourLengthWords(def)));
-    expect(r.getPathname()).toBe("/more");
+    expect(r.getPathname()).toBe("/more/help/whats-new-in-overload-2");
     await press("Start tour");
+    await settle(200);
     expect(cardTitle().props.children).toBe("Today");
     expect(
       screen.getByText(/What moved in Overload 2\.0 · 1 of 6/i),
@@ -437,6 +478,45 @@ describe("each tour runs start to finish (A5 spec §12)", () => {
     await press("Skip tour");
     await startTour("plan-week");
     expect(screen.getByText(TOUR_NATIVE_BODIES.plan!)).toBeTruthy();
+  });
+
+  it("a Free account skips Calls: its call is withheld, so there is nothing to point at (RD-A5-124)", async () => {
+    calls = [FREE_CALL];
+    await open();
+    await startTour("first-workout");
+    const free = await walk();
+    expect(free.map((s) => s.title)).toEqual(FIRST_WORKOUT.map((s) => s.title));
+    expect(free.map((s) => s.title)).not.toContain("Calls");
+    expect(writes()).toEqual(['PUT /me/tour/outcome {"outcome":"completed"}']);
+  });
+
+  it("a Pro account with a call sees Calls, pointing at the first call line", async () => {
+    calls = [PRO_CALL];
+    await open();
+    await startTour("first-workout");
+    expect(await walk()).toEqual([
+      ...FIRST_WORKOUT.slice(0, 3),
+      { title: "Calls", path: "/today", lit: true },
+      ...FIRST_WORKOUT.slice(3),
+    ]);
+    expect(writes()).toEqual(['PUT /me/tour/outcome {"outcome":"completed"}']);
+  });
+
+  it("a skipped Calls step leaves the counter: 'Change today' is 4 of 5", async () => {
+    await open();
+    await startTour("first-workout");
+    await press("Next");
+    await settle(200);
+    await press("Next");
+    await settle(200);
+    await press("Next");
+    await settle(200);
+    expect(cardTitle().props.children).toBe("Change today");
+    expect(screen.getByText("Your first workout · 4 of 5")).toBeTruthy();
+    // Back passes over the skipped step to Logging a workout.
+    await press("Back");
+    await settle(200);
+    expect(cardTitle().props.children).toBe("Logging a workout");
   });
 
   it("the app is interactive afterwards: no overlay is left to catch touches", async () => {
@@ -471,11 +551,13 @@ describe("Help & guides and Settings (RD-A5-19)", () => {
     expect(r.getSearchParams()).toEqual({ section: "tours" });
     expect(screen.getByText(HELP_COPY.guidedTours)).toBeTruthy();
     expect(overlay()).toBeNull();
-    // A tour from there still goes back to You's root, popping Help and
-    // Settings only.
+    // A tour from there still goes back to You's root at Start tour,
+    // popping Help and Settings only.
     await press(tourCardLabel(tourDefinition("share-friend")));
-    expect(r.getPathname()).toBe("/more");
+    expect(r.getPathname()).toBe("/more/help");
     await press("Start tour");
+    await settle(200);
+    expect(r.getPathname()).toBe("/more");
     expect(cardTitle().props.children).toBe("You");
   });
 });
@@ -500,14 +582,33 @@ describe("skip, Not now, and replay", () => {
     expect(writes()).toEqual(['PUT /me/tour/outcome {"outcome":"skipped"}']);
   });
 
-  it("Not now on the intro records nothing", async () => {
+  it("Not now on the intro records nothing and leaves the lifter on Help (RD-A5-127)", async () => {
     const r = await open();
     await openTourIntro();
-    // Starting from Help went back to You first (RD-A5-16).
-    expect(r.getPathname()).toBe("/more");
+    // The intro is over Help: nothing has moved yet.
+    expect(r.getPathname()).toBe("/more/help");
     await press(TOUR_NATIVE_INTRO.dismiss);
     expect(overlay()).toBeNull();
+    expect(r.getPathname()).toBe("/more/help");
+    expect(screen.getByText(HELP_COPY.guidedTours)).toBeTruthy();
     expect(writes()).toEqual([]);
+  });
+
+  it("Not now from an article's Take the tour leaves the lifter on the article", async () => {
+    const r = await open();
+    await act(async () => router.push("/more/help/whats-new-in-overload-2"));
+    await settle(30);
+    const def = tourDefinition("whats-moved");
+    await press(HELP_COPY.takeTour(tourLengthWords(def)));
+    await press(TOUR_NATIVE_INTRO.dismiss);
+    expect(overlay()).toBeNull();
+    expect(r.getPathname()).toBe("/more/help/whats-new-in-overload-2");
+    // And a later start from there still works.
+    await press(HELP_COPY.takeTour(tourLengthWords(def)));
+    await press("Start tour");
+    await settle(200);
+    expect(r.getPathname()).toBe("/today");
+    expect(cardTitle().props.children).toBe("Today");
   });
 
   it("replays after completion and after a skip, each recording its own outcome", async () => {
@@ -586,10 +687,11 @@ describe("targets that aren't there", () => {
     expect(spotlit()).toBeNull();
     expect(screen.getByText(TOUR_LOGGING_NO_START_BODY)).toBeTruthy();
     expect(screen.getByText("Find this in the Today tab.")).toBeTruthy();
-    // Still advanceable.
+    // Still advanceable; with no Today there is no call, so Calls is
+    // skipped (RD-A5-124): two bounded waits, Calls then Change today.
     await press("Next");
-    await settle(200);
-    expect(cardTitle().props.children).toBe("Calls");
+    await settle(400);
+    expect(cardTitle().props.children).toBe("Change today");
   });
 
   it("an anchor that never measures falls back after the bounded wait", async () => {
@@ -736,7 +838,7 @@ describe("interruptions", () => {
     expect(started).toBe(false);
     expect(alert).toHaveBeenCalledWith(
       "Finish what you're doing first",
-      "Then start the tour again from Help & guides.",
+      "Then close the screens above You, and start the tour from Help & guides in You.",
     );
     expect(overlay()).toBeNull();
     // Back on You, with nothing over the tabs, it starts.
@@ -758,6 +860,27 @@ describe("interruptions", () => {
     expect(started).toBe(false);
     expect(alert).toHaveBeenCalled();
     expect(r.getPathname()).toBe("/more/settings");
+  });
+});
+
+describe("refusing on Help itself (RD-A5-126)", () => {
+  it("Help opened over a form refuses with words that hold there too, and pops nothing", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const r = await open();
+    await act(async () => router.push("/more/edit-profile"));
+    await settle(20);
+    await act(async () => router.push("/more/help"));
+    await settle(30);
+    await press(tourCardLabel(tourDefinition("plan-week")));
+    expect(alert).toHaveBeenCalledWith(
+      "Finish what you're doing first",
+      "Then close the screens above You, and start the tour from Help & guides in You.",
+    );
+    expect(overlay()).toBeNull();
+    expect(r.getPathname()).toBe("/more/help");
+    await act(async () => router.back());
+    await settle(20);
+    expect(screen.getByText("Half-filled profile form")).toBeTruthy();
   });
 });
 

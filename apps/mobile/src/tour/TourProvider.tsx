@@ -40,6 +40,7 @@ import {
 } from "./geometry";
 import {
   INITIAL_TOUR_STATE,
+  nextStepIndex,
   stepCounter,
   transition,
   type TourEffect,
@@ -246,6 +247,12 @@ export function TourProvider({
   }, []);
   // Read before any run, so even the first presentation honors it (RD-M).
   const reduceMotion = useReduceMotion();
+  // A tour started from Help shows its intro over Help, and goes back to
+  // You's root only once the lifter chooses Start tour, so Not now leaves
+  // them where they were (RD-A5-127). Set at START, spent at Start tour.
+  const leaveHelpOnBegin = useRef(false);
+  // Start tour was chosen from Help: BEGIN once You's root is on screen.
+  const beginAtYou = useRef(false);
 
   const writeOutcome = useCallback(
     (outcome: TourOutcome) => {
@@ -311,23 +318,26 @@ export function TourProvider({
       const home =
         mode === "manual" ? TOUR_TAB_PATHS.more : TOUR_TAB_PATHS.today;
       // Overload 2.0 A5 (RD-A5-16): tours replay from Help & guides, pushed
-      // on You. Starting there goes back to You's root first, so the tour
-      // still runs from the tab roots and ends where a manual tour ends.
+      // on You. Starting there goes back to You's root before the first
+      // step (at Start tour, RD-A5-127), so the tour still runs from the tab
+      // roots and ends where a manual tour ends.
       const fromHelp =
         mode === "manual" &&
         (now === HELP_PATH || now.startsWith(`${HELP_PATH}/`)) &&
         onlyAboveTabRoot(nav, "more", leavableForTour);
-      // Never under a workout or a form (RD-6).
+      // Never under a workout or a form (RD-6). The words hold wherever the
+      // lifter is, Help & guides included (RD-A5-126).
       if (overTabs(nav) || (now !== home && !fromHelp)) {
         if (mode === "manual") {
           Alert.alert(
             "Finish what you're doing first",
-            "Then start the tour again from Help & guides.",
+            "Then close the screens above You, and start the tour from Help & guides in You.",
           );
         }
         return false;
       }
-      if (fromHelp) router.dismissTo(TOUR_TAB_PATHS.more);
+      leaveHelpOnBegin.current = fromHelp;
+      beginAtYou.current = false;
       // The automatic run is always the first-run tour (RD-A5-18).
       const next =
         mode === "auto" ? FIRST_RUN_TOUR : (tourId ?? FIRST_RUN_TOUR);
@@ -375,8 +385,12 @@ export function TourProvider({
     // tour's own move is never mistaken for a foreign one.
     let expected = live.current.pathname;
 
+    // An optional step (the Calls step, RD-A5-124) is skipped when its
+    // control isn't there; any other step is explained in words.
     const missing = () => {
-      if (!cancelled) dispatch({ type: "MISSING", token, path: expected });
+      if (cancelled) return;
+      if (step?.optional) dispatch({ type: "ABSENT", token });
+      else dispatch({ type: "MISSING", token, path: expected });
     };
 
     void (async () => {
@@ -479,6 +493,20 @@ export function TourProvider({
     };
   }, [shownToken, shownAnchor, registry, dispatch, timing]);
 
+  // Start tour from Help (RD-A5-127): the first step is looked for once the
+  // tour's own move back to You's root has landed.
+  useEffect(() => {
+    if (!beginAtYou.current || pathname !== TOUR_TAB_PATHS.more) return;
+    beginAtYou.current = false;
+    dispatch({ type: "BEGIN" });
+  }, [pathname, dispatch]);
+  // A run that ended (Not now, backgrounding) forgets its way back from Help.
+  useEffect(() => {
+    if (state.phase !== "idle") return;
+    leaveHelpOnBegin.current = false;
+    beginAtYou.current = false;
+  }, [state.phase]);
+
   // A navigation the tour didn't make ends the run (Onboarding Tour R7).
   useEffect(() => {
     const s = stateRef.current;
@@ -532,7 +560,16 @@ export function TourProvider({
   );
   const actions = useMemo(
     () => ({
-      onStart: () => dispatch({ type: "BEGIN" }),
+      onStart: () => {
+        if (stateRef.current.phase !== "intro") return;
+        if (leaveHelpOnBegin.current) {
+          leaveHelpOnBegin.current = false;
+          beginAtYou.current = true;
+          router.dismissTo(TOUR_TAB_PATHS.more);
+          return;
+        }
+        if (!beginAtYou.current) dispatch({ type: "BEGIN" });
+      },
       onDismiss: () => dispatch({ type: "CANCEL" }),
       onNext: () => dispatch({ type: "NEXT" }),
       onBack: () => dispatch({ type: "BACK" }),
@@ -576,7 +613,11 @@ export function overlayView(
     case "showing": {
       const step = steps[state.index];
       if (!step) return null;
-      const { position, total } = stepCounter(state.index, steps.length);
+      const { position, total } = stepCounter(
+        state.index,
+        steps.length,
+        state.skipped,
+      );
       const variant = state.rect
         ? "highlight"
         : step.kind === "note"
@@ -599,7 +640,9 @@ export function overlayView(
           variant === "fallback" && step.where
             ? `Find this in ${step.where}.`
             : null,
-        last: state.index === steps.length - 1,
+        last:
+          nextStepIndex(state.index, 1, state.skipped, steps.length) >=
+          steps.length,
       };
     }
   }

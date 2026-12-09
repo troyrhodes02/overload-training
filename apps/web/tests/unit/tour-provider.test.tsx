@@ -9,11 +9,14 @@
  * replay their tours, and every run records only its outcome (the latest
  * outcome of any tour, RD-A5-50).
  */
-import { act, useEffect, type ReactNode } from "react";
+import { act, useEffect, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
+/** Screens that re-render when the tour's router moves (a page mount). */
+const mockRouteListeners = new Set<() => void>();
 const mockPush = jest.fn((url: string) => {
   window.history.pushState(null, "", url);
+  mockRouteListeners.forEach((listen) => listen());
 });
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
@@ -137,6 +140,41 @@ const press = async (name: string) => {
   await act(async () => b.click());
   await flush();
 };
+
+/** Next until the last step, then Done. */
+async function nextToDone() {
+  for (let guard = 0; guard < 20 && card(); guard++) {
+    const last = [...card()!.querySelectorAll("button")].some(
+      (b) => b.textContent === "Done",
+    );
+    await press(last ? "Done" : "Next");
+  }
+}
+
+/**
+ * Help home as the app renders it: mounted only on /you/help (so the tour's
+ * own navigation unmounts it and Done mounts it anew), with Guided tours
+ * twice, the phone row hidden at this width, as at 1024 px and wider.
+ */
+function HelpHome() {
+  const [path, setPath] = useState(window.location.pathname);
+  useEffect(() => {
+    const listen = () => setPath(window.location.pathname);
+    mockRouteListeners.add(listen);
+    return () => {
+      mockRouteListeners.delete(listen);
+    };
+  }, []);
+  if (path !== "/you/help") return null;
+  return (
+    <>
+      <div hidden data-testid="phone-row">
+        <GuidedTours layout="row" />
+      </div>
+      <GuidedTours layout="grid" />
+    </>
+  );
+}
 
 /** Starts `id` and walks it to Done, returning each step's title and route. */
 async function walk(id: TourId) {
@@ -264,8 +302,77 @@ describe("replay from Help", () => {
     await flush();
     expect(title()).toBe("Plan");
     expect(counterLine()).toMatch(/^Plan your week · /);
+    await nextToDone();
+    expect(card()).toBeNull();
+    expect(mockRecord.mock.calls).toEqual([["completed"]]);
+    expect(window.location.pathname + window.location.search).toBe(
+      "/you/help?section=tours",
+    );
+    expect(document.activeElement).toBe(plan);
+  });
+
+  it("Skip keeps the lifter in place and brings focus back to the card", async () => {
+    await mount(<GuidedTours layout="grid" />);
+    const plan = host.querySelector<HTMLButtonElement>(
+      '[data-tour-start="plan-week"]',
+    )!;
+    plan.focus();
+    await act(async () => plan.click());
+    await flush();
     await press("Skip tour");
     expect(mockRecord.mock.calls).toEqual([["skipped"]]);
+    expect(document.activeElement).toBe(plan);
+  });
+
+  it("Done from a desktop Help page focuses the visible card, never the hidden phone row or the heading (RD-A5-123)", async () => {
+    // jsdom has no layout: a box only outside the hidden phone row.
+    const rects = jest
+      .spyOn(Element.prototype, "getClientRects")
+      .mockImplementation(function (this: Element) {
+        return {
+          length: this.closest("[hidden]") ? 0 : 1,
+        } as unknown as DOMRectList;
+      });
+    try {
+      window.history.pushState(null, "", "/you/help?section=tours");
+      await mount(<HelpHome />);
+      // Opened at ?section=tours, the visible Guided tours heading has focus.
+      const heading = () =>
+        document.querySelector<HTMLElement>("#help-tours-grid");
+      expect(document.activeElement).toBe(heading());
+
+      const visible = () =>
+        document.querySelector<HTMLElement>(
+          '[data-help-tours="grid"] [data-tour-start="plan-week"]',
+        )!;
+      visible().focus();
+      await act(async () => visible().click());
+      await flush();
+      expect(title()).toBe("Plan");
+      // The tour went to /plan: Help home unmounted.
+      expect(document.querySelector("[data-help-tours]")).toBeNull();
+
+      const focused: Element[] = [];
+      const log = (e: FocusEvent) => focused.push(e.target as Element);
+      document.addEventListener("focus", log, true);
+      await nextToDone();
+      await flush();
+      document.removeEventListener("focus", log, true);
+
+      // Done went back to Help, which rendered anew.
+      expect(window.location.pathname + window.location.search).toBe(
+        "/you/help?section=tours",
+      );
+      expect(document.activeElement).toBe(visible());
+      expect(document.activeElement!.closest("[hidden]")).toBeNull();
+      // The section's own focus stood aside for the tour's.
+      expect(focused.some((el) => el.tagName === "H2")).toBe(false);
+      expect(
+        focused.some((el) => el.closest('[data-testid="phone-row"]')),
+      ).toBe(false);
+    } finally {
+      rects.mockRestore();
+    }
   });
 
   it("lists the four listed tours, never What moved", async () => {

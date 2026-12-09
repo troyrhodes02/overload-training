@@ -48,7 +48,7 @@ export const TOUR_CONTENT = [
   {
     id: "today-schedule",
     title: "Change today",
-    body: "Swap day and Skip workout change this week only. Wing-It starts a workout without a plan.",
+    body: "Change what you train today, for this week only. Your plan and next week stay as they are.",
   },
   {
     id: "in-workout",
