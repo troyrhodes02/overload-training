@@ -1,4 +1,4 @@
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { Stack, router } from "expo-router";
 import type { SessionGoalRowDto } from "@overload/shared/contracts/goals";
 import {
@@ -36,6 +36,13 @@ import {
   type SummaryRow,
 } from "./summary-model";
 import { AddedTag } from "./AddedTag";
+import { NewBestSetCard } from "../history/NewBestSetCard";
+import { progressCardHref } from "../cards/card-model";
+import {
+  exerciseHistoryHref,
+  scopeFromHistoryHref,
+} from "../exercise-history/history-model";
+import { NEW_BEST_COPY } from "@overload/shared/progression/logged-exercise-list";
 
 /**
  * S1 Summary (Pitch 21g design §6, §15; spec RD-10): what was saved, exactly
@@ -78,6 +85,15 @@ export function SummaryScreen({
     router.dismissAll();
     router.push(loggedWorkoutHref(loggedSessionId));
   };
+  // A4 (design §10, RD-A4-22): each lift that set a new best set (the
+  // record's optional `newBestSet`, absent from an older server), and the
+  // summary's own Make a progress card, which opens the set picker for this
+  // workout as the web summary does. The card itself never says best.
+  const newBests =
+    detail?.exercises.flatMap((e) =>
+      e.newBestSet ? [{ exercise: e, best: e.newBestSet }] : [],
+    ) ?? [];
+  const hasSets = detail?.exercises.some((e) => e.sets.length > 0) ?? false;
 
   return (
     <>
@@ -130,6 +146,18 @@ export function SummaryScreen({
 
         {detail ? (
           <>
+            {newBests.map(({ exercise: e, best }) => (
+              <NewBestSetCard
+                key={e.loggedExerciseId}
+                exerciseName={e.performedName}
+                best={best}
+                referenceIso={detail.dateIso}
+                onMakeCard={() =>
+                  router.push(progressCardHref("set", best.loggedSetId))
+                }
+              />
+            ))}
+
             {callsReady && summary?.scheduledDeloadWeek ? (
               <DeloadWeekBanner message={SUMMARY_DELOAD_LINE} />
             ) : null}
@@ -190,6 +218,15 @@ export function SummaryScreen({
           <SkeletonCard rows={4} />
         )}
 
+        {hasSets ? (
+          <Button
+            label={NEW_BEST_COPY.makeCard}
+            variant="secondary"
+            onPress={() =>
+              router.push(progressCardHref("workout", loggedSessionId))
+            }
+          />
+        ) : null}
         <Button label="Done" onPress={done} />
         <Button
           label="View in History"
@@ -226,7 +263,28 @@ function ExerciseRow({
       <View style={{ gap: spacing.xs }}>
         {/* A3b (design §5): added to this workout only. */}
         {e.added ? <AddedTag /> : null}
-        <Text weight="semibold">{exerciseHeader(e)}</Text>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityHint="Opens this exercise's history"
+          onPress={() =>
+            router.push(
+              exerciseHistoryHref(
+                "root",
+                e.exerciseId,
+                scopeFromHistoryHref(e.historyHref),
+              ),
+            )
+          }
+          style={({ pressed }) => ({
+            minHeight: 44,
+            justifyContent: "center",
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <Text variant="bodyStrong" tone="primary">
+            {exerciseHeader(e)}
+          </Text>
+        </Pressable>
         {row.call ? <ProgressChip chip={row.call.chip} /> : null}
       </View>
       {e.sets.length === 0 ? (

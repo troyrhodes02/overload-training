@@ -122,15 +122,13 @@ export function SendInOverloadScreen({
         >
           <Surface>
             <View style={{ padding: spacing.md, gap: spacing.xs }}>
-              <Text size="sm" tone="muted">
+              <Text variant="caption" tone="muted">
                 {SOCIAL_COPY.pickRecipient}
               </Text>
-              <Text size="lg" weight="semibold">
-                {personLabel(picked)}
-              </Text>
+              <Text variant="headline">{personLabel(picked)}</Text>
             </View>
           </Surface>
-          <Text size="sm">{SOCIAL_COPY.confirmBody(who, title)}</Text>
+          <Text variant="body">{SOCIAL_COPY.confirmBody(who, title)}</Text>
           {failure ? <Banner message={failure} /> : null}
           <View style={{ gap: spacing.sm }}>
             <Button
@@ -189,7 +187,7 @@ export function SendInOverloadScreen({
               ))}
             </GroupedList>
           ) : search.isFetching ? null : (
-            <Text size="sm" tone="muted">
+            <Text variant="callout" tone="muted">
               {SOCIAL_COPY.noResults}
             </Text>
           )

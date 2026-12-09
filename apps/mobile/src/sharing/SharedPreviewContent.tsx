@@ -131,19 +131,24 @@ export function SharedPreviewContent({
   return (
     <>
       <View style={{ gap: spacing.xs, alignItems: "flex-start" }}>
-        <Text size="xs" tone="muted" weight="medium">
-          {SHARE_COPY.previewEyebrow.toUpperCase()}
+        {/* A4 design §11 (RD-A4-24): restyled only; exactly the snapshot. */}
+        <Text
+          variant="label"
+          tone="muted"
+          style={{ textTransform: "uppercase" }}
+        >
+          {SHARE_COPY.previewEyebrow}
         </Text>
-        <Text size="xl" weight="semibold" accessibilityRole="header">
+        <Text variant="title2" accessibilityRole="header">
           {p.title}
         </Text>
         <Chip label={SHARE_KIND_LABEL[p.kind]} />
         {fromLine ? (
-          <Text size="sm" tone="muted">
+          <Text variant="caption" tone="muted">
             {fromLine}
           </Text>
         ) : null}
-        <Text size="sm" tone="muted">
+        <Text variant="callout" tone="muted">
           {p.kind === "template"
             ? SHARE_COPY.previewTemplate
             : p.kind === "structure"
@@ -151,14 +156,14 @@ export function SharedPreviewContent({
               : SHARE_COPY.previewBlock}
         </Text>
         {p.isOwn ? (
-          <Text size="sm" tone="muted">
+          <Text variant="callout" tone="muted">
             {SHARE_COPY.own}
           </Text>
         ) : null}
       </View>
       {p.kind === "block" && p.block ? (
         <>
-          <Text size="sm" tone="muted">
+          <Text variant="callout" tone="muted">
             {p.block.lengthWeeks} {p.block.lengthWeeks === 1 ? "week" : "weeks"}{" "}
             · deload every{" "}
             {p.block.deloadEveryWeeks === 1
@@ -194,7 +199,7 @@ export function SharedPreviewContent({
       )}
       {failure ? <Banner message={failure} /> : null}
       <View style={{ gap: spacing.sm }}>
-        <Text size="sm" tone="muted">
+        <Text variant="caption" tone="muted">
           {blocked
             ? SHARE_COPY.exerciseUnavailable
             : p.kind === "template"

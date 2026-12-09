@@ -518,7 +518,8 @@ export const CardCanvas = forwardRef<
             height,
             borderRadius: radius.xl,
             borderWidth: PREVIEW_BORDER,
-            borderColor: colors.border,
+            // The card's ring on canvas (A4 design §10).
+            borderColor: colors.cardRing,
             // Under the clip: Fit's backdrop, the card's own near-black (RD-57).
             backgroundColor: playing ? CARD_FIT_BACKDROP : undefined,
           }}

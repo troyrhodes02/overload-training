@@ -48,7 +48,7 @@ export function ShareWorkoutScreen({
   kind: WorkoutShareKindValue;
   id: string;
 }) {
-  const { spacing, colors } = useTheme();
+  const { spacing, colors, radius } = useTheme();
   const close = useModalClose();
   const create = useShareWorkout();
   const revoke = useRevokeShare();
@@ -185,34 +185,46 @@ export function ShareWorkoutScreen({
       >
         <View style={{ gap: spacing.xs, alignItems: "flex-start" }}>
           <Chip label={SHARE_KIND_LABEL[share.kind]} />
-          <Text size="xl" weight="semibold" accessibilityRole="header">
+          <Text variant="title2" accessibilityRole="header">
             {share.title}
           </Text>
-          <Text size="sm" tone="muted">
+          <Text variant="caption" tone="muted">
             {share.kind === "block"
               ? `${share.exerciseCount} exercises across the block`
               : shareSummaryLine(share.kind, share.exerciseCount)}
           </Text>
         </View>
         <Surface>
-          <View style={{ padding: spacing.md }}>
-            <Text size="sm">{shareExplanation(share.kind)}</Text>
-          </View>
+          <Text variant="callout" tone="muted">
+            {shareExplanation(share.kind)}
+          </Text>
         </Surface>
         {stopped ? (
           <Banner tone="info" message={SHARE_COPY.stopped} />
         ) : (
           <>
-            <View style={{ gap: spacing.xs }}>
-              <Text size="xs" tone="muted" weight="medium">
-                {SHARE_COPY.codeLabel.toUpperCase()}
+            {/* A4 design §11: the code in a monospaced raised panel. */}
+            <View
+              style={{
+                gap: spacing.xs,
+                paddingHorizontal: spacing.md + 2,
+                paddingVertical: spacing.md,
+                borderRadius: radius.control,
+                backgroundColor: colors.surfaceRaised,
+              }}
+            >
+              <Text
+                variant="label"
+                tone="muted"
+                style={{ textTransform: "uppercase" }}
+              >
+                {SHARE_COPY.codeLabel}
               </Text>
               <Text
-                size="lg"
-                weight="medium"
+                variant="bodyStrong"
                 selectable
                 accessibilityLabel={`${SHARE_COPY.codeLabel} ${spokenShareCode(share.code)}`}
-                style={{ fontFamily: "Menlo", letterSpacing: 1 }}
+                style={{ fontFamily: "Menlo", letterSpacing: 1.2 }}
               >
                 {code}
               </Text>
@@ -239,15 +251,18 @@ export function ShareWorkoutScreen({
                 onPress={() => void shareVia(share)}
               />
             </View>
-            <View style={{ gap: spacing.xs }}>
+            <View style={{ gap: spacing.xxs, alignItems: "center" }}>
               <Button
                 label={SHARE_COPY.stop}
                 variant="destructive-text"
                 loading={revoke.isPending}
                 onPress={() => confirmStop(share)}
-                style={{ alignSelf: "flex-start" }}
               />
-              <Text size="sm" tone="muted">
+              <Text
+                variant="caption"
+                tone="muted"
+                style={{ textAlign: "center" }}
+              >
                 {SHARE_COPY.stopSharingHelp}
               </Text>
             </View>
