@@ -1,9 +1,10 @@
 /**
  * Pitch 21j design M1, A1–A7 (spec §13 "Mobile"): More's groups, the profile
  * form with the web's rules, the read-only plan, What's New (list and the
- * once-per-launch sheet), help, and feedback sent once per intent.
+ * once-per-launch sheet), and feedback sent once per intent. Help lives in
+ * help.test.tsx since Overload 2.0 A5.
  */
-import { Alert, Linking } from "react-native";
+import { Alert } from "react-native";
 import {
   act,
   fireEvent,
@@ -21,7 +22,6 @@ import { ProfileScreen } from "../src/account/ProfileScreen";
 import { PlanAccessScreen } from "../src/account/PlanAccessScreen";
 import { WhatsNewScreen } from "../src/account/WhatsNewScreen";
 import { WhatsNewSheet } from "../src/account/WhatsNewSheet";
-import { HelpScreen } from "../src/account/HelpScreen";
 import { FeedbackScreen } from "../src/account/FeedbackScreen";
 import MoreScreen from "../src/app/(tabs)/more/index";
 import SettingsScreen from "../src/app/(tabs)/more/settings";
@@ -41,7 +41,7 @@ import { planSections } from "../src/account/plan-model";
 import { resetWhatsNewLaunch } from "../src/account/whats-new-model";
 import { ACCOUNT_KEYS } from "../src/api/account";
 import { clearAccountQueries, QUERY_KEYS } from "../src/api/queries";
-import { appConfig, meDto, Providers } from "./harness";
+import { meDto, Providers } from "./harness";
 
 const mockApi = { request: jest.fn() };
 jest.mock("../src/api/ApiProvider", () => ({ useApi: () => mockApi }));
@@ -655,49 +655,8 @@ describe("A4 What's New and the A5 sheet", () => {
   });
 });
 
-describe("A7 Get help", () => {
-  it("Send feedback opens the form on Question; Email support opens Mail", async () => {
-    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
-    await render(
-      <Providers config={appConfig({ supportEmail: "help@overload.test" })}>
-        <HelpScreen />
-      </Providers>,
-    );
-    await fireEvent.press(
-      screen.getByRole("button", { name: "Send feedback" }),
-    );
-    expect(mockRouter.push).toHaveBeenCalledWith("/feedback?category=question");
-    await fireEvent.press(
-      screen.getByRole("button", { name: "Email support" }),
-    );
-    expect(open).toHaveBeenCalledWith("mailto:help@overload.test");
-    expect(screen.getByText("help@overload.test")).toBeTruthy();
-  });
-
-  it("with no configured address, only Send feedback is offered", async () => {
-    await render(
-      <Providers config={appConfig({ supportEmail: null })}>
-        <HelpScreen />
-      </Providers>,
-    );
-
-    expect(screen.queryByRole("button", { name: "Email support" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Send feedback" })).toBeTruthy();
-  });
-
-  it("when Mail can't open, it says so and keeps the address visible", async () => {
-    jest.spyOn(Linking, "openURL").mockRejectedValue(new Error("no mail"));
-    await render(
-      <Providers config={appConfig({ supportEmail: "help@overload.test" })}>
-        <HelpScreen />
-      </Providers>,
-    );
-    await fireEvent.press(
-      screen.getByRole("button", { name: "Email support" }),
-    );
-    expect(await screen.findByText(/Couldn't open Mail/)).toBeTruthy();
-  });
-});
+// A7 Get help became Help & guides' Still stuck? (Overload 2.0 A5,
+// RD-A5-29): its Send feedback and Email support tests live in help.test.tsx.
 
 describe("A6 Send feedback", () => {
   it("sends category and message once with the draft's key, then thanks", async () => {

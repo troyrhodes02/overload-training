@@ -150,7 +150,8 @@ export const HELP_FORBIDDEN: readonly { name: string; re: RegExp }[] = [
 /**
  * What an iPhone reader may never see (RD-A5-43, RD-A5-70; 21j RD-15, OD-11):
  * a price, a checkout, or any purchase prompt, by stem so every form of the
- * word is caught ("upgrade", "upgrading", "purchases", "pricing", "buying").
+ * word is caught ("upgrade", "upgrading", "purchases", "pricing", "buying",
+ * "subscription", "subscriber").
  * "No card needed" stays allowed: it describes the trial, not a purchase.
  */
 export const IPHONE_BILLING_FORBIDDEN: readonly { name: string; re: RegExp }[] =
@@ -160,7 +161,8 @@ export const IPHONE_BILLING_FORBIDDEN: readonly { name: string; re: RegExp }[] =
       re: /\$|\b\d+(\.\d{2})?\s?(\/|per\s)(mo|month|yr|year)\b/i,
     },
     { name: "checkout", re: /check\s?out/i },
-    { name: "subscribe", re: /subscrib(e|es|ed|ing)\b/i },
+    // "subscribe", "subscription", "subscriber" and every other form.
+    { name: "subscribe", re: /subscri(b|p)/i },
     { name: "upgrade", re: /\bupgrad/i },
     { name: "purchase", re: /\bpurchas/i },
     { name: "pricing", re: /\bpric/i },

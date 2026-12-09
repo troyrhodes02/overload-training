@@ -8,6 +8,7 @@ import { ApiError } from "../api/errors";
 import { useSession } from "../auth/session";
 import { afterAccountDeleted } from "../accounts/after-deletion";
 import { FINISH_ON_WEB_NOTICE } from "../accounts/signed-out-notice";
+import { HELP_CONTACT_HREF } from "../help/help-model";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
 import { FormScreen } from "../ui/FormScreen";
@@ -221,7 +222,7 @@ function DeleteForm({ inventory }: { inventory: AccountInventoryDto }) {
           </Text>
           <Pressable
             accessibilityRole="link"
-            onPress={() => router.push("/more/help")}
+            onPress={() => router.push(HELP_CONTACT_HREF)}
             disabled={busy}
           >
             <Text size="sm" tone="primary">

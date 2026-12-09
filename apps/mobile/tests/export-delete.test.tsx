@@ -314,6 +314,16 @@ describe("A9 Delete account", () => {
     ).toBe(true);
   });
 
+  it("Contact support opens Help at Still stuck? (the web's /help#contact)", async () => {
+    await open({});
+    await fireEvent.press(
+      screen.getByRole("link", { name: "Contact support" }),
+    );
+    expect(mockRouter.push).toHaveBeenLastCalledWith(
+      "/more/help?section=contact",
+    );
+  });
+
   it("Cancel at the alert sends nothing", async () => {
     const alert = confirmAlert("Cancel");
     await open({});
