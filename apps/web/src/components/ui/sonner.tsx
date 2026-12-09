@@ -19,7 +19,7 @@ export function Toaster(props: ToasterProps) {
       toastOptions={{
         classNames: {
           toast:
-            "!bg-popover !text-popover-foreground !border-border !shadow-md",
+            "!bg-popover !text-popover-foreground !border-border !shadow-float",
           description: "!text-muted-foreground",
           actionButton: "!bg-primary !text-primary-foreground",
         },

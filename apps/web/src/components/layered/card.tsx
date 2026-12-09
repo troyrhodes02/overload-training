@@ -35,7 +35,8 @@ export function LayeredCard({
 /**
  * The inset panel (design.md §5.1): the raised surface with an inner edge, at
  * the panel radius (16). The recommendation, the current set and next time.
- * `current` marks the set being entered: the accent edge and its glow.
+ * `current` marks the set being entered: the accent wash and edge, no glow
+ * (OD-15).
  */
 export function Panel({
   className,
@@ -47,7 +48,7 @@ export function Panel({
       data-slot="panel"
       className={cn(
         "layered-panel rounded-panel p-3.5",
-        current && "bg-accent-soft shadow-glow-current ring-1 ring-accent-edge",
+        current && "bg-accent-soft ring-1 ring-accent-edge",
         className,
       )}
       {...props}

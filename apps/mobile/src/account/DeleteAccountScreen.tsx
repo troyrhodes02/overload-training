@@ -60,7 +60,7 @@ export function DeleteAccountScreen() {
 }
 
 function DeleteForm({ inventory }: { inventory: AccountInventoryDto }) {
-  const { colors, spacing } = useTheme();
+  const { spacing } = useTheme();
   const api = useApi();
   const session = useSession();
   const remove = useDeleteAccount();
@@ -261,28 +261,15 @@ function DeleteForm({ inventory }: { inventory: AccountInventoryDto }) {
           onSubmitEditing={confirm}
         />
         <View style={{ gap: spacing.xs }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Delete account permanently"
-            accessibilityState={{ disabled: !password || busy, busy }}
-            disabled={!password || busy}
+          {/* The shared pill (OD-15): pressed deepens the fill; disabled and
+              deleting are the inactive look, with a spinner while deleting. */}
+          <Button
+            label="Delete account permanently"
+            variant="destructive"
+            loading={busy}
+            disabled={!password}
             onPress={confirm}
-            style={({ pressed }) => ({
-              minHeight: 48,
-              borderRadius: 12,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: colors.destructive,
-              opacity: !password || busy ? 0.5 : pressed ? 0.8 : 1,
-            })}
-          >
-            <Text
-              weight="semibold"
-              style={{ color: colors.destructiveForeground }}
-            >
-              {busy ? "Deleting…" : "Delete account permanently"}
-            </Text>
-          </Pressable>
+          />
           <Button
             label="Cancel"
             variant="text"

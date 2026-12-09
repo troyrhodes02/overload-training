@@ -6,25 +6,29 @@ import { cn } from "@/lib/utils";
 
 /**
  * The Layered button (Overload 2.0 design.md §5.1): a pill, Geist 600 for the
- * primary label, the accent fill with its glow for the one primary action,
- * a raised surface with an edge for secondary, and no fill for quiet and
- * text actions. Sizes: sm 36 (keep a 44 hit area around it), default 44,
- * lg 48 (the desktop primary), xl 52 (the phone primary). Press scales by
- * 0.98 at most within the tap preset, and not at all with reduced motion.
+ * primary label, a solid accent fill for the one primary action (no glow:
+ * OD-15, OVE-347), a raised surface with an edge for secondary, and no fill
+ * for quiet and text actions. Hover and press deepen a filled button a
+ * little (a brightness filter: the white label stays above 4.5:1 in both
+ * themes); press also scales by 0.98 within the tap preset, and not at all
+ * with reduced motion. Disabled filled and secondary buttons are
+ * `surfaceInset` with `textSecondary` (A1-16), never a fade, as on iPhone. Sizes: sm 36 (keep a 44 hit
+ * area around it), default 44, lg 48 (the desktop primary), xl 52 (the phone
+ * primary).
  */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-[15px] font-medium transition-[color,background-color,box-shadow,transform] duration-[120ms] ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:text-text-secondary disabled:shadow-none [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-[15px] font-medium transition-[color,background-color,filter,transform] duration-[120ms] ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:text-text-secondary disabled:brightness-100 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-primary font-semibold text-primary-foreground shadow-glow-primary hover:bg-primary/90 disabled:bg-surface-inset",
+          "bg-primary font-semibold text-primary-foreground hover:brightness-95 active:brightness-90 disabled:bg-surface-inset",
         destructive:
-          "bg-destructive font-semibold text-destructive-foreground hover:bg-destructive/90 disabled:bg-surface-inset",
+          "bg-destructive font-semibold text-destructive-foreground hover:brightness-95 active:brightness-90 disabled:bg-surface-inset",
         outline:
-          "border border-edge-strong bg-surface-raised text-foreground hover:bg-surface-inset",
+          "border border-edge-strong bg-surface-raised text-foreground hover:bg-surface-inset disabled:bg-surface-inset",
         secondary:
-          "border border-edge-strong bg-surface-raised text-foreground hover:bg-surface-inset",
+          "border border-edge-strong bg-surface-raised text-foreground hover:bg-surface-inset disabled:bg-surface-inset",
         quiet: "text-foreground hover:bg-surface-raised",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-accent-text underline-offset-4 hover:underline",

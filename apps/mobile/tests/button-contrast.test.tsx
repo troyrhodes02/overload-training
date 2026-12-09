@@ -8,8 +8,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { useEffect } from "react";
+import { StyleSheet } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { colors as tokens } from "@overload/shared/design/tokens";
+import { colors as tokens, elevation } from "@overload/shared/design/tokens";
 import { Button, buttonAppearance, type ButtonVariant } from "../src/ui/Button";
 import { SegmentedControl } from "../src/ui/SegmentedControl";
 import { headerActions, stackScreenOptions } from "../src/ui/stackOptions";
@@ -73,6 +74,7 @@ function surfaces(scheme: Scheme) {
 const VARIANTS: ButtonVariant[] = [
   "primary",
   "secondary",
+  "destructive",
   "text",
   "destructive-text",
 ];
@@ -157,11 +159,28 @@ describe.each(SCHEMES)("button contrast (%s)", (scheme) => {
     }
   });
 
-  it("disabled is a clear 50% fade and ignores the pressed look", () => {
+  it("disabled is the Layered inactive look (A1-16), never a fade, and ignores the pressed look", () => {
     for (const v of VARIANTS) {
       const off = buttonAppearance(theme, v, { disabled: true, pressed: true });
-      expect(off.opacity).toBe(0.5);
-      expect(off.background).toBe(buttonAppearance(theme, v).background);
+      expect(off.opacity).toBe(1);
+      expect(off.label).toBe(c.textSecondary);
+      expect(off.background).toBe(
+        v === "primary" || v === "secondary" || v === "destructive"
+          ? c.surfaceInset
+          : "transparent",
+      );
+      expect(off).toEqual(buttonAppearance(theme, v, { disabled: true }));
+    }
+  });
+
+  it("a disabled label stays legible (3:1) where it sits", () => {
+    for (const v of VARIANTS) {
+      const off = buttonAppearance(theme, v, { disabled: true });
+      for (const surface of [c.background, c.card]) {
+        expect(
+          ratio(off.label, over(off.background, surface)),
+        ).toBeGreaterThanOrEqual(3);
+      }
     }
   });
 
@@ -289,6 +308,40 @@ describe("rendered buttons in dark mode", () => {
     );
     await act(async () => {});
   }
+
+  it("no button casts a glow or shadow, in any state (OD-15, OVE-347)", async () => {
+    await renderDark(
+      <>
+        <Button label="New goal" />
+        <Button label="Saving" loading />
+        <Button label="Off" disabled />
+        <Button label="Edit profile" variant="secondary" />
+        <Button label="Share" variant="text" />
+      </>,
+    );
+    for (const name of ["New goal", "Saving", "Off", "Edit profile", "Share"]) {
+      const style = StyleSheet.flatten(
+        screen.getByRole("button", { name }).props.style,
+      ) as Record<string, unknown>;
+      expect(style.shadowColor).toBeUndefined();
+      expect(style.shadowOpacity).toBeUndefined();
+      expect(style.shadowRadius).toBeUndefined();
+      expect(style.opacity).toBe(1);
+    }
+  });
+
+  it("the shared elevation has neutral levels only: no glow token can return", () => {
+    for (const scheme of SCHEMES) {
+      expect(Object.keys(elevation[scheme]).sort()).toEqual(["card", "float"]);
+      for (const list of Object.values(elevation[scheme])) {
+        for (const shadow of list) {
+          const [r, g, b] = rgba(shadow.color);
+          // Neutral: no channel stands far from the others (no blue light).
+          expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(24);
+        }
+      }
+    }
+  });
 
   it("a text button's label uses the AA accent; VoiceOver reads a button", async () => {
     const onPress = jest.fn();

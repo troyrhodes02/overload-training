@@ -265,7 +265,7 @@ export function ThisWeekStrip({
                       : s.state === "past"
                         ? "bg-primary/55"
                         : s.state === "current"
-                          ? "bg-primary shadow-glow-current"
+                          ? "bg-primary"
                           : "bg-surface-inset",
                   )}
                 />
@@ -376,10 +376,10 @@ function DayCell({
       data-testid={`week-day-${day.dateIso}`}
       className={cn(
         // Design.md §5.2: weekday, date, planned label; today a solid accent
-        // cell with its glow; desktop draws raised tiles.
+        // cell (no glow, OD-15); desktop draws raised tiles.
         "flex min-h-18 min-w-0 flex-col items-center justify-center gap-0.5 rounded-panel px-0 py-2 md:px-0.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-20 md:ring-1",
         day.isToday
-          ? "bg-primary text-primary-foreground shadow-glow-current md:ring-transparent"
+          ? "bg-primary text-primary-foreground md:ring-transparent"
           : cn(
               "md:bg-surface-raised md:ring-edge hover:bg-surface-raised",
               selected &&

@@ -30,7 +30,7 @@ This document covers **A3a (Today)** in §1–§8 and **the A3 workout** in §9 
 
 **Seven day cells:** weekday, date, and session name (or Rest).
 
-- Today is solid primary with the current glow.
+- Today is solid primary (no glow, OD-15).
 - A selected non-today cell has the accent edge ring.
 - A finished workout has a check.
 - A day with only a skip is struck through.
@@ -158,7 +158,7 @@ No step's title or body changes, so this slice has no "Tour steps changed" table
 
 ### 9.4 Inline set editor (OD-2, OD-13)
 
-- A `Panel` with the accent edge and the current glow, inside the card. There is no bottom dock.
+- A `Panel` with `accentSoft` and the accent edge (no glow, OD-15), inside the card. There is no bottom dock.
 - "SET 2 · NOW" in accent `label`; on the right "Pre-filled from set 1" or "Pre-filled from last time" while the weight box holds the offer, and "Type a weight" while the weight field has focus.
 - **Weight and reps** side by side in the `display` numerals with their units ("lb", "reps"). Each is a real text field: tapping selects the value so typing replaces it (decimal pad for weight, number pad for reps). A bodyweight exercise shows reps only, full width.
 - **Steppers** under each: − · step chip · + for weight, − · "± 1" · + for reps (OVE-340: the fields name the units, so the steppers show numbers only; spoken names keep them). Each button is at least 44 pt and names its step ("Increase weight by 5 pounds").

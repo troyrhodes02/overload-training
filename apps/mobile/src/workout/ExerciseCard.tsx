@@ -53,7 +53,7 @@ import { Surface } from "../ui/Surface";
 import { AddedTag } from "./AddedTag";
 import { InsightBlock } from "../insights/InsightBlock";
 import type { InsightView } from "./insight-model";
-import { elevationStyle, fontFamily, roleStyle, tint } from "../ui/theme";
+import { fontFamily, roleStyle, tint } from "../ui/theme";
 import { useTheme } from "../ui/ThemeProvider";
 import type { CardSwipe } from "./card-swipe";
 import { ExerciseActionsRow } from "./ExerciseActionsRow";
@@ -207,7 +207,6 @@ export function ExerciseCard({
   draftStore?: DraftStore;
 }) {
   const { colors, radius, spacing } = useTheme();
-  const theme = useTheme();
   const client = useQueryClient();
   const logSet = useLogSet();
   const setSkipped = useSetSkipped();
@@ -779,8 +778,9 @@ export function ExerciseCard({
                         borderRadius: radius.panel,
                         borderWidth: 1,
                         borderColor: colors.accentEdge,
-                        backgroundColor: colors.surfaceRaised,
-                        ...elevationStyle(theme, "glowCurrent"),
+                        // The accent wash and edge mark the current set, as
+                        // on the web; no glow (OD-15, OVE-347).
+                        backgroundColor: colors.accentSoft,
                       }}
                     >
                       <View

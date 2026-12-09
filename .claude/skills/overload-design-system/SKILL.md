@@ -79,7 +79,7 @@ Use semantic tokens, never literal colors. The full tables are in design.md §2 
 - **Materials and elevation:**
   - `glass`, `glassSolid`, `glassEdge`;
   - `elevation.card` and `elevation.float`;
-  - `glow.primary` (the primary button only) and `glow.current` (today's cell, the current set);
+  - no glow: there is no colored shadow anywhere. A primary button is a solid accent fill with no shadow, the current set is `accentSoft` with `accentEdge`, and today's cell is a solid accent fill (OD-15). iOS has no shadow spread, so any glow becomes a halo on the iPhone;
   - `topLight` (hero cards).
 - **Shape:**
   - radius: `card` 20, `panel` 16, `control` 12, `button` and `chip` full;

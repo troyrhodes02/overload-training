@@ -296,22 +296,20 @@ export type Shadow = {
  * Elevation (design.md §2.3). The web composes these into box-shadows (with
  * the 1 px edge ring and inner highlight drawn from the color tokens); the
  * iPhone uses the last, largest shadow only.
+ *
+ * Neutral shadows only: no colored glow (owner decision OD-15, OVE-347).
+ * A primary button is a solid accent fill, and the current set or today's
+ * cell is marked by its fill and accent edge, never by light. Don't add a
+ * glow level back: iOS has no shadow spread, so a tucked web glow becomes a
+ * full halo on the iPhone.
  */
 export const elevation: {
-  readonly light: Record<
-    "card" | "float" | "glowPrimary" | "glowCurrent",
-    Shadow[]
-  >;
-  readonly dark: Record<
-    "card" | "float" | "glowPrimary" | "glowCurrent",
-    Shadow[]
-  >;
+  readonly light: Record<"card" | "float", Shadow[]>;
+  readonly dark: Record<"card" | "float", Shadow[]>;
 } = {
   dark: {
     card: [{ x: 0, y: 22, blur: 44, spread: -24, color: "#000000f2" }],
     float: [{ x: 0, y: 16, blur: 36, spread: -18, color: "#00000099" }],
-    glowPrimary: [{ x: 0, y: 12, blur: 28, spread: -12, color: "#1a66ffd9" }],
-    glowCurrent: [{ x: 0, y: 10, blur: 22, spread: -10, color: "#1a66fff2" }],
   },
   light: {
     card: [
@@ -319,8 +317,6 @@ export const elevation: {
       { x: 0, y: 16, blur: 32, spread: -22, color: "#0c122057" },
     ],
     float: [{ x: 0, y: 12, blur: 30, spread: -18, color: "#0c12204d" }],
-    glowPrimary: [{ x: 0, y: 10, blur: 22, spread: -12, color: "#0159fd99" }],
-    glowCurrent: [{ x: 0, y: 8, blur: 18, spread: -10, color: "#0159fdb3" }],
   },
 };
 
