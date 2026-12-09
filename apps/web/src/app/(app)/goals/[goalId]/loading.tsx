@@ -1,24 +1,17 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
+/** The goal's skeleton in its final shape (A4 design.md G2). */
 export default function Loading() {
   return (
-    <section className="space-y-6" aria-busy="true" aria-label="Loading goal">
+    <section className="grid gap-5" aria-busy="true" aria-label="Loading goal">
       <Skeleton className="h-4 w-16" />
-      <div className="space-y-2">
-        <Skeleton className="h-6 w-48" />
-        <Skeleton className="h-4 w-32" />
+      <div className="grid justify-items-center gap-3">
+        <Skeleton className="h-4 w-56" />
+        <Skeleton className="size-[104px] rounded-full" />
+        <Skeleton className="h-8 w-36" />
       </div>
-      <div className="space-y-3">
-        <div className="flex items-end justify-between">
-          <Skeleton className="h-8 w-32" />
-          <Skeleton className="h-10 w-16" />
-        </div>
-        <Skeleton className="h-1.5 w-full" />
-      </div>
-      <div className="space-y-2">
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="h-4 w-36" />
-      </div>
+      <Skeleton className="h-32 w-full rounded-card" />
+      <Skeleton className="h-14 w-full rounded-card" />
     </section>
   );
 }

@@ -18,7 +18,8 @@ import {
 /**
  * Manually retire an active goal (design Screen 4; R9, R37, R59). Archiving is
  * soft — the record moves to goal history and training history is untouched —
- * so the confirm is not destructive red. There is NO undo: an archived goal
+ * so the confirm is not destructive red; the trigger is a destructive-text
+ * button (Overload 2.0 A4 design.md G2). There is NO undo: an archived goal
  * never returns to active; chasing it again is a new goal.
  */
 export function ArchiveGoalButton({
@@ -50,7 +51,7 @@ export function ArchiveGoalButton({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="h-11 w-full md:w-auto">
+        <Button variant="quiet" className="text-destructive-text">
           Archive goal
         </Button>
       </DialogTrigger>

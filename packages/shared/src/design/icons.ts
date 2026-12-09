@@ -81,6 +81,10 @@ export const icons = {
   openShared: { lucide: "download", sf: "square.and.arrow.down.on.square" },
   /** A row that opens another screen: the trailing disclosure chevron. */
   disclosure: { lucide: "chevron-right", sf: "chevron.right" },
+  /** A goal reached: the calm card's check and the history outcome (A4 G1). */
+  goalReached: { lucide: "circle-check", sf: "checkmark.circle" },
+  /** Archived: a goal moved to the history by hand (A4 G2). */
+  archive: { lucide: "archive", sf: "archivebox" },
 } as const satisfies Record<string, IconSpec>;
 
 export type IconConcept = keyof typeof icons;

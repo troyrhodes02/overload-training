@@ -7,15 +7,15 @@ export default function Loading() {
       aria-busy="true"
       aria-label="Loading exercises for a new goal"
     >
-      <Skeleton className="h-6 w-28" />
+      <Skeleton className="h-7 w-28" />
       <Skeleton className="h-11 w-full" />
       <div className="flex gap-3">
         <Skeleton className="h-10 w-44" />
         <Skeleton className="h-10 w-40" />
       </div>
-      <div className="divide-y divide-border rounded-lg border border-border bg-card">
+      <div className="layered-card divide-y divide-edge rounded-card">
         {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="flex items-center gap-3 px-3 py-2">
+          <div key={i} className="flex items-center gap-3 px-4 py-3">
             <Skeleton className="size-12 rounded-md" />
             <div className="flex-1 space-y-2">
               <Skeleton className="h-4 w-2/3" />
