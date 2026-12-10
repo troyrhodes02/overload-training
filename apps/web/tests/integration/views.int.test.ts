@@ -518,7 +518,8 @@ describe("getMeView", () => {
   it("a due tour comes first when the automatic tour is on: no trial notice and no What's New with it", async () => {
     const a = await accountWithUnseenNotes("due");
     const me = await getMeView(a, "a@example.test", { tourAutoStartOn: true });
-    expect(me.tour).toEqual({ autoStart: true });
+    // What's New is pending, so the 2.0 invitation waits (A5 RD-A5-41).
+    expect(me.tour).toEqual({ autoStart: true, overload2Invitation: false });
     expect(me.trialNotice).toBeNull();
     expect(me.whatsNew).toBeNull();
   });
@@ -526,7 +527,8 @@ describe("getMeView", () => {
   it("with the automatic tour off, a due account still gets What's New, and stays due (21l RD-22)", async () => {
     const a = await accountWithUnseenNotes("due");
     const me = await getMeView(a, "a@example.test", { tourAutoStartOn: false });
-    expect(me.tour).toEqual({ autoStart: true });
+    // What's New is pending, so the 2.0 invitation waits (A5 RD-A5-41).
+    expect(me.tour).toEqual({ autoStart: true, overload2Invitation: false });
     expect(me.whatsNew?.entries[0]?.id).toBe(NEWEST_SIGNIFICANT);
     // Reading it changed nothing: the tour is still due, nothing is seen.
     const row = await getTestPrisma().tourProgress.findUniqueOrThrow({
@@ -564,7 +566,11 @@ describe("getMeView", () => {
         const me = await getMeView(a, "a@example.test", {
           tourAutoStartOn: on,
         });
-        expect(me.tour).toEqual({ autoStart: false });
+        // What's New is pending, so the 2.0 invitation waits (A5 RD-A5-41).
+        expect(me.tour).toEqual({
+          autoStart: false,
+          overload2Invitation: false,
+        });
         expect(me.whatsNew?.entries[0]?.id).toBe(NEWEST_SIGNIFICANT);
       }
       // Existing outcomes are never rewritten by a read.

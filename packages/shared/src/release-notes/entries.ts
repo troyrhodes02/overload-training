@@ -35,6 +35,25 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    // Overload 2.0 A5 Help & Learning Center (OVE-361..366, overload-
+    // onboarding and overload-help-content), web and iPhone: Help & guides,
+    // contextual "?" help, and the short replayable tours. Copy is A5 design
+    // §23, verbatim. Not significant (RD-A5-25): the one-time "Overload 2.0
+    // is here" invitation on Today is the 2.0 announcement, so no dialog
+    // competes with it. THIS ENTRY'S DATE IS THE INVITATION'S CUTOVER
+    // (spec §5.1, RD-A5-38): `OVERLOAD_2_NOTE_ID` in help/invitation.ts names
+    // it, and accounts created before 00:00 UTC on this date are invited.
+    // PROVISIONAL date: written 2026-12-09 at staging delivery; re-date it
+    // (its id, and OVERLOAD_2_NOTE_ID with it) to the day Overload 2.0
+    // reaches Production, which moves the cutover to that day.
+    id: "2026-12-09-help-and-guides",
+    date: "2026-12-09",
+    title: "Help & guides",
+    body: "Tap ? on You for Help & guides: search in your own words, short guides with links into the app, and short tours you can replay. In a workout, ? beside a call explains how it was made.",
+    significant: false,
+    audience: "internal",
+  },
+  {
     // Overload 2.0 A4 supporting screens (OVE-354..358), guidance OVE-359
     // (overload-onboarding), web and iPhone: History → Exercises and the new
     // best set. Copy is the A4 spec §12, verbatim. Not significant (design

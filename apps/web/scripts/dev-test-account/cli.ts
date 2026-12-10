@@ -18,6 +18,12 @@
  * CHECK prints today's calls as the gated server reader states them and
  * compares them with the profile's promise (exit code 2 on a mismatch).
  *
+ *   … --overload2-invite                             # Overload 2.0 A5 (RD-A5-35):
+ *     a NEW account dated one day before the Overload 2.0 cutover, its tour
+ *     offered then and unanswered, What's New caught up: Today shows the
+ *     one-time "Overload 2.0 is here" invitation. Refused for an existing
+ *     account (it never backdates one) and with --access.
+ *
  *   … --email <existing test account> --access free|pro --confirm-ref …
  *     switches that account's comp Pro off or on (21g RD-16; access.ts),
  *     then prints its plan and the engine check again.
@@ -65,6 +71,7 @@ import {
   credentialsFileFor,
   parseArgs,
   profileOf,
+  overload2InviteSetup,
   usernameFor,
   type AccessValue,
   type ProfileName,
@@ -85,6 +92,12 @@ async function main() {
   const username = args.username ?? usernameFor(email);
   const spec = profileOf(profile);
   const { variant } = spec;
+  // Overload 2.0 A5 (RD-A5-35): pure, read from the release notes.
+  const invitation = args.overload2Invite ? overload2InviteSetup() : undefined;
+  if (args.overload2Invite && !invitation)
+    fail(
+      "Refusing: the Overload 2.0 cutover can't be read (OVERLOAD_2_NOTE_ID names no release note).",
+    );
 
   // Guards FIRST, before any module that could open a connection is loaded.
   let target: VerifiedTarget;
@@ -142,6 +155,7 @@ async function main() {
       username,
       timeZone: DEFAULT_TIME_ZONE,
       grantPro: spec.access === "pro",
+      ...(invitation ? { invitation } : {}),
     };
     const file = credentialsFileFor(email);
 
@@ -232,6 +246,16 @@ async function main() {
     }
 
     const plan = await planProvision(direct, auth, input);
+    if (invitation) {
+      if (plan.profile === "exists") {
+        fail(
+          "\nRefusing: --overload2-invite needs a NEW account (it never backdates an existing one). Use a new email. Nothing was changed.",
+        );
+      }
+      console.log(
+        `  2.0:      invited: created ${invitation.createdAt.toISOString()}, one day before the Overload 2.0 cutover; tour offered then, no outcome; What's New caught up`,
+      );
+    }
     // The Free scenario needs an account with no Pro at all (review #9): an
     // existing account's comp, trial, or billing would leave it Pro.
     if (spec.access === "free" && plan.userId) {

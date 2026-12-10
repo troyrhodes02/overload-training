@@ -160,10 +160,21 @@ type TourContextValue = {
    * tour when none is named). False (and an explanation for a manual start)
    * if refused.
    */
-  start: (mode?: TourMode, tourId?: TourId) => boolean;
+  start: (
+    mode?: TourMode,
+    tourId?: TourId,
+    opts?: { from?: TourStartPlace },
+  ) => boolean;
   /** A run is on screen. */
   active: boolean;
 };
+
+/**
+ * Where a manual tour may start (Overload 2.0 A5): You's root or Help
+ * (`"more"`, the default), or Today's root (`"today"`, the Overload 2.0
+ * invitation's Take the tour, spec §5.3). A run ends back where it started.
+ */
+export type TourStartPlace = "more" | "today";
 
 const TourContext = createContext<TourContextValue>({
   start: () => false,
@@ -253,6 +264,9 @@ export function TourProvider({
   const leaveHelpOnBegin = useRef(false);
   // Start tour was chosen from Help: BEGIN once You's root is on screen.
   const beginAtYou = useRef(false);
+  // The tab a finished or skipped run returns to: You's root, or Today's
+  // for a run the invitation started there (A5 PR 6). Set at START.
+  const returnTab = useRef<TourStartPlace>("more");
 
   const writeOutcome = useCallback(
     (outcome: TourOutcome) => {
@@ -290,9 +304,11 @@ export function TourProvider({
           markTourOffered(api).catch(() => {});
         } else if (effect.kind === "return") {
           const { pathname: now, navState: nav } = live.current;
-          // Back where a manual tour starts, without ever popping More.
-          if (now !== TOUR_TAB_PATHS.more && tabAtRoot(nav, "more")) {
-            router.navigate(TOUR_TAB_PATHS.more);
+          // Back where the tour started (You, or Today for the invitation's
+          // run), without ever popping that tab's stack.
+          const tab = returnTab.current;
+          if (now !== TOUR_TAB_PATHS[tab] && tabAtRoot(nav, tab)) {
+            router.navigate(TOUR_TAB_PATHS[tab]);
           }
         }
       }
@@ -312,17 +328,27 @@ export function TourProvider({
   );
 
   const start = useCallback(
-    (mode: TourMode = "manual", tourId?: TourId) => {
+    (
+      mode: TourMode = "manual",
+      tourId?: TourId,
+      opts?: { from?: TourStartPlace },
+    ) => {
       if (stateRef.current.phase !== "idle") return false;
       const { pathname: now, navState: nav } = live.current;
+      // A manual run starts on You (or Help), or on Today when the Overload
+      // 2.0 invitation starts it there (A5 PR 6); the automatic run on Today.
+      const fromToday = mode === "manual" && opts?.from === "today";
       const home =
-        mode === "manual" ? TOUR_TAB_PATHS.more : TOUR_TAB_PATHS.today;
+        mode === "manual" && !fromToday
+          ? TOUR_TAB_PATHS.more
+          : TOUR_TAB_PATHS.today;
       // Overload 2.0 A5 (RD-A5-16): tours replay from Help & guides, pushed
       // on You. Starting there goes back to You's root before the first
       // step (at Start tour, RD-A5-127), so the tour still runs from the tab
       // roots and ends where a manual tour ends.
       const fromHelp =
         mode === "manual" &&
+        !fromToday &&
         (now === HELP_PATH || now.startsWith(`${HELP_PATH}/`)) &&
         onlyAboveTabRoot(nav, "more", leavableForTour);
       // Never under a workout or a form (RD-6). The words hold wherever the
@@ -338,6 +364,7 @@ export function TourProvider({
       }
       leaveHelpOnBegin.current = fromHelp;
       beginAtYou.current = false;
+      returnTab.current = fromToday ? "today" : "more";
       // The automatic run is always the first-run tour (RD-A5-18).
       const next =
         mode === "auto" ? FIRST_RUN_TOUR : (tourId ?? FIRST_RUN_TOUR);

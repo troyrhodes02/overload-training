@@ -8,6 +8,10 @@ import {
   markTourOffered,
   recordTourOutcome,
 } from "@/lib/tour/progress";
+import { getOverload2Invitation } from "@/lib/tour/invitation";
+import { markReleaseNotesSeen } from "@/lib/release-notes/seen";
+import { orderedReleaseNotes } from "@overload/shared/release-notes/catalog";
+import { overload2Cutover } from "@overload/shared/help/invitation";
 
 /**
  * Cross-account isolation — TourProgress (Onboarding Tour, spec §9, §14.2).
@@ -103,4 +107,74 @@ it("B can't create a row for A, and an upsert naming A never reaches A's row", a
     })
     .catch(() => undefined);
   expect(await rowOf(a.userId)).toEqual(aBefore);
+});
+
+/**
+ * Overload 2.0 A5 (OVE-366; spec §14 "Isolation suite"): the invitation's
+ * eligibility is computed from the acting account's own rows only. Another
+ * account's tour outcome never spends it, another account's What's New seen
+ * point never changes it, and nothing one account does is visible in the
+ * other's answer.
+ */
+describe("the Overload 2.0 invitation (A5)", () => {
+  const cutover = overload2Cutover()!;
+  /** An account that existed before Overload 2.0, What's New caught up or not. */
+  async function existing(seen = true): Promise<Account> {
+    const acct = await newAccount();
+    await getTestPrisma().profile.update({
+      where: { userId: acct.userId },
+      data: { createdAt: new Date(cutover.getTime() - 24 * 60 * 60 * 1000) },
+    });
+    // newAccount went through signup, which leaves a due tour row and a
+    // caught-up seen point; an account from before the tour has neither.
+    await getTestPrisma().tourProgress.update({
+      where: { userId: acct.userId },
+      data: { offeredAt: new Date(cutover.getTime() - 60 * 60 * 1000) },
+    });
+    if (!seen) {
+      await getTestPrisma().releaseSeen.update({
+        where: { userId: acct.userId },
+        data: {
+          lastSeenReleaseId: orderedReleaseNotes().at(-1)!.id,
+          lastSeenAt: new Date("2026-01-01T00:00:00Z"),
+        },
+      });
+      await getTestPrisma().profile.update({
+        where: { userId: acct.userId },
+        data: { createdAt: new Date("2026-01-01T00:00:00Z") },
+      });
+    }
+    return acct;
+  }
+
+  it("B's tour outcome never spends A's invitation", async () => {
+    const c = await existing();
+    const d = await existing();
+    expect(await getOverload2Invitation(c)).toBe(true);
+    expect(await getOverload2Invitation(d)).toBe(true);
+    await recordTourOutcome(d, "skipped");
+    expect(await getOverload2Invitation(d)).toBe(false);
+    expect(await getOverload2Invitation(c)).toBe(true);
+    await recordTourOutcome(d, "completed");
+    expect(await getOverload2Invitation(c)).toBe(true);
+  });
+
+  it("B's What's New seen point never changes A's eligibility", async () => {
+    const c = await existing(false);
+    const d = await existing(false);
+    expect(await getOverload2Invitation(c)).toBe(false);
+    await markReleaseNotesSeen(d, orderedReleaseNotes()[0].id);
+    expect(await getOverload2Invitation(d)).toBe(true);
+    expect(await getOverload2Invitation(c)).toBe(false);
+  });
+
+  it("A's spent invitation never hides B's, and B's read never touches A's rows", async () => {
+    const c = await existing();
+    const d = await existing();
+    await recordTourOutcome(c, "completed");
+    const cBefore = await rowOf(c.userId);
+    expect(await getOverload2Invitation(c)).toBe(false);
+    expect(await getOverload2Invitation(d)).toBe(true);
+    expect(await rowOf(c.userId)).toEqual(cBefore);
+  });
 });

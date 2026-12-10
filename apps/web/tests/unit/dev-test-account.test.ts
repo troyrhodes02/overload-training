@@ -16,9 +16,16 @@ import {
   anchorFor,
   argsProblem,
   credentialsFileFor,
+  overload2InviteSetup,
   parseArgs,
   usernameFor,
 } from "../../scripts/dev-test-account/profiles";
+import {
+  OVERLOAD_2_NOTE_ID,
+  overload2Cutover,
+  overload2InvitationEligible,
+} from "@overload/shared/help/invitation";
+import { RELEASE_NOTES } from "@overload/shared/release-notes/entries";
 import { DEMO_VARIANTS, demoFixture } from "../../scripts/demo/fixture";
 import {
   compareCall,
@@ -256,6 +263,7 @@ describe("arguments", () => {
       profile: "gym",
       username: undefined,
       confirmRef: "vdxrmfadikwzodjljbdi",
+      overload2Invite: false,
       execute: true,
       unexpected: [],
     });
@@ -381,6 +389,96 @@ describe("--access (Pitch 21g RD-16)", () => {
     expect(
       argsProblem(args("--email", "someone@gmail.com", "--access", "free")),
     ).toMatch(/reserved test domain/);
+  });
+});
+
+describe("--overload2-invite (Overload 2.0 A5, RD-A5-35)", () => {
+  it("is off unless given, and parses as a flag with any profile", () => {
+    expect(ok().overload2Invite).toBe(false);
+    const on = ok("--overload2-invite");
+    expect(on.overload2Invite).toBe(true);
+    expect(on.unexpected).toEqual([]);
+    expect(argsProblem(on)).toBeNull();
+    expect(
+      argsProblem(
+        args(
+          "--email",
+          "a5-invite@example.com",
+          "--profile",
+          "standard",
+          "--overload2-invite",
+          "--execute",
+        ),
+      ),
+    ).toBeNull();
+  });
+
+  it("can't be combined with --access (it creates; --access changes an existing account)", () => {
+    expect(
+      argsProblem(
+        args(
+          "--email",
+          "21g-entitlement@example.com",
+          "--access",
+          "free",
+          "--overload2-invite",
+        ),
+      ),
+    ).toMatch(/--overload2-invite creates a new account/);
+  });
+
+  it("still refuses a non-test email", () => {
+    expect(
+      argsProblem(
+        args(
+          "--email",
+          "someone@gmail.com",
+          "--profile",
+          "gym",
+          "--overload2-invite",
+        ),
+      ),
+    ).toMatch(/reserved test domain/);
+  });
+
+  it("dates the account one day before the cutover and catches What's New up to the newest note", () => {
+    const cutover = overload2Cutover()!;
+    const setup = overload2InviteSetup()!;
+    expect(cutover.toISOString()).toBe(
+      `${RELEASE_NOTES.find((e) => e.id === OVERLOAD_2_NOTE_ID)!.date}T00:00:00.000Z`,
+    );
+    expect(cutover.getTime() - setup.createdAt.getTime()).toBe(
+      24 * 60 * 60 * 1000,
+    );
+    expect(setup.seenReleaseId).toBe(RELEASE_NOTES[0].id);
+    // Such an account, with no tour outcome and nothing pending, is eligible.
+    expect(
+      overload2InvitationEligible({
+        createdAt: setup.createdAt,
+        whatsNewPending: false,
+        tourOutcomeAt: null,
+        cutover,
+      }),
+    ).toBe(true);
+  });
+
+  it("follows a re-dated cutover, and refuses when the cutover can't be read", () => {
+    const later = new Date("2027-01-15T00:00:00.000Z");
+    expect(overload2InviteSetup(later, "x")?.createdAt.toISOString()).toBe(
+      "2027-01-14T00:00:00.000Z",
+    );
+    expect(overload2InviteSetup(null, "x")).toBeNull();
+    expect(overload2InviteSetup(later, "")).toBeNull();
+  });
+
+  it("the command refuses an existing account and never runs a missing cutover", () => {
+    const src = code(cli());
+    expect(src).toMatch(/args\.overload2Invite \? overload2InviteSetup\(\)/);
+    expect(src).toMatch(/plan\.profile === "exists"/);
+    expect(src).toMatch(/needs a NEW account/);
+    expect(src.indexOf("overload2InviteSetup()")).toBeLessThan(
+      src.indexOf("new PrismaClient"),
+    );
   });
 });
 

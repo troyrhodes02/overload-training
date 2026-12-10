@@ -67,7 +67,7 @@ export type AuthAdmin = {
 
 type Db = Pick<
   PrismaClient,
-  "profile" | "entitlement" | "tourProgress" | "$transaction"
+  "profile" | "entitlement" | "tourProgress" | "releaseSeen" | "$transaction"
 >;
 
 export type ProvisionInput = {
@@ -80,6 +80,16 @@ export type ProvisionInput = {
    * `free`). Default true, the tool's original behavior.
    */
   grantPro?: boolean;
+  /**
+   * Overload 2.0 A5 (RD-A5-35): create the account as one that existed
+   * before Overload 2.0, so it is eligible for the one-time invitation:
+   * its profile is dated `createdAt` (one day before the cutover), its tour
+   * row was offered then and holds no outcome (not due, not spent), and its
+   * What's New is caught up through `seenReleaseId` (no dialog pending), as
+   * a signup records. Only for an account this run creates: never applied to
+   * an existing profile (create-only).
+   */
+  invitation?: { createdAt: Date; seenReleaseId: string };
 };
 
 export type ProvisionPlan = {
@@ -161,6 +171,11 @@ export async function executeProvision(
         where: { userId: id },
         select: { userId: true },
       });
+      if (existing && input.invitation) {
+        throw new ProvisionRefused(
+          "This account already exists, so it can't be made an Overload 2.0 invitation account (that needs a new account, dated before the cutover). Use a new email; nothing was changed.",
+        );
+      }
       if (!existing) {
         const taken = await tx.profile.findUnique({
           where: { username: input.username },
@@ -181,13 +196,36 @@ export async function executeProvision(
             // The address is a reserved non-routable one; this marks the
             // dev test account as verified so no verification gate blocks it.
             emailVerifiedAt: now,
+            // Overload 2.0 A5: existed before the cutover (RD-A5-35).
+            ...(input.invitation
+              ? { createdAt: input.invitation.createdAt }
+              : {}),
           },
         });
       }
       await tx.tourProgress.createMany({
-        data: [{ userId: id }],
+        // An invitation account was offered its tour back then and never
+        // answered it, so no tour is due and the invitation is unspent.
+        data: [
+          input.invitation
+            ? { userId: id, offeredAt: input.invitation.createdAt }
+            : { userId: id },
+        ],
         skipDuplicates: true,
       });
+      if (input.invitation) {
+        // Caught up, as a signup records: no What's New dialog is pending.
+        await tx.releaseSeen.createMany({
+          data: [
+            {
+              userId: id,
+              lastSeenReleaseId: input.invitation.seenReleaseId,
+              lastSeenAt: now,
+            },
+          ],
+          skipDuplicates: true,
+        });
+      }
       const comp = await tx.entitlement.findFirst({
         where: { userId: id, source: "comp", revokedAt: null },
         select: { id: true },
