@@ -303,6 +303,79 @@ describe("--access: the dev-only Pro ↔ Free switch (RD-16)", () => {
     const plan = await planAccess(db, account.userId, "free");
     expect(plan.refusal).toMatch(/active trial/);
   });
+
+  it("trial (A6, RD-A6-34) ends the comp, starts the one trial, and the plan reads 'Pro — trial · 9 days left'", async () => {
+    const { executeAccess, planAccess } =
+      await import("../../scripts/dev-test-account/access");
+    const { resolveEntitlement } = await import("@/lib/entitlements/resolve");
+    const { billingCopy } = await import("@overload/shared/billing/copy");
+    const db = getTestPrisma();
+    const account = await createTestAccount();
+    const other = await createTestAccount();
+    expect((await resolveEntitlement(account)).displayState).toBe("comp");
+
+    const plan = await planAccess(db, account.userId, "trial", new Date(), {
+      trialDays: 9,
+    });
+    expect([plan.action, plan.refusal]).toEqual(["start-trial", null]);
+    await executeAccess(db, account.userId, plan);
+
+    const resolved = await resolveEntitlement(account);
+    expect([resolved.displayState, resolved.trialDaysLeft]).toEqual([
+      "trial",
+      9,
+    ]);
+    expect(
+      billingCopy(resolved.displayState, {
+        trialDaysLeft: resolved.trialDaysLeft,
+        endsOn: null,
+      }).label,
+    ).toBe("Pro — trial · 9 days left");
+    // The comp is ended, never deleted; the other account is untouched.
+    expect(
+      await db.entitlement.findMany({
+        where: { userId: account.userId },
+        select: { source: true, revokedAt: true },
+        orderBy: { createdAt: "asc" },
+      }),
+    ).toEqual([
+      { source: "comp", revokedAt: expect.any(Date) },
+      { source: "trial", revokedAt: null },
+    ]);
+    expect((await resolveEntitlement(other)).displayState).toBe("comp");
+
+    // One trial per account: a second run is refused, and the index holds
+    // even for a stale plan.
+    const again = await planAccess(db, account.userId, "trial", new Date(), {
+      trialDays: 9,
+    });
+    expect(again.refusal).toMatch(/already has a trial/);
+    await expect(executeAccess(db, account.userId, plan)).rejects.toThrow();
+    expect(
+      await db.entitlement.count({
+        where: { userId: account.userId, source: "trial" },
+      }),
+    ).toBe(1);
+  });
+
+  it("trial refuses an account with a billing record and writes nothing", async () => {
+    const { planAccess } =
+      await import("../../scripts/dev-test-account/access");
+    const db = getTestPrisma();
+    const account = await createTestAccount();
+    await db.billingAccount.create({
+      data: { userId: account.userId, stripeCustomerId: "cus_test_a6" },
+    });
+    const plan = await planAccess(db, account.userId, "trial", new Date(), {
+      trialDays: 9,
+    });
+    expect(plan.refusal).toMatch(/billing record/);
+    expect(
+      await db.entitlement.count({
+        where: { userId: account.userId, source: "trial" },
+      }),
+    ).toBe(0);
+  });
 });
 
 describe("Pitch 21g final-correction profiles (OVE-231)", () => {

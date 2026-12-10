@@ -18,6 +18,7 @@ import {
   credentialsFileFor,
   overload2InviteSetup,
   parseArgs,
+  trialDaysFrom,
   usernameFor,
 } from "../../scripts/dev-test-account/profiles";
 import {
@@ -380,7 +381,9 @@ describe("--access (Pitch 21g RD-16)", () => {
   it("switches an existing test account: needs pro or free, and no profile", () => {
     expect(argsProblem(access("--access", "free"))).toBeNull();
     expect(argsProblem(access("--access", "PRO"))).toBeNull();
-    expect(argsProblem(access("--access", "admin"))).toMatch(/pro or free/);
+    expect(argsProblem(access("--access", "admin"))).toMatch(
+      /pro, free or trial/,
+    );
     expect(
       argsProblem(access("--access", "free", "--profile", "progress")),
     ).toMatch(/takes no --profile/);
@@ -389,6 +392,92 @@ describe("--access (Pitch 21g RD-16)", () => {
     expect(
       argsProblem(args("--email", "someone@gmail.com", "--access", "free")),
     ).toMatch(/reserved test domain/);
+  });
+});
+
+describe("--access trial (Overload 2.0 A6, RD-A6-34)", () => {
+  const access = (...extra: string[]) =>
+    args("--email", "a6-trial@example.com", ...extra);
+
+  it("parses --access trial and --trial-days, and is a dry run unless --execute", () => {
+    const a = access("--access", "Trial", "--trial-days", " 3 ");
+    expect(a).toMatchObject({
+      email: "a6-trial@example.com",
+      access: "trial",
+      trialDays: "3",
+      execute: false,
+      unexpected: [],
+    });
+    expect(argsProblem(a)).toBeNull();
+    expect(access("--access", "trial", "--execute").execute).toBe(true);
+    // Without --trial-days the field is absent, and the default applies.
+    expect("trialDays" in access("--access", "trial")).toBe(false);
+    expect(argsProblem(access("--access", "trial"))).toBeNull();
+  });
+
+  it("--trial-days is a whole number from 1 to 14, default 9", () => {
+    expect(trialDaysFrom(undefined)).toBe(9);
+    expect(trialDaysFrom("1")).toBe(1);
+    expect(trialDaysFrom("14")).toBe(14);
+    for (const bad of ["0", "15", "-1", "2.5", "1e1", "nine", "", " 3"]) {
+      expect(trialDaysFrom(bad)).toBeNull();
+    }
+    for (const bad of ["0", "15", "x"]) {
+      expect(
+        argsProblem(access("--access", "trial", "--trial-days", bad)),
+      ).toMatch(/whole number of days from 1 to 14/);
+    }
+  });
+
+  it("--trial-days goes only with --access trial", () => {
+    for (const other of ["free", "pro"]) {
+      expect(
+        argsProblem(access("--access", other, "--trial-days", "3")),
+      ).toMatch(/only with --access trial/);
+    }
+    expect(argsProblem(ok("--trial-days", "3"))).toMatch(
+      /only with --access trial/,
+    );
+  });
+
+  it("like every --access, it takes no profile, no username and no --overload2-invite", () => {
+    expect(
+      argsProblem(access("--access", "trial", "--profile", "standard")),
+    ).toMatch(/takes no --profile/);
+    expect(
+      argsProblem(access("--access", "trial", "--username", "abc")),
+    ).toMatch(/takes no --profile or --username/);
+    expect(
+      argsProblem(access("--access", "trial", "--overload2-invite")),
+    ).toMatch(/--overload2-invite creates a new account/);
+  });
+
+  it("still refuses a non-test email, and any Production override flag", () => {
+    expect(
+      argsProblem(args("--email", "someone@gmail.com", "--access", "trial")),
+    ).toMatch(/reserved test domain/);
+    const prod = access("--access", "trial", "--production");
+    expect(prod.unexpected).toEqual(["--production"]);
+    expect(argsProblem(prod)).toMatch(/Unexpected argument/);
+  });
+
+  it("the command reads the trial's length before any connection and passes it to the switch", () => {
+    const src = code(cli());
+    expect(src).toMatch(
+      /access === "trial" \? trialDaysFrom\(args\.trialDays\)!/,
+    );
+    expect(src.indexOf("trialDaysFrom(")).toBeLessThan(
+      src.indexOf("new PrismaClient"),
+    );
+    expect(src).toMatch(/planAccess\(\s*direct,\s*userId,\s*access,/);
+    expect(src).toMatch(/\{ trialDays \}/);
+    // The access path still runs only after the guards and the marker check.
+    expect(src.indexOf("verifyTargetMarker(")).toBeLessThan(
+      src.indexOf("planAccess("),
+    );
+    // It never names the billing mirror's writer or Stripe.
+    expect(src).not.toMatch(/billingAccount\.(create|update|upsert)/);
+    expect(src).not.toMatch(/["']stripe["']|\bstripe\./i);
   });
 });
 

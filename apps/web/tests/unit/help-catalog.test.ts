@@ -195,11 +195,15 @@ describe("validateHelpCatalog", () => {
   });
 
   it("measures the review window from the clock it is given", () => {
-    const reviewed = new Date(Date.UTC(2026, 11, 9));
-    const within = new Date(
-      reviewed.getTime() + HELP_REVIEW_WINDOW_DAYS * 24 * 3600 * 1000,
+    // Articles are reviewed on different days (A6 PR 7 re-reviewed
+    // check-your-plan): the window runs from each article's own date.
+    const days = HELP_ARTICLES.map((a) =>
+      Date.parse(`${a.lastReviewed}T00:00:00Z`),
     );
-    const past = new Date(within.getTime() + 24 * 3600 * 1000);
+    const window = HELP_REVIEW_WINDOW_DAYS * 24 * 3600 * 1000;
+    const within = new Date(Math.min(...days) + window);
+    const past = new Date(Math.max(...days) + window + 24 * 3600 * 1000);
+    expect(Math.min(...days)).toBe(Date.UTC(2026, 11, 9));
     const stale = (d: Date) =>
       validateHelpCatalog(HELP_ARTICLES, d).filter((p) => /review it/.test(p));
     expect(HELP_REVIEW_WINDOW_DAYS).toBe(180);
@@ -359,6 +363,20 @@ describe("the iPhone billing guard (spec §8.3, RD-A5-43)", () => {
     expect(
       hit("A new account starts with a Pro trial, with no card needed."),
     ).toBe(false);
+  });
+
+  it("check-your-plan explains the plan-check line on both clients (A6 design §17, RD-A6-36)", () => {
+    const sentence =
+      "If Overload can't check your plan, it says so and shows your training without Pro parts. Try again in a moment.";
+    for (const platform of ["ios", "web"] as const) {
+      const a = helpArticle("check-your-plan", platform)!;
+      expect(visibleTexts(a, platform)).toContain(sentence);
+      expect(a.lastReviewed).toBe("2026-12-10");
+    }
+    // No plan word on its own: the line it describes never names one.
+    expect(IPHONE_BILLING_FORBIDDEN.filter((f) => f.re.test(sentence))).toEqual(
+      [],
+    );
   });
 
   it("check-your-plan carries the 21j sentence on iPhone only, unlinked", () => {

@@ -35,6 +35,28 @@ import type { ReleaseNoteEntry } from "./types";
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    // Overload 2.0 A6 Entitlement & Accessibility (OVE-368, PR 7,
+    // overload-onboarding), web and iPhone: one form and one set of words for
+    // the Pro notes and locks, the "Couldn't check your plan." line instead
+    // of an error page, keyboard focus and Skip to content on the web,
+    // VoiceOver announcements on iPhone, and Reduce Motion and Increase
+    // Contrast on both. Copy from A6 design §17, tightened to three
+    // sentences. Not significant (RD-A6-36): a change in form, not a new
+    // capability, and the A5 "Overload 2.0 is here" invitation is the 2.0
+    // announcement, so no dialog competes with it. No tour step (design §17:
+    // no step targets a note). It reaches iPhone through GET /release-notes,
+    // so it passes the iPhone purchase-word guard (no price, plan purchase or
+    // upgrade words). PROVISIONAL date: written 2026-12-10 at staging
+    // delivery; re-date it (and its id) to the day it reaches Production with
+    // Overload 2.0 (spec §12).
+    id: "2026-12-10-clearer-free-and-pro",
+    date: "2026-12-10",
+    title: "Clearer Free and Pro, and easier to use",
+    body: "Pro notes and locks now look and read the same on the web and iPhone. If Overload can't check your plan, it says so, and logging and your history work as usual. Keyboard focus is clearer on the web, VoiceOver announces more on iPhone, and both follow Reduce Motion and Increase Contrast.",
+    significant: false,
+    audience: "internal",
+  },
+  {
     // Overload 2.0 A5 Help & Learning Center (OVE-361..366, overload-
     // onboarding and overload-help-content), web and iPhone: Help & guides,
     // contextual "?" help, and the short replayable tours. Copy is A5 design
