@@ -329,7 +329,7 @@ export const PROGRESS_ARTICLES: readonly HelpArticle[] = [
         "With Pro, a lift in today's workout whose call is Deload or Hold — trend flat.",
         "A lift whose best set was set in your last finished workout.",
         "With Pro, a lift in today's workout whose call is Progress.",
-        "Otherwise, the lift you trained most recently.",
+        "Otherwise, the first lift of your last finished workout.",
       ]),
       p(
         "On Free it shows the lift's best set. With Pro it adds the e1RM trend and today's call.",

@@ -28,11 +28,11 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["start", "log set", "record", "enter reps", "first workout"],
     body: [
       p(
-        "Your plan decides what's on Today. When a workout is planned, **Start** opens it one exercise at a time.",
+        "Your plan decides what's on Today. When a workout is planned, **Start workout** opens it one exercise at a time.",
       ),
       steps([
-        "On **Today**, tap **Start**.",
-        "On the exercise card, enter the weight and the reps you did. Leave the weight empty for a bodyweight exercise.",
+        "On **Today**, tap **Start workout**.",
+        "On the exercise card, enter the weight and the reps you did. A bodyweight exercise asks for reps only.",
         "Tap **Log set**. The next set is ready, with your weight carried over.",
         "Move to the next exercise, and tap **Finish** at the top when you're done.",
       ]),
@@ -74,7 +74,7 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
         "**Reps in reserve (RIR)** is how many more good reps you could have done when you ended the set. Stopping with nothing left is RIR {{rirAtLimit}}.",
       ),
       p(
-        "Pick it under the reps when you log a set. The highest choice means that many or more.",
+        "Pick it under the weight and reps when you log a set. The highest choice means that many or more.",
       ),
       p(
         "It's optional. A set without RIR counts exactly like any other set, and you can add or change it later by tapping the set.",
@@ -92,7 +92,7 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
     id: "step-sizes",
     title: "Why the + and − steps change by equipment",
     summary:
-      "The − and + buttons beside the weight move by a step that suits the equipment, and you can choose another step or type any weight.",
+      "The − and + buttons under the weight move by a step that suits the equipment, and you can choose another step or type any weight.",
     topic: "logging",
     questions: [
       "why does plus add a different amount",
@@ -103,7 +103,7 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["increment", "stepper", "plus", "minus", "step chip", "plates"],
     body: [
       p(
-        "One tap of **−** or **+** changes the weight by a step chosen for the exercise's equipment. The chip beside the weight shows the step, and tapping it offers the others.",
+        "One tap of **−** or **+** changes the weight by a step chosen for the exercise's equipment. The chip between − and + shows the step, and tapping it offers the others.",
       ),
       h("The steps"),
       p(
@@ -149,10 +149,10 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
       p("In a workout, each exercise has its own card. To move between them:"),
       steps([
         "**Swipe** the card left or right. Start the swipe on the card itself, not on the buttons or the number boxes.",
-        "Open **All exercises** to see every exercise with its sets, jump to any of them, add an exercise or finish.",
+        "Open **All exercises** to see every exercise and how far along it is, jump to any of them, add an exercise or finish.",
       ]),
       p(
-        "On the website, **Previous** and **Next** buttons also move between cards, and they work with the keyboard.",
+        "On the website, the ← and → keys also move between cards, and on a wider screen so do the arrow buttons beside the exercise count.",
         WEB,
       ),
       p(
@@ -204,7 +204,7 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
         "**Correct**, the pencil, sits beside Swap. Once a set is logged, Swap is greyed out and Correct is the one to use, because the sets you logged have to move with the change.",
       ),
       p(
-        "In a Wing-It workout, Swap stays greyed out: remove the exercise and add the one you're doing instead.",
+        "In a Wing-It workout, and on an exercise you added, Swap stays greyed out: remove the exercise and add the one you're doing instead.",
       ),
     ],
     deepLinks: [],
@@ -242,7 +242,7 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
         "The new exercise has to load the same way (both weighted, or both bodyweight), and it can't already be in this workout. Your plan isn't changed.",
       ),
       p(
-        "After the workout, open it in History and use **Edit workout** to correct an exercise there.",
+        "After the workout, open it in History and use **Edit workout** (**Edit** on iPhone) to correct an exercise there.",
       ),
     ],
     deepLinks: [WORKOUT_LINK],
@@ -301,7 +301,7 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
         "It works only until a set of that exercise is logged; after that it's greyed out. When you finish, any exercise without a logged set is marked as not done for you.",
       ),
       p(
-        "Nothing is guessed: the workout records no sets for it, and your plan stays the same. In a Wing-It workout the same button reads **Remove**.",
+        "Nothing is guessed: the workout records no sets for it, and your plan stays the same. In a Wing-It workout, and on an exercise you added, the same button reads **Remove** and takes the exercise out of the workout.",
       ),
     ],
     deepLinks: [],
@@ -373,14 +373,16 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
       ),
       steps([
         "Open **History** and choose the workout.",
-        "Tap **Edit workout**.",
+        "Tap **Edit workout** (on iPhone, **Edit** at the top).",
         "Change weights or reps, add a set you missed, add an exercise, or correct an exercise logged under the wrong name.",
         "Save your changes.",
       ]),
       p(
         "Edit workout changes the record only: never your plan, and never the workout's date. Calls and records update straight away, because they're always worked out from your logged sets.",
       ),
-      p("A workout you never finished shows **Resume** in History instead."),
+      p(
+        "A workout you never finished shows **Resume workout** in History instead.",
+      ),
     ],
     deepLinks: [{ destination: "history" }],
     tour: "fix-logged-workout",
@@ -407,11 +409,11 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["wing it", "unplanned", "freestyle", "no plan", "ad hoc"],
     body: [
       p(
-        "Start one from **Today** with **Start Wing-It workout**, on any day, even when a workout is planned.",
+        "Start one from **Today** on any day, even when a workout is planned. On a day with a planned workout the button reads **Wing-It**; on other days it's **Start Wing-It workout**.",
       ),
       steps([
-        "Tap **Start Wing-It workout** on Today.",
-        "Choose the gym you're at.",
+        "Tap **Wing-It** or **Start Wing-It workout** on Today.",
+        "Choose the gym you're at, when asked.",
         "Add each exercise as you get to it, and log its sets.",
         "Finish when you're done.",
       ]),
@@ -447,7 +449,7 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
         "Cardio is logged against your plan. First plan it: in **Plan**, add cardio to a weekday of your block, with its type and how long.",
       ),
       p(
-        "On that day, **Today** shows **Log cardio**. Tap it, check the type and enter how long it took. It's saved on that day and shows in History.",
+        "On that day, **Today** shows it with a **Log** button (**Log cardio** on a day with only cardio). Tap it, check the activity and the minutes, and tap **Save**. It's saved on that day and shows in History.",
       ),
       p(
         "Only cardio planned on a weekday of your active block can be logged, so with no plan, or on a day without planned cardio, there's nothing to log.",

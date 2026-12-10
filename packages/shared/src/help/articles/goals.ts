@@ -18,9 +18,9 @@ export const GOALS_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["aim", "new goal", "target weight"],
     body: [
       steps([
-        "Open **Goals** and start a new goal.",
+        "Open **Goals** and tap **New goal**.",
         "Choose the exercise. For a machine or cable, also choose the gym the goal is measured at.",
-        "Enter the target weight and reps, and save.",
+        "Enter the target weight and reps, and tap **Set goal**.",
       ]),
       p(
         "Each lift can have one active goal at a time. A goal needs a weight, so a bodyweight-only lift can't have one.",
@@ -71,7 +71,7 @@ export const GOALS_ARTICLES: readonly HelpArticle[] = [
     id: "goal-reached",
     title: "When you reach a goal",
     summary:
-      "When your logged sets reach a goal, it moves to your reached goals and Overload offers to set a new one for that lift.",
+      "When your logged sets reach a goal, Goals shows it as reached, offers a new goal for that lift, and keeps it in Goal history.",
     topic: "goals",
     questions: [
       "what happens when i reach a goal",
@@ -82,13 +82,13 @@ export const GOALS_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["reached", "completed goal", "achieved", "goal history"],
     body: [
       p(
-        "When a set brings a goal to its full target, the goal is **reached**. It moves to your reached goals, and Overload offers a new goal for the same lift.",
+        "When a set brings a goal to its full target, the goal is reached. Goals shows a **Goal reached** card with **Set a new goal** for the same lift, and the goal moves to **Goal history**.",
       ),
       p(
-        "Goals are never deleted by progress. Your goal history keeps every reached goal, and any you archived yourself.",
+        "Goals are never deleted by progress. **Goal history** keeps every reached goal, and any you archived yourself.",
       ),
       p(
-        "From a reached goal you can make a progress card of the set that reached it.",
+        "On a reached goal's page, **Share achievement** makes a progress card of it.",
       ),
     ],
     deepLinks: [{ destination: "goals" }],
@@ -184,10 +184,10 @@ export const GOALS_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["week", "past workouts", "log book", "month view"],
     body: [
       p(
-        "**History** opens on **Workouts**: a week at a time, across every block, back to your first logged workout. Step back week by week, or jump to an earlier block.",
+        "**History** opens on **Workouts**: a week at a time, across every block, back to your first logged workout. Step back week by week, or open a block under **Earlier blocks**.",
       ),
       p(
-        "Switch to **Calendar** for a month at a glance. Choose a date to see what you did or had planned, and open any workout from there.",
+        "Switch to **Calendar** for a month at a glance. Choose a date to see what you did or had planned, and open a logged workout from there.",
       ),
       p("Cardio and Wing-It workouts show on their days too. History is free."),
     ],

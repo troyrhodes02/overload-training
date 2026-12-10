@@ -21,10 +21,10 @@ export const PLANS_ARTICLES: readonly HelpArticle[] = [
         "A block (sometimes called a mesocycle) is a run of weeks you train to one plan. You write it; Overload never makes one for you.",
       ),
       steps([
-        "Open **Plan** and start a new block.",
+        "Open **Plan** and tap **New mesocycle**.",
         "Name it, and set its length in weeks, how often a deload week comes, and its start date.",
         "Add sessions and put each on a weekday.",
-        "Add exercises to each session with their sets and a rep range, like 3 × 8–10, or a single target, like 3 × 10.",
+        "Add exercises to each session with their sets and a rep range, or a single rep target.",
         "Activate it when it's ready.",
       ]),
       p(
@@ -181,7 +181,7 @@ export const PLANS_ARTICLES: readonly HelpArticle[] = [
       ),
       p("**Skip workout** skips a planned workout ahead of time."),
       p(
-        "On a rest day, Today offers a later workout from this week to train today.",
+        "On a free day, choose a later workout in this week's schedule and tap **Train today**.",
       ),
       p(
         "Each change asks first. The same choices are in **Plan → Change this week**.",
@@ -246,9 +246,9 @@ export const PLANS_ARTICLES: readonly HelpArticle[] = [
         "**Log it late** starts that workout for the day you missed, so it's recorded on its own date.",
       ),
       p(
-        "**Shift** moves the rest of this week's workouts forward by a day. It applies to this week only; next week goes back to your plan's days.",
+        "**Shift the week** moves the rest of this week's workouts forward by a day. It applies to this week only; next week goes back to your plan's days.",
       ),
-      p("**Skip** records that you didn't train it. Nothing else moves."),
+      p("**Skip it** records that you didn't train it. Nothing else moves."),
       p(
         "Shifts never add up across weeks, and a day you've answered doesn't ask again.",
       ),
@@ -323,7 +323,7 @@ export const PLANS_ARTICLES: readonly HelpArticle[] = [
       ),
       h("Add your own"),
       steps([
-        "Tap add and name the exercise.",
+        "Tap **Add custom exercise** on the website, or **+** on iPhone, and name the exercise.",
         "Choose its muscle group and equipment. The equipment decides how it loads and whether its weight is kept per gym.",
         "Save it. It's yours alone, and you can use it in plans and workouts straight away.",
       ]),
