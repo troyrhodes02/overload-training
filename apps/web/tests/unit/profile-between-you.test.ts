@@ -53,14 +53,13 @@ describe("betweenYou", () => {
       ],
       outgoing: [inv({ title: "To Nina", person: NINA })],
     };
-    expect(betweenYou(data, "jordan_lee", today).map((r) => r.title)).toEqual([
-      "From Jordan",
-    ]);
-    expect(betweenYou(data, "nina_lifts", today).map((r) => r.title)).toEqual([
-      "From Nina",
-      "To Nina",
-    ]);
-    expect(betweenYou(data, "nobody", today)).toEqual([]);
+    expect(
+      betweenYou(data, "jordan_lee", today, "UTC").map((r) => r.title),
+    ).toEqual(["From Jordan"]);
+    expect(
+      betweenYou(data, "nina_lifts", today, "UTC").map((r) => r.title),
+    ).toEqual(["From Nina", "To Nina"]);
+    expect(betweenYou(data, "nobody", today, "UTC")).toEqual([]);
   });
 
   it("pending and accepted only; declined, withdrawn and unavailable stay in Shared", () => {
@@ -77,7 +76,7 @@ describe("betweenYou", () => {
       outgoing: [],
     };
     expect(
-      betweenYou(data, "jordan_lee", today)
+      betweenYou(data, "jordan_lee", today, "UTC")
         .map((r) => r.title)
         .sort(),
     ).toEqual(["accepted", "pending"]);
@@ -114,7 +113,7 @@ describe("betweenYou", () => {
         }),
       ],
     };
-    expect(betweenYou(data, "jordan_lee", today)).toEqual([
+    expect(betweenYou(data, "jordan_lee", today, "UTC")).toEqual([
       {
         id: expect.any(String),
         direction: "in",
@@ -155,7 +154,7 @@ describe("betweenYou", () => {
       incoming: [inv({ person: NINA })],
       outgoing: [],
     };
-    expect(betweenYou(data, "nina_lifts", today)[0].subtitle).toBe(
+    expect(betweenYou(data, "nina_lifts", today, "UTC")[0].subtitle).toBe(
       "Workout from @nina_lifts · waiting for you",
     );
   });
@@ -173,7 +172,7 @@ describe("betweenYou", () => {
         createdAt: `2026-11-${String(i * 2 + 2).padStart(2, "0")}T12:00:00.000Z`,
       }),
     );
-    const rows = betweenYou({ incoming, outgoing }, "jordan_lee", today);
+    const rows = betweenYou({ incoming, outgoing }, "jordan_lee", today, "UTC");
     expect(BETWEEN_YOU_MAX).toBe(10);
     expect(rows).toHaveLength(10);
     expect(rows.map((r) => r.title)).toEqual([
@@ -197,19 +196,32 @@ describe("betweenYou", () => {
       respondedAt: "2026-12-05T03:00:00.000Z",
     });
     const data: InvitationsResponseDto = { incoming: [late], outgoing: [] };
-    expect(betweenYou(data, "jordan_lee", today)[0].subtitle).toBe(
+    expect(betweenYou(data, "jordan_lee", today, "UTC")[0].subtitle).toBe(
       "Workout from Jordan Lee · added Dec 5",
     );
     expect(
       betweenYou(data, "jordan_lee", today, "America/Chicago")[0].subtitle,
     ).toBe("Workout from Jordan Lee · added Dec 4");
+    const noDate = inv({ status: "accepted", respondedAt: null });
+    expect(
+      betweenYou(
+        { incoming: [noDate], outgoing: [] },
+        "jordan_lee",
+        today,
+        "UTC",
+      )[0].subtitle,
+    ).toBe("Workout from Jordan Lee · added");
     const old = inv({
       status: "pending",
       createdAt: "2025-06-01T12:00:00.000Z",
     });
     expect(
-      betweenYou({ incoming: [], outgoing: [old] }, "jordan_lee", today)[0]
-        .subtitle,
+      betweenYou(
+        { incoming: [], outgoing: [old] },
+        "jordan_lee",
+        today,
+        "UTC",
+      )[0].subtitle,
     ).toBe("You sent the workout · Jun 1, 2025 · waiting");
   });
 });

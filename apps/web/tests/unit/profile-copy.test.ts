@@ -18,6 +18,7 @@ import {
   INVITATION_KIND_LABEL,
   SOCIAL_COPY,
 } from "@overload/shared/social/copy";
+import { PEOPLE_QUERY_MIN } from "@overload/shared/social/limits";
 
 describe("personName (RD-B-21)", () => {
   it("is the display name as typed, or @username", () => {
@@ -123,6 +124,22 @@ describe("PROFILE_COPY is design §6's words", () => {
       PROFILE_COPY.privacyLine("X").rest,
     ].join(" ");
     expect(notes).not.toMatch(/search|accepts workouts|friends only/i);
+  });
+
+  it("shipped words are referenced, not retyped (RD-B-49, RD-B-59)", () => {
+    expect(PROFILE_COPY.counts.friends).toBe(SOCIAL_COPY.friends);
+    expect(PROFILE_COPY.friendsRow).toBe(SOCIAL_COPY.friends);
+    expect(PROFILE_COPY.friendsSection).toBe(SOCIAL_COPY.friends);
+    expect(PROFILE_COPY.requests).toBe(SOCIAL_COPY.requests);
+    expect(PROFILE_COPY.findOnlyDiscoverable).toBe(
+      "Only people who turned on search appear here.",
+    );
+    // The number lives only in the shipped hint, from PEOPLE_QUERY_MIN.
+    expect(PROFILE_COPY.findOnlyDiscoverable).not.toMatch(/\d/);
+    expect(SOCIAL_COPY.searchHint).toBe(
+      `Type ${PEOPLE_QUERY_MIN} or more characters of a username.`,
+    );
+    expect("findHint" in PROFILE_COPY).toBe(false);
   });
 
   it("Friends, Between you and the send picker", () => {
@@ -244,6 +261,7 @@ describe("iPhone words (A6 §7.3, spec §11.3)", () => {
         },
         "u",
         today,
+        "UTC",
       ).map((r) => r.subtitle),
       ...(["active", "draft", "archived"] as const).map((status) =>
         blockMetaLine(

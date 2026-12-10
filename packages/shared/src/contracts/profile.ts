@@ -4,7 +4,6 @@
  * account's own rows and served only to it; nothing here is stored. Wire
  * conventions: ./wire.ts. Weights are pounds on the wire (RD-B-29).
  */
-import type { WORKOUT_MILESTONES } from "../profile/achievements";
 import type { LoggedExerciseListItemDto } from "./exercise-history";
 
 export type ProfileCountsDto = {
@@ -16,12 +15,15 @@ export type ProfileCountsDto = {
   goalsReached: number;
 };
 
+/** The workout counts that are milestones (`WORKOUT_MILESTONES` lists them). */
+export type WorkoutMilestone = 10 | 25 | 50 | 100 | 250 | 500 | 1000;
+
 /** One quiet milestone (RD-B-8), computed on read by `achievementsOf`. */
 export type AchievementDto =
   | { kind: "first_workout"; dateIso: string; loggedSessionId: string }
   | {
       kind: "workouts";
-      count: (typeof WORKOUT_MILESTONES)[number];
+      count: WorkoutMilestone;
       dateIso: string;
     }
   | {

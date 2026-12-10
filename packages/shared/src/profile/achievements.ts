@@ -9,12 +9,19 @@
  * order, completed goals dated in the account's time zone, finished blocks)
  * and the account's today.
  */
-import type { AchievementDto } from "../contracts/profile";
+import type { AchievementDto, WorkoutMilestone } from "../contracts/profile";
 import type { MesocycleStatusValue } from "../enums";
 import { formatWeightLbs } from "../logging/weight";
-import { addDays, formatMonthDay, parseIsoDate } from "../plan/calendar";
+import {
+  addDays,
+  formatMonthDay,
+  parseIsoDate,
+  plannedEndDate,
+} from "../plan/calendar";
 
-export const WORKOUT_MILESTONES = [10, 25, 50, 100, 250, 500, 1000] as const;
+export const WORKOUT_MILESTONES = [
+  10, 25, 50, 100, 250, 500, 1000,
+] as const satisfies readonly WorkoutMilestone[];
 export const ACHIEVEMENTS_MAX = 50;
 
 /** Tie order on one date (spec §7.3). */
@@ -91,8 +98,8 @@ export function achievementsOf(input: {
 
 /**
  * The date a block was finished, or null (spec §6.2, RD-B-9). A block is
- * finished when it is over (archived, or its final day
- * `startDate + 7·lengthWeeks − 1` is before `todayIso`, the account's today)
+ * finished when it is over (archived, or its final day, `plannedEndDate`, is
+ * before `todayIso`, the account's today)
  * and at least one finished workout falls in its final week; it is dated by
  * the latest such workout. An active block still in its final week is not
  * finished. A draft, or a block with no start date, never is.
@@ -109,8 +116,10 @@ export function blockFinishedOn(
   if (block.status !== "active" && block.status !== "archived") return null;
   if (block.startDate === null) return null;
   if (!parseIsoDate(block.startDate) || block.lengthWeeks < 1) return null;
-  const finalStart = addDays(block.startDate, 7 * (block.lengthWeeks - 1));
-  const finalDay = addDays(block.startDate, 7 * block.lengthWeeks - 1);
+  // The one formula for a block's last day; its final week is the seven
+  // days that end on it.
+  const finalDay = plannedEndDate(block.startDate, block.lengthWeeks);
+  const finalStart = addDays(finalDay, -6);
   const over = block.status === "archived" || finalDay < todayIso;
   if (!over) return null;
   let latest: string | null = null;
@@ -142,29 +151,19 @@ export function achievementTitle(a: AchievementDto): string {
   }
 }
 
-const FULL_DATE = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 /**
- * An achievement row's date line (design §6.3): "Aug 24, 2026" for the first
- * workout (always with its year, as the design's table draws it); otherwise
- * "Reached Nov 20", "Goal reached Nov 2" or "Nov 15", with the year only when
- * it is not this year.
+ * An achievement row's date line (design §6.3): "Aug 24" for the first
+ * workout, "Reached Nov 20", "Goal reached Nov 2" or "Nov 15", each with the
+ * year only when it is not this year ("Aug 24, 2025", RD-B-56).
  */
 export function achievementDateLine(
   a: AchievementDto,
   todayIso: string,
 ): string {
-  if (a.kind === "first_workout") {
-    const d = parseIsoDate(a.dateIso);
-    return d ? FULL_DATE.format(d) : a.dateIso;
-  }
   const date = formatMonthDay(a.dateIso, todayIso);
   switch (a.kind) {
+    case "first_workout":
+      return date;
     case "workouts":
       return `Reached ${date}`;
     case "goal_reached":

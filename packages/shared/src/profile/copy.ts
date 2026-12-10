@@ -6,13 +6,17 @@
  * another account's settings (RD-B-14), and none names a price or a purchase
  * (A6, `assertIphoneWords`).
  *
- * Reused as shipped, not repeated here: `SOCIAL_COPY.sharedWithMe` (the
- * inbox's name, RD-B-49), `notFound`, `notAccepting`, `removeFriendTitle` and
+ * Shipped words are referenced, never retyped (`SOCIAL_COPY.friends`,
+ * `requests`, `sharedWithMe`, the inbox's name, RD-B-49; `YOU_COPY.noName`
+ * and `findFriends`). Reused as shipped, not repeated here: `notFound`, `notAccepting`, `removeFriendTitle` and
  * `removeFriendBody`, `blockTitle` and `blockBody`, `confirmBody`, `sent`,
  * `sendCap`, `sendLimited`, `editProfile`, `sendWorkout`, `accept`, `decline`,
- * `unblock`, `addFriend`, `cancelRequest`, `searchPlaceholder`, and
- * `INVITATION_KIND_LABEL`.
+ * `unblock`, `addFriend`, `cancelRequest`, `searchPlaceholder`,
+ * `searchHint` (Find people's hint, RD-B-59), and `INVITATION_KIND_LABEL`.
  */
+import { plural } from "../words";
+import { SOCIAL_COPY } from "../social/copy";
+import { YOU_COPY } from "../social/you";
 
 /** "Jordan Lee", or "@jordan_lee" when there is no display name. */
 export function personName(p: {
@@ -22,15 +26,11 @@ export function personName(p: {
   return p.displayName ?? `@${p.username}`;
 }
 
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
 export const PROFILE_COPY = {
   // Header (design §6.1, §6.2, §6.11).
   counts: {
     workouts: "Workouts",
-    friends: "Friends",
+    friends: SOCIAL_COPY.friends,
     goalsReached: "Goals reached",
   },
   /** A count's one accessible label: "86 workouts" (design §10). */
@@ -49,14 +49,14 @@ export const PROFILE_COPY = {
   /** "@sam_lifts · Private profile", or "@sam_lifts" when findable. */
   handleLine: (username: string, hidden: boolean): string =>
     hidden ? `@${username} · Private profile` : `@${username}`,
-  noUsernameName: "Your profile",
+  noUsernameName: YOU_COPY.noName,
   chooseUsername: "Choose a username so friends can find you.",
-  findFriends: "Find friends",
+  findFriends: YOU_COPY.findFriends,
   privacy: "Privacy",
 
   // The two rows (design §6.1; RD-B-20, RD-B-49).
   friendRequests: "Friend requests",
-  friendsRow: "Friends",
+  friendsRow: SOCIAL_COPY.friends,
   noRequests: "No requests waiting",
   nothingWaiting: "Nothing waiting",
   /** "Tess Ng and Ben", "Tess Ng, Ben and 1 more" (the first two named). */
@@ -76,7 +76,7 @@ export const PROFILE_COPY = {
   // Desktop side column (design §6.2).
   friendRequestsSection: "Friend requests",
   allFriends: "All friends",
-  sharedWithMeSection: "Shared with me",
+  sharedWithMeSection: SOCIAL_COPY.sharedWithMe,
   inbox: "Inbox",
   noRequestsSentence: "No requests waiting.",
   nothingWaitingSentence: "Nothing waiting.",
@@ -88,6 +88,7 @@ export const PROFILE_COPY = {
     blocks: "Blocks",
     workouts: "Workouts",
   },
+  /** The tab list's accessible name (web `nav aria-label`, spec §10.2; RD-B-58). */
   tabsLabel: "Profile sections",
 
   // Highlights (design §6.3).
@@ -137,9 +138,9 @@ export const PROFILE_COPY = {
   searchFriends: "Search friends",
   /** No local match: "No friends match "ben"." */
   noFriendsMatch: (q: string): string => `No friends match "${q}".`,
-  requests: "Requests",
+  requests: SOCIAL_COPY.requests,
   sentSection: "Sent",
-  friendsSection: "Friends",
+  friendsSection: SOCIAL_COPY.friends,
   blockedAccounts: "Blocked accounts",
   /** A section label with its count: "Requests · 2". */
   withCount: (label: string, n: number): string => `${label} · ${n}`,
@@ -150,8 +151,11 @@ export const PROFILE_COPY = {
   /** The × button's label: "Decline Tess Ng". */
   declineLabel: (name: string): string => `Decline ${name}`,
   results: "Results",
-  findHint:
-    "Only people who turned on search appear here. Type at least 3 characters.",
+  /**
+   * Find people's first sentence; the shipped `SOCIAL_COPY.searchHint`
+   * (with `PEOPLE_QUERY_MIN`) follows it (RD-B-59).
+   */
+  findOnlyDiscoverable: "Only people who turned on search appear here.",
   noFriendsTitle: "No friends yet",
   noFriendsBody:
     "Friends can send each other workouts and blocks. Training always stays private.",
@@ -161,7 +165,7 @@ export const PROFILE_COPY = {
   choosePerson: "Choose someone to see their profile.",
 
   // A person's profile (design §6.8, §6.9).
-  friendsMenu: "Friends",
+  friendsMenu: SOCIAL_COPY.friends,
   requestedMenu: "Requested",
   /** "Jordan Lee's training stays private." and the rest of the line. */
   privacyLine: (name: string): { strong: string; rest: string } => ({

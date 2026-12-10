@@ -11,6 +11,7 @@
 import type { LoggedExerciseListItemDto } from "../contracts/exercise-history";
 import { formatWeightLbs } from "../logging/weight";
 import { formatMonthDay } from "../plan/calendar";
+import { plural } from "../words";
 
 export const HIGHLIGHTS_MAX = 4;
 
@@ -68,7 +69,7 @@ export function highlightTileWords(
   const date = formatMonthDay(best.dateIso, todayIso);
   const weight =
     best.weightLbs === null ? null : formatWeightLbs(best.weightLbs);
-  const reps = `${best.reps} ${best.reps === 1 ? "rep" : "reps"}`;
+  const reps = plural(best.reps, "rep", "reps");
   const spoken =
     weight === null ? `bodyweight for ${reps}` : `${weight} pounds for ${reps}`;
   const gym = item.kind === "machine" ? (item.machine?.gymName ?? null) : null;

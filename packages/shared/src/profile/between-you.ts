@@ -60,7 +60,9 @@ function row(
       title: inv.title,
       subtitle: pending
         ? `${from} · waiting for you`
-        : `${from} · added ${dateLabel(inv.respondedAt ?? inv.createdAt, todayIso, timeZone)}`,
+        : inv.respondedAt
+          ? `${from} · added ${dateLabel(inv.respondedAt, todayIso, timeZone)}`
+          : `${from} · added`,
       action: pending ? "open" : "view",
     };
   }
@@ -76,14 +78,15 @@ function row(
 
 /**
  * The Between you rows for `username` (matched exactly, as stored).
- * `todayIso` decides when a date shows its year; `timeZone` (the viewer's,
- * default UTC) decides which calendar day an invitation instant falls on.
+ * `todayIso` decides when a date shows its year; `timeZone`, the viewer's
+ * account zone, decides which calendar day an invitation instant falls on
+ * (required: no fixed zone stands in for the account's, RD-B-55).
  */
 export function betweenYou(
   inv: InvitationsResponseDto,
   username: string,
   todayIso: string,
-  timeZone = "UTC",
+  timeZone: string,
 ): BetweenYouRow[] {
   const keep = (i: InvitationSummaryDto) =>
     i.person.username === username &&

@@ -25,7 +25,7 @@ Tests for this package live in the web's unit project (`apps/web/tests/unit`), w
 | `design/tokens.ts` | colors, radius, type, control heights, overlay, chart (kept equal to the web's `globals.css` by a test) |
 | `enums.ts` | Prisma enum values as tuples (checked against `Prisma.$Enums` by a test) |
 | `contracts/` | mobile API request and response types, the error envelope, app config, wire conventions (`wire.ts`) |
-| `ids.ts`, `env.d.ts` | `isUuid`; the one ambient global (`process.env.NODE_ENV`) |
+| `ids.ts`, `words.ts`, `env.d.ts` | `isUuid`; `plural` ("1 set", "14 sets"); the one ambient global (`process.env.NODE_ENV`) |
 
 ## What may be added here later
 

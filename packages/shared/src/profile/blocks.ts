@@ -10,10 +10,7 @@ import {
   mesocycleWeekForDate,
   plannedEndDate,
 } from "../plan/calendar";
-
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
+import { plural } from "../words";
 
 /**
  * A Blocks row's meta line (design §6.4):

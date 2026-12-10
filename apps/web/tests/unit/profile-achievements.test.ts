@@ -2,7 +2,10 @@
  * Overload 2.0 B (spec §6.2, §7.3, §15; RD-B-8, RD-B-9): achievements and
  * when a block counts as finished. Pure and shared; computed on read.
  */
-import type { AchievementDto } from "@overload/shared/contracts/profile";
+import type {
+  AchievementDto,
+  WorkoutMilestone,
+} from "@overload/shared/contracts/profile";
 import {
   ACHIEVEMENTS_MAX,
   WORKOUT_MILESTONES,
@@ -31,6 +34,17 @@ const milestones = (a: AchievementDto[]) =>
   a.flatMap((x) => (x.kind === "workouts" ? [x.count] : []));
 
 describe("achievementsOf: workouts and milestones", () => {
+  it("WORKOUT_MILESTONES and the contract's WorkoutMilestone name the same counts", () => {
+    type Listed = (typeof WORKOUT_MILESTONES)[number];
+    const same: [Listed] extends [WorkoutMilestone]
+      ? [WorkoutMilestone] extends [Listed]
+        ? true
+        : false
+      : false = true;
+    expect(same).toBe(true);
+    expect([...WORKOUT_MILESTONES]).toEqual([10, 25, 50, 100, 250, 500, 1000]);
+  });
+
   it("is empty for a new account", () => {
     expect(achievementsOf({ finished: [], ...none })).toEqual([]);
   });
@@ -131,17 +145,20 @@ describe("achievementsOf: goals, blocks, order and cap", () => {
     ]);
   });
 
-  it("goal dates are the account's calendar date across midnight (the server dates archivedAt in its zone)", () => {
-    // 03:30 UTC on Dec 2 is still Dec 1 in Chicago.
-    const instant = new Date("2026-12-02T03:30:00Z");
-    const chicago = isoDateInZone(instant, "America/Chicago");
+  it("a goal's date line shows the calendar date the caller passes (isoDateInZone puts an instant across midnight on the zone's day)", () => {
+    // 03:30 UTC on Dec 2 is still Dec 1 in Chicago; the server dates
+    // archivedAt this way before calling achievementsOf (PR 2 tests that).
+    const chicago = isoDateInZone(
+      new Date("2026-12-02T03:30:00Z"),
+      "America/Chicago",
+    );
     expect(chicago).toBe("2026-12-01");
-    const a = achievementsOf({
-      finished: [],
-      goalsReached: [{ ...goal, dateIso: chicago }],
-      blocksFinished: [],
-    });
-    expect(achievementDateLine(a[0], "2026-12-10")).toBe("Goal reached Dec 1");
+    expect(
+      achievementDateLine(
+        { kind: "goal_reached", ...goal, dateIso: chicago },
+        "2026-12-10",
+      ),
+    ).toBe("Goal reached Dec 1");
   });
 
   it("newest first; on one date: block, goal, workouts, first workout; then title", () => {
@@ -214,6 +231,19 @@ describe("blockFinishedOn (RD-B-9)", () => {
         "2026-11-16",
       ),
     ).toBe("2026-11-13");
+  });
+
+  it("a workout exactly on the block's last day counts, and dates it", () => {
+    expect(
+      blockFinishedOn(block, ["2026-11-13", "2026-11-15"], "2026-11-16"),
+    ).toBe("2026-11-15");
+  });
+
+  it("a workout on the first day of the final week, as the only date, counts; the day before does not", () => {
+    expect(blockFinishedOn(block, ["2026-11-09"], "2026-11-16")).toBe(
+      "2026-11-09",
+    );
+    expect(blockFinishedOn(block, ["2026-11-08"], "2026-11-16")).toBeNull();
   });
 
   it("an archived block is over at once, and finished when it was trained in its final week", () => {
@@ -308,13 +338,19 @@ describe("achievement words (design §6.3, §10)", () => {
     ).toBe("Finished Strength Block 1");
   });
 
-  it("date lines: the year only when it is not this year, except the first workout's", () => {
+  it("date lines: the year only when it is not this year, the first workout's too (RD-B-56)", () => {
     expect(
       achievementDateLine(
         { kind: "first_workout", dateIso: "2026-08-24", loggedSessionId: "x" },
         today,
       ),
-    ).toBe("Aug 24, 2026");
+    ).toBe("Aug 24");
+    expect(
+      achievementDateLine(
+        { kind: "first_workout", dateIso: "2025-08-24", loggedSessionId: "x" },
+        today,
+      ),
+    ).toBe("Aug 24, 2025");
     expect(
       achievementDateLine(
         { kind: "workouts", count: 100, dateIso: "2026-11-20" },
