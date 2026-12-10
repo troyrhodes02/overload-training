@@ -36,13 +36,17 @@ export const IPHONE_PURCHASE_FORBIDDEN: readonly ForbiddenWord[] = [
     name: "a rate",
     re: /\/\s?(mo|month|yr|year)\b|\bper\s(mo|month|yr|year)\b/i,
   },
-  { name: "checkout", re: /check\s?out/i },
+  { name: "checkout", re: /check[\s-]*out/i },
   // "subscribe", "subscription", "subscriber" and every other form.
   { name: "subscribe", re: /subscri(b|p)/i },
-  { name: "upgrade", re: /\bupgrad/i },
-  { name: "purchase", re: /\bpurchas/i },
-  { name: "pricing", re: /\bpric/i },
-  { name: "buy", re: /\bbuy/i },
+  // Matched anywhere in a word, as the screen checks they replace were
+  // ("preupgrade", "Rebuy"), so no check gets weaker (spec §7.3, RD-A6-57).
+  { name: "upgrade", re: /upgrad/i },
+  { name: "purchase", re: /purchas/i },
+  // "pric" anywhere would refuse "apricot" and "caprice"; a word start or a
+  // price-changing prefix ("overpriced", "repriced") is refused instead.
+  { name: "pricing", re: /(\b|over|under|re)pric/i },
+  { name: "buy", re: /buy/i },
 ];
 
 /**
@@ -55,7 +59,8 @@ export const IPHONE_PLAN_STATE_FORBIDDEN: readonly ForbiddenWord[] =
       ? {
           name: "subscribe",
           // "subscrib…" always; "subscrip…" unless it is the whole noun.
-          re: /subscrib|subscrip(?!tions?\b)/i,
+          // "subscription-based" is refused: the noun must stand alone.
+          re: /subscrib|subscrip(?!tions?\b(?!-))/i,
         }
       : f,
   );

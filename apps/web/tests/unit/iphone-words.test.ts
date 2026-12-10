@@ -187,6 +187,13 @@ describe("the replaced screen regexes (spec §7.3)", () => {
     "$",
     "$4.99",
     "$49/yr",
+    // Inside a word, as the old screen regexes matched (RD-A6-57).
+    "overpriced",
+    "underpriced",
+    "Repriced",
+    "Rebuy",
+    "preupgrade",
+    "pro_upgrade",
   ];
 
   /** Real words: A6's own iPhone strings and every plan-state sentence. */
@@ -263,5 +270,38 @@ describe("A6's own iPhone-visible words (spec §9.3)", () => {
       expect([f, /\bEXPLORE_PRO\b/.test(src)]).toEqual([f, false]);
     }
     expect(EXPLORE_PRO).toBe("Explore Pro");
+  });
+});
+
+describe("matching inside words and joined forms (RD-A6-57)", () => {
+  it.each([
+    "overpriced",
+    "underpriced",
+    "Repriced",
+    "Rebuy",
+    "preupgrade",
+    "pro_upgrade",
+    "Check-out",
+    "check  out",
+  ])("refuses %s", (t) => {
+    expect(() => assertIphoneWords(t)).toThrow();
+  });
+
+  it("lets ordinary words that only contain the letters pass", () => {
+    for (const t of ["apricot", "caprice", "Your full history"]) {
+      expect(() => assertIphoneWords(t)).not.toThrow();
+    }
+  });
+
+  it("the plan-state set refuses a hyphenated subscription compound", () => {
+    expect(() =>
+      assertIphoneWords("subscription-based", IPHONE_PLAN_STATE_FORBIDDEN),
+    ).toThrow();
+    expect(() =>
+      assertIphoneWords(
+        "Paid subscriptions are temporarily unavailable.",
+        IPHONE_PLAN_STATE_FORBIDDEN,
+      ),
+    ).not.toThrow();
   });
 });

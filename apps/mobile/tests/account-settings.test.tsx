@@ -561,8 +561,17 @@ describe("A3 Plan & access", () => {
       "Your data export",
     ]);
     // The plan-state words may name a subscription, never offer one (A6 spec
-    // §7.3, RD-A6-14).
-    assertIphoneWords(renderedText(), IPHONE_PLAN_STATE_FORBIDDEN);
+    // §7.3, RD-A6-14). Only they get that allowance: the rest of the screen
+    // is held to the full purchase set (RD-A6-58).
+    const served = plan({ problem: true, displayState: "grace" });
+    const stateWords = [served.label, served.explanation];
+    const text = renderedText();
+    for (const w of stateWords) {
+      assertIphoneWords(w, IPHONE_PLAN_STATE_FORBIDDEN);
+    }
+    assertIphoneWords(
+      stateWords.reduce((rest, w) => rest.split(w).join(""), text),
+    );
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });

@@ -93,4 +93,35 @@ describe("renderedText scans the whole screen (spec §7.3)", () => {
       assertIphoneWords(renderedText(), IPHONE_PURCHASE_FORBIDDEN),
     ).toThrow(/subscribe/);
   });
+
+  it("reads a Text node's pieces as one run, so a split word is still caught (RD-A6-57)", async () => {
+    const unit = "month";
+    await render(
+      <View>
+        <Text>
+          Up<Text>grade</Text>
+        </Text>
+        <Text>Billed per {unit}</Text>
+        <Text>
+          {4}/{"mo"}
+        </Text>
+      </View>,
+    );
+    const text = renderedText();
+    expect(text).toContain("Upgrade");
+    expect(text).toContain("Billed per month");
+    expect(text).toContain("4/mo");
+    expect(() => assertIphoneWords(text)).toThrow(/upgrade/);
+    expect(() => assertIphoneWords("Billed per month")).toThrow(/rate/);
+  });
+
+  it("puts separate Text nodes on separate lines", async () => {
+    await render(
+      <View>
+        <Text>Logging every set</Text>
+        <Text>Your full history</Text>
+      </View>,
+    );
+    expect(renderedText()).toBe("Logging every set\nYour full history");
+  });
 });
