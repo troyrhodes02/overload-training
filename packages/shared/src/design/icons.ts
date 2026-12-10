@@ -143,6 +143,29 @@ export const icons = {
   topicPrivacy: { lucide: "shield", sf: "shield" },
   /** The Fix a logged workout tour's disc. */
   tourFixWorkout: { lucide: "square-pen", sf: "square.and.pencil" },
+  // Overload 2.0 B Profile & Friends (design §13; RD-B-33, RD-B-44:
+  // JavaScript only, OTA-safe; every SF Symbol is in the installed
+  // expo-symbols' name list).
+  /** The Highlights tab (`trophy` stays `newBestSet`'s alone, RD-B-44). */
+  highlights: { lucide: "star", sf: "star" },
+  /** The Workouts tab, and a workout structure's kind. */
+  workouts: { lucide: "calendar-check", sf: "calendar.badge.checkmark" },
+  /** An achievement row's tile. */
+  achievement: { lucide: "medal", sf: "medal" },
+  /** The owner note: only you see this. */
+  ownerOnly: { lucide: "eye-off", sf: "eye.slash" },
+  /** A shared planned workout's kind (template). */
+  sharedTemplate: { lucide: "copy", sf: "doc.on.doc" },
+  /** An outgoing friend request ("Requested ▾"). */
+  requested: { lucide: "clock", sf: "clock" },
+  /** A blocked account (the note, Blocked accounts). */
+  blockedPerson: { lucide: "ban", sf: "nosign" },
+  /** A person who can't be found. */
+  personNotFound: { lucide: "user-x", sf: "person.crop.circle.badge.xmark" },
+  /** Open History's calendar at a month. */
+  calendar: { lucide: "calendar", sf: "calendar" },
+  /** The ▾ of a relationship menu. */
+  menuOpen: { lucide: "chevron-down", sf: "chevron.down" },
 } as const satisfies Record<string, IconSpec>;
 
 export type IconConcept = keyof typeof icons;

@@ -18,6 +18,7 @@ import type * as gyms from "@overload/shared/contracts/gyms";
 import type * as history from "@overload/shared/contracts/history";
 import type * as logging from "@overload/shared/contracts/logging";
 import type * as plan from "@overload/shared/contracts/plan";
+import type * as profile from "@overload/shared/contracts/profile";
 import type * as progression from "@overload/shared/contracts/progression";
 import type * as releaseNotes from "@overload/shared/contracts/release-notes";
 import type * as requests from "@overload/shared/contracts/requests";
@@ -194,6 +195,12 @@ const CONTRACTS = [
   jsonSafe<plan.RemovePlannedCardioResponseDto>(
     "plan.RemovePlannedCardioResponseDto",
   ),
+  // Overload 2.0 B (spec §7.6, §7.7).
+  jsonSafe<profile.ProfileCountsDto>("profile.ProfileCountsDto"),
+  jsonSafe<profile.AchievementDto>("profile.AchievementDto"),
+  jsonSafe<profile.ProfileSummaryDto>("profile.ProfileSummaryDto"),
+  jsonSafe<history.CalendarEntryDto>("history.CalendarEntryDto"),
+  jsonSafe<history.HistoryMonthDto>("history.HistoryMonthDto"),
   jsonSafe<views.TodayDto>("views.TodayDto"),
   jsonSafe<views.TodayGoalsDto>("views.TodayGoalsDto"),
   jsonSafe<views.WorkoutViewDto>("views.WorkoutViewDto"),
@@ -211,7 +218,7 @@ type Equal<A, B> =
 
 describe("mobile API contracts (Pitch 21b)", () => {
   it("every contract is JSON-safe", () => {
-    expect(CONTRACTS).toHaveLength(121);
+    expect(CONTRACTS).toHaveLength(126);
   });
 
   it("the JSON-safety check refuses what JSON cannot carry", () => {
@@ -282,6 +289,20 @@ describe("mobile API contracts (Pitch 21b)", () => {
       (typeof ERROR_CODES)[number]
     > = true;
     expect(shape).toBe(true);
+  });
+
+  it("Overload 2.0 B's calendar fields are optional, so an older server's answer still fits (spec §7.7)", () => {
+    type Workout = Extract<history.CalendarEntryDto, { type: "workout" }>;
+    type Added = Pick<Workout, "workingSetCount" | "plannedSetCount">;
+    // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+    const optional: {} extends Added ? true : false = true;
+    const planned: Equal<Added["plannedSetCount"], number | null | undefined> =
+      true;
+    const summary: Equal<
+      keyof profile.ProfileSummaryDto,
+      "counts" | "achievements" | "blockWorkouts" | "highlights"
+    > = true;
+    expect([optional, planned, summary]).toEqual([true, true, true]);
   });
 
   it("app config never carries the invite mode or a code", () => {
