@@ -106,7 +106,7 @@ export function SideCards({
                 <Link
                   href={`/shared/${inv.id}`}
                   aria-label={PROFILE_COPY.openLabel(inv.title)}
-                  className="relative inline-flex h-9 shrink-0 items-center rounded-full bg-accent-soft px-3.5 text-sm font-semibold text-accent-text after:absolute after:-inset-1 after:content-[''] hover:brightness-95"
+                  className="relative inline-flex h-9 shrink-0 items-center rounded-full bg-accent-soft px-3.5 text-sm font-semibold text-accent-text after:absolute after:-inset-1 after:content-[''] hover:ring-1 hover:ring-accent-edge hover:ring-inset"
                 >
                   {PROFILE_COPY.open}
                 </Link>

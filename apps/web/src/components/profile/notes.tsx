@@ -27,7 +27,7 @@ export function ProfileNote({
       role="note"
       data-testid={testId}
       className={cn(
-        "flex items-start gap-2.5 rounded-[14px] bg-surface-raised px-3.5 py-3 text-sm leading-5 text-text-secondary ring-1 ring-edge ring-inset",
+        "flex items-start gap-2.5 rounded-panel bg-surface-raised px-3.5 py-3 text-sm leading-5 text-text-secondary ring-1 ring-edge ring-inset",
         className,
       )}
     >

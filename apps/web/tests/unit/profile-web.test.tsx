@@ -1,7 +1,13 @@
 /**
  * @jest-environment jsdom
  */
-import { act, type ReactNode } from "react";
+import {
+  Suspense,
+  act,
+  cloneElement,
+  isValidElement,
+  type ReactNode,
+} from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { LoggedExerciseListItemDto } from "@overload/shared/contracts/exercise-history";
 import type { HistoryMonthDto } from "@overload/shared/contracts/history";
@@ -99,7 +105,11 @@ jest.mock("@/lib/logging/history-month", () => ({
 }));
 
 import YouPage from "@/app/(app)/you/page";
-import { readWorkoutMonths } from "@/app/(app)/you/reads";
+import {
+  PROFILE_WORKOUT_MONTHS_MAX,
+  readWorkoutMonths,
+} from "@/app/(app)/you/reads";
+import { YouWorkouts } from "@/app/(app)/you/workouts-section";
 import { AchievementsSection } from "@/components/profile/achievements";
 import { BlocksList } from "@/components/profile/blocks-list";
 import { HighlightTile } from "@/components/profile/highlight-tile";
@@ -115,7 +125,11 @@ import {
   parseProfileTab,
 } from "@/components/profile/profile-tabs";
 import { SideCards } from "@/components/profile/side-cards";
-import { WorkoutTile, WorkoutsPanel } from "@/components/profile/workout-grid";
+import {
+  WorkoutTile,
+  WorkoutsPanel,
+  WorkoutsSkeleton,
+} from "@/components/profile/workout-grid";
 
 const TODAY = "2026-12-10";
 
@@ -393,11 +407,70 @@ function happyReads() {
   );
 }
 
-async function renderPage(sp: Record<string, string> = {}) {
+/**
+ * What Next does on the server for the one async server component inside the
+ * page (the Workouts panel, streamed in <Suspense>): await it in place. A
+ * client root cannot render an async component, so the test resolves it
+ * first; everything else stays exactly as the page returned it.
+ */
+async function resolveServer(node: unknown): Promise<unknown> {
+  if (Array.isArray(node)) {
+    const out = await Promise.all(node.map(resolveServer));
+    return out.some((v, i) => v !== node[i]) ? out : node;
+  }
+  if (isValidElement(node)) {
+    if (node.type === YouWorkouts) {
+      return resolveServer(
+        await YouWorkouts(node.props as Parameters<typeof YouWorkouts>[0]),
+      );
+    }
+    const props = node.props as Record<string, unknown>;
+    const next = (await resolveServer(props)) as Record<string, unknown>;
+    if (next === props) return node;
+    // Static children go back as arguments, as JSX passed them (no keys).
+    const { children, ...rest } = next;
+    return Array.isArray(children)
+      ? cloneElement(node, rest, ...children)
+      : cloneElement(node, next);
+  }
+  if (
+    node !== null &&
+    typeof node === "object" &&
+    Object.getPrototypeOf(node) === Object.prototype
+  ) {
+    const entries = Object.entries(node as Record<string, unknown>);
+    const out = await Promise.all(entries.map(([, v]) => resolveServer(v)));
+    if (out.every((v, i) => v === entries[i][1])) return node;
+    return Object.fromEntries(entries.map(([k], i) => [k, out[i]]));
+  }
+  return node;
+}
+
+async function pageTree(sp: Record<string, string> = {}) {
   // The tabs read the URL's ?tab= (useSearchParams), as the page does.
   mockParams = new URLSearchParams(sp);
-  const ui = await YouPage({ searchParams: Promise.resolve(sp) });
-  render(ui);
+  return YouPage({ searchParams: Promise.resolve(sp) });
+}
+
+async function renderPage(sp: Record<string, string> = {}) {
+  const ui = await resolveServer(await pageTree(sp));
+  render(ui as ReactNode);
+}
+
+/** Every element of a server tree, props included (panels are props). */
+function elementsOf(node: unknown, out: React.ReactElement[] = []) {
+  if (Array.isArray(node)) node.forEach((n) => elementsOf(n, out));
+  else if (isValidElement(node)) {
+    out.push(node);
+    elementsOf(node.props, out);
+  } else if (
+    node !== null &&
+    typeof node === "object" &&
+    Object.getPrototypeOf(node) === Object.prototype
+  ) {
+    Object.values(node).forEach((v) => elementsOf(v, out));
+  }
+  return out;
 }
 
 // The parts -------------------------------------------------------------------
@@ -414,6 +487,14 @@ describe("ProfileTopBar and ProfileHeader (design §6.1, §6.2, §6.11, §10)", 
     expect(linkTo("/settings")[0].getAttribute("aria-label")).toBe("Settings");
     for (const a of [...linkTo("/you/help"), ...linkTo("/settings")])
       expect(a.className).toContain("size-11");
+    // From 768 px the "?" goes (the rail and sidebar carry Help & guides);
+    // the gear stays on the rail and goes from 1024, where the sidebar's
+    // gear is (`p3w-dProfile-*`, RD-B-78).
+    expect(linkTo("/you/help")[0].className).toMatch(/\bmd:hidden\b/);
+    expect(linkTo("/settings")[0].className).not.toMatch(/md:hidden/);
+    expect(testId("profile-handle")!.parentElement!.className).toMatch(
+      /\blg:hidden\b/,
+    );
   });
 
   it("with no username the bar reads You, and no lock", () => {
@@ -440,10 +521,20 @@ describe("ProfileTopBar and ProfileHeader (design §6.1, §6.2, §6.11, §10)", 
     expect(linkTo("/you?tab=workouts#profile-sections")).toHaveLength(2);
     expect(linkTo("/goals/history")).toHaveLength(2);
     // Edit profile and Privacy open Profile & privacy; Find friends, people.
-    expect(linkTo("/settings/privacy").map((a) => a.textContent)).toEqual([
+    // Phone: two 44 px buttons; from 768 px, three sm pills with the 44 px
+    // hit area, never a height override (RD-B-83).
+    const privacy = linkTo("/settings/privacy");
+    expect(privacy.map((a) => a.textContent)).toEqual([
+      "Edit profile",
       "Edit profile",
       "Privacy",
     ]);
+    expect(privacy[0].className).toMatch(/\bh-11\b/);
+    for (const a of privacy.slice(1)) {
+      expect(a.className).toMatch(/\bh-9\b/);
+      expect(a.className).toContain("after:-inset-1");
+    }
+    for (const a of $$("a")) expect(a.className).not.toMatch(/md:h-9/);
     expect(
       linkTo("/people").some((a) => a.textContent === "Find friends"),
     ).toBe(true);
@@ -451,9 +542,13 @@ describe("ProfileTopBar and ProfileHeader (design §6.1, §6.2, §6.11, §10)", 
     expect($('[data-ring="accent"]')).not.toBeNull();
   });
 
-  it("a failed summary hides the counts and says so with Retry, never zeros (RD-B-32)", () => {
+  it("a failed summary hides the counts and says so once with Retry, never zeros (RD-B-32, RD-B-82)", () => {
     render(<ProfileHeader me={ME} counts={null} countsFailed />);
     expect(text()).toContain(PROFILE_COPY.countsFailed);
+    expect($$('[data-testid="counts-failed"]')).toHaveLength(1);
+    expect($$("button").filter((b) => b.textContent === "Retry")).toHaveLength(
+      1,
+    );
     expect(linkTo("/goals/history")).toHaveLength(0);
     expect(text()).not.toMatch(/\b0\b/);
     act(() => {
@@ -477,9 +572,10 @@ describe("ProfileTopBar and ProfileHeader (design §6.1, §6.2, §6.11, §10)", 
       />,
     );
     expect($("h1")!.textContent).toBe(PROFILE_COPY.noUsernameName);
-    expect(linkTo("/settings/account")[0].textContent).toBe(
-      PROFILE_COPY.chooseUsername,
-    );
+    const choose = linkTo("/settings/account")[0];
+    expect(choose.textContent).toBe(PROFILE_COPY.chooseUsername);
+    // A 44 px target around the 20 px line (RD-B-83).
+    expect(choose.className).toContain("after:-inset-y-3");
     expect($$("a[aria-label='0 workouts']")).toHaveLength(2);
   });
 
@@ -655,7 +751,19 @@ describe("ProfileTabs (design §6.1 item 4, §10; RD-B-25, RD-B-69)", () => {
     expect(list.tabIndex).toBe(0);
     expect(tabs.map((t) => t.tabIndex)).toEqual([-1, -1, -1]);
     expect(activePanel()!.textContent).toBe("highlights-panel");
-    expect(text()).not.toContain("blocks-panel");
+    // Every panel stays mounted, hidden when not chosen (RD-B-80), so each
+    // tab's aria-controls names a panel that is there.
+    const panelsInDom = $$('[role="tabpanel"]');
+    expect(panelsInDom).toHaveLength(3);
+    for (const t of tabs) {
+      const panel = document.getElementById(t.getAttribute("aria-controls")!);
+      expect(panel?.getAttribute("role")).toBe("tabpanel");
+      expect(panel!.getAttribute("aria-labelledby")).toBe(t.id);
+    }
+    for (const p of panelsInDom.filter(
+      (p) => p.getAttribute("data-state") === "inactive",
+    ))
+      expect(p.className).toContain("data-[state=inactive]:hidden");
     // Radix moves focus on the next task (react#20332), then selects it.
     await act(async () => {
       tabs[0].focus();
@@ -667,6 +775,38 @@ describe("ProfileTabs (design §6.1 item 4, §10; RD-B-25, RD-B-69)", () => {
     expect(document.activeElement).toBe(tabs[1]);
     expect(tabs[1].getAttribute("aria-selected")).toBe("true");
     expect(activePanel()!.textContent).toBe("blocks-panel");
+  });
+
+  it("a panel keeps its state across tabs: Show all stays open (RD-B-80)", () => {
+    const many = Array.from({ length: 7 }, (_, i) => ({
+      kind: "workouts" as const,
+      count: ([1000, 500, 250, 100, 50, 25, 10] as const)[i],
+      dateIso: `2026-${String(11 - i).padStart(2, "0")}-01`,
+    }));
+    render(
+      <ProfileTabsLocal
+        panels={{
+          ...panels,
+          highlights: (
+            <AchievementsSection achievements={many} todayIso={TODAY} />
+          ),
+        }}
+      />,
+    );
+    act(() => {
+      $$("button")
+        .find((b) => b.textContent === "Show all (7)")!
+        .click();
+    });
+    expect(testId("achievements")!.querySelectorAll("li")).toHaveLength(7);
+    const tabs = $$('[role="tab"]');
+    choose(tabs[2]);
+    expect(activePanel()!.textContent).toBe("workouts-panel");
+    choose(tabs[0]);
+    expect(testId("achievements")!.querySelectorAll("li")).toHaveLength(7);
+    expect($$("button").some((b) => /Show all/.test(b.textContent ?? ""))).toBe(
+      false,
+    );
   });
 
   it("the page's tabs read ?tab= and write the choice back in place, keeping through", () => {
@@ -867,6 +1007,7 @@ describe("Workouts (design §6.5, §10; RD-B-12, RD-B-47)", () => {
           },
         ]}
         prevMonth="2026-10"
+        neverFinished={false}
         todayIso={TODAY}
         showHref={(m) => `/you?tab=workouts&through=${m}`}
       />,
@@ -886,6 +1027,7 @@ describe("Workouts (design §6.5, §10; RD-B-12, RD-B-47)", () => {
       <WorkoutsPanel
         months={[{ month: "2025-12", workouts: [] }]}
         prevMonth="2025-11"
+        neverFinished={false}
         todayIso={TODAY}
         showHref={(m) => m}
       />,
@@ -897,14 +1039,37 @@ describe("Workouts (design §6.5, §10; RD-B-12, RD-B-47)", () => {
   it("nothing ever finished: Finished workouts show here. with Go to Today", () => {
     render(
       <WorkoutsPanel
-        months={[{ month: "2026-12", workouts: [] }]}
+        months={[]}
         prevMonth={null}
+        neverFinished
         todayIso={TODAY}
         showHref={(m) => m}
       />,
     );
     expect(text()).toContain(PROFILE_COPY.workoutsEmpty);
     expect(linkTo("/")[0].textContent).toBe(PROFILE_COPY.goToToday);
+  });
+
+  it("at the first month (or the cap) there is no Show; an empty month is its line, not the empty state", () => {
+    render(
+      <WorkoutsPanel
+        months={[{ month: "2026-12", workouts: [] }]}
+        prevMonth={null}
+        neverFinished={false}
+        todayIso={TODAY}
+        showHref={(m) => m}
+      />,
+    );
+    expect(text()).toBe("No workouts finished in December yet.");
+  });
+
+  it("while the months load: a busy skeleton with nothing to read", () => {
+    render(<WorkoutsSkeleton />);
+    const busy = testId("workouts-loading")!;
+    expect(busy.getAttribute("aria-busy")).toBe("true");
+    expect(busy.textContent).toBe("");
+    for (const c of busy.children)
+      expect(c.getAttribute("aria-hidden")).toBe("true");
   });
 });
 
@@ -1028,6 +1193,111 @@ describe("the You page (spec §10.1; design §6.1–§6.5, §6.11, §8)", () => 
     expect(mockMonth).toHaveBeenCalledTimes(3);
   });
 
+  it("streams the Workouts panel in Suspense: the months never hold up the page (RD-B-79)", async () => {
+    happyReads();
+    mockMonth.mockImplementation(() => new Promise(() => {}));
+    // The page answers while the months are still pending.
+    const tree = await pageTree({ tab: "workouts" });
+    const all = elementsOf(tree);
+    const suspense = all.filter((e) => e.type === Suspense);
+    expect(suspense).toHaveLength(1);
+    const { fallback, children } = suspense[0].props as {
+      fallback: React.ReactElement;
+      children: React.ReactElement;
+    };
+    expect(fallback.type).toBe(WorkoutsSkeleton);
+    expect(children.type).toBe(YouWorkouts);
+    expect(children.props).toMatchObject({
+      account: mockAccount,
+      through: undefined,
+      todayIso: "2026-12-10",
+      finishedWorkouts: 86,
+    });
+    // The page itself read no month; the panel does, on its own.
+    expect(mockMonth).not.toHaveBeenCalled();
+  });
+
+  it("caps ?through= at eleven months back, read three at a time (RD-B-76)", async () => {
+    happyReads();
+    // A calendar that starts in 1900: every month has an earlier one.
+    let inFlight = 0;
+    let most = 0;
+    const asked: (string | null | undefined)[] = [];
+    mockMonth.mockImplementation(async (_a: unknown, m?: string | null) => {
+      asked.push(m);
+      inFlight += 1;
+      most = Math.max(most, inFlight);
+      await new Promise((r) => setTimeout(r, 1));
+      inFlight -= 1;
+      const mm = m ?? "2026-12";
+      const [y, mo] = mm.split("-").map(Number);
+      const prev =
+        mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`;
+      return month(mm, { [`${mm}-02`]: [{ id: `w-${mm}` }] }, prev);
+    });
+    const months = await readWorkoutMonths(mockAccount as never, "1900-01");
+    expect(PROFILE_WORKOUT_MONTHS_MAX).toBe(12);
+    expect(months).toHaveLength(12);
+    expect(months[0].month).toBe("2026-12");
+    expect(months[11].month).toBe("2026-01");
+    expect(asked).toHaveLength(12);
+    expect(asked).toContain("2026-01");
+    expect(asked).not.toContain("1900-01");
+    expect(most).toBeLessThanOrEqual(3);
+    // On the page: twelve month sections and no Show past the cap.
+    await renderPage({ tab: "workouts", through: "1900-01" });
+    expect($$('[data-testid="workout-tile"]')).toHaveLength(12);
+    expect(linkTo("/you?tab=workouts&through=2025-12")).toHaveLength(0);
+    expect(text()).not.toMatch(/Show December 2025/);
+  });
+
+  it("cardio or an unfinished workout but nothing finished: the empty state (RD-B-81)", async () => {
+    happyReads();
+    mockSummary.mockResolvedValue({
+      ...SUMMARY,
+      counts: { workouts: 0, friends: 6, goalsReached: 0 },
+      achievements: [],
+      highlights: [],
+    });
+    const CARDIO_NOV = {
+      ...month("2026-11", {}, "2026-10"),
+      days: [
+        {
+          dateIso: "2026-11-20",
+          entries: [
+            {
+              type: "cardio",
+              id: "c1",
+              cardioType: "Run",
+              durationMinutes: 20,
+            },
+          ],
+        },
+      ],
+    } as unknown as HistoryMonthDto;
+    const OPEN_DEC = month(
+      "2026-12",
+      { "2026-12-08": [{ id: "w-open", state: "in_progress" }] },
+      "2026-11",
+    );
+    mockMonth.mockImplementation(async (_a: unknown, m?: string | null) =>
+      m ? CARDIO_NOV : OPEN_DEC,
+    );
+    await renderPage({ tab: "workouts" });
+    expect(text()).toContain(PROFILE_COPY.workoutsEmpty);
+    expect(text()).not.toMatch(/No workouts finished in|Show November/);
+    expect(mockMonth).not.toHaveBeenCalled();
+    // With the summary failed, the months decide, and say each month's line
+    // rather than claim nothing was ever finished.
+    mockSummary.mockRejectedValue(new Error("x"));
+    const log = jest.spyOn(console, "error").mockImplementation(() => {});
+    await renderPage({ tab: "workouts" });
+    expect(text()).toContain("No workouts finished in December yet.");
+    expect(text()).toContain("No workouts finished in November yet.");
+    expect(text()).toContain("Show October");
+    log.mockRestore();
+  });
+
   it("an empty current month loads the previous month at once (RD-B-12)", async () => {
     happyReads();
     const EMPTY_DEC = month("2026-12", {}, "2026-11");
@@ -1044,8 +1314,13 @@ describe("the You page (spec §10.1; design §6.1–§6.5, §6.11, §8)", () => 
     mockSummary.mockRejectedValue(new Error("boom"));
     const log = jest.spyOn(console, "error").mockImplementation(() => {});
     await renderPage();
-    expect($$('[data-testid="counts-failed"]').length).toBeGreaterThan(0);
-    expect(testId("highlights-failed")!.textContent).toContain(
+    // One line with Retry for the one read (RD-B-82): the header's; the
+    // Highlights panel says what is missing without a second Retry.
+    expect($$('[data-testid="counts-failed"]')).toHaveLength(1);
+    expect($$("button").filter((b) => b.textContent === "Retry")).toHaveLength(
+      1,
+    );
+    expect(testId("highlights-failed")!.textContent).toBe(
       PROFILE_COPY.highlightsFailed,
     );
     expect(testId("achievements")).toBeNull();
@@ -1131,6 +1406,8 @@ describe("the You page (spec §10.1; design §6.1–§6.5, §6.11, §8)", () => 
     });
     mockMonth.mockResolvedValue(month("2026-12", {}, null));
     await renderPage();
+    // Nothing finished, so the Workouts panel reads no month (RD-B-81).
+    expect(mockMonth).not.toHaveBeenCalled();
     expect($$("a[aria-label='0 workouts']").length).toBeGreaterThan(0);
     expect(text()).toContain(PROFILE_COPY.highlightsEmpty);
     expect(testId("achievements")).toBeNull();

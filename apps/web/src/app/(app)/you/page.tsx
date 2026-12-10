@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { requireAccount } from "@/lib/data/account";
 import { getMySocial } from "@/lib/social/profiles";
@@ -6,7 +7,7 @@ import { getSocialCounts, listInvitations } from "@/lib/social/invitations";
 import { getProfileSummary } from "@/lib/profile/summary";
 import { listMesocyclesForHome } from "@/lib/plan/queries";
 import { todayIso } from "@overload/shared/plan/calendar";
-import { monthWorkouts, orderBlocks } from "@overload/shared/profile/blocks";
+import { orderBlocks } from "@overload/shared/profile/blocks";
 import { PROFILE_COPY } from "@overload/shared/profile/copy";
 import { YOU_COPY } from "@overload/shared/social/you";
 import { SectionLabel } from "@/components/layered/section-label";
@@ -27,15 +28,11 @@ import {
 } from "@/components/profile/profile-header";
 import { ProfileTabs } from "@/components/profile/profile-tabs";
 import { ReadFailedLine } from "@/components/profile/read-failed-line";
-import { WorkoutsPanel } from "@/components/profile/workout-grid";
-import { readWorkoutMonths, settle } from "./reads";
+import { WorkoutsSkeleton } from "@/components/profile/workout-grid";
+import { settle } from "./reads";
+import { YouWorkouts } from "./workouts-section";
 
 export const metadata = { title: "You · Overload" };
-
-/** "Show November": the Workouts tab, loaded down to that month. */
-function showMonthHref(month: string): string {
-  return `/you?tab=workouts&through=${month}`;
-}
 
 /**
  * You (Overload 2.0 B, spec §10.1; design §6.1–§6.5, §6.11, §8, §9;
@@ -50,8 +47,10 @@ function showMonthHref(month: string): string {
  * already show them.
  *
  * Each read fails on its own (RD-B-32): its part shows a line with Retry,
- * and a failed summary never shows zeros. Every tab's panel is rendered
- * here, so choosing a tab fetches nothing (RD-B-69).
+ * and a failed summary never shows zeros, with one Retry for it (RD-B-82).
+ * Every tab's panel is rendered here and stays mounted, so choosing a tab
+ * fetches nothing (RD-B-69, RD-B-80); the Workouts panel streams in its own
+ * `<Suspense>`, so its History months never hold up the page (RD-B-79).
  */
 export default async function YouPage({
   searchParams,
@@ -64,16 +63,14 @@ export default async function YouPage({
   const account = await requireAccount();
   const sp = await searchParams;
   const today = todayIso(account.timeZone);
-  const [me, summary, home, friends, invitations, counts, months] =
-    await Promise.all([
-      settle("social", getMySocial(account)),
-      settle("summary", getProfileSummary(account)),
-      settle("library", listMesocyclesForHome(account)),
-      settle("friends", listFriends(account)),
-      settle("invitations", listInvitations(account)),
-      settle("counts", getSocialCounts(account)),
-      settle("months", readWorkoutMonths(account, sp.through)),
-    ]);
+  const [me, summary, home, friends, invitations, counts] = await Promise.all([
+    settle("social", getMySocial(account)),
+    settle("summary", getProfileSummary(account)),
+    settle("library", listMesocyclesForHome(account)),
+    settle("friends", listFriends(account)),
+    settle("invitations", listInvitations(account)),
+    settle("counts", getSocialCounts(account)),
+  ]);
 
   if (!me.ok) {
     return (
@@ -129,10 +126,14 @@ export default async function YouPage({
   const highlights = (
     <>
       {summaryValue === null ? (
-        <ReadFailedLine
-          message={PROFILE_COPY.highlightsFailed}
-          testId="highlights-failed"
-        />
+        // The summary's one Retry is the header's (RD-B-82); here, the line.
+        <p
+          role="status"
+          data-testid="highlights-failed"
+          className="flex min-h-11 items-center text-sm leading-5 text-text-secondary"
+        >
+          {PROFILE_COPY.highlightsFailed}
+        </p>
       ) : summaryValue.highlights.length === 0 ? (
         <div className="grid justify-items-center gap-3.5 px-2 py-7 text-center">
           <p className="text-sm leading-5 text-text-secondary">
@@ -169,21 +170,15 @@ export default async function YouPage({
     </>
   );
 
-  const workouts = months.ok ? (
-    <WorkoutsPanel
-      months={months.value.map((m) => ({
-        month: m.month,
-        workouts: monthWorkouts(m),
-      }))}
-      prevMonth={months.value[months.value.length - 1]?.prevMonth ?? null}
-      todayIso={today}
-      showHref={showMonthHref}
-    />
-  ) : (
-    <ReadFailedLine
-      message={PROFILE_COPY.workoutsFailed}
-      testId="workouts-failed"
-    />
+  const workouts = (
+    <Suspense fallback={<WorkoutsSkeleton />}>
+      <YouWorkouts
+        account={account}
+        through={sp.through}
+        todayIso={today}
+        finishedWorkouts={summaryValue?.counts.workouts ?? null}
+      />
+    </Suspense>
   );
 
   return (

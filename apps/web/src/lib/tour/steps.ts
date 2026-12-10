@@ -40,6 +40,7 @@ export const TOUR_ANCHORS = [
   "nav-plan",
   "nav-history",
   "nav-help",
+  "nav-settings",
   "page-plan",
   "plan-block",
   "plan-change-week",
@@ -199,13 +200,21 @@ const PLACEMENT: Record<TourStepId, TourPlacement> = {
   },
   "share-structure": note("/you"),
   // The gear on You (design §23): Settings and Profile & privacy live there.
+  // From 1024 px You draws no gear (Overload 2.0 B, `p3w-dProfile-*`,
+  // RD-B-78): the sidebar's gear, on your account row, is the target.
   settings: {
     route: "/you",
-    targets: [{ anchor: "you-settings" }],
+    targets: [
+      { anchor: "nav-settings", side: RAIL },
+      { anchor: "you-settings" },
+    ],
   },
   privacy: {
     route: "/you",
-    targets: [{ anchor: "you-settings" }],
+    targets: [
+      { anchor: "nav-settings", side: RAIL },
+      { anchor: "you-settings" },
+    ],
   },
   // Help & guides in the rail and sidebar, or You's "?" on a phone.
   help: {

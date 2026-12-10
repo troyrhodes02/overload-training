@@ -216,6 +216,9 @@ export function AppNav({
             href={SETTINGS_LINK.href}
             aria-label="Settings"
             title="Settings"
+            // The tours' Settings and Profile & privacy steps point here from
+            // 1024 px, where You draws no gear (Overload 2.0 B, RD-B-78).
+            {...tourAnchor("nav-settings")}
             className="hidden size-11 shrink-0 place-items-center rounded-full text-text-secondary hover:bg-surface-raised hover:text-foreground lg:grid"
           >
             <Settings aria-hidden className="size-5" strokeWidth={1.75} />

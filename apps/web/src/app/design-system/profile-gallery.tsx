@@ -290,6 +290,7 @@ export function ProfileGallery() {
                     { month: "2026-12", workouts: WORKOUTS.slice(0, 3) },
                   ]}
                   prevMonth="2026-11"
+                  neverFinished={false}
                   todayIso={TODAY}
                   showHref={() => "/design-system"}
                 />

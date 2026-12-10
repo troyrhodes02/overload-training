@@ -9,6 +9,7 @@ import {
 } from "@overload/shared/profile/blocks";
 import { calendarHref } from "@/components/history/calendar-links";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 /**
@@ -76,29 +77,33 @@ export type WorkoutMonth = {
 };
 
 /**
- * The Workouts tab (design §6.5; `p3s-meWorkouts-*`; RD-B-11, RD-B-12):
- * each loaded month, newest first, as "December · 4 workouts" with Calendar
- * (History's calendar at that month) over a grid of tiles (three columns on
- * a phone, five from 768 px, two at 200 % zoom), or "No workouts finished in
- * December yet." for a month with none. "Show November" loads the earlier
- * month below while there is one. With nothing ever finished: "Finished
- * workouts show here." and Go to Today.
+ * The Workouts tab (design §6.5; `p3s-meWorkouts-*`; RD-B-11, RD-B-12,
+ * RD-B-76): each loaded month, newest first, as "December · 4 workouts" with
+ * Calendar (History's calendar at that month) over a grid of tiles (three
+ * columns on a phone, five from 768 px, two at 200 % zoom), or "No workouts
+ * finished in December yet." for a month with none. "Show November" loads
+ * the earlier month below while there is one within the twelve-month cap.
+ * With nothing ever finished (`neverFinished`, decided by the page from the
+ * profile summary's count, RD-B-81): "Finished workouts show here." and Go
+ * to Today.
  */
 export function WorkoutsPanel({
   months,
   prevMonth,
+  neverFinished,
   todayIso,
   showHref,
 }: {
   months: readonly WorkoutMonth[];
-  /** The month before the oldest loaded one; null at the first month. */
+  /** The month "Show" loads next; null at the first month or the cap. */
   prevMonth: string | null;
+  /** No finished workout ever: the empty state instead of month lines. */
+  neverFinished: boolean;
   todayIso: string;
   /** The URL that loads down to a month (`?tab=workouts&through=`). */
   showHref: (month: string) => string;
 }) {
-  const none = months.every((m) => m.workouts.length === 0);
-  if (none && prevMonth === null) {
+  if (neverFinished) {
     return (
       <div className="grid justify-items-center gap-3.5 px-2 py-7 text-center">
         <p className="text-sm leading-5 text-text-secondary">
@@ -163,6 +168,31 @@ export function WorkoutsPanel({
           </Button>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The Workouts tab while its months load (RD-B-79): a month line and a row of
+ * tile shapes, hidden from assistive technology; the panel is marked busy.
+ */
+export function WorkoutsSkeleton() {
+  return (
+    <div
+      aria-busy="true"
+      aria-label={PROFILE_COPY.tabs.workouts}
+      data-testid="workouts-loading"
+      className="grid gap-3"
+    >
+      <Skeleton aria-hidden className="h-5 w-40" />
+      <div
+        aria-hidden
+        className="grid grid-cols-2 gap-2 min-[340px]:grid-cols-3 md:grid-cols-5"
+      >
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-[104px] w-full rounded-card" />
+        ))}
+      </div>
     </div>
   );
 }

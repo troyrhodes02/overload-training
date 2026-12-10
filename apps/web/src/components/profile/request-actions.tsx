@@ -41,7 +41,7 @@ export function RequestActions({
           variant="quiet"
           disabled={pending}
           onClick={() => run("accept")}
-          className="bg-accent-soft font-semibold text-accent-text hover:brightness-95"
+          className="bg-accent-soft font-semibold text-accent-text hover:ring-1 hover:ring-accent-edge hover:ring-inset"
         >
           {SOCIAL_COPY.accept}
         </Button>

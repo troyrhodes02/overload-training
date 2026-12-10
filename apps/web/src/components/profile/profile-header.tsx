@@ -67,13 +67,15 @@ function HiddenLock({ className }: { className?: string }) {
  * handle (with the lock when hidden from search), or "You" with no username,
  * then Help ("?") and Settings (the gear), 44 px capsules. The handle is not
  * a heading on the web: the name is the page's `h1` (design §10). From
- * 768 px (the desktop header, design §6.2) the handle sits beside the name
- * instead, and the two capsules stay at the top right, so You keeps the gear and "?" that the tour and Help
- * point at (RD-B-69).
+ * 768 px (the desktop header, design §6.2; `p3w-dProfile-*`) the handle sits
+ * beside the name and the "?" goes: the rail and the sidebar carry Help &
+ * guides. The gear stays at the top right on the rail (768–1023), which has
+ * no Settings link, and goes from 1024, where the sidebar's gear carries
+ * Settings and the tour's Settings step (RD-B-78).
  */
 export function ProfileTopBar({ me }: { me: OwnProfile | null }) {
   return (
-    <div className="flex items-center gap-2 md:absolute md:top-0 md:right-0">
+    <div className="flex items-center gap-2 md:absolute md:top-0 md:right-0 lg:hidden">
       <p
         className="flex min-w-0 flex-1 items-center gap-1.5 text-[17px] leading-[22px] font-semibold tracking-[-0.01em] md:hidden"
         data-testid="profile-handle"
@@ -89,7 +91,7 @@ export function ProfileTopBar({ me }: { me: OwnProfile | null }) {
         aria-label="Help"
         title="Help"
         {...tourAnchor("you-help")}
-        className={CAPSULE}
+        className={cn(CAPSULE, "md:hidden")}
       >
         <CircleQuestionMark aria-hidden className="size-5" strokeWidth={1.75} />
       </Link>
@@ -203,11 +205,12 @@ export function ProfileHeader({
   // profile is findable (design §6.1).
   const showHandleLine =
     me.username !== null && (me.displayName !== null || hidden);
+  // A failed summary has one line with Retry, under the name at every
+  // width (RD-B-82); the counts' places stay empty, never zeros.
   const failed = countsFailed ? (
     <ReadFailedLine
       message={PROFILE_COPY.countsFailed}
       testId="counts-failed"
-      className="flex-1"
     />
   ) : null;
   return (
@@ -220,12 +223,12 @@ export function ProfileHeader({
         <div className="flex min-w-0 flex-1 md:hidden">
           {counts ? (
             <ProfileCounts counts={counts} stacked />
-          ) : (
-            (failed ?? <CountsSkeleton />)
+          ) : countsFailed ? null : (
+            <CountsSkeleton />
           )}
         </div>
       </div>
-      <div className="grid min-w-0 gap-3 md:flex-1 md:gap-2 md:pr-28">
+      <div className="grid min-w-0 gap-3 md:flex-1 md:gap-2 md:pr-14 lg:pr-0">
         <div className="grid gap-0.5 md:flex md:flex-wrap md:items-baseline md:gap-x-2.5">
           <Heading
             className="text-[22px] leading-7 font-semibold tracking-[-0.02em] break-words md:text-[28px] md:leading-[34px]"
@@ -247,48 +250,56 @@ export function ProfileHeader({
           {me.username === null ? (
             <Link
               href={ACCOUNT_DETAILS_HREF}
-              className="w-fit rounded-sm text-sm leading-5 font-medium text-accent-text hover:underline"
+              // A 44 px target around the one-line link (RD-B-83).
+              className="relative w-fit rounded-sm text-sm leading-5 font-medium text-accent-text after:absolute after:-inset-x-1 after:-inset-y-3 after:content-[''] hover:underline"
             >
               {PROFILE_COPY.chooseUsername}
             </Link>
           ) : null}
         </div>
-        <div className="hidden md:block">
-          {counts ? (
-            <ProfileCounts counts={counts} stacked={false} />
-          ) : (
-            (failed ?? <CountsSkeleton inline />)
-          )}
-        </div>
+        {failed}
+        {countsFailed ? null : (
+          <div className="hidden md:block">
+            {counts ? (
+              <ProfileCounts counts={counts} stacked={false} />
+            ) : (
+              <CountsSkeleton inline />
+            )}
+          </div>
+        )}
         {me.bio ? (
           <p className="text-sm leading-5 whitespace-pre-line">{me.bio}</p>
         ) : null}
-        <div className="flex gap-2.5 pt-1 md:gap-2 md:pt-0.5">
-          <Button
-            asChild
-            variant="secondary"
-            className="flex-1 md:h-9 md:flex-none md:px-3.5 md:text-sm"
-          >
+        {/* Phone: two equal 44 px buttons. From 768 px: three small pills,
+            each with the 44 px hit area of size sm (RD-B-83). */}
+        <div className="flex gap-2.5 pt-1 md:hidden">
+          <Button asChild variant="secondary" className="flex-1">
             <Link href={PROFILE_PRIVACY_HREF}>
               <SquarePen aria-hidden />
               {SOCIAL_COPY.editProfile}
             </Link>
           </Button>
-          <Button
-            asChild
-            variant="secondary"
-            className="flex-1 md:h-9 md:flex-none md:px-3.5 md:text-sm"
-          >
+          <Button asChild variant="secondary" className="flex-1">
             <Link href={FIND_FRIENDS_HREF}>
               <UserPlus aria-hidden />
               {PROFILE_COPY.findFriends}
             </Link>
           </Button>
-          <Button
-            asChild
-            variant="secondary"
-            className="hidden md:inline-flex md:h-9 md:px-3.5 md:text-sm"
-          >
+        </div>
+        <div className="hidden gap-2 pt-0.5 md:flex">
+          <Button asChild variant="secondary" size="sm">
+            <Link href={PROFILE_PRIVACY_HREF}>
+              <SquarePen aria-hidden />
+              {SOCIAL_COPY.editProfile}
+            </Link>
+          </Button>
+          <Button asChild variant="secondary" size="sm">
+            <Link href={FIND_FRIENDS_HREF}>
+              <UserPlus aria-hidden />
+              {PROFILE_COPY.findFriends}
+            </Link>
+          </Button>
+          <Button asChild variant="secondary" size="sm">
             <Link href={PROFILE_PRIVACY_HREF}>
               <ShieldCheck aria-hidden />
               {PROFILE_COPY.privacy}

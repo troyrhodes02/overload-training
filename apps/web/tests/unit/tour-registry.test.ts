@@ -259,8 +259,8 @@ describe("the five tours (A5 spec §12.1, design §13)", () => {
       friends: "/you you-friends",
       shared: "/you you-shared",
       "share-structure": "/you note",
-      settings: "/you you-settings",
-      privacy: "/you you-settings",
+      settings: "/you nav-settings,you-settings",
+      privacy: "/you nav-settings,you-settings",
       help: "/you nav-help,you-help",
     });
   });
@@ -456,7 +456,37 @@ describe("Overload 2.0 A4 guidance (OVE-359, spec §12, RD-A4-50)", () => {
 
   it("A5: the Settings step points at the gear on You, and Settings → Take a tour opens Help at Guided tours", () => {
     expect(step("settings").route).toBe("/you");
-    expect(step("settings").targets).toEqual([{ anchor: "you-settings" }]);
+    // Overload 2.0 B (RD-B-78): from 1024 px You draws no gear, so the
+    // sidebar's gear (on your account row) comes first; on a phone and the
+    // rail, You's gear. The words stay A5's.
+    expect(step("settings").targets).toEqual([
+      { anchor: "nav-settings", side: "right" },
+      { anchor: "you-settings" },
+    ]);
+    expect(step("privacy").targets).toEqual([
+      { anchor: "nav-settings", side: "right" },
+      { anchor: "you-settings" },
+    ]);
+    const nav = fs.readFileSync(
+      path.join(SRC, "components/shell/app-nav.tsx"),
+      "utf8",
+    );
+    // On the sidebar's gear, which shows from 1024 px only.
+    expect(nav).toMatch(
+      /href=\{SETTINGS_LINK\.href\}[\s\S]{0,400}\{\.\.\.tourAnchor\("nav-settings"\)\}[\s\S]{0,40}className="hidden [^"]*lg:grid"/,
+    );
+    const header = fs.readFileSync(
+      path.join(SRC, "components/profile/profile-header.tsx"),
+      "utf8",
+    );
+    // You's capsules: the bar goes from 1024, the "?" from 768.
+    expect(header).toMatch(/md:absolute md:top-0 md:right-0 lg:hidden/);
+    expect(header).toMatch(
+      /\{\.\.\.tourAnchor\("you-help"\)\}\s*className=\{cn\(CAPSULE, "md:hidden"\)\}/,
+    );
+    expect(header).toMatch(
+      /\{\.\.\.tourAnchor\("you-settings"\)\}\s*className=\{CAPSULE\}/,
+    );
     expect(step("settings").body).toBe(
       "Your account, appearance and data live behind the gear on You. Take a tour in Settings opens Guided tours, where any tour replays.",
     );

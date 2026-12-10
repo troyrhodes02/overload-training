@@ -145,9 +145,10 @@ it("the profile summary reads the exercise list only without calls (Overload 2.0
   // Overload 2.0 B PR 3: and from nothing else. The page and its reads
   // resolve no plan and read no call; Highlights are getProfileSummary's.
   const reads = code(path.join(SRC, "app/(app)/you/reads.ts"));
+  const workouts = code(path.join(SRC, "app/(app)/you/workouts-section.tsx"));
   expect(you).toMatch(/\bgetProfileSummary\(account\)/);
   expect(you).toMatch(/summaryValue\.highlights/);
-  for (const src of [you, reads]) {
+  for (const src of [you, reads, workouts]) {
     expect(src).not.toMatch(UNGATED);
     expect(src).not.toMatch(
       /\b(listLoggedExercises|getExerciseListCalls|resolveRequestEntitlement|resolveEntitlement|computeEntitlement|checkPlan|requireCapability|getOccurrenceProgression|getExerciseHistory|getPlannedProgression)\b/,

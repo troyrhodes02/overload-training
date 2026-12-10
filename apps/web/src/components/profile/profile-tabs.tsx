@@ -35,7 +35,8 @@ export const PROFILE_TABS_ID = "profile-sections";
  * over a 2 px `accent` underline, a hairline `edge` under the strip. No
  * slide: the panel changes at once, so Reduce Motion needs nothing more.
  *
- * Every panel is rendered on the server, so choosing a tab requests nothing.
+ * Every panel is rendered on the server and stays mounted (hidden when not
+ * selected), so choosing a tab requests nothing and loses nothing.
  */
 export function ProfileTabsView({
   id,
@@ -76,7 +77,14 @@ export function ProfileTabsView({
         })}
       </TabsList>
       {PROFILE_TABS.map((tab) => (
-        <TabsContent key={tab} value={tab} className="grid gap-5 pt-4">
+        <TabsContent
+          key={tab}
+          value={tab}
+          // Every panel stays mounted (RD-B-80): each tab's aria-controls
+          // resolves, and a panel keeps its state (Show all) across tabs.
+          forceMount
+          className="grid gap-5 pt-4 data-[state=inactive]:hidden"
+        >
           {panels[tab]}
         </TabsContent>
       ))}
