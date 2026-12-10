@@ -43,7 +43,7 @@ Cut none of these:
 
 1. **Your profile (owner-only, both clients).**
    - The profile header of `p3s-me-*` and `p3w-dProfile-*`: placeholder avatar, three counts (Workouts, Friends, Goals reached), display name, `@username` with a lock and "Private profile" when hidden from search, bio, Edit profile and Find friends (and Privacy on desktop).
-   - The Friend requests and Shared with you rows (desktop: the right column's request and inbox cards).
+   - The Friend requests and Shared with me rows (desktop: the right column's request and inbox cards).
    - Three tabs: **Highlights** (best sets per lift, then achievements), **Blocks** (active, drafts, archived) and **Workouts** (a grid of finished workouts by month).
    - **Records:** a lift's best set, the Free record History → Exercises already shows. **Achievements:** quiet milestones computed on read (first workout, workout counts, each goal reached, each block trained to its final week).
    - The standing note: "Only you see Highlights, Blocks and Workouts. Friends see your name, username and bio."

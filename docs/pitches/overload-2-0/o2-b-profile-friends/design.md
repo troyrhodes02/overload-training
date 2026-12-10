@@ -43,7 +43,7 @@ You open a friend and see who they are and what the two of you have passed back 
 | Area | Today | B |
 |---|---|---|
 | You header (both) | "You" title with "?" and gear; a centred card: avatar 88, name, handle and lock, bio, privacy line, Edit profile, Find friends | The `@username` header with a lock (§6.1); the left-aligned `ProfileHeader` with three counts (`p3s-me-*`); the privacy line moves out (it stays on Settings → Profile & privacy's row) |
-| You rows | "Friends and requests" and "Shared with me" with counts (web badge, iPhone "N new") | "Friend requests" (names, badge) and "Shared with you" (newest title and sender, badge) in one grouped card (§6.2) |
+| You rows | "Friends and requests" and "Shared with me" with counts (web badge, iPhone "N new") | "Friend requests" (names, badge) and "Shared with me" (newest title and sender, badge) in one grouped card (§6.2) |
 | You below the rows | The owner note | Highlights · Blocks · Workouts tabs, then the owner note |
 | Desktop You | The phone layout, centred at 672 px | Profile and side column (`p3w-dProfile-*`) |
 | Friends (web `/people`) | 27B page: my-profile card, hidden notice, inline username search, Requests, Friends, "Blocked · N" link; shadcn defaults | Layered list (`p3s-friends-*`); Find people at `/people/find`; desktop list and profile (`p3w-dFriends-*`) |
@@ -78,7 +78,7 @@ You (tab root; iPhone route `more`, web `/you`)
 ├── header: @username [lock]           (?) Help   (gear) Settings
 ├── ProfileHeader: avatar · Workouts · Friends · Goals reached
 │   name · handle line · bio · [Edit profile] [Find friends] ([Privacy] desktop)
-├── rows: Friend requests (badge) · Shared with you (badge)
+├── rows: Friend requests (badge) · Shared with me (badge)
 ├── tabs: Highlights | Blocks | Workouts
 │   ├── Highlights: best-set tiles (≤ 4) · "All exercises" · Achievements
 │   ├── Blocks: active · drafts · archived
@@ -117,8 +117,8 @@ Desktop: You → Profile · Friends · Shared in the sidebar (A2). Profile is pr
    - Two equal secondary buttons: Edit profile (square-pen) → Profile & privacy; Find friends (user-plus) → Find people.
 3. **Rows card** (one grouped card, two rows ≥ 60):
    - **Friend requests** (user-plus tile): subtitle names the first two requesters by display name or `@username` ("Tess Ng and Ben", "Tess Ng, Ben and 1 more"); a `Badge` with the count. With none: title "Friends", subtitle "No requests waiting", no badge. Either way it opens Friends.
-   - **Shared with you** (inbox tile): subtitle "{title} from {name}" for the newest pending invitation; a `Badge` with the pending count. With none: subtitle "Nothing waiting". Opens Shared.
-4. **Tabs:** Highlights (trophy) · Blocks (layers) · Workouts (calendar-check). Highlights is selected on open.
+   - **Shared with me** (inbox tile; the shipped name, RD-B-49): subtitle "{title} from {name}" for the newest pending invitation; a `Badge` with the pending count. With none: subtitle "Nothing waiting". Opens Shared.
+4. **Tabs:** Highlights (star, the `highlights` icon, RD-B-44) · Blocks (layers) · Workouts (calendar-check). Highlights is selected on open.
 5. **Tab content** (§6.3 to §6.5).
 6. **Owner note** (eye-off): "**Only you see Highlights, Blocks and Workouts.** Friends see your name, username and bio."
 
@@ -133,7 +133,7 @@ Desktop: You → Profile · Friends · Shared in the sidebar (A2). Profile is pr
 - **≥ 1024 px:** content to 1,200 px in two columns, main (≈ 750) and side (360).
   - **Main, top:** avatar 112 (`accentEdge` ring); beside it the name in `title1` with `@sam_lifts` in `callout` `textSecondary` and the lock; the counts inline in one line ("**86** workouts **6** friends **4** goals reached", each a link); the bio; three secondary pills: Edit profile, Find friends, Privacy (shield-check → Profile & privacy).
   - **Main, below:** the tabs, full width, each a third.
-  - **Side column:** a card "FRIEND REQUESTS" with "All friends" (`accentText`) and up to three request rows with Accept (accent-soft pill) and × (Decline); with none, "No requests waiting." A card "SHARED WITH YOU" with "Inbox" and up to two pending invitation rows with Open; with none, "Nothing waiting." The owner note.
+  - **Side column:** a card "FRIEND REQUESTS" with "All friends" (`accentText`) and up to three request rows with Accept (accent-soft pill) and × (Decline); with none, "No requests waiting." A card "SHARED WITH ME" with "Inbox" and up to two pending invitation rows with Open; with none, "Nothing waiting." The owner note.
 - **768–1023 px (rail):** one column at 720: the desktop header, then the two side cards side by side, then the tabs, then the note.
 - **< 768 px:** Y1.
 
@@ -142,7 +142,7 @@ Desktop: You → Profile · Friends · Shared in the sidebar (A2). Profile is pr
 **Best sets** (the records, `RD-B-6`, `RD-B-7`):
 
 - Up to four tiles: two columns on phone, four across on desktop, one column at accessibility text sizes.
-- Each tile: the lift name (one line, truncated with the full name in the label), the best set "180 × 8" (bodyweight "BW × 15"; a machine's at its last gym), and the meta: "Best set · Dec 3". A lift whose latest finished performance set a new best set reads "**New** · Best set · Dec 4". A machine tile adds "at Northside Strength" on a second meta line.
+- Each tile: the lift name (one line, truncated with the full name in the label), the best set "180 × 8" (bodyweight "BW × 15"; a machine's at its last gym), and the meta: "Best set · Dec 3". A lift whose latest finished performance set a new best set reads "**New** · Best set · Dec 4". A machine tile adds "at Northside Strength" on a second meta line (your own gym on your own profile, which only you see, RD-B-46).
 - The tile opens the lift's exercise page in History (where Pro records and trends live behind their shipped gates).
 - Under the tiles, a text link "All exercises ›" → History → Exercises.
 - **Which lifts:** non-archived lifts with a best set; first those with a new best set, then barbell-and-dumbbell (loaded) lifts, then machines, then bodyweight; within each, the most recently trained first; then by name (RD-B-7).
@@ -156,8 +156,8 @@ Desktop: You → Profile · Friends · Shared in the sidebar (A2). Profile is pr
   |---|---|---|---|
   | First workout | "First workout" | "Aug 24, 2026" | the workout in History |
   | Workout milestone (10, 25, 50, 100, 250, 500, 1,000) | "100 workouts" | "Reached Nov 20" | — (no chevron) |
-  | Goal reached | "Barbell Bench Press 225 × 5" | "Goal reached Nov 2" | Goals history |
-  | Block finished | "Finished Strength Block 1" | "Nov 15" | the block |
+  | Goal reached | "Barbell Bench Press 225 × 5" (a machine goal adds "at {gym}", RD-B-46) | "Goal reached Nov 2" (the stored completion date; it never moves) | Goals history |
+  | Block finished (the block is over, meaning archived or past its last day, and you trained in its final week) | "Finished Strength Block 1" | "Nov 15" (your last workout in its final week) | the block |
 
 - Dates show the year when it is not this year ("Aug 24, 2025").
 - No art, no progress toward the next milestone, no streak.
@@ -168,7 +168,7 @@ Desktop: You → Profile · Friends · Shared in the sidebar (A2). Profile is pr
 
 - One grouped card. Order: the active block, drafts (newest first), archived (newest first).
 - Row: layers tile, name (`bodyStrong`), meta (`caption`), a neutral `Tag` (Active, Draft, Archived), chevron.
-  - Active: "Week 4 of 6 · Upper/lower · 4 days".
+  - Active: "Week 4 of 6 · Upper/lower · 4 sessions" ("1 session"; the block's session count, not scheduled days, RD-B-48).
   - Draft: "4 weeks · not started".
   - Archived: "Oct 5 – Nov 15 · 6 weeks · 22 workouts" (finished workouts in that block; "1 workout").
 - A row opens the block (web `/plan/[mesocycleId]`; iPhone the plan library block screen, pushed in the You stack).
@@ -178,7 +178,10 @@ Desktop: You → Profile · Friends · Shared in the sidebar (A2). Profile is pr
 
 - Header row: "December · 4 workouts" (`callout` `textSecondary`) and a "Calendar" text button (calendar icon) → History's calendar at that month.
 - A grid of finished workouts in the month, newest first: three columns on phone, five on desktop, two at accessibility sizes.
-- Tile: "Fri · Dec 4" (`caption`), the session name in `headline` ("Wing-It" for a Wing-It workout's shipped name), a dot row of working sets logged against planned (at most 12 dots; Wing-It, with no plan, fills one dot per set), then "9 sets".
+- Tile: "Fri · Dec 4" (`caption`), the session name in `headline` ("Wing-It" for a Wing-It workout's shipped name), a dot row of working sets logged against planned, then the label (RD-B-47):
+  - at or below the plan: one dot per planned set (at most 12), filled for each working set; label "9 sets";
+  - above the plan (an exercise added during the workout, A3b): one dot per working set (at most 12), all filled; label "14 sets, 12 planned";
+  - Wing-It (no plan): one filled dot per set (at most 12); label "9 sets".
 - A tile opens the logged workout (web `/history/[id]`; iPhone pushed in the You stack).
 - Under the grid, "Show November" loads the previous month below, as long as there is one (the calendar's `prevMonth`).
 - **This month has no finished workout yet** but earlier months do: "No workouts finished in December yet." then the previous month's grid is loaded at once.
@@ -212,30 +215,32 @@ The shipped search moved to its own screen: a search field ("Search by username"
 5. Bio, centred.
 6. Controls, two equal buttons:
    - left, secondary: the relationship control (§6.9);
-   - right, primary: **Send a workout** (send icon) → the send picker (§6.10). Disabled when the server says you can't send (`canSend` false), with the shipped line under the buttons: "That person isn't accepting workouts from you." Hidden for a blocked account.
+   - right: **Send a workout** (send icon) → the send picker (§6.10). Primary for a friend; secondary for an outgoing request or no relationship (as `p3s-states-*` frame 2 draws it). Always enabled where shown: the screen never reads `canSend` and never hints at the person's sharing choice. If they don't accept workouts from you, the send itself is refused with the shipped "That person isn't accepting workouts from you." after you confirm it (RD-B-42). Hidden for an incoming request, a blocked account and not found.
 7. **BETWEEN YOU** (section label) — a grouped card of up to ten rows, newest first, from your own inbox and outbox filtered to this person, pending and accepted only (RD-B-13):
 
    | Row | Icon | Title | Subtitle | Trailing |
    |---|---|---|---|---|
-   | Their pending invitation | the kind's icon | the title | "Block from Jordan Lee · waiting for you" | Open (→ the invitation) |
-   | Their accepted invitation | the kind's icon | the title | "Template from Jordan Lee · added Nov 30" | chevron (→ the invitation) |
-   | Your pending send | send | the title | "You sent the structure · Dec 4 · waiting" | — |
-   | Your accepted send | send | the title | "You sent the block · Nov 21 · added" | — |
+   | Their pending invitation | the kind's icon | the title | "Training block from Jordan Lee · waiting for you" | Open (→ the invitation) |
+   | Their accepted invitation | the kind's icon | the title | "Workout from Jordan Lee · added Nov 30" | chevron (→ the invitation) |
+   | Your pending send | send | the title | "You sent the workout structure · Dec 4 · waiting" | — |
+   | Your accepted send | send | the title | "You sent the training block · Nov 21 · added" | — |
 
-   Kind icons: block = layers, template (a planned workout) = copy, structure (a finished workout's structure) = calendar-check. Dates are the invitation's own dates (sent, or added), never training dates. A link "All in Shared ›" closes the section. **None:** "Nothing shared between you yet." (one line, no action).
+   Kind words are the shipped invitation labels ("Workout", "Workout structure", "Training block", RD-B-49). Kind icons: block = layers, template (a planned workout) = copy, structure (a finished workout's structure) = calendar-check. Between you reads your inbox as Shared loads it (the newest 50 each way); anything older is in Shared (RD-B-45). Dates are the invitation's own dates (sent, or added), never training dates. A link "All in Shared ›" closes the section. **None:** "Nothing shared between you yet." (one line, no action).
 8. The privacy line (lock): "**Jordan Lee's training stays private.** Friends see a name, username and bio. Workouts, records, plans and gyms are never shown, even to friends." The name is the display name as written, or `@username` (RD-B-21).
 
 ### 6.9 Relationship states (`p3s-states-*` frames 1 to 4)
 
 | State | Relationship control | Send a workout | Note | Between you |
 |---|---|---|---|---|
-| Friends | "Friends ▾": Remove friend (confirm, shipped words), Block | Enabled if `canSend` | Privacy line | Shown |
+| Friends | "Friends ▾": Remove friend (confirm, shipped words), Block | Primary, enabled | Privacy line | Shown |
 | Their request (incoming) | Accept (primary) and Decline (secondary) replace both buttons | — (after Accept) | "{Name} wants to be friends. Accepting shares nothing about your training." (RD-B-14) | Shown |
-| Your request (outgoing) | "Requested ▾" (clock): Cancel request, Block | Enabled if `canSend`, else disabled with "That person isn't accepting workouts from you." | Privacy line | Shown |
-| None (found by search, or related by an invitation) | "Add friend" (user-plus) | As above | Privacy line | Shown |
+| Your request (outgoing) | "Requested ▾" (clock): Cancel request, Block | Secondary, enabled (frame 2) | Privacy line (no preference note, RD-B-14) | Shown |
+| None (found by search, or related by an invitation) | "Add friend" (user-plus) | Secondary, enabled | Privacy line | Shown |
 | You blocked them | "Unblock" (full width) | Hidden | "**You blocked this account.** {Name} can't find you, see your profile or send you anything. {Name} isn't told." (ban icon) | Hidden |
 | Not found (missing, hidden, suspended, blocking) | — | — | Centred: user-x tile, "We couldn't find that person.", "Check the username and try again.", "Search again" → Find people | Hidden |
 | Yourself | Your own profile opens instead (`/you`, the You root) | — | — | — |
+
+In every state, a send the server refuses shows the shipped refusal after Send is confirmed (on iPhone in the confirmation sheet's banner, on the web inline on the send page); nothing before that says whether the person accepts workouts from you (RD-B-42).
 
 Block and Remove friend ask first, with the shipped titles and bodies. Blocking from "···" is available in every state except blocked and not found.
 
@@ -246,7 +251,7 @@ Block and Remove friend ask first, with the shipped titles and bodies. Blocking 
   - **THIS BLOCK'S WORKOUTS:** the active block's sessions ("Upper A · 6 exercises"), sent as a workout (template);
   - **RECENT WORKOUTS:** finished workouts of this and last month, newest first, at most ten ("Upper A · Fri, Dec 4"), sent as the structure;
   - **BLOCKS:** your active, draft and archived blocks, sent as a block.
-- Choosing one shows the shipped confirmation: "{Name} gets {title} under Shared with me and decides whether to add it." with Send. Success: "Sent to @{username}." and the profile's Between you gains the row. The shipped refusal lines apply (not accepting, cap, rate limit, not found).
+- The picker never reads `canSend`; it lists your sources for anyone you can open and haven't blocked. Choosing one shows the shipped confirmation: "{Name} gets {title} under Shared with me and decides whether to add it." with Send. Success: "Sent to @{username}." and the profile's Between you gains the row. The shipped refusal lines apply after Send (not accepting, cap, rate limit, not found), and the picker stays open so you can cancel (RD-B-42).
 - A section with nothing in it is omitted. All three empty: "You have nothing to send yet."
 
 ### 6.11 Your profile with no username, or a new account
@@ -257,7 +262,7 @@ Block and Remove friend ask first, with the shipped titles and bodies. Blocking 
 ## 7. Navigation flows
 
 - You → count "Workouts" → Workouts tab (same screen). → "Friends" → F1. → "Goals reached" → Goals history.
-- You → Friend requests row → F1 (Requests at the top). You → Shared with you row → Shared (shipped).
+- You → Friend requests row → F1 (Requests at the top). You → Shared with me row → Shared (shipped).
 - You → Find friends → F2. You → Edit profile → Profile & privacy (shipped).
 - You → a highlight tile → the exercise page in History. → a block → the block. → a workout tile → the logged workout. → Calendar → History, Calendar, at that month.
 - F1 → a friend → P1. F1 → (+) → F2 → a result → P1.
@@ -275,7 +280,7 @@ Block and Remove friend ask first, with the shipped titles and bodies. Blocking 
 |---|---|
 | The account's own profile fields | The whole page's error state, "Couldn't load your profile." Retry |
 | Counts and achievements (`profile-summary`) | The header without the counts row, and under it "Couldn't load your counts." Retry. The Achievements section shows nothing |
-| Highlights (the exercise list) | In the tab: "Couldn't load your best sets." Retry |
+| Highlights (in the profile summary, RD-B-43) | In the tab: "Couldn't load your best sets." Retry (it retries the summary). A failed plan check never affects it: the summary resolves no plan |
 | Blocks (plan library) | In the tab: "Couldn't load your blocks." Retry |
 | Workouts (a calendar month) | In the tab: "Couldn't load your workouts." Retry |
 | Friends or invitations (the rows) | The row keeps its title, no subtitle and no badge |
@@ -304,7 +309,7 @@ Highlights: 2 → 4 columns. Workouts: 3 → 5 columns. At accessibility text si
 - **Counts:** each is one element, "86 workouts", a link or button. The lock reads "Private profile, hidden from search".
 - **Tabs:** iPhone `tablist` with `tab` items and their selected state; web links with `aria-current`.
 - **Highlight tile:** one element: "Barbell Bench Press, best set 180 pounds for 8 reps, Dec 3, new best set". Bodyweight reads "bodyweight for 15 reps".
-- **Workout tile:** "Friday, Dec 4, Lower A, 9 of 12 planned sets" (Wing-It: "9 sets"). The dot row is hidden from assistive technology.
+- **Workout tile:** "Friday, Dec 4, Lower A, 9 of 12 planned sets"; above the plan "Thursday, Dec 3, Upper A, 14 sets, 12 planned"; Wing-It "9 sets". The dot row is hidden from assistive technology.
 - **Achievement row:** "100 workouts, reached Nov 20".
 - **Badges:** "2 new" after the row's title.
 - **Between you row:** title, subtitle, and the trailing action ("Open Hypertrophy Base").
@@ -316,7 +321,8 @@ Highlights: 2 → 4 columns. Workouts: 3 → 5 columns. At accessibility text si
 ## 11. Privacy and data sensitivity
 
 - Your profile's data is read only for you, on the server, from your own rows; the API serves it only to your bearer token.
-- A friend's profile response is unchanged (`username`, `displayName`, `relationship`, `bio`, `canSend`). No count, record, date, gym or setting of theirs is fetched or shown.
+- A friend's profile response is unchanged (`username`, `displayName`, `relationship`, `bio`, `canSend`). No count, record, date or gym of theirs is fetched or shown, and `canSend` is never rendered, so no screen shows their sharing choice before a send (RD-B-42).
+- Gyms appear only on your own profile (a machine tile, a machine goal), to you alone (RD-B-46).
 - Between you is your own inbox and outbox (already shown under Shared), filtered by the username on your device or your server render. It is never shown on a not-found profile.
 - First and last names never appear on a social surface (the own-profile name is the display name).
 - The relationship notes never reveal the other person's discoverability or sharing choice (RD-B-14).
@@ -350,6 +356,7 @@ Every screen in §6 is specified in light and dark through tokens only, and the 
 
 | Concept | Lucide | SF Symbol |
 |---|---|---|
+| `highlights` (Highlights tab; `trophy` stays `newBestSet`'s alone) | `star` | `star` |
 | `workouts` (Workouts tab, structure kind) | `calendar-check` | `calendar.badge.checkmark` |
 | `achievement` | `medal` | `medal` |
 | `ownerOnly` (the owner note) | `eye-off` | `eye.slash` |
@@ -379,10 +386,10 @@ The gallery (`/dev/design-system`) gains `ProfileHeader`, `ProfileTabs`, `Highli
 
 1. **No glow on Send a workout** (`p3s-friend-*`, `p3w-dFriends-*` draw a blurred blue shadow). Solid fill, no shadow (OD-15).
 2. **Request from a private profile** (frame 1): "Tess isn't in search. You can see this profile because Tess sent you a request." becomes "Tess wants to be friends. Accepting shares nothing about your training." The board's sentence would need a new field about another account's discoverability (RD-B-14).
-3. **Request sent** (frame 2): "Nina accepts workouts from friends only." becomes the shipped "That person isn't accepting workouts from you.", shown when the server's `canSend` is false, with Send a workout disabled. The board's sentence would reveal Nina's setting (RD-B-14).
+3. **Request sent** (frame 2): the note "Nina accepts workouts from friends only." is dropped; the state shows the privacy line, and Send a workout stays enabled and secondary as the frame draws it. If Nina refuses workouts from you, the shipped "That person isn't accepting workouts from you." appears only after a send is confirmed. The board's sentence, or a disabled button, would reveal Nina's setting (RD-B-14, RD-B-42).
 4. **Between you, your sends** (`p3s-friend-*`): "not opened" becomes "waiting", because Overload records no reads; your sends have no chevron, because the outbox has no detail screen (RD-B-15).
 5. **Achievements** are not drawn on any board. OD-8 requires them; they sit under the tiles in Highlights as quiet rows (RD-B-8, RD-B-24).
-6. **A machine's best set** adds the gym on its tile (owner-only), because a machine's best is per gym (A4).
+6. **A machine's best set** adds the gym on its tile (owner-only), because a machine's best is per gym (A4). Design-system social rule 5 (no gym locations on social surfaces) governs what others see, not your own profile (RD-B-46).
 7. **The handle line** drops the privacy line ("Hidden from search · Friends can send you workouts") that A2 put on the card; the board has none (RD-B-17).
 8. **Names as written.** The boards shorten "Jordan Lee" to "Jordan" in "Block from Jordan" and "Jordan's training stays private." Overload has only the display name the person typed (or the username), so it uses that whole: "Block from Jordan Lee". It never guesses a first name (RD-B-21).
 

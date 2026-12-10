@@ -56,11 +56,11 @@ import {
   ShieldCheck,
   Sparkles,
   SquarePen,
+  Star,
   Sun,
   Target,
-  Trophy,
-  User,
   UserPlus,
+  UserRound,
   UserX,
   X,
   type LucideIcon,
@@ -157,7 +157,7 @@ const COPY = {
   friendRequests: "Friend requests",
   friendsRow: "Friends",
   noRequests: "No requests waiting",
-  sharedWithYou: "Shared with you",
+  sharedWithMe: "Shared with me", // shipped SOCIAL_COPY.sharedWithMe (RD-B-49)
   nothingWaiting: "Nothing waiting",
   tabs: ["Highlights", "Blocks", "Workouts"] as const,
   allExercises: "All exercises",
@@ -230,7 +230,7 @@ const ACHIEVEMENTS = [
 ];
 
 const BLOCKS = [
-  { name: "Strength Block 2", meta: "Week 4 of 6 · Upper/lower · 4 days", tag: "Active" },
+  { name: "Strength Block 2", meta: "Week 4 of 6 · Upper/lower · 4 sessions", tag: "Active" },
   { name: "Peaking Block", meta: "4 weeks · not started", tag: "Draft" },
   { name: "Strength Block 1", meta: "Oct 5 – Nov 15 · 6 weeks · 22 workouts", tag: "Archived" },
   { name: "Hypertrophy Base", meta: "Aug 24 – Oct 4 · 6 weeks · 21 workouts", tag: "Archived" },
@@ -238,7 +238,7 @@ const BLOCKS = [
 
 const WORKOUTS = [
   { date: "Fri · Dec 4", name: "Lower A", done: 9, planned: 12 },
-  { date: "Thu · Dec 3", name: "Upper A", done: 12, planned: 12 },
+  { date: "Thu · Dec 3", name: "Upper A", done: 14, planned: 12 }, // an A3b addition: above the plan (RD-B-47)
   { date: "Tue · Dec 1", name: "Lower B", done: 9, planned: 12 },
   { date: "Mon · Nov 30", name: "Upper B", done: 12, planned: 12 },
   { date: "Fri · Nov 27", name: "Lower A", done: 9, planned: 12 },
@@ -269,7 +269,7 @@ const JORDAN = {
   displayName: "Jordan Lee",
   relationship: "friends" as const,
   bio: "Powerlifting, three days a week. Squat first, always.",
-  canSend: true,
+  canSend: true, // carried by the shipped DTO; never read or rendered (RD-B-42)
 };
 
 // Between you: the viewer's own inbox and outbox filtered to Jordan, pending
@@ -277,9 +277,9 @@ const JORDAN = {
 // A person is named by their display name as they wrote it, or @username;
 // never a shortened or inferred first name (RD-B-21).
 const BETWEEN = [
-  { icon: Layers, title: "Hypertrophy Base", sub: "Block from Jordan Lee · waiting for you", action: "Open" as const },
-  { icon: Copy, title: "Push Day", sub: "Template from Jordan Lee · added Nov 30", action: "chevron" as const },
-  { icon: Send, title: "Upper B", sub: "You sent the structure · Dec 4 · waiting", action: null },
+  { icon: Layers, title: "Hypertrophy Base", sub: "Training block from Jordan Lee · waiting for you", action: "Open" as const },
+  { icon: Copy, title: "Push Day", sub: "Workout from Jordan Lee · added Nov 30", action: "chevron" as const },
+  { icon: Send, title: "Upper B", sub: "You sent the workout structure · Dec 4 · waiting", action: null },
 ];
 
 // ---------------------------------------------------------------------------
@@ -303,7 +303,7 @@ function Avatar({ t, size, ring }: { t: Th; size: number; ring?: "accent" }) {
         boxShadow: `0 0 0 ${ring ? 1.5 : 1}px ${ring ? t.accentEdge : t.edgeStrong}`,
       }}
     >
-      <User aria-hidden size={size * 0.42} strokeWidth={1.5} color={t.textSecondary} />
+      <UserRound aria-hidden size={size * 0.42} strokeWidth={1.5} color={t.textSecondary} />
     </div>
   );
 }
@@ -890,7 +890,7 @@ function InboxRows({ t, empty }: { t: Th; empty?: boolean }) {
       <Row
         t={t}
         icon={Inbox}
-        title={COPY.sharedWithYou}
+        title={COPY.sharedWithMe}
         sub={empty ? COPY.nothingWaiting : "Hypertrophy Base from Jordan Lee"}
         trailing={
           <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -904,7 +904,8 @@ function InboxRows({ t, empty }: { t: Th; empty?: boolean }) {
 }
 
 type TabName = (typeof COPY.tabs)[number];
-const TAB_ICONS: Record<TabName, LucideIcon> = { Highlights: Trophy, Blocks: Layers, Workouts: CalendarCheck };
+// RD-B-44: Highlights has its own map entry (star); trophy stays newBestSet's.
+const TAB_ICONS: Record<TabName, LucideIcon> = { Highlights: Star, Blocks: Layers, Workouts: CalendarCheck };
 
 function ProfileTabs({ t, active, onChange }: { t: Th; active: TabName; onChange?: (n: TabName) => void }) {
   return (
@@ -1023,12 +1024,25 @@ function BlocksList({ t }: { t: Th }) {
   );
 }
 
+// Shared workoutTile (spec §7.5, RD-B-47): with a plan, max(working, planned)
+// dots (12 at most), filled per working set, so sets above the plan fill every
+// dot; with no plan (Wing-It, or a planned sum of 0), one filled dot per set.
+function workoutTile(working: number, planned: number | null) {
+  const plan = planned && planned > 0 ? planned : null;
+  const dots = Math.min(12, plan === null ? working : Math.max(working, plan));
+  const filled = Math.min(working, dots);
+  const label = plan !== null && working > plan ? `${working} sets, ${plan} planned` : `${working} sets`;
+  const a11y =
+    plan === null ? `${working} sets` : working > plan ? `${working} sets, ${plan} planned` : `${working} of ${plan} planned sets`;
+  return { dots, filled, label, a11y };
+}
+
 function Dots({ t, done, planned }: { t: Th; done: number; planned: number | null }) {
-  const total = Math.min(12, planned ?? done);
+  const { dots, filled } = workoutTile(done, planned);
   return (
     <div aria-hidden style={{ display: "flex", gap: 3 }}>
-      {Array.from({ length: total }).map((_, i) => (
-        <span key={i} style={{ width: 6, height: 6, borderRadius: 6, background: i < done ? t.accent : t.surfaceInset }} />
+      {Array.from({ length: dots }).map((_, i) => (
+        <span key={i} style={{ width: 6, height: 6, borderRadius: 6, background: i < filled ? t.accent : t.surfaceInset }} />
       ))}
     </div>
   );
@@ -1048,14 +1062,14 @@ function WorkoutGrid({ t, columns = 3 }: { t: Th; columns?: number }) {
           <div
             key={w.date}
             role="link"
-            aria-label={`${w.date.replace(" · ", ", ")}, ${w.name}, ${w.planned ? `${w.done} of ${w.planned} planned sets` : `${w.done} sets`}`}
+            aria-label={`${w.date.replace(" · ", ", ")}, ${w.name}, ${workoutTile(w.done, w.planned).a11y}`}
             style={{ ...card(t, 16), padding: "10px 10px 12px", display: "grid", gap: 10 }}
           >
             <span style={{ ...ty.caption, color: t.textSecondary }}>{w.date}</span>
             <span style={ty.headline}>{w.name}</span>
             <div style={{ display: "grid", gap: 6 }}>
               <Dots t={t} done={w.done} planned={w.planned} />
-              <span style={{ ...ty.caption, color: t.textSecondary }}>{w.done} sets</span>
+              <span style={{ ...ty.caption, color: t.textSecondary }}>{workoutTile(w.done, w.planned).label}</span>
             </div>
           </div>
         ))}
@@ -1358,7 +1372,6 @@ function PersonProfile({
   name,
   username,
   bio,
-  canSend = true,
   pane,
 }: {
   t: Th;
@@ -1366,7 +1379,8 @@ function PersonProfile({
   name: string;
   username: string;
   bio?: string;
-  canSend?: boolean;
+  // No canSend prop (RD-B-42): the profile never reads the person's sharing
+  // choice. A refusal shows only after a confirmed send (SendPicker refused).
   pane?: boolean;
 }) {
   const hint = rel === "friends" ? "Friends" : rel === "incoming" ? "Wants to be friends" : rel === "outgoing" ? "Requested" : null;
@@ -1388,7 +1402,7 @@ function PersonProfile({
             <Btn t={t} icon={UserPlus} full>
               Friends <ChevronDown size={14} />
             </Btn>
-            <Btn t={t} kind="primary" icon={Send} full disabled={!canSend}>
+            <Btn t={t} kind="primary" icon={Send} full>
               {COPY.sendWorkout}
             </Btn>
           </>
@@ -1406,7 +1420,8 @@ function PersonProfile({
             <Btn t={t} icon={Clock} full>
               Requested <ChevronDown size={14} />
             </Btn>
-            <Btn t={t} kind="primary" icon={Send} full disabled={!canSend}>
+            {/* p3s-states-* frame 2: secondary, and always enabled (RD-B-42). */}
+            <Btn t={t} icon={Send} full>
               {COPY.sendWorkout}
             </Btn>
           </>
@@ -1416,9 +1431,6 @@ function PersonProfile({
           </Btn>
         )}
       </div>
-      {!canSend && rel !== "blocked" ? (
-        <div style={{ ...ty.caption, color: t.textSecondary, textAlign: "center" }}>{COPY.notAccepting}</div>
-      ) : null}
       {rel === "incoming" ? <Note t={t} icon={UserPlus} rest={COPY.incomingNote(name)} /> : null}
       {rel === "blocked" ? <Note t={t} icon={Ban} strong={COPY.blockedNote(name)[0]} rest={COPY.blockedNote(name)[1]} /> : null}
       {rel === "friends" ? (
@@ -1482,7 +1494,7 @@ function NotFound({ t }: { t: Th }) {
 // ---------------------------------------------------------------------------
 // S1 — Send a workout picker (form sheet on iPhone)
 
-function SendPicker({ t }: { t: Th }) {
+function SendPicker({ t, refused }: { t: Th; refused?: boolean }) {
   return (
     <div style={{ display: "grid", gap: 14 }}>
       <div style={{ display: "flex", alignItems: "center", padding: "4px 0" }}>
@@ -1491,6 +1503,12 @@ function SendPicker({ t }: { t: Th }) {
           <Icon i={X} t={t} size={18} color={t.text} />
         </span>
       </div>
+      {/* RD-B-42: the shipped refusal appears only after a confirmed send. */}
+      {refused ? (
+        <div role="alert" style={{ ...card(t, 14), padding: "12px 14px", ...ty.callout }}>
+          {COPY.notAccepting}
+        </div>
+      ) : null}
       <div>
         <Label t={t}>This block's workouts</Label>
         <Group t={t}>
@@ -1589,10 +1607,10 @@ function DesktopProfile({ t }: { t: Th }) {
         <div style={{ ...card(t, 18), padding: "14px 4px 4px" }}>
           <div style={{ padding: "0 12px" }}>
             <Label t={t} trailing="Inbox">
-              Shared with you
+              Shared with me
             </Label>
           </div>
-          <Row t={t} first icon={Layers} title="Hypertrophy Base" sub="Block from Jordan Lee · waiting for you" trailing={<Btn t={t} kind="soft" small>Open</Btn>} />
+          <Row t={t} first icon={Layers} title="Hypertrophy Base" sub="Training block from Jordan Lee · waiting for you" trailing={<Btn t={t} kind="soft" small>Open</Btn>} />
         </div>
         <OwnerNote t={t} />
       </div>
@@ -1714,8 +1732,8 @@ export default function ProfileFriendsPreview() {
         <Phone t={D} label="Their request · dark">
           <PersonProfile t={D} rel="incoming" name="Tess Ng" username="tess_squats" bio="Squats, mostly." />
         </Phone>
-        <Phone t={D} label="Request sent, can't send · dark">
-          <PersonProfile t={D} rel="outgoing" name="Nina" username="nina_lifts" canSend={false} />
+        <Phone t={D} label="Request sent · dark">
+          <PersonProfile t={D} rel="outgoing" name="Nina" username="nina_lifts" />
         </Phone>
         <Phone t={D} label="You blocked them · dark">
           <PersonProfile t={D} rel="blocked" name="Ben" username="ben_rows" />
@@ -1725,6 +1743,9 @@ export default function ProfileFriendsPreview() {
         </Phone>
         <Phone t={L} label="S1 Send a workout · light">
           <SendPicker t={L} />
+        </Phone>
+        <Phone t={D} label="S1 after a refused send · dark">
+          <SendPicker t={D} refused />
         </Phone>
       </Section>
 
