@@ -206,11 +206,24 @@ describe("the pages the old sheet held stay reachable (design.md §1)", () => {
   });
 
   it("You has Help, Settings, Friends and Shared; Plan lists Exercises and Gyms", () => {
+    // Overload 2.0 B (spec §10.1): the page renders the profile parts; the
+    // "?" and the gear are its header row, Friends and Shared its two rows
+    // (and, from 768 px, the side column's two cards).
     const you = read("app/(app)/you/page.tsx");
-    expect(you).toMatch(/href="\/you\/help"/);
-    expect(you).toMatch(/href="\/settings"/);
-    expect(you).toContain('href: "/people"');
-    expect(you).toContain('href: "/shared"');
+    expect(you).toMatch(/<ProfileTopBar me=\{profile\} \/>/);
+    expect(you).toMatch(/<InboxRows data=\{inbox\}/);
+    expect(you).toMatch(/<SideCards data=\{inbox\} \/>/);
+    const header = read("components/profile/profile-header.tsx");
+    expect(header).toMatch(/href="\/you\/help"/);
+    expect(header).toMatch(/href="\/settings"/);
+    const rows = read("components/profile/inbox-rows.tsx");
+    expect(rows).toContain('FRIENDS_HREF = "/people"');
+    expect(rows).toContain('SHARED_HREF = "/shared"');
+    expect(rows).toMatch(/href=\{FRIENDS_HREF\}/);
+    expect(rows).toMatch(/href=\{SHARED_HREF\}/);
+    const side = read("components/profile/side-cards.tsx");
+    expect(side).toMatch(/href: FRIENDS_HREF/);
+    expect(side).toMatch(/href: SHARED_HREF/);
     const resources = read("components/plan/training-resources.tsx");
     expect(resources).toContain('href: "/exercises"');
     expect(resources).toContain('href: "/gyms"');

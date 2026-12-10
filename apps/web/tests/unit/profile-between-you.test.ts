@@ -9,6 +9,8 @@ import type {
 import {
   BETWEEN_YOU_MAX,
   betweenYou,
+  invitationFromLine,
+  waitingSubtitle,
 } from "@overload/shared/profile/between-you";
 
 const JORDAN = {
@@ -223,5 +225,18 @@ describe("betweenYou", () => {
         "UTC",
       )[0].subtitle,
     ).toBe("You sent the workout · Jun 1, 2025 · waiting");
+  });
+});
+
+describe("the inbox lines on You (B PR 3; design §6.1, §6.2)", () => {
+  it("names the kind and the sender, then waiting for you", () => {
+    const block = inv({ kind: "block" });
+    expect(invitationFromLine(block)).toBe("Training block from Jordan Lee");
+    expect(waitingSubtitle(block)).toBe(
+      "Training block from Jordan Lee · waiting for you",
+    );
+    expect(invitationFromLine(inv({ person: NINA }))).toMatch(
+      / from @nina_lifts$/,
+    );
   });
 });

@@ -142,4 +142,28 @@ it("the profile summary reads the exercise list only without calls (Overload 2.0
   // The web You page takes Highlights from the summary, never from the list.
   const you = code(path.join(SRC, "app/(app)/you/page.tsx"));
   expect(you).not.toMatch(/\blistLoggedExercises\b/);
+  // Overload 2.0 B PR 3: and from nothing else. The page and its reads
+  // resolve no plan and read no call; Highlights are getProfileSummary's.
+  const reads = code(path.join(SRC, "app/(app)/you/reads.ts"));
+  expect(you).toMatch(/\bgetProfileSummary\(account\)/);
+  expect(you).toMatch(/summaryValue\.highlights/);
+  for (const src of [you, reads]) {
+    expect(src).not.toMatch(UNGATED);
+    expect(src).not.toMatch(
+      /\b(listLoggedExercises|getExerciseListCalls|resolveRequestEntitlement|resolveEntitlement|computeEntitlement|checkPlan|requireCapability|getOccurrenceProgression|getExerciseHistory|getPlannedProgression)\b/,
+    );
+  }
+  // The profile's components show no Pro value: no call, no lock line, no
+  // Pro note, no plan word (RD-B-6, RD-B-43).
+  for (const f of walk(path.join(SRC, "components/profile"))) {
+    const src = code(f);
+    const pro = src.match(
+      /\b(calls|LockLine|UpgradeNote|PlanCheckFailed|LOCK_COPY|EXPLORE_PRO|requireCapability|checkPlan)\b/,
+    );
+    expect([rel(f), pro?.[0] ?? null]).toEqual([rel(f), null]);
+    // Rendered from what the page passes; no component reads data itself.
+    expect(src).not.toMatch(
+      /from\s+["']@\/lib\/(data|db|entitlements|progression|social|profile)\b/,
+    );
+  }
 });

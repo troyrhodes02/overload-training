@@ -1,193 +1,219 @@
 import Link from "next/link";
-import {
-  ChevronRight,
-  CircleQuestionMark,
-  Inbox,
-  Lock,
-  Settings,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { PlaceholderAvatar } from "@/components/layered/avatar";
 import { requireAccount } from "@/lib/data/account";
 import { getMySocial } from "@/lib/social/profiles";
-import { getSocialCounts } from "@/lib/social/invitations";
-import { privacyLine, SOCIAL_COPY } from "@overload/shared/social/copy";
+import { listFriends } from "@/lib/social/friends";
+import { getSocialCounts, listInvitations } from "@/lib/social/invitations";
+import { getProfileSummary } from "@/lib/profile/summary";
+import { listMesocyclesForHome } from "@/lib/plan/queries";
+import { todayIso } from "@overload/shared/plan/calendar";
+import { monthWorkouts, orderBlocks } from "@overload/shared/profile/blocks";
+import { PROFILE_COPY } from "@overload/shared/profile/copy";
 import { YOU_COPY } from "@overload/shared/social/you";
-import { tourAnchor, type TourAnchor } from "@/lib/tour/steps";
+import { SectionLabel } from "@/components/layered/section-label";
+import { Button } from "@/components/ui/button";
+import { AchievementsSection } from "@/components/profile/achievements";
+import { BlocksList } from "@/components/profile/blocks-list";
+import { HighlightTiles } from "@/components/profile/highlight-tile";
+import {
+  InboxRows,
+  pendingIncoming,
+  type InboxData,
+} from "@/components/profile/inbox-rows";
+import { SideCards } from "@/components/profile/side-cards";
+import { OwnerNote } from "@/components/profile/notes";
+import {
+  ProfileHeader,
+  ProfileTopBar,
+} from "@/components/profile/profile-header";
+import { ProfileTabs } from "@/components/profile/profile-tabs";
+import { ReadFailedLine } from "@/components/profile/read-failed-line";
+import { WorkoutsPanel } from "@/components/profile/workout-grid";
+import { readWorkoutMonths, settle } from "./reads";
 
 export const metadata = { title: "You · Overload" };
 
-/**
- * You (Overload 2.0 A2, design.md §5; `p3s-me-*`, `p3w-mwYou-*`): the
- * profile-first root of the You destination. Tier 1 only — the account's own
- * name, username, bio and privacy choices, and the social counts the shell
- * already reads; nothing about any other account and no training data
- * (counts, highlights and blocks are Phase B). Settings is the gear and Help
- * the "?" in the header.
- */
-export default async function YouPage() {
-  const account = await requireAccount();
-  const [me, counts] = await Promise.all([
-    getMySocial(account),
-    // A failed count read shows no badge, never an error (design.md §7).
-    getSocialCounts(account).catch(() => undefined),
-  ]);
-  const name =
-    me.displayName ?? (me.username ? `@${me.username}` : YOU_COPY.noName);
-
-  const rows: {
-    href: string;
-    label: string;
-    icon: LucideIcon;
-    count: number;
-    /** The Share with a friend tour's step on this row. */
-    tourAnchor: TourAnchor;
-  }[] = [
-    {
-      href: "/people",
-      label: YOU_COPY.friendsRow,
-      icon: Users,
-      count: counts?.incomingRequests ?? 0,
-      tourAnchor: "you-friends",
-    },
-    {
-      href: "/shared",
-      label: SOCIAL_COPY.sharedWithMe,
-      icon: Inbox,
-      count: counts?.pendingInvitations ?? 0,
-      tourAnchor: "you-shared",
-    },
-  ];
-
-  return (
-    <section className="mx-auto max-w-2xl space-y-6">
-      <header className="flex items-center justify-between gap-3">
-        <h1
-          className="text-[28px] leading-[34px] font-semibold tracking-[-0.02em]"
-          {...tourAnchor("you-title")}
-        >
-          You
-        </h1>
-        <div className="flex gap-2">
-          <Link
-            href="/you/help"
-            aria-label="Help"
-            title="Help"
-            {...tourAnchor("you-help")}
-            className="grid size-11 place-items-center rounded-full border border-edge-strong bg-card text-text-secondary hover:text-foreground"
-          >
-            <CircleQuestionMark
-              aria-hidden
-              className="size-5"
-              strokeWidth={1.75}
-            />
-          </Link>
-          <Link
-            href="/settings"
-            aria-label="Settings"
-            title="Settings"
-            {...tourAnchor("you-settings")}
-            className="grid size-11 place-items-center rounded-full border border-edge-strong bg-card text-text-secondary hover:text-foreground"
-          >
-            <Settings aria-hidden className="size-5" strokeWidth={1.75} />
-          </Link>
-        </div>
-      </header>
-
-      <div className="layered-card flex flex-col items-center gap-3 rounded-card p-6 text-center">
-        <PlaceholderAvatar size={88} />
-        <div className="space-y-1">
-          <p className="inline-flex items-center gap-1.5 text-[22px] leading-7 font-semibold tracking-[-0.01em]">
-            {name}
-            {!me.displayName && me.username ? (
-              <HiddenLock hidden={!me.discoverable} />
-            ) : null}
-          </p>
-          {/* The handle under a display name; with none, the name is it. */}
-          {me.displayName && me.username ? (
-            <p className="flex items-center justify-center gap-1 text-[15px] text-text-secondary">
-              @{me.username}
-              <HiddenLock hidden={!me.discoverable} />
-            </p>
-          ) : null}
-          {!me.username ? (
-            <p className="text-[15px] text-text-secondary">
-              {SOCIAL_COPY.needUsername}
-            </p>
-          ) : null}
-        </div>
-        {me.bio ? (
-          <p className="max-w-prose text-[15px] whitespace-pre-line">
-            {me.bio}
-          </p>
-        ) : null}
-        <p className="text-[13px] text-text-secondary">
-          {privacyLine(me.discoverable, me.incomingShares)}
-        </p>
-        <div className="flex w-full max-w-sm gap-2 pt-1">
-          <Button asChild variant="secondary" className="flex-1">
-            <Link href="/settings/privacy">{SOCIAL_COPY.editProfile}</Link>
-          </Button>
-          <Button asChild className="flex-1">
-            <Link href="/people">{YOU_COPY.findFriends}</Link>
-          </Button>
-        </div>
-      </div>
-
-      <div className="overflow-hidden rounded-card border border-edge-strong bg-card">
-        <ul className="divide-y divide-edge">
-          {rows.map((r) => {
-            const Icon = r.icon;
-            return (
-              <li key={r.href}>
-                <Link
-                  href={r.href}
-                  {...tourAnchor(r.tourAnchor)}
-                  className="flex min-h-12 items-center gap-3 px-4 text-[15px] hover:bg-surface-raised focus-visible:-outline-offset-2"
-                >
-                  <Icon
-                    aria-hidden
-                    className="size-5 text-text-secondary"
-                    strokeWidth={1.75}
-                  />
-                  <span className="flex-1">{r.label}</span>
-                  {r.count > 0 ? (
-                    <span className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground tabular-nums">
-                      {r.count > 99 ? "99+" : r.count}
-                      <span className="sr-only"> new</span>
-                    </span>
-                  ) : null}
-                  <ChevronRight
-                    aria-hidden
-                    className="size-4 text-text-secondary"
-                  />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-
-      <p className="text-center text-[13px] text-text-secondary">
-        {YOU_COPY.ownerNote}
-      </p>
-    </section>
-  );
+/** "Show November": the Workouts tab, loaded down to that month. */
+function showMonthHref(month: string): string {
+  return `/you?tab=workouts&through=${month}`;
 }
 
-/** The lock beside the handle when the profile is hidden from search. */
-function HiddenLock({ hidden }: { hidden: boolean }) {
-  if (!hidden) return null;
-  return (
-    <>
-      <Lock
-        aria-hidden
-        className="size-3.5 text-text-secondary"
-        strokeWidth={2}
+/**
+ * You (Overload 2.0 B, spec §10.1; design §6.1–§6.5, §6.11, §8, §9;
+ * `p3s-me-*`, `p3s-meWorkouts-*`, `p3w-mwYou-*`, `p3w-dProfile-*`): your
+ * profile, owner-only. Every value is read on the server, for this account
+ * only, through the scoped reads: your own fields (`getMySocial`), the
+ * profile summary (counts, achievements, Highlights and finished workouts
+ * per block; RD-B-43, no Pro value), the plan library, the History months,
+ * and the shipped friends, invitations and badge counts. Nothing about any
+ * other account appears except your own friend count and the names of the
+ * people who sent you requests and invitations, as Friends and Shared
+ * already show them.
+ *
+ * Each read fails on its own (RD-B-32): its part shows a line with Retry,
+ * and a failed summary never shows zeros. Every tab's panel is rendered
+ * here, so choosing a tab fetches nothing (RD-B-69).
+ */
+export default async function YouPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    tab?: string | string[];
+    through?: string | string[];
+  }>;
+}) {
+  const account = await requireAccount();
+  const sp = await searchParams;
+  const today = todayIso(account.timeZone);
+  const [me, summary, home, friends, invitations, counts, months] =
+    await Promise.all([
+      settle("social", getMySocial(account)),
+      settle("summary", getProfileSummary(account)),
+      settle("library", listMesocyclesForHome(account)),
+      settle("friends", listFriends(account)),
+      settle("invitations", listInvitations(account)),
+      settle("counts", getSocialCounts(account)),
+      settle("months", readWorkoutMonths(account, sp.through)),
+    ]);
+
+  if (!me.ok) {
+    return (
+      <section
+        data-wide-page
+        className="mx-auto grid w-full max-w-[720px] gap-4"
+      >
+        <div className="relative grid gap-4">
+          <ProfileTopBar me={null} />
+          <h1 className="sr-only">{YOU_COPY.title}</h1>
+        </div>
+        <ReadFailedLine
+          message={PROFILE_COPY.profileFailed}
+          testId="profile-failed"
+        />
+      </section>
+    );
+  }
+
+  const profile = me.value;
+  const summaryValue = summary.ok ? summary.value : null;
+  const inbox: InboxData = {
+    requests: friends.ok ? friends.value.incoming : null,
+    pending: invitations.ok
+      ? pendingIncoming(invitations.value.incoming)
+      : null,
+    counts: counts.ok ? counts.value : null,
+  };
+  const blocks = home.ok
+    ? orderBlocks({
+        today,
+        active: home.value.active,
+        drafts: home.value.drafts,
+        archived: home.value.previous,
+      })
+    : null;
+  const blockWorkouts = summaryValue?.blockWorkouts ?? null;
+
+  const blocksContent =
+    blocks === null ? (
+      <ReadFailedLine
+        message={PROFILE_COPY.blocksFailed}
+        testId="blocks-failed"
       />
-      <span className="sr-only">{YOU_COPY.hiddenLabel}</span>
+    ) : (
+      <BlocksList
+        blocks={blocks}
+        todayIso={today}
+        blockWorkouts={blockWorkouts}
+      />
+    );
+
+  const highlights = (
+    <>
+      {summaryValue === null ? (
+        <ReadFailedLine
+          message={PROFILE_COPY.highlightsFailed}
+          testId="highlights-failed"
+        />
+      ) : summaryValue.highlights.length === 0 ? (
+        <div className="grid justify-items-center gap-3.5 px-2 py-7 text-center">
+          <p className="text-sm leading-5 text-text-secondary">
+            {PROFILE_COPY.highlightsEmpty}
+          </p>
+          <Button asChild size="sm">
+            <Link href="/">{PROFILE_COPY.goToToday}</Link>
+          </Button>
+        </div>
+      ) : (
+        <div className="grid gap-2">
+          <HighlightTiles items={summaryValue.highlights} todayIso={today} />
+          <Link
+            href="/history/exercises"
+            className="inline-flex min-h-11 items-center justify-self-end rounded-md px-1 text-[13.5px] font-semibold text-accent-text hover:underline"
+          >
+            {PROFILE_COPY.allExercises} ›
+          </Link>
+        </div>
+      )}
+      {/* Desktop: the tiles, then BLOCKS, then Achievements (RD-B-24). */}
+      {blocks && blocks.length > 0 ? (
+        <div className="hidden gap-2 lg:grid" data-testid="highlights-blocks">
+          <SectionLabel>{PROFILE_COPY.blocksSection}</SectionLabel>
+          {blocksContent}
+        </div>
+      ) : null}
+      {summaryValue ? (
+        <AchievementsSection
+          achievements={summaryValue.achievements}
+          todayIso={today}
+        />
+      ) : null}
     </>
+  );
+
+  const workouts = months.ok ? (
+    <WorkoutsPanel
+      months={months.value.map((m) => ({
+        month: m.month,
+        workouts: monthWorkouts(m),
+      }))}
+      prevMonth={months.value[months.value.length - 1]?.prevMonth ?? null}
+      todayIso={today}
+      showHref={showMonthHref}
+    />
+  ) : (
+    <ReadFailedLine
+      message={PROFILE_COPY.workoutsFailed}
+      testId="workouts-failed"
+    />
+  );
+
+  return (
+    <section
+      data-wide-page
+      className="mx-auto grid w-full gap-4 md:max-w-[720px] md:gap-5 lg:max-w-[1200px] lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-6"
+    >
+      <div className="relative grid gap-4 md:gap-5 lg:col-start-1 lg:row-start-1">
+        <ProfileTopBar me={profile} />
+        <ProfileHeader
+          me={profile}
+          counts={summaryValue?.counts ?? null}
+          countsFailed={summaryValue === null}
+        />
+        <InboxRows data={inbox} className="md:hidden" />
+      </div>
+      <div className="hidden gap-3.5 md:grid lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+        <SideCards data={inbox} />
+        <OwnerNote className="hidden lg:flex" />
+      </div>
+      <div className="grid content-start gap-5 lg:col-start-1 lg:row-start-2">
+        <ProfileTabs
+          panels={{
+            highlights,
+            blocks: blocksContent,
+            workouts,
+          }}
+        />
+        <OwnerNote className="lg:hidden" />
+      </div>
+    </section>
   );
 }
