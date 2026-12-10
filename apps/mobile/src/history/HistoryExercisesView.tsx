@@ -27,7 +27,9 @@ import {
   scopeFromHistoryHref,
 } from "../exercise-history/history-model";
 import { ProgressChip } from "../insights/ProgressChip";
+import { CallsFailedLine } from "../insights/CallsFailedLine";
 import { ProNote } from "../insights/ProNote";
+import { PLAN_CHECK_COPY } from "@overload/shared/entitlements/copy";
 import { chipFor } from "../workout/insight-model";
 import { Button } from "../ui/Button";
 import { haptic } from "../ui/haptics";
@@ -43,6 +45,7 @@ import { fontFamily, inputTextSize } from "../ui/theme";
 import { useTheme } from "../ui/ThemeProvider";
 import { useAccountToday } from "./account-today";
 import { HistoryFrame } from "./HistoryFrame";
+import { listReadUnconfirmed, withoutCalls } from "./logged-exercises-model";
 import { useExerciseSearchRequest } from "./view-store";
 
 /** Where a row opens: the exercise page in the History stack, with its gym. */
@@ -74,6 +77,8 @@ export function HistoryExercisesView({
       <ExercisesBody
         data={query.data}
         error={query.isError ? query.error : null}
+        isError={query.isError}
+        isPaused={query.isPaused}
         retrying={query.isFetching}
         onRetry={() => void query.refetch()}
       />
@@ -82,13 +87,19 @@ export function HistoryExercisesView({
 }
 
 function ExercisesBody({
-  data,
+  data: answer,
   error,
+  isError,
+  isPaused,
   retrying,
   onRetry,
 }: {
   data: LoggedExerciseListDto | undefined;
   error: ApiError | null;
+  /** The latest fetch failed (a cached answer may still be on hand). */
+  isError: boolean;
+  /** The read is waiting for a connection. */
+  isPaused: boolean;
   retrying: boolean;
   onRetry: () => void;
 }) {
@@ -98,6 +109,23 @@ function ExercisesBody({
   const [sort, setSort] = useState<LoggedExerciseSort>("recent");
   const input = useRef<TextInputHandle>(null);
   const focusRequest = useExerciseSearchRequest();
+  // Overload 2.0 A6 (RD-A6-42): a cached list whose refresh failed or is
+  // paused keeps its Free rows, never its calls or its Pro note.
+  const unconfirmed = !!answer && listReadUnconfirmed({ isError, isPaused });
+  const data = useMemo(
+    () => (answer && unconfirmed ? withoutCalls(answer) : answer),
+    [answer, unconfirmed],
+  );
+  const callsLine = unconfirmed ? (
+    <Surface>
+      <CallsFailedLine
+        testID="list-calls-failed"
+        message={PLAN_CHECK_COPY.listCalls}
+        retrying={retrying}
+        onRetry={onRetry}
+      />
+    </Surface>
+  ) : null;
   useEffect(() => {
     if (focusRequest > 0) input.current?.focus();
   }, [focusRequest]);
@@ -143,12 +171,20 @@ function ExercisesBody({
   }
 
   if (data.exercises.length === 0) {
-    return (
+    const empty = (
       <StateView
         icon={icons.exercises.sf as never}
         title={LOGGED_EXERCISES_COPY.emptyTitle}
         message={LOGGED_EXERCISES_COPY.emptyBody}
       />
+    );
+    return callsLine ? (
+      <View style={{ gap: spacing.md }}>
+        {empty}
+        {callsLine}
+      </View>
+    ) : (
+      empty
     );
   }
 
@@ -280,13 +316,14 @@ function ExercisesBody({
         </>
       )}
 
-      {data.locked ? (
-        <ProNote
-          surface="history-exercises"
-          title={LOGGED_EXERCISES_COPY.proNoteTitle}
-          message={LOGGED_EXERCISES_COPY.proNoteBody}
-        />
-      ) : null}
+      {callsLine ??
+        (data.locked ? (
+          <ProNote
+            surface="history-exercises"
+            title={LOGGED_EXERCISES_COPY.proNoteTitle}
+            message={LOGGED_EXERCISES_COPY.proNoteBody}
+          />
+        ) : null)}
     </View>
   );
 }

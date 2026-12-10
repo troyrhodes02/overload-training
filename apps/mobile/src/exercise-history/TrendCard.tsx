@@ -29,15 +29,21 @@ export function TrendCard({
   history,
   scopeName,
   noGymScope,
+  planUnknown = false,
   chart,
 }: {
   history: ExerciseHistoryDto;
   scopeName: string | null;
   noGymScope: boolean;
+  /**
+   * Overload 2.0 A6 (RD-A6-12): the read that carries the plan failed or is
+   * paused, so the e1RM and Weight segments are not drawn (never locked).
+   */
+  planUnknown?: boolean;
   chart: (series: Extract<TrendView, { kind: "series" }>) => React.ReactNode;
 }) {
   const { spacing } = useTheme();
-  const model = trendSegments(history);
+  const model = trendSegments(history, { planUnknown });
   const [chosen, setChosen] = useState<TrendSegment["key"] | null>(null);
   const [showValues, setShowValues] = useState(false);
   if (!model) return null;

@@ -1,17 +1,21 @@
 import { ScrollView } from "react-native";
 import { PullRefresh } from "../ui/PullRefresh";
 import { Stack } from "expo-router";
-import { FREE_ALWAYS } from "@overload/shared/billing/features";
+import {
+  FREE_ALWAYS,
+  PLAN_LIST_HEADINGS,
+} from "@overload/shared/billing/features";
 import { icons } from "@overload/shared/design/icons";
 import { usePlanAccess } from "../api/account";
 import { Banner } from "../ui/Banner";
 import { GroupedList, ListRow } from "../ui/GroupedList";
 import { LoadErrorState } from "../ui/LoadErrorState";
+import { PlanCheckFailed } from "../ui/PlanCheckFailed";
 import { SkeletonCard } from "../ui/Skeleton";
 import { Surface } from "../ui/Surface";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
-import { BILLING_FOOTNOTE, planSections } from "./plan-model";
+import { BILLING_FOOTNOTE, planSections, readUnconfirmed } from "./plan-model";
 
 /**
  * A3 Plan & access (Pitch 21j design §6 A3, §15; RD-15), in Layered
@@ -40,7 +44,11 @@ export function PlanAccessScreen() {
         <SkeletonCard rows={3} />
       );
     }
-    const s = planSections(plan);
+    // Overload 2.0 A6 (RD-A6-12): a cached plan whose latest refresh failed
+    // or is paused is unknown. The plan-check line takes the place of the
+    // label, the explanation and any payment-problem banner.
+    const unknown = readUnconfirmed(query);
+    const s = planSections(plan, { unknown });
     return (
       <>
         {/* The label sits inside the card, as on `p3e-access-*`. */}
@@ -53,13 +61,22 @@ export function PlanAccessScreen() {
           >
             Your plan
           </Text>
-          <Text variant="title2" accessibilityRole="header">
-            {plan.label}
-          </Text>
-          {s.problemBanner ? <Banner message={s.problemBanner} /> : null}
-          <Text variant="callout" tone="muted">
-            {plan.explanation}
-          </Text>
+          {unknown ? (
+            <PlanCheckFailed
+              retrying={query.isFetching}
+              onRetry={() => void query.refetch()}
+            />
+          ) : (
+            <>
+              <Text variant="title2" accessibilityRole="header">
+                {plan.label}
+              </Text>
+              {s.problemBanner ? <Banner message={s.problemBanner} /> : null}
+              <Text variant="callout" tone="muted">
+                {plan.explanation}
+              </Text>
+            </>
+          )}
         </Surface>
         {s.proLines.length > 0 ? (
           <GroupedList header={s.proHeading}>
@@ -72,7 +89,7 @@ export function PlanAccessScreen() {
             ))}
           </GroupedList>
         ) : null}
-        <GroupedList header="Free always includes">
+        <GroupedList header={PLAN_LIST_HEADINGS.freeAlways}>
           {FREE_ALWAYS.map((line) => (
             <ListRow
               key={line}

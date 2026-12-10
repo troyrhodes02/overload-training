@@ -355,6 +355,7 @@ export const TREND_LOCKED_COPY = "The e1RM and weight trends are part of Pro.";
  */
 export function trendSegments(
   h: ExerciseHistoryDto,
+  opts: { planUnknown?: boolean } = {},
 ): { segments: TrendSegment[]; initial: TrendSegment["key"] } | null {
   if (!h.hasHistory || !h.selectedScope) return null;
   const series = (
@@ -391,7 +392,10 @@ export function trendSegments(
             bestSetReps: h.externalLoad,
           };
   const segments: TrendSegment[] = [];
-  if (h.externalLoad) {
+  // Overload 2.0 A6 (RD-A6-12): with the plan unknown (a failed or paused
+  // refresh), the Pro segments are not drawn at all: never a cached series,
+  // and never a lock, because nothing is known to be withheld.
+  if (h.externalLoad && !opts.planUnknown) {
     segments.push({
       key: "e1rm",
       label: "e1RM",
@@ -438,7 +442,10 @@ const spokenSet = (weightLbs: number, reps: number) =>
  * lift has one tile, Most reps in a set. A Pro value the server withheld
  * (null) is a locked tile: "Part of Pro", never a number.
  */
-export function recordTiles(r: ExerciseRecordsDto): RecordTileView[] {
+export function recordTiles(
+  r: ExerciseRecordsDto,
+  opts: { planUnknown?: boolean } = {},
+): RecordTileView[] {
   if (r.kind === "bodyweight") {
     return [
       {
@@ -521,5 +528,71 @@ export function recordTiles(r: ExerciseRecordsDto): RecordTileView[] {
       spoken: `Rep records, ${r.repRecords.length}, from ${range.replace("–", " to ").replace("lb", "pounds")}`,
     });
   }
-  return tiles;
+  // Overload 2.0 A6 (RD-A6-12): with the plan unknown, the two Pro tiles
+  // are not drawn: never a cached number, and never "Part of Pro".
+  return opts.planUnknown
+    ? tiles.filter((t) => !PRO_TILE_KEYS.has(t.key))
+    : tiles;
+}
+
+/** The record tiles whose values are Pro (`e1rm_trends`, history intelligence). */
+const PRO_TILE_KEYS = new Set(["best-e1rm", "rep-records"]);
+
+/**
+ * "Next time" with its Pro parts taken out: exactly the web's `gateNext`
+ * without `progression_insights` (`lib/entitlements/gate.ts`, which the web's
+ * plan-unknown read runs with `WITHHOLD_ALL`). The call's tag and
+ * recommendation go; the not-enough-history line, which Free keeps, stays;
+ * "Calls for machines are made per gym" goes, because it describes calls
+ * Free never gets (RD-A6-78).
+ */
+function nextWithoutCall(n: HistoryNextDto | null): HistoryNextDto | null {
+  if (n === null || n.kind === "no_gym") return null;
+  return {
+    kind: "call",
+    tag: null,
+    recommendation: null,
+    insufficientNote: n.insufficientNote,
+  };
+}
+
+/**
+ * The exercise page's answer with every Pro part taken out (Overload 2.0 A6
+ * spec §6.3, §9.1; RD-A6-12), for a cached answer whose latest refresh failed
+ * or is waiting for a connection. Pure, no I/O. Removed: every "Next time"
+ * call (its tag and recommendation, in `next` and `nextByWorkout`), the
+ * per-gym line, the best e1RM and the rep records, the e1RM and weight
+ * trends, every session's call (`none`), and `locked` (so no Pro note).
+ * Kept, because they are Free: the not-enough-history line (RD-A6-78, the
+ * web's `gateHistory`), every session as logged, the best set, the heaviest
+ * set, a bodyweight lift's most reps, the reps trend, the scopes and the
+ * goals. A null Pro field here means "not known", so the screen draws
+ * neither its value nor a lock (`recordTiles` and `trendSegments` with
+ * `planUnknown`).
+ */
+export function withoutProParts(
+  view: ExerciseHistoryViewDto,
+): ExerciseHistoryViewDto {
+  const h = view.history;
+  return {
+    ...view,
+    history: {
+      ...h,
+      next: nextWithoutCall(h.next),
+      nextByWorkout: h.nextByWorkout.flatMap((w) => {
+        const next = nextWithoutCall(w.next);
+        return next ? [{ ...w, next }] : [];
+      }),
+      records:
+        h.records && h.records.kind === "loaded"
+          ? { ...h.records, bestE1rm: null, repRecords: null }
+          : h.records,
+      trend: { e1rm: null, weight: null, reps: h.trend.reps },
+      sessions: {
+        ...h.sessions,
+        rows: h.sessions.rows.map((row) => ({ ...row, call: "none" })),
+      },
+      locked: null,
+    },
+  };
 }

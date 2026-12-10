@@ -40,6 +40,29 @@ export function plannedCalls(
   return full.plannedProgression.map((p) => p.progression);
 }
 
+/**
+ * Whether Today's calls read could not answer (Overload 2.0 A6 spec §6.3,
+ * §9.1; RD-A6-13): its latest fetch failed, or it is waiting for a
+ * connection. `plannedCalls` already shows no call and no note then; this
+ * says so, with the `todayCalls` line and Retry, instead of nothing. It
+ * stays "failed" while a Retry runs (the line reads "Retrying…"), and
+ * clears when an answer lands.
+ *
+ * `retryingAfterFailure` covers a Retry with nothing cached: TanStack then
+ * reports the read as a first load (`isError` false), so without it the line,
+ * and the button just pressed, would vanish until the answer (RD-A6-82).
+ */
+export function todayCallsState(
+  read: Pick<InsightReadState, "isError" | "isPaused"> & {
+    /** A fetch is in flight and the last settled outcome was a failure. */
+    retryingAfterFailure?: boolean;
+  },
+): "failed" | "ok" {
+  return read.isError || read.isPaused || read.retryingAfterFailure
+    ? "failed"
+    : "ok";
+}
+
 /** Today's Pro note (the web's today-plan sentence, without a link). */
 export const TODAY_PRO_NOTE =
   "Progress, hold, and deload calls, with the weight to try, are part of Pro.";
