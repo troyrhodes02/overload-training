@@ -1,6 +1,7 @@
 import { ScrollView } from "react-native";
 import { PullRefresh } from "../ui/PullRefresh";
 import { Stack } from "expo-router";
+import { FREE_ALWAYS } from "@overload/shared/billing/features";
 import { icons } from "@overload/shared/design/icons";
 import { usePlanAccess } from "../api/account";
 import { Banner } from "../ui/Banner";
@@ -10,7 +11,7 @@ import { SkeletonCard } from "../ui/Skeleton";
 import { Surface } from "../ui/Surface";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
-import { BILLING_FOOTNOTE, FREE_ALWAYS, planSections } from "./plan-model";
+import { BILLING_FOOTNOTE, planSections } from "./plan-model";
 
 /**
  * A3 Plan & access (Pitch 21j design §6 A3, §15; RD-15), in Layered

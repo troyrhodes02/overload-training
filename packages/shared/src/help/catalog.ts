@@ -8,6 +8,7 @@
  * This is the module a workout's help sheet loads on demand (RD-A5-52):
  * nothing on the set-entry path imports it.
  */
+import { IPHONE_PURCHASE_FORBIDDEN } from "../billing/iphone-words";
 import { isTourId } from "../tour/tours";
 import { ACCOUNT_ARTICLES } from "./articles/account";
 import { GETTING_STARTED_ARTICLES } from "./articles/getting-started";
@@ -149,25 +150,11 @@ export const HELP_FORBIDDEN: readonly { name: string; re: RegExp }[] = [
 
 /**
  * What an iPhone reader may never see (RD-A5-43, RD-A5-70; 21j RD-15, OD-11):
- * a price, a checkout, or any purchase prompt, by stem so every form of the
- * word is caught ("upgrade", "upgrading", "purchases", "pricing", "buying",
- * "subscription", "subscriber").
- * "No card needed" stays allowed: it describes the trial, not a purchase.
+ * a price, a checkout, or any purchase prompt, by stem. Since Overload 2.0 A6
+ * (RD-A6-14) the set lives in `billing/iphone-words.ts`, shared with the
+ * screen and plan-word guards; this is the same object under its A5 name.
  */
-export const IPHONE_BILLING_FORBIDDEN: readonly { name: string; re: RegExp }[] =
-  [
-    {
-      name: "a price",
-      re: /\$|\b\d+(\.\d{2})?\s?(\/|per\s)(mo|month|yr|year)\b/i,
-    },
-    { name: "checkout", re: /check\s?out/i },
-    // "subscribe", "subscription", "subscriber" and every other form.
-    { name: "subscribe", re: /subscri(b|p)/i },
-    { name: "upgrade", re: /\bupgrad/i },
-    { name: "purchase", re: /\bpurchas/i },
-    { name: "pricing", re: /\bpric/i },
-    { name: "buy", re: /\bbuy/i },
-  ];
+export const IPHONE_BILLING_FORBIDDEN = IPHONE_PURCHASE_FORBIDDEN;
 
 /** Route fragments that would be a purchase path. */
 export const PURCHASE_ROUTE =

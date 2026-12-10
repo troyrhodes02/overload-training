@@ -1,5 +1,10 @@
 import { PRICE_DISPLAY, TRIAL_DURATION_DAYS } from "@/lib/billing/config";
 import { FREE_PRO_PERIOD_NOTE } from "@overload/shared/billing/copy";
+import {
+  EVERYTHING_IN_FREE,
+  FREE_FEATURES,
+  proFeatures,
+} from "@overload/shared/billing/features";
 
 /**
  * The public pages' words (design doc §6; spec RD-14). Kept in one module so
@@ -220,23 +225,17 @@ export const PRICING = {
   freeProPeriod: FREE_PRO_PERIOD_NOTE,
 } as const;
 
-export const FREE_FEATURES = [
-  "Plans, mesocycles, and sessions",
-  "Guided logging, with RIR and bodyweight sets",
-  "Full history, editable",
-  "Goals and their progress",
-  "Gyms, with machine weights per gym",
-  "Cardio log",
-  "Export and account deletion",
-  "No ads, ever",
-] as const;
+/**
+ * The public plan lists (Overload 2.0 A6, spec §7.2; RD-A6-2, RD-A6-16): the
+ * shared lists, in the words these pages have always shown. Import is never
+ * listed here, because it is off in Production.
+ */
+export { FREE_FEATURES };
 
-export const PRO_FEATURES = [
-  "Everything in Free",
-  "Progress, hold, and deload calls, with the weight to try and the reason",
-  "e1RM trend and stall detection",
-  "Rep records and the call each past session led to",
-] as const;
+export const PRO_FEATURES: readonly string[] = [
+  EVERYTHING_IN_FREE,
+  ...proFeatures({ client: "web", planImport: false }),
+];
 
 /**
  * The pricing questions (OVE-118). `aBillingOff`, when present, replaces the

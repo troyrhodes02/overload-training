@@ -48,10 +48,17 @@ export function contrastRatio(
 type Key = keyof ColorTokens;
 
 /**
- * Every text pair the design uses (design.md §2.4): [text, background,
- * minimum]. A translucent background is composited over `surface`.
+ * One measured pair: [foreground, background, minimum, over?]. A translucent
+ * background is composited over `over`, the opaque surface it sits on
+ * (`surface` when omitted).
  */
-export const TEXT_PAIRS: readonly (readonly [Key, Key, number])[] = [
+export type ContrastPair = readonly [Key, Key, number, Key?];
+
+/**
+ * Every text pair the design uses (design.md §2.4; A6 spec §4.2):
+ * [text, background, minimum, over?].
+ */
+export const TEXT_PAIRS: readonly ContrastPair[] = [
   ...(
     [
       "canvas",
@@ -73,15 +80,27 @@ export const TEXT_PAIRS: readonly (readonly [Key, Key, number])[] = [
   ["accentText", "accentSoft", 4.5],
   ["foreground", "glassSolid", 4.5],
   ["textSecondary", "glassSolid", 4.5],
+  // The Pro note's tint (A6 spec §4.2): its sentence, its secondary words and
+  // "Explore Pro", on the tint over each surface the note stands on.
+  ["accentText", "accentSoft", 4.5, "canvas"],
+  ["accentText", "accentSoft", 4.5, "surfaceRaised"],
+  ["foreground", "accentSoft", 4.5, "surface"],
+  ["foreground", "accentSoft", 4.5, "canvas"],
+  ["textSecondary", "accentSoft", 4.5, "surface"],
+  ["textSecondary", "accentSoft", 4.5, "canvas"],
+  ["textSecondary", "accentSoft", 4.5, "surfaceRaised"],
 ];
 
 /**
  * Non-text parts that carry meaning on their own (design.md §2.4): 3:1
  * against the surface they sit on.
  */
-export const UI_PAIRS: readonly (readonly [Key, Key, number])[] = [
+export const UI_PAIRS: readonly ContrastPair[] = [
+  // The focus ring at full strength (A6 spec §4.2) on every surface a focused
+  // control's offset outline lands on.
   ["ring", "canvas", 3],
   ["ring", "surface", 3],
+  ["ring", "surfaceRaised", 3],
   ["primary", "surface", 3],
   ["primary", "surfaceRaised", 3],
   ["accentText", "surfaceRaised", 3],
