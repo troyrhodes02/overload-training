@@ -1,6 +1,6 @@
 # Overload 2.0 · A6 — Entitlement & Accessibility (design)
 
-**Version:** 0.1 (draft, 2026-12-09)
+**Version:** 0.2 (draft, 2026-12-09; revised after an independent review, see spec RD-A6-41 to RD-A6-52)
 **Pitch source:** [pitch.md](pitch.md) (the owner's brief §9 and Phase A6).
 **Focus:**
 
@@ -13,7 +13,7 @@
 **Inputs:**
 
 - the program contract [../o2-00-design-governance/design.md](../o2-00-design-governance/design.md) (§2.4 contrast, §4 space and targets, §5 components, §6 icons, §8.2 Reduce Motion, Reduce Transparency and Increase Contrast, §9 accessibility, §11 visual regression);
-- the README decisions OD-2, OD-6, OD-11, OD-15 and RD-8;
+- the README decisions OD-2, OD-6, OD-11, OD-15 and RD-8 (OD-11 is the owner's answer to architecture §12 question 13, "Plan-check failure on the web: approve the fail-closed fallback?");
 - [../phase-3-architecture.md](../phase-3-architecture.md) §9 (the Free and Pro matrix, the "Proposed fix" and the "Copy mismatch") and §13 (A6);
 - the boards:
   - `p3e-entStates-*` (every plan label, the web and iPhone notes, plan import locked and switched off, billing not on sale, call loading and failed, plan check failed, trial ending);
@@ -53,14 +53,14 @@ Everyone, on every client, can reach every control with a keyboard or VoiceOver.
 | Web inline Pro note (`UpgradeNote` inline) | Divider plus `text-muted-foreground` text, no icon, no tint | The Pro note (§5) |
 | Web block Pro note | Tinted with sparkles; the exercise page's words differ from iPhone | The Pro note with shared words |
 | iPhone `ProNote` | Tinted with sparkles, 44 pt ×, in-memory dismissal | Unchanged in form; words from shared |
-| Spotlight locked line | Sparkles on `surfaceRaised` (both clients) | Lock icon (`p3e-freeToday-*`, `p3x-spotlight-*`) |
+| Spotlight locked line | Sparkles in `accentText`, inside a raised, ringed box (both clients) | Lock icon in `textSecondary`, in the same box (`p3e-freeToday-*`, `p3x-spotlight-*`) |
 | Plan import entry on Free (web) | Plain line with a lock | The lock line (§6) with Explore Pro |
 | Record tiles and trend segments | Lock plus "Part of Pro"; the trend's words differ by client | Same treatment, shared words, shown only from a resolved read |
 | Feature lists | Six sources, different words | Two shared lists (§9) |
-| Web plan check fails | The generic error page on Today, the workout, the summary, History → Exercises, the exercise page, Plan and Plan & Billing | The page without Pro parts, plus the plan-check line (§7) |
+| Web plan check fails | The generic error page on Today, the workout, the summary, History → Exercises, the exercise page (from History and from the library), Plan and Plan & Billing; the exercise page's desktop list pane says "Couldn't load your exercises." | The page without Pro parts, plus the plan-check line (§7); Today keeps its goals |
 | iPhone Today's calls fail | Nothing shown, nothing said | "Couldn't load today's calls." with Retry |
-| iPhone cached Pro after a failed refresh | The exercise page keeps cached records, trends and calls under a stale banner; Plan & access keeps the cached label | Pro parts hidden; neutral line |
-| Web keyboard and focus | No skip link; half-opacity box-shadow ring; many links unstyled | Skip link; one 2 px outline with 2 px offset |
+| iPhone cached Pro after a failed refresh | The Spotlight keeps its cached card; History → Exercises keeps cached tags and the note; the exercise page keeps cached records, trends and calls under a stale banner; Plan & access and the Settings plan row keep the cached label | Pro parts and plan words hidden; a neutral line |
+| Web keyboard and focus | No skip link; a half-opacity box-shadow ring on eight primitives (below 3:1); a full ring on Button, Input and NativeSelect that passes 3:1 but, as a box-shadow, vanishes in forced colors; many links unstyled | Skip link; one 2 px outline with 2 px offset |
 | Reduce Motion, Reduce Transparency, Increase Contrast | Partial on both clients | Complete to contract §8.2 |
 
 The full inventory, with files, is in spec §4.
@@ -70,7 +70,7 @@ The full inventory, with files, is in spec §4.
 | Element | Token use |
 |---|---|
 | Pro note | `accentSoft` fill, 1 px `accentEdge` ring, radius `md` (14), padding 14/16. `proNote` icon (sparkles, 18) in `accentText`. Optional `bodyStrong` title in `text`. Message `callout` in `text` (web and iPhone). "Explore Pro" `callout` semibold in `accentText` (web only). Dismiss: a 44 × 44 icon button with the `close` icon in `textSecondary`. |
-| Lock line | No fill. `locked` icon (lock, 16) in `textSecondary`. `callout` in `textSecondary`. On the web, an optional trailing "Explore Pro" link in `accentText`. Not dismissible. |
+| Lock line | `locked` icon (lock, 16) in `textSecondary`. `callout` in `textSecondary`. On the web, an optional trailing "Explore Pro" link in `accentText`. Not dismissible. Two forms: plain, with no fill (plan import, trend; as `p3e-entStates-*` draws the plan-import line), and **boxed** for the Spotlight: the shipped box, `surfaceRaised` with a 1 px `edge` ring, radius 12 (web `rounded-xl`, iPhone `radius.lg`) and the shipped padding, as `p3x-spotlight-*` and `p3e-freeToday-*` draw it. |
 | Locked record tile | The A4 `RecordTile` locked state: label `caption` in `textSecondary`, a 16 px lock, "Part of Pro" `callout` in `textSecondary`, `surfaceRaised`. |
 | Locked segment | The A4 `SegmentedControl` locked state: lock 12 px before the label, label in `textSecondary`, still focusable, spoken ", part of Pro". |
 | Plan-check line | `surfaceRaised` with a 1 px `edgeStrong` ring (the contract's `Note`), radius `md`. No icon: neither a lock nor sparkles, because nothing is known to be locked. Title "Couldn't check your plan." `bodyStrong` in `text`. Body `callout` in `textSecondary`. A secondary `Button` "Retry", size md (44). |
@@ -122,13 +122,13 @@ No glow (OD-15). No literal colours. Every icon is mapped (`proNote`, `locked`, 
  [ 🔒 e1RM ][ 🔒 Weight ][ Reps ]   The e1RM and weight trends are part of Pro.
 ```
 
-- **Spotlight locked line:** words from `SPOTLIGHT_COPY.locked` and `lockedBodyweight` (shipped, shared). The icon changes from sparkles to the lock (`p3e-freeToday-*`, `p3x-spotlight-*`).
+- **Spotlight locked line:** words from `SPOTLIGHT_COPY.locked` and `lockedBodyweight` (shipped, shared). The icon changes from sparkles in `accentText` to the lock in `textSecondary`. The raised, ringed box stays, as both boards draw the lock inside it (`p3e-freeToday-*`, `p3x-spotlight-*` "Free account").
 - **Plan import entry (web):** the lock line with "Explore Pro". The page `/plan/import` on Free keeps its gate card. Its title becomes "Importing a written plan is part of Pro." so the entry and the page agree.
 - **Plan import switched off:**
   - On Pro: "Plan import is temporarily unavailable." (shipped, `p3e-entStates-*`).
   - On Free: nothing (shipped). There is nothing to sell while it is off.
 - **Tiles and segments:** words "Part of Pro". The trend's line is "The e1RM and weight trends are part of Pro." on both clients (the iPhone's shipped words; the web's "{tab} trends are part of Pro." retires).
-- **When a tile is locked:** only on a read whose entitlement was resolved. A loaded record on Pro always has its best e1RM and rep records (pinned by a test, spec §15), so within a resolved read a null value means withheld. While the plan is unknown, neither tile is drawn (§7).
+- **When a tile or segment is locked:** only on a read whose entitlement was resolved. A loaded record on Pro always has its best e1RM and rep records (pinned by a test, spec §15), so within a resolved read a null value means withheld. While the plan is unknown, neither Pro tile and neither Pro segment is drawn (§7), so nothing reads "Part of Pro". This ships with the web fail-closed states, not after them (spec RD-A6-48).
 
 ## 7. F1 When the plan can't be checked
 
@@ -157,20 +157,21 @@ No glow (OD-15). No literal colours. Every icon is mapped (`proNote`, `locked`, 
 
 | Surface | Unknown |
 |---|---|
-| Today (web) | Block card, workout card (no calls), goals. The plan-check line takes the Spotlight's place. |
-| Today (iPhone) | Shipped: the workout card shows no calls. New: "Couldn't load today's calls." with Retry under the workout card. |
+| Today (web) | Block card, workout card (no calls), goals (completion reconciled first, as always) and the day-complete goal rows. The plan-check line takes the Spotlight's place. |
+| Today (iPhone) | Shipped: the workout card shows no calls. New: "Couldn't load today's calls." with Retry under the workout card. New: the Spotlight shows its shipped failed line, "Progress isn't available right now." with Retry, and never the cached card, value, call or lock line. |
 | Workout (web) | Every card, logging and the inline set editor work. One plan-check line under the header. No call and no note on any card. |
 | Workout (iPhone) | Shipped: each card's "Couldn't load the call for this lift." with Retry. Logging unaffected. |
 | Summary (web) | Sets and time. The plan-check line in the next-time calls' place. |
 | Summary (iPhone) | Shipped: "Couldn't load next-time calls." with Retry. |
-| History → Exercises (web) | The list with last-done facts, no tags. The plan-check line in the note's place. |
-| Exercise page (web) | Best set, heaviest, the reps trend, sessions without calls, goals. No Best e1RM or Rep records tiles, no e1RM or Weight segments. The plan-check line in the note's place. |
+| History → Exercises (web) | The list with last-done facts, no tags. The plan-check line in the note's place. At ≥1024 the detail pane beside it follows the exercise page, without a second line. |
+| History → Exercises (iPhone) | After a failed refresh: the cached list stays (names, last-done facts, New best), with no tags and no note. "Couldn't load the calls for your exercises." with Retry in the note's place. |
+| Exercise page (web, from History and from the library) | Best set, heaviest, the reps trend, sessions without calls, goals. No Best e1RM or Rep records tiles, no e1RM or Weight segments (not drawn, so nothing reads "Part of Pro"). The plan-check line in the note's place. The desktop list pane beside it loads the list without tags, with no line of its own. |
 | Exercise page (iPhone) | After a failed refresh: the shipped stale banner, and the Pro parts are hidden (records' Best e1RM and Rep records, e1RM and Weight segments, calls). "Couldn't load your strength insights." with Retry in the note's place. |
 | Plan (web) | The plan, unchanged. The import entry is not shown. |
 | `/plan/import` (web) | The plan-check line in place of the gate card or the form. |
 | Plan & Billing (web) | The plan card shows the plan-check line in place of the label and explanation. No checkout, Manage billing or trial actions. "Pro adds", "Free always includes" and Questions stay. |
-| Plan & access (iPhone) | With no cached data: the shipped load error ("Your plan couldn't load…"). With cached data after a failed refresh: the plan-check line in place of the label and explanation. The lists read "Pro includes" and "Free always includes". |
-| Settings plan row | Web: no value (shipped). iPhone: no value, instead of "—". |
+| Plan & access (iPhone) | With no cached data: the shipped load error ("Your plan couldn't load…"). With cached data after a failed or paused refresh: the plan-check line in place of the label, the explanation and any payment-problem banner. The lists read "Pro includes" and "Free always includes". |
+| Settings plan row | Web: no value (shipped). iPhone: no value, instead of "—", and no value when a cached plan's refresh failed or is paused. |
 | Trial notice (web) | Not shown (shipped: `getTrialNotice` already catches). |
 
 **Calls that fail on their own.** On the web workout, Today and the summary, when the plan check succeeds but the gated calls read fails, the page also renders without calls. It shows "Couldn't load the calls for this workout." with Retry, so logging is never blocked by a Pro read. On iPhone the shipped per-card and summary errors stay.
@@ -186,9 +187,11 @@ No glow (OD-15). No literal colours. Every icon is mapped (`proNote`, `locked`, 
 | Included for everyone | Pro — included for everyone | Shown | None | The free-Pro note, no purchase | The free-Pro note (drawn on `p3e-access-*`) |
 | Canceling | Pro — cancellation scheduled | Shown until the period ends | None | End date, Manage billing | Explanation with the end date, no link |
 | Past-due grace | Payment problem | Shown during grace | None | Problem banner, Manage billing | Problem banner and explanation, no link |
+| Temporarily unavailable | The state's own label | As the state | Plan import off: on Pro, "Plan import is temporarily unavailable."; on Free, nothing (nothing to sell) | Billing not on sale: "Pro subscriptions aren't available yet…", no Subscribe | The free-Pro note "Paid subscriptions are temporarily unavailable." where it applies; no import line while import is off |
+| Loading | None until the read lands | Skeleton | None | Skeleton | Skeleton |
 | Unknown | none | Hidden | None | §7 | §7 |
 
-The labels and explanations are the shipped `billingCopy`. A6 does not change them. On iPhone they pass the plan-state guard (spec §9.3).
+Loading never shows a note, a lock or a plan label: each appears only once the read that carries it has answered. The labels and explanations are the shipped `billingCopy`. A6 does not change them. On iPhone they pass the plan-state guard (spec §9.3).
 
 ## 9. FL Feature lists
 
@@ -209,7 +212,8 @@ One shared source (spec §7.2), in the boards' words:
   - The Pro list as above, led by "Everything in Free". The public pages never list import, which stays off in Production.
   - Their layout is unchanged; D restyles them.
 - **Web Plan & Billing.** The cards keep their structure and buttons (RD-A4-42). Their bullet lists are replaced by the "Pro adds" and "Free always includes" blocks drawn on `p3e-dBilling-*`, each line led by the `included` check.
-- **Help.** `free-and-pro` and `check-your-plan` keep their A5 prose. A parity test checks that each list line's key term appears in them, and the guidance PR fixes any article word that contradicts a list.
+- **Help.** `free-and-pro` and `check-your-plan` keep their A5 prose. A parity test checks that each list line's key term appears in them. The PR that changes the list words (spec §16 PR 4) fixes any article word that contradicts a list in the same change.
+- **Words that change.** The in-app Pro lines today come from `proHighlights`, whose words differ from the boards ("…with the weight to try and why, using your RIR", "Estimated one-rep max trends and stall detection", "Importing a plan you've already written"). They become the board lines above in spec §16 PR 4, deliberately and in one place. Because iPhone Plan & access shows the server's lines, every installed build shows the new words; the web trial notice changes with them. `/pricing` and `/welcome` already use the board lines.
 
 ## 10. Web accessibility
 
@@ -219,7 +223,7 @@ One shared source (spec §7.2), in the boards' words:
   - It targets `<main id="main" tabIndex={-1}>`. The nested `main` in plan import becomes a `div`.
 - **Focus.**
   - One base rule: `:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }`.
-  - The shadcn `ring-[3px] ring-ring/50` and `focus:` shadows are removed from the primitives in favour of it.
+  - The half-opacity `ring-[3px] ring-ring/50` (badge, radio group, sheet, textarea, tabs, select, switch, toggle), the full box-shadow ring on Button, Input and NativeSelect, and the dialog close's `focus:` ring are removed in favour of it. Button, Input and NativeSelect look the same in normal colors; the change keeps their focus visible in forced colors.
   - Inputs keep their 1 px `inputEdge` border and gain the outline.
   - In forced-colors mode the outline uses the system highlight.
 - **Navigation.** `aria-current="page"` on the active destination and sub-page in the sidebar, the rail and the tab bar, computed by one helper.
@@ -229,9 +233,9 @@ One shared source (spec §7.2), in the boards' words:
 - **Reduce Motion.**
   - Dialogs, sheets, alert dialogs, popovers, dropdowns and selects open with a 100 ms fade, and do not slide or zoom.
   - The skeleton pulse stops (a static `surfaceInset`).
-  - The workout's card paging crossfades.
+  - The workout's position dots stop animating their width. Card paging already honours Reduce Motion (its fade is motion-safe and it does not slide), and stays as it is.
   - Spinners keep turning: they report progress, and the system's activity indicator does the same.
-- **Reduce Transparency.** The seven hand-rolled `bg-canvas/95 backdrop-blur` bars move to the shared `glass` utility, which already falls back to `glassSolid`.
+- **Reduce Transparency.** The seven hand-rolled `bg-canvas/95 backdrop-blur` bars move to the shared `glass` utility, which already falls back to `glassSolid`. The landing page's decorative product mock (an eighth blur) is left to D, which restyles that page.
 - **Increase Contrast.** `@media (prefers-contrast: more)` sets the derived values in §4.
 - **Error page.** "Something went wrong." as an `h1` (`title2`), "That wasn't supposed to happen. Try again." in `textSecondary`, and a primary "Try again" button, on the Layered card.
 - **Long titles.** The workout title wraps to two lines before truncating, and its full name is the heading's accessible name.
@@ -268,8 +272,9 @@ One shared source (spec §7.2), in the boards' words:
 
 - **Notes and lines.** Full width of their column at every width. At 390 the Pro note wraps to three lines at most at the default size.
 - **Plan & Billing.**
-  - At ≥1024 the two lists sit side by side under the plan card (`p3e-dBilling-*`).
-  - Below 1024 they stack.
+  - At ≥1024 the two list cards sit in the right column beside the plan card, stacked, "Pro adds" above "Free always includes" (`p3e-dBilling-*`, and the shipped 360 column).
+  - From 768 to 1023 they sit two across under the plan card and Questions.
+  - Below 768 they stack in one column.
 - **The plan-check line** takes the place of what it replaces, so the layout does not jump when Retry succeeds.
 
 ## 13. Component inventory
@@ -277,7 +282,7 @@ One shared source (spec §7.2), in the boards' words:
 | Component | Web | iPhone | New or changed |
 |---|---|---|---|
 | `ProNote` | `components/billing/upgrade-note.tsx` (both variants become the Pro note) | `insights/ProNote.tsx` | Changed (web form, shared words) |
-| `LockLine` | `components/layered/lock-line.tsx` | `ui/LockLine.tsx` | New (Spotlight, plan import, trend) |
+| `LockLine` | `components/layered/lock-line.tsx` | `ui/LockLine.tsx` | New: plain (plan import, trend) and `boxed` (Spotlight) |
 | `PlanCheckFailed` | `components/billing/plan-check-failed.tsx` (client island with Retry) | `ui/PlanCheckFailed.tsx` | New |
 | `RecordTile`, `SegmentedControl` | Unchanged in form | Unchanged in form; `tablist` semantics | Changed (semantics) |
 | `SkipLink` | `components/shell/skip-link.tsx` | — | New |
@@ -294,12 +299,12 @@ The A1 gallery (`/dev/design-system`) gains the Pro note, the lock line, the pla
 | `p3e-access-*` | Plan & access: label, explanation, "Included in your plan" or "Pro adds", "Free always includes" (three rows), footer |
 | `p3e-dBilling-*` | Plan & Billing: "Pro adds" and "Free always includes" (four rows) |
 | `p3e-freeExercise-*` | iPhone exercise page on Free: the note, locked tiles, locked segments |
-| `p3e-freeToday-*`, `p3x-spotlight-*` | Today on Free: the note, the Spotlight lock line with a lock |
+| `p3e-freeToday-*`, `p3x-spotlight-*` | Today on Free: the note, the Spotlight lock line with a lock inside its raised, ringed box |
 
 **Deviations (recorded):**
 
-1. **Plan check failed.** The board draws the line inside the plan card with "Retry" as a text link. A6 uses a secondary 44 px button so the target meets contract §4. Same words, same place.
-2. **The plan-check line's body.** "Logging and your history work as usual." is added under the approved title. The board's single line is kept as the title.
+1. **Plan check failed.** `p3e-entStates-*` does not draw this line. It describes it, in a dashed card marked "Proposed": "Show the page without Pro parts and say "Couldn't check your plan. Retry." instead of the generic error page. Fails closed: never shows a Pro result." A6 draws it for the first time: the approved words, a secondary 44 px Retry button (contract §4), and no icon. The nearest drawn state, "Call failed (iPhone, today)", has a warning-triangle icon and an outlined Retry. A6 does not carry the icon: the shipped iPhone calls-failed lines have none, and nothing is known to be wrong with the plan.
+2. **The plan-check line's body.** "Logging and your history work as usual." is added under the approved title. The described sentence's "Couldn't check your plan." is kept as the title.
 3. **Plan import's gate card title** gains "written" to match the entry ("Importing a written plan is part of Pro.").
 
 None changes an OD-2 detail.
@@ -356,7 +361,7 @@ None changes an OD-2 detail.
 | Pro note with "Explore Pro" | `ProNote` with no link, no price |
 | Lock line with "Explore Pro" (plan import) | No plan import on iPhone. The Spotlight and trend lock lines have no link |
 | Plan-check line, `router.refresh()` | `PlanCheckFailed`, `refetch()`, announced |
-| Plan & Billing lists side by side at ≥1024 | Plan & access sections, one per card, as on `p3e-access-*` |
+| Plan & Billing list cards in the right column, stacked, at ≥1024 | Plan & access sections, one per card, as on `p3e-access-*` |
 | `:focus-visible` outline | VoiceOver focus (system) |
 | `prefers-reduced-motion` | `AccessibilityInfo.isReduceMotionEnabled` |
 | `prefers-reduced-transparency` | `isReduceTransparencyEnabled` (already `glassSolid`) |

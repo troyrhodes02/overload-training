@@ -16,7 +16,8 @@
 // - Web phone 390 × 844: the workout on Free (the Pro note on the card) and
 //   the workout with the plan unknown (one plan-check line, logging intact).
 // - Web desktop 1440 × 900: Plan & Billing on Free with "Pro adds" and "Free
-//   always includes" side by side; Plan & Billing with the plan unknown;
+//   always includes" stacked in the right column (as p3e-dBilling-* and the
+//   shipped 360 column); Plan & Billing with the plan unknown;
 //   Today with the plan unknown (the plan-check line in the Spotlight's place).
 // - Entitlement states: every plan label and explanation (Free, Monthly,
 //   Annual, trial, comp, included for everyone, canceling, past-due grace,
@@ -24,12 +25,15 @@
 //
 // Decisions carried (spec.md Resolved Decisions): RD-A6-2 shared lists in the
 // boards' words; RD-A6-3 shared note words; RD-A6-4 sparkles explain, a lock
-// withholds; RD-A6-5 locked only from a resolved read; RD-A6-6 unknown is not
-// Free (no label, no lock, no note, no cached Pro value); RD-A6-7 its words
-// "Couldn't check your plan." / "Logging and your history work as usual.";
-// RD-A6-11 "No ads, ever" on the web list only (p3e-access draws three rows);
-// RD-A6-17 the 2 px outline focus ring with 2 px offset; RD-A6-20 Increase
-// Contrast derived from tokens; and OD-15 (no glow).
+// withholds; RD-A6-5 the web inline note tinted with sparkles; RD-A6-6 locked
+// only from a resolved read; RD-A6-7 unknown is not Free (no label, no lock,
+// no note, no cached Pro value); RD-A6-8 its words "Couldn't check your
+// plan." / "Logging and your history work as usual."; RD-A6-15 "No ads, ever"
+// on the web list only (p3e-access draws three rows); RD-A6-17 the Plan &
+// Billing lists in the right column; RD-A6-19 the 2 px outline focus ring
+// with 2 px offset; RD-A6-23 Increase Contrast derived from tokens; RD-A6-42
+// the History → Exercises calls line; RD-A6-47 the Spotlight lock line keeps
+// its raised, ringed box; and OD-15 (no glow).
 //
 // Icons: Lucide glyphs stand in for the mapped SF Symbols on iPhone (icon map
 // in packages/shared/src/design/icons.ts: proNote = sparkles, locked = lock,
@@ -208,6 +212,7 @@ const PLAN_CHECK = {
   calls: "Couldn't load the calls for this workout.",
   todayCalls: "Couldn't load today's calls.",
   insights: "Couldn't load your strength insights.",
+  listCalls: "Couldn't load the calls for your exercises.",
   card: "Couldn't load the call for this lift.",
 };
 const PRO_FEATURES = {
@@ -291,7 +296,7 @@ function Caption({ children }: { children: ReactNode }) {
       style={{
         fontFamily: FONT,
         fontSize: 13,
-        color: "#566074",
+        color: T.light.textSecondary,
         margin: "0 0 8px",
         maxWidth: 1440,
       }}
@@ -385,15 +390,21 @@ function ShippedInlineNote({ t, message }: { t: Th; message: string }) {
   );
 }
 
-/** L1 — the lock line: a withheld value; quiet, not dismissible. */
+/**
+ * L1 — the lock line: a withheld value; quiet, not dismissible. `boxed` is
+ * the Spotlight's shipped raised, ringed box, as p3x-spotlight-* and
+ * p3e-freeToday-* draw the lock inside it (RD-A6-47).
+ */
 function LockLine({
   t,
   children,
   web,
+  boxed,
 }: {
   t: Th;
   children: ReactNode;
   web?: boolean;
+  boxed?: boolean;
 }) {
   return (
     <div
@@ -403,6 +414,14 @@ function LockLine({
         alignItems: "flex-start",
         ...ty.callout,
         color: t.textSecondary,
+        ...(boxed
+          ? {
+              background: t.surfaceRaised,
+              borderRadius: 12,
+              padding: "10px 12px",
+              boxShadow: `inset 0 0 0 1px ${t.edge}`,
+            }
+          : {}),
       }}
     >
       <Lock size={16} aria-hidden style={{ flex: "none", marginTop: 2 }} />
@@ -786,7 +805,7 @@ function Phone({
           color: t.text,
           fontFamily: FONT,
           colorScheme: t.scheme as "light" | "dark",
-          boxShadow: "0 0 0 1px #0c12201f",
+          boxShadow: `0 0 0 1px ${T.light.edgeStrong}`,
         }}
       >
         {web ? (
@@ -891,7 +910,7 @@ function Desktop({
           color: t.text,
           fontFamily: FONT,
           colorScheme: t.scheme as "light" | "dark",
-          boxShadow: "0 0 0 1px #0c12201f",
+          boxShadow: `0 0 0 1px ${T.light.edgeStrong}`,
         }}
       >
         <aside
@@ -1002,7 +1021,7 @@ function Board({
           color: t.text,
           fontFamily: FONT,
           colorScheme: t.scheme as "light" | "dark",
-          boxShadow: "0 0 0 1px #0c12201f",
+          boxShadow: `0 0 0 1px ${T.light.edgeStrong}`,
           display: "flex",
           flexDirection: "column",
           gap: 14,
@@ -1036,8 +1055,10 @@ function PartsSheet({ t }: { t: Th }) {
       <div style={{ opacity: 0.85 }}>
         <ShippedInlineNote t={t} message={PRO_NOTE.exerciseCard} />
       </div>
-      <PartLabel t={t}>L1 Lock lines</PartLabel>
-      <LockLine t={t}>{LOCK.spotlight}</LockLine>
+      <PartLabel t={t}>L1 Lock lines (Spotlight boxed; plan import and trend plain)</PartLabel>
+      <LockLine t={t} boxed>
+        {LOCK.spotlight}
+      </LockLine>
       <LockLine t={t} web>
         {LOCK.planImport}
       </LockLine>
@@ -1061,6 +1082,7 @@ function PartsSheet({ t }: { t: Th }) {
       <PartLabel t={t}>Calls that failed on their own</PartLabel>
       <CallsFailed t={t} text={PLAN_CHECK.card} />
       <CallsFailed t={t} text={PLAN_CHECK.todayCalls} />
+      <CallsFailed t={t} text={PLAN_CHECK.listCalls} />
       <PartLabel t={t}>Focus (web): 2 px ring outline, 2 px offset</PartLabel>
       <div style={{ display: "flex", gap: 18, alignItems: "center" }}>
         <span
@@ -1168,7 +1190,9 @@ function TodayFree({ t }: { t: Th }) {
         <div style={{ ...ty.callout, color: t.textSecondary }}>
           Best set 205 × 8 · Nov 28
         </div>
-        <LockLine t={t}>{LOCK.spotlight}</LockLine>
+        <LockLine t={t} boxed>
+          {LOCK.spotlight}
+        </LockLine>
       </div>
     </>
   );
@@ -1382,59 +1406,74 @@ function WebWorkout({ t, unknown }: { t: Th; unknown?: boolean }) {
 
 function BillingDesktop({ t, unknown }: { t: Th; unknown?: boolean }) {
   const free = STATES[0];
+  // p3e-dBilling-* and the shipped page (plan-billing.tsx:222): the plan card
+  // and Questions on the left; the two list cards stacked in the 360 right
+  // column (RD-A6-17). Two across at 768–1023 and one column below 768.
   return (
     <>
       <h1 style={{ ...ty.title1, margin: "0 0 20px" }}>Plan & Billing</h1>
-      <div style={{ ...card(t), padding: 24, display: "flex", flexDirection: "column", gap: 10, maxWidth: 760 }}>
-        <div style={{ ...ty.label, color: t.textSecondary }}>Your plan</div>
-        {unknown ? (
-          <PlanCheckFailed t={t} compact />
-        ) : (
-          <>
-            <div style={ty.title2}>{free.label}</div>
-            <div style={{ ...ty.callout, color: t.textSecondary }}>
-              {free.explanation}
-            </div>
-            <div style={{ ...ty.callout, color: t.textSecondary, marginTop: 6 }}>
-              Pro subscriptions aren't available yet. Everything you log stays
-              free, and we'll let you know when Pro opens.
-            </div>
-          </>
-        )}
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, maxWidth: 760, marginTop: 8 }}>
-        <div>
-          <SectionLabel t={t}>{unknown ? "Pro includes" : "Pro adds"}</SectionLabel>
-          <ListRows t={t} rows={[...PRO_FEATURES.web]} />
-        </div>
-        <div>
-          <SectionLabel t={t}>Free always includes</SectionLabel>
-          <ListRows t={t} rows={[...FREE_ALWAYS.both, FREE_ALWAYS.webOnly]} />
-        </div>
-      </div>
-      <SectionLabel t={t}>Questions</SectionLabel>
-      <div style={{ ...card(t), padding: "4px 0", maxWidth: 760 }}>
-        {["What's in Free and what's in Pro", "Check your plan and access", "Moving back to Free"].map((q, i) => (
-          <div
-            key={q}
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              padding: "12px 16px",
-              borderTop: i ? `1px solid ${t.edge}` : undefined,
-              ...ty.callout,
-            }}
-          >
-            {q}
-            <ChevronRight size={16} color={t.textSecondary} aria-hidden />
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr) 360px",
+          gap: 24,
+          alignItems: "start",
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ ...card(t), padding: 24, display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ ...ty.label, color: t.textSecondary }}>Your plan</div>
+            {unknown ? (
+              <PlanCheckFailed t={t} compact />
+            ) : (
+              <>
+                <div style={ty.title2}>{free.label}</div>
+                <div style={{ ...ty.callout, color: t.textSecondary }}>
+                  {free.explanation}
+                </div>
+                <div style={{ ...ty.callout, color: t.textSecondary, marginTop: 6 }}>
+                  Pro subscriptions aren't available yet. Everything you log stays
+                  free, and we'll let you know when Pro opens.
+                </div>
+              </>
+            )}
           </div>
-        ))}
+          <SectionLabel t={t}>Questions</SectionLabel>
+          <div style={{ ...card(t), padding: "4px 0" }}>
+            {["What's in Free and what's in Pro", "Check your plan and access", "Moving back to Free"].map((q, i) => (
+              <div
+                key={q}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  padding: "12px 16px",
+                  borderTop: i ? `1px solid ${t.edge}` : undefined,
+                  ...ty.callout,
+                }}
+              >
+                {q}
+                <ChevronRight size={16} color={t.textSecondary} aria-hidden />
+              </div>
+            ))}
+          </div>
+          {unknown && (
+            <p style={{ ...ty.caption, color: t.textSecondary, margin: 0 }}>
+              No label, no "Current", no Subscribe and no Manage billing while
+              the plan is unknown.
+            </p>
+          )}
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div>
+            <SectionLabel t={t}>{unknown ? "Pro includes" : "Pro adds"}</SectionLabel>
+            <ListRows t={t} rows={[...PRO_FEATURES.web]} />
+          </div>
+          <div>
+            <SectionLabel t={t}>Free always includes</SectionLabel>
+            <ListRows t={t} rows={[...FREE_ALWAYS.both, FREE_ALWAYS.webOnly]} />
+          </div>
+        </div>
       </div>
-      {unknown && (
-        <p style={{ ...ty.caption, color: t.textSecondary, marginTop: 12 }}>
-          No label, no Subscribe, no Manage billing while the plan is unknown.
-        </p>
-      )}
     </>
   );
 }
@@ -1548,7 +1587,7 @@ function Section({
           fontFamily: FONT,
           fontSize: 20,
           fontWeight: 700,
-          color: "#0c1220",
+          color: T.light.text,
           margin: "0 0 4px",
         }}
       >
@@ -1559,7 +1598,7 @@ function Section({
           style={{
             fontFamily: FONT,
             fontSize: 14,
-            color: "#566074",
+            color: T.light.textSecondary,
             margin: "0 0 16px",
             maxWidth: 900,
           }}
@@ -1583,14 +1622,14 @@ function Section({
 
 export default function A6EntitlementAccessibilityPreview() {
   return (
-    <main style={{ padding: 40, background: "#f7f8fa", minHeight: "100vh" }}>
+    <main style={{ padding: 40, background: T.light.canvas, minHeight: "100vh" }}>
       <h1
         style={{
           fontFamily: FONT,
           fontSize: 28,
           fontWeight: 700,
           margin: "0 0 32px",
-          color: "#0c1220",
+          color: T.light.text,
         }}
       >
         Overload 2.0 · A6 Entitlement & Accessibility
@@ -1682,7 +1721,7 @@ export default function A6EntitlementAccessibilityPreview() {
 
       <Section
         title="Web desktop"
-        note="p3e-dBilling-*: 'Pro adds' and 'Free always includes' (four rows on the web) side by side under the plan card; Questions (A5). With the plan unknown: no label, no Subscribe or Manage billing. Today: the plan-check line in the Spotlight's place."
+        note="p3e-dBilling-*: 'Pro adds' and 'Free always includes' (four rows on the web) stacked in the right column beside the plan card (two across at 768–1023, one column below); Questions (A5) under the plan card. With the plan unknown: no label, no Subscribe or Manage billing. Today: the plan-check line in the Spotlight's place."
       >
         <Desktop t={L} label="Plan & Billing on Free · 1440 · light" active="You">
           <BillingDesktop t={L} />
