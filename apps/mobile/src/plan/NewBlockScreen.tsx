@@ -30,6 +30,7 @@ import {
   ModalHeader,
   NumberField,
   SectionCount,
+  useTyping,
 } from "./builder-ui";
 import { blockHref } from "./PlanLibraryScreen";
 
@@ -58,6 +59,7 @@ export function NewBlockScreen() {
   const key = useIntentKey(form);
   const saving = useRef(false);
   const lengthRef = useRef<TextInputHandle>(null);
+  const cadence = useTyping();
   const deloadRef = useRef<TextInputHandle>(null);
   const dirty =
     form.name !== NEW_BLOCK_FORM.name ||
@@ -165,6 +167,7 @@ export function NewBlockScreen() {
             error={errors.lengthWeeks}
             onChangeText={(t) => set("lengthWeeks", t)}
             onNext={() => deloadRef.current?.focus()}
+            {...cadence.bind("length")}
           />
           <NumberField
             ref={deloadRef}
@@ -173,19 +176,36 @@ export function NewBlockScreen() {
             error={errors.deloadEveryWeeks}
             onChangeText={(t) => set("deloadEveryWeeks", t)}
             onPrevious={() => lengthRef.current?.focus()}
+            {...cadence.bind("deload")}
           />
         </View>
-        {warning ? <AttentionText text={warning} /> : null}
+        {warning ? (
+          <AttentionText text={warning} typing={cadence.typing} />
+        ) : null}
       </FormScroll>
     </>
   );
 }
 
-/** The non-blocking deload warning (RD-22: `attention` text, no glyph). */
-export function AttentionText({ text }: { text: string }) {
+/** How long the deload warning must stay put before it is spoken (ms). */
+export const WARNING_SETTLE_MS = 1000;
+
+/**
+ * The non-blocking deload warning (RD-22: `attention` text, no glyph). iOS
+ * ignores the live region, so VoiceOver hears it (A6 RD-A6-121), but never
+ * while the lifter is `typing` in the length or deload field: once neither
+ * is focused and the words have stayed the same for a second, it is spoken
+ * once. The second covers moving from one field to the other.
+ */
+export function AttentionText({
+  text,
+  typing,
+}: {
+  text: string;
+  typing: boolean;
+}) {
   const { colors, spacing } = useTheme();
-  // iOS ignores the live region: spoken when it appears or changes (A6).
-  useAnnounce(text);
+  useAnnounce(text, { when: !typing, settleMs: WARNING_SETTLE_MS });
   return (
     <Text
       size="sm"

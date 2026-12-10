@@ -17,6 +17,7 @@ import {
   chartSummary,
   PLOT_HEIGHT,
   pointReadout,
+  pointSpoken,
   touchedPoint,
   Y_AXIS_WIDTH,
 } from "./chart-model";
@@ -64,8 +65,9 @@ export function TrendChart({
     if (index === null || !geometry || index === current?.index) return;
     void haptic.selection();
     setSelected(index);
-    // iOS ignores the readout's live region: say the new choice (A6).
-    announce(pointReadout(geometry.points[index], unit));
+    // iOS ignores the readout's live region: say the new choice in words
+    // (A6 RD-A6-119), replacing the last one rather than queueing behind it.
+    announce(pointSpoken(geometry.points[index], unit), { queue: false });
   }
 
   return (
@@ -163,8 +165,8 @@ export function TrendChart({
                     <View
                       key={`pt-${p.index}`}
                       testID="trend-point"
-                      accessibilityLabel={`${p.dateLabel}, ${p.value} ${unit === "lb" ? "pounds" : "reps"}${p.setsLabel ? `, ${p.setsLabel}` : ""}${p.deload ? ", deload week" : ""}`}
-                      accessibilityState={{ selected: isSelected }}
+                      // Drawn only: the chart is one VoiceOver element, so a
+                      // point has no label of its own (A6 RD-A6-122).
                       pointerEvents="none"
                       style={{
                         position: "absolute",
@@ -252,7 +254,11 @@ export function TrendChart({
         ) : null}
       </View>
       {current ? (
-        <Text size="sm" accessibilityLiveRegion="polite">
+        <Text
+          size="sm"
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={pointSpoken(current, unit)}
+        >
           {pointReadout(current, unit)}
         </Text>
       ) : null}

@@ -21,13 +21,18 @@ export function setValueLabel(s: SetValue): string {
   return `${value}${rir ? ` ${rir}` : ""}${s.extra ? " · extra" : ""}`;
 }
 
-/** The same set, spoken: "255 pounds, 5 reps". */
+/** A rep count in words: "1 rep", "5 reps". */
+export function repsSpoken(reps: number): string {
+  return `${reps} ${reps === 1 ? "rep" : "reps"}`;
+}
+
+/** The same set, spoken: "255 pounds, 5 reps" ("1 rep" for one). */
 export function setValueSpoken(
   s: Pick<SetValue, "weightLbs" | "reps">,
 ): string {
   return s.weightLbs === null
-    ? `${s.reps} reps`
-    : `${formatWeight(s.weightLbs)} pounds, ${s.reps} reps`;
+    ? repsSpoken(s.reps)
+    : `${formatWeight(s.weightLbs)} pounds, ${repsSpoken(s.reps)}`;
 }
 
 /**
@@ -40,6 +45,6 @@ export function loggedSetAnnouncement(
   s: Pick<SetValue, "weightLbs" | "reps">,
 ): string {
   return s.weightLbs === null
-    ? `Set ${setNumber} logged, ${s.reps} reps.`
+    ? `Set ${setNumber} logged, ${repsSpoken(s.reps)}.`
     : `Set ${setNumber} logged, ${formatWeight(s.weightLbs)} pounds for ${s.reps}.`;
 }

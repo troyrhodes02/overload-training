@@ -25,6 +25,7 @@ import { useTheme } from "../ui/ThemeProvider";
 import { sheetAnimation, useReduceMotion } from "../ui/useReduceMotion";
 import { useAnnounce } from "../ui/announce";
 import { useLargeText, WEEK_CELL_MAX_SCALE } from "../ui/dynamic-type";
+import { tabRole, tabRowRole } from "../ui/tab-roles";
 import { loggedWorkoutHref, workoutHref } from "../workout/routes";
 import type { QuietAction } from "./quiet-actions";
 import {
@@ -40,6 +41,11 @@ import {
   weekHeading,
   type SwapOption,
 } from "./week-model";
+
+/** Points between two day cells' touch areas (A6 §10.2 item 7). */
+export const WEEK_TOUCH_GAP = 8;
+/** How far a day cell's look reaches past its touch area on each side. */
+export const WEEK_CELL_OVERHANG = 3;
 
 /** A change the server refused: its words, and Reload when the week is stale. */
 export type ScheduleFailure = { message: string; stale: boolean };
@@ -103,12 +109,19 @@ export function WeekStrip({
       </View>
       <View
         testID="week-strip-days"
-        accessibilityRole="tablist"
+        // The day cells are tabs: buttons in a tab bar on iOS, where React
+        // Native gives `tab` no trait (A6 RD-A6-117).
+        accessibilityRole={tabRowRole()}
         // The hit layer: 8 points between the cells' touch areas (A6 §10.2
-        // item 7, RD-A6-32). Each cell's look reaches 3 points past its touch
-        // area on either side, so the drawn cells keep their 2-point gap and
-        // the strip its width (-6 + 3 = the shipped -6 for the drawn cells).
-        style={{ flexDirection: "row", gap: 8, marginHorizontal: -3 }}
+        // item 7, RD-A6-32, RD-A6-118). Each cell's look reaches 3 points
+        // past its touch area on either side, so the drawn cells keep their
+        // 2-point gap and the strip its width (-6 + 3 = the shipped -6 for
+        // the drawn cells).
+        style={{
+          flexDirection: "row",
+          gap: WEEK_TOUCH_GAP,
+          marginHorizontal: -WEEK_CELL_OVERHANG,
+        }}
       >
         {week.days.map((day) => {
           const selected = day.dateIso === selectedIso;
@@ -119,7 +132,7 @@ export function WeekStrip({
             <Pressable
               key={day.dateIso}
               testID={`week-day-${day.dateIso}`}
-              accessibilityRole="tab"
+              accessibilityRole={tabRole()}
               accessibilityLabel={dayLabel(day)}
               accessibilityState={{ selected }}
               onPress={() => {
@@ -131,9 +144,15 @@ export function WeekStrip({
               {({ pressed }) => (
                 <View
                   testID={`week-day-cell-${day.dateIso}`}
+                  // The drawn cell overhangs its Pressable, and the New
+                  // Architecture hit-tests that overhang (a child outside
+                  // its parent's bounds still takes touches). It takes none,
+                  // so the touch area is the Pressable alone, 8 points from
+                  // the next (RD-A6-118).
+                  pointerEvents="none"
                   style={{
                     flex: 1,
-                    marginHorizontal: -3,
+                    marginHorizontal: -WEEK_CELL_OVERHANG,
                     paddingVertical: spacing.xs,
                     alignItems: "center",
                     justifyContent: "center",

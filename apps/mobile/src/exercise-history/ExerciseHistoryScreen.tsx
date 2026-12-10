@@ -148,6 +148,7 @@ export function ExerciseHistoryScreen({
         {notice ? (
           <Banner
             tone="info"
+            announce
             message={notice.message}
             action={
               notice.viewHref && stack !== "root"

@@ -516,7 +516,9 @@ export function ExerciseCard({
         return rest;
       });
       void haptic.light();
-      // VoiceOver hears what was saved (A6 RD-A6-29).
+      // VoiceOver hears what was saved (A6 RD-A6-29), queued behind the
+      // focus moving to the next set so neither cuts the other off
+      // (RD-A6-119).
       announce(
         loggedSetAnnouncement(n, {
           weightLbs: needsWeight ? weightLbs : null,

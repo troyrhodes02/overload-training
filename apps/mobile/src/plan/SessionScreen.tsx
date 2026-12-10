@@ -245,7 +245,9 @@ function SessionBody({
   return (
     <View style={{ gap: spacing.lg }}>
       {failure ? <Banner message={failure} /> : null}
-      {notice ? <Banner tone={notice.tone} message={notice.text} /> : null}
+      {notice ? (
+        <Banner tone={notice.tone} announce message={notice.text} />
+      ) : null}
       <View style={{ gap: spacing.xxs, paddingHorizontal: spacing.xs }}>
         {/* RD-26: the whole name wraps here; the navigation title truncates. */}
         <Text size="xl" weight="semibold" accessibilityRole="header">

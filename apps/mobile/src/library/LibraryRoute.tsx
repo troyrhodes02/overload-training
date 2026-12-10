@@ -57,6 +57,7 @@ export function LibraryRoute({ stack = "more" }: { stack?: "more" | "plan" }) {
           {notice ? (
             <Banner
               tone="info"
+              announce
               message={notice.message}
               action={
                 notice.viewHref

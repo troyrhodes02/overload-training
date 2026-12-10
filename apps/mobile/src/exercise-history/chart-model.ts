@@ -216,6 +216,22 @@ export function chartSummary(
   return `${title} trend, ${n} session${n === 1 ? "" : "s"}, from ${first.value} ${word} on ${first.dateLabel} to ${last.value} ${word} on ${last.dateLabel}; lowest ${Math.min(...values)}, highest ${Math.max(...values)}`;
 }
 
+/**
+ * A point in words for VoiceOver (A6 RD-A6-119): the date, the value, the
+ * sets and the deload week, with no "×" or "·" to be read as symbols. The
+ * sets are the server's `setsLabel` ("205 × 5 · 5", "185 × 8 · 190 × 7",
+ * extra sets after " + "), each load said as "205 pounds for 5".
+ */
+export function pointSpoken(p: ChartPoint, unit: "lb" | "reps"): string {
+  const sets = p.setsLabel
+    ? p.setsLabel
+        .replace(/(\d+(?:\.\d+)?) × /g, "$1 pounds for ")
+        .replace(/ \+ /g, ", plus ")
+        .replace(/ · /g, ", ")
+    : "";
+  return `${p.dateLabel}, ${p.value} ${unit === "lb" ? "pounds" : "reps"}${sets ? `, ${sets}` : ""}${p.deload ? ", deload week" : ""}`;
+}
+
 /** The readout under the chart for the selected point. */
 export function pointReadout(p: ChartPoint, unit: "lb" | "reps"): string {
   return `${p.dateLabel} · ${p.value} ${unit}${p.setsLabel ? ` · ${p.setsLabel}` : ""}${p.deload ? " · deload week" : ""}`;

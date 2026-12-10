@@ -124,9 +124,12 @@ describe("TrendChart", () => {
       nativeEvent: { locationX: first.x + 10, locationY: 40 },
     });
     expect(screen.getByText("Day 1 · 205 lb · 205 × 5")).toBeTruthy();
-    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith(
-      "Day 1 · 205 lb · 205 × 5",
-    );
+    // Spoken in words, not "×" (A6 RD-A6-119), replacing the last readout.
+    expect(
+      AccessibilityInfo.announceForAccessibilityWithOptions,
+    ).toHaveBeenLastCalledWith("Day 1, 205 pounds, 205 pounds for 5", {
+      queue: false,
+    });
     expect(screen.getByTestId("trend-chart").props.accessibilityLabel).toMatch(
       /^e1RM trend, 3 sessions/,
     );

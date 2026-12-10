@@ -2002,7 +2002,7 @@ describe("the iPhone state matrix (A6 PR 4, spec §15)", () => {
         within(screen.getByTestId("pro-note")).getByTestId(SF_SPARKLES),
       ).toBeTruthy();
       expect(screen.getAllByText(LOCK_COPY.tile)).toHaveLength(2);
-      const e1rm = screen.getByRole("tab", {
+      const e1rm = screen.getByRole("button", {
         name: `e1RM${LOCK_COPY.spokenSuffix}`,
       });
       expect(screen.queryByText(/234/)).toBeNull();

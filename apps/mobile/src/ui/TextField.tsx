@@ -58,6 +58,8 @@ export function TextField({
   const { colors, radius, controlHeight } = theme;
   const [focused, setFocused] = useState(false);
   // iOS ignores the live region: the error is spoken when it appears (A6).
+  // Queued (RD-A6-119): a submit that fails several fields at once has each
+  // error said in turn, not each cutting off the last.
   useAnnounce(error);
   const borderColor = error
     ? colors.destructive

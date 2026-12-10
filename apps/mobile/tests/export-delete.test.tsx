@@ -4,13 +4,14 @@
  * server outcome to the web's words, never claims success before the server
  * (or the token) says so, and afterwards leaves nothing private behind.
  */
-import { Alert, Linking, Share } from "react-native";
+import { Alert, Linking, Share, StyleSheet } from "react-native";
 import {
   act,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react-native";
 import { ApiError } from "../src/api/errors";
 import { ExportScreen, exportFailure } from "../src/account/ExportScreen";
@@ -317,17 +318,24 @@ describe("A9 Delete account", () => {
   it("Contact support opens Help at Still stuck? (the web's /help#contact)", async () => {
     await open({});
     // Each link is a 44-point target, 8 points clear of the other (A6
-    // RD-A6-32): a 20-point line with 12 points of slop above and below,
-    // and the links 32 points apart.
+    // RD-A6-32, RD-A6-118): the 12 points above and below the 20-point
+    // line are the link's own padding, so the New Architecture hit-tests
+    // all of it; hitSlop past the container took no touches.
     for (const id of ["delete-contact-link", "delete-export-link"]) {
-      expect(screen.getByTestId(id).props.hitSlop).toEqual({
-        top: 12,
-        bottom: 12,
-      });
+      const link = screen.getByTestId(id);
+      expect(link.props.hitSlop).toBeUndefined();
+      const pad = StyleSheet.flatten(link.props.style)
+        .paddingVertical as number;
+      const line = StyleSheet.flatten(within(link).getByText(/./).props.style)
+        .lineHeight as number;
+      expect(line).toBe(20);
+      expect(pad + line + pad).toBe(44);
     }
-    expect(screen.getByTestId("delete-links").props.style).toMatchObject({
-      gap: 32,
-    });
+    // 8 between the targets; the container's -12 margins keep the lines
+    // where they were (8 below the note, 32 apart).
+    expect(
+      StyleSheet.flatten(screen.getByTestId("delete-links").props.style),
+    ).toEqual(expect.objectContaining({ gap: 8, marginVertical: -12 }));
     await fireEvent.press(
       screen.getByRole("link", { name: "Contact support" }),
     );

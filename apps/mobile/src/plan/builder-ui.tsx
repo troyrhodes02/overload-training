@@ -1,4 +1,4 @@
-import { useId, type ReactNode, type Ref } from "react";
+import { useId, useState, type ReactNode, type Ref } from "react";
 import {
   Alert,
   InputAccessoryView,
@@ -221,6 +221,30 @@ export function confirmDiscard(dirty: boolean, close: () => void): void {
 }
 
 /**
+ * Whether the lifter is typing in any of a form's fields (A6 RD-A6-121):
+ * spread `bind(name)` on each field. The deload warning waits for this to
+ * turn false before VoiceOver hears it, so it is never spoken mid-typing.
+ */
+export function useTyping(): {
+  typing: boolean;
+  bind: (name: string) => { onFocus: () => void; onBlur: () => void };
+} {
+  const [fields, setFields] = useState<ReadonlySet<string>>(() => new Set());
+  return {
+    typing: fields.size > 0,
+    bind: (name) => ({
+      onFocus: () => setFields((f) => new Set(f).add(name)),
+      onBlur: () =>
+        setFields((f) => {
+          const next = new Set(f);
+          next.delete(name);
+          return next;
+        }),
+    }),
+  };
+}
+
+/**
  * A whole-number field on the number pad with a keypad bar: Previous and
  * Next move between the form's number fields, Done puts the keyboard away
  * (design E1). One bar per field, mounted after its input (OVE-213).
@@ -234,6 +258,8 @@ export function NumberField({
   editable = true,
   onPrevious,
   onNext,
+  onFocus,
+  onBlur,
   ref,
   testID,
 }: {
@@ -245,6 +271,8 @@ export function NumberField({
   editable?: boolean;
   onPrevious?: () => void;
   onNext?: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
   ref?: Ref<TextInputHandle>;
   testID?: string;
 }) {
@@ -264,6 +292,8 @@ export function NumberField({
         error={error ?? null}
         maxLength={3}
         selectTextOnFocus
+        onFocus={onFocus}
+        onBlur={onBlur}
       />
       <InputAccessoryView
         nativeID={barId}

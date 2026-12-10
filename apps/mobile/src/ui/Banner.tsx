@@ -4,26 +4,35 @@ import { Text } from "./Text";
 import { buttonAppearance } from "./Button";
 import { useTheme } from "./ThemeProvider";
 import { useAnnounce } from "./announce";
+import { useScreenFocused } from "./useScreenFocused";
 
 /**
  * An inline message above an action (design §8): never a floating toast.
- * VoiceOver hears it when it appears and when its words change (A6 RD-A6-29;
- * iOS ignores the live region, which stays for Android).
+ * VoiceOver hears an error when it appears and when its words change (A6
+ * RD-A6-29, RD-A6-120; iOS ignores the live region, which stays for
+ * Android). An info banner is spoken only with `announce`, for a note that
+ * reports a change the lifter just made ("Restored."); a standing note ("Add
+ * the gym you train at to start.") is read where it sits. Nothing is spoken
+ * while the screen holding the banner is not the focused one.
  */
 export function Banner({
   tone = "error",
   message,
   action,
+  announce,
 }: {
   tone?: "error" | "info";
   message: string;
   /** One text action at the end ("Undo", "View"; Pitch 21h). */
   action?: { label: string; onPress: () => void; hint?: string };
+  /** Speak an info banner too (errors are always spoken). */
+  announce?: boolean;
 }) {
   const theme = useTheme();
   const { colors, radius, spacing } = theme;
   const error = tone === "error";
-  useAnnounce(message);
+  const focused = useScreenFocused();
+  useAnnounce(error || announce ? message : null, { when: focused });
   return (
     <View
       accessibilityRole="alert"

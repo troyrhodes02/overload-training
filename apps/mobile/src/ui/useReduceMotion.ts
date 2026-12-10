@@ -14,6 +14,11 @@ export function useAccessibilitySetting(
   read: () => Promise<boolean>,
   change: SettingChange,
 ): boolean {
+  // Off until the read answers (A6 RD-A6-122): the first render uses the
+  // standard palette and weights, so with Increase Contrast or Bold Text on,
+  // the launch can show them for a frame before the setting applies. The
+  // read is asynchronous and there is no synchronous one, so this is
+  // accepted rather than holding the first paint.
   const [on, setOn] = useState(false);
   useEffect(() => {
     let alive = true;

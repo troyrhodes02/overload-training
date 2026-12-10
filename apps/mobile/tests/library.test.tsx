@@ -190,7 +190,7 @@ describe("L1 filters", () => {
     );
     // One request for the whole phrase, never one per keystroke.
     expect(paths().filter((p) => p.includes("q="))).toHaveLength(1);
-    await fireEvent.press(screen.getByRole("tab", { name: "Favorites" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Favorites" }));
     expect(
       await screen.findByText("None of your favorites match these filters."),
     ).toBeTruthy();

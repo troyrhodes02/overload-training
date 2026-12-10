@@ -9,6 +9,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react-native";
 import type { DashboardTodayDto } from "@overload/shared/contracts/logging";
 import type {
@@ -261,10 +262,14 @@ describe("Today's week strip", () => {
       "/today": todayDto(pending()),
       "/this-week": { week: WEEK },
     });
-    expect(screen.getAllByRole("tab")).toHaveLength(7);
+    // The days are tabs: buttons in a tab bar on iOS (A6 RD-A6-117).
     expect(
-      screen.getByRole("tab", { name: "Tue, Nov 24, today, Upper A, planned" })
-        .props.accessibilityState,
+      within(screen.getByTestId("week-strip-days")).getAllByRole("button"),
+    ).toHaveLength(7);
+    expect(
+      screen.getByRole("button", {
+        name: "Tue, Nov 24, today, Upper A, planned",
+      }).props.accessibilityState,
     ).toMatchObject({ selected: true });
     expect(screen.getByRole("button", { name: "Swap day" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Skip workout" })).toBeTruthy();
@@ -276,7 +281,7 @@ describe("Today's week strip", () => {
       "/this-week": { week: WEEK },
     });
     await fireEvent.press(
-      screen.getByRole("tab", { name: "Wed, Nov 25, Lower A, planned" }),
+      screen.getByRole("button", { name: "Wed, Nov 25, Lower A, planned" }),
     );
     expect(screen.getByTestId("week-day-preview")).toBeTruthy();
     expect(screen.getAllByText("Lower A")).toHaveLength(2); // the cell and the preview
@@ -303,7 +308,7 @@ describe("Today's week strip", () => {
       },
     });
     await fireEvent.press(
-      screen.getByRole("tab", { name: "Wed, Nov 25, Lower A, planned" }),
+      screen.getByRole("button", { name: "Wed, Nov 25, Lower A, planned" }),
     );
     await fireEvent.press(screen.getByRole("button", { name: "Skip workout" }));
     expect(Alert.alert).toHaveBeenCalledWith(
@@ -332,7 +337,7 @@ describe("Today's week strip", () => {
       "POST /workouts": { loggedSessionId: "ls-new" },
     });
     await fireEvent.press(
-      screen.getByRole("tab", { name: "Wed, Nov 25, Lower A, planned" }),
+      screen.getByRole("button", { name: "Wed, Nov 25, Lower A, planned" }),
     );
     await fireEvent.press(screen.getByRole("button", { name: "Train today" }));
     pressAlertButton("Move to today");
@@ -448,6 +453,6 @@ describe("Today's week strip", () => {
     );
     expect(await screen.findByText("Good morning, Sam.")).toBeTruthy();
     expect(screen.queryByText(/^This week/)).toBeNull();
-    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.queryByTestId("week-strip-days")).toBeNull();
   });
 });

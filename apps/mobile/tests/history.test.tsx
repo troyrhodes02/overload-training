@@ -302,10 +302,10 @@ describe("History's segments (A4 RD-A4-1)", () => {
     );
     await screen.findByText("This week");
     for (const name of ["Workouts", "Calendar", "Exercises"]) {
-      expect(screen.getByRole("tab", { name })).toBeTruthy();
+      expect(screen.getByRole("button", { name })).toBeTruthy();
     }
     expect(
-      screen.getByRole("tab", { name: "Workouts" }).props.accessibilityState
+      screen.getByRole("button", { name: "Workouts" }).props.accessibilityState
         .selected,
     ).toBe(true);
   });
@@ -323,7 +323,7 @@ describe("History's segments (A4 RD-A4-1)", () => {
     );
     expect(await screen.findByText("No lifts logged yet.")).toBeTruthy();
     expect(
-      screen.getByRole("tab", { name: "Exercises" }).props.accessibilityState
+      screen.getByRole("button", { name: "Exercises" }).props.accessibilityState
         .selected,
     ).toBe(true);
   });

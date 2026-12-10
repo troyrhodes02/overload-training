@@ -85,13 +85,15 @@ function createCardSwipe(initial: SwipeOptions): CardSwipe & {
   const back = () => {
     // Reduce Motion (Overload 2.0 A6 §10.2 item 1, RD-A6-28): a card that
     // didn't page fades out where the finger left it and fades back in at
-    // rest, instead of sliding back.
+    // rest, instead of sliding back. An interrupted fade (a new swipe took
+    // over) leaves the card to that swipe (A6 RD-A6-122).
     if (state.options.reduceMotion) {
       Animated.timing(opacity, {
         toValue: 0,
         duration: reducedMotion.crossfadeMs,
         useNativeDriver: true,
-      }).start(() => {
+      }).start(({ finished }) => {
+        if (!finished) return;
         translateX.setValue(0);
         Animated.timing(opacity, {
           toValue: 1,
@@ -109,6 +111,9 @@ function createCardSwipe(initial: SwipeOptions): CardSwipe & {
     }).start();
   };
 
+  // Either way, the card changes only when its animation ran to the end: an
+  // interrupted one (the finger took the card again) changes nothing, and
+  // the new gesture's release decides.
   const settle = (direction: 1 | -1) => {
     const { go: change, reduceMotion: reduce } = state.options;
     if (reduce) {
@@ -116,7 +121,8 @@ function createCardSwipe(initial: SwipeOptions): CardSwipe & {
         toValue: 0,
         duration: reducedMotion.crossfadeMs,
         useNativeDriver: true,
-      }).start(() => {
+      }).start(({ finished }) => {
+        if (!finished) return;
         change(direction);
         translateX.setValue(0);
         Animated.timing(opacity, {
@@ -132,7 +138,8 @@ function createCardSwipe(initial: SwipeOptions): CardSwipe & {
       duration: motion.emphasis.durationMs,
       easing: EMPHASIS,
       useNativeDriver: true,
-    }).start(() => {
+    }).start(({ finished }) => {
+      if (!finished) return;
       // Park the outgoing card off the other side before the change, so it
       // never flashes back to the centre while the next card renders; the
       // next card then slides in from there.

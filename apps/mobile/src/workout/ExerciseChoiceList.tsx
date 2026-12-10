@@ -5,6 +5,7 @@ import {
   type MuscleGroupValue,
 } from "@overload/shared/exercises/taxonomy";
 import { PickerChip } from "../ui/PickerChip";
+import { tabRowRole } from "../ui/tab-roles";
 import { StateView, type StateAction } from "../ui/StateView";
 import { Symbol } from "../ui/Symbol";
 import { Text } from "../ui/Text";
@@ -81,7 +82,7 @@ export function ExerciseChoiceList<C extends ExerciseChoice>({
         horizontal
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        accessibilityRole="tablist"
+        accessibilityRole={tabRowRole()}
         accessibilityLabel="Muscle group"
         contentContainerStyle={{ gap: spacing.sm }}
       >

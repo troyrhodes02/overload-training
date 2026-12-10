@@ -93,7 +93,7 @@ export function GymsScreen({ stack = "more" }: { stack?: "more" | "plan" }) {
       >
         {notice ? (
           <View>
-            <Banner tone="info" message={notice.message} />
+            <Banner tone="info" announce message={notice.message} />
           </View>
         ) : null}
         {body}

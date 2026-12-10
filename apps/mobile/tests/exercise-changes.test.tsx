@@ -536,7 +536,10 @@ describe("X1 Swap exercise", () => {
     expect(
       screen.getByText("Planned: Chest · today only, your plan stays the same"),
     ).toBeTruthy();
-    const tabs = screen.getAllByRole("tab");
+    // The muscle groups are tabs: buttons on iOS (A6 RD-A6-117).
+    const tabs = within(screen.getByLabelText("Muscle group")).getAllByRole(
+      "button",
+    );
     expect(tabs[0]!.props.accessibilityLabel).toBe("Chest");
     expect(tabs[0]!.props.accessibilityState).toMatchObject({
       selected: true,
@@ -561,18 +564,18 @@ describe("X1 Swap exercise", () => {
     });
     await openSwap();
     await screen.findByText("Instead of Barbell Bench Press");
-    await fireEvent.press(screen.getByRole("tab", { name: "Back" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Back" }));
     expect(
       await screen.findByRole("button", { name: "Seated Cable Rows" }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("tab", { name: "Back" }).props.accessibilityState,
+      screen.getByRole("button", { name: "Back" }).props.accessibilityState,
     ).toMatchObject({ selected: true });
     expect(
-      screen.getByRole("tab", { name: "Chest" }).props.accessibilityState,
+      screen.getByRole("button", { name: "Chest" }).props.accessibilityState,
     ).toMatchObject({ selected: false });
     // Back to the planned group reads the default list again (no parameter).
-    await fireEvent.press(screen.getByRole("tab", { name: "Chest" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Chest" }));
     expect(
       await screen.findByRole("button", { name: "Dumbbell Fly" }),
     ).toBeTruthy();
@@ -662,7 +665,7 @@ describe("X1 Swap exercise", () => {
       await screen.findByText("Sets are logged — this exercise is locked."),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Dumbbell Fly" })).toBeNull();
-    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.queryByLabelText("Muscle group")).toBeNull();
   });
 
   it("a failed load is an error with a retry, never an empty list", async () => {

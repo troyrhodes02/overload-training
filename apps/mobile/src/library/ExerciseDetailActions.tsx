@@ -89,6 +89,7 @@ export function ExerciseDetailActions({
       {undoable && e.isArchived ? (
         <Banner
           tone="info"
+          announce
           message="Archived. Past workouts keep it."
           action={{
             label: "Undo",
@@ -98,7 +99,7 @@ export function ExerciseDetailActions({
         />
       ) : null}
       {restored && !e.isArchived ? (
-        <Banner tone="info" message="Restored." />
+        <Banner tone="info" announce message="Restored." />
       ) : null}
       {show.favorite ? (
         <Button

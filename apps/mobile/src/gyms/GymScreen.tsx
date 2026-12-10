@@ -97,6 +97,7 @@ export function GymScreen({ gymId }: { gymId: string }) {
         {archived ? (
           <Banner
             tone="info"
+            announce
             message="Archived. Past workouts keep it."
             action={{
               label: "Undo",
@@ -106,7 +107,7 @@ export function GymScreen({ gymId }: { gymId: string }) {
           />
         ) : null}
         {restored && !archived ? (
-          <Banner tone="info" message="Restored." />
+          <Banner tone="info" announce message="Restored." />
         ) : null}
         <View style={{ gap: spacing.xs }}>
           <Text

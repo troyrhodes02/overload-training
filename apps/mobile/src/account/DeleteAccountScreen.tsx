@@ -29,7 +29,7 @@ import {
 } from "./deletion-model";
 
 /** A link line is 20 points; 12 above and below make a 44-point target. */
-const LINK_SLOP = 12;
+export const LINK_PAD = 12;
 
 /**
  * A9 Delete account (Pitch 21j design §6 A9, §15; RD-16, RD-17, RD-19).
@@ -224,13 +224,22 @@ function DeleteForm({ inventory }: { inventory: AccountInventoryDto }) {
             {BILLING_NOTE}
           </Text>
           {/* Two links, each a 44-point touch area with 8 points between
-              them (A6 RD-A6-32): the slop reaches 12 points past the
-              20-point line, and the links sit 32 points apart. */}
-          <View testID="delete-links" style={{ gap: LINK_SLOP * 2 + 8 }}>
+              them (A6 RD-A6-32, RD-A6-118). The 12 points above and below
+              each 20-point line are padding inside the link, not hitSlop:
+              the New Architecture only hit-tests outside a view's parent
+              when a child overflows it, so slop past the links' container
+              took no touches. The container's -12 margins keep every line
+              where it was: 8 below the billing note, 32 apart, 16 above the
+              password field. Its last 12 points overflow the group, which
+              is the case the New Architecture does hit-test. */}
+          <View
+            testID="delete-links"
+            style={{ gap: 8, marginVertical: -LINK_PAD }}
+          >
             <Pressable
               testID="delete-contact-link"
               accessibilityRole="link"
-              hitSlop={{ top: LINK_SLOP, bottom: LINK_SLOP }}
+              style={{ paddingVertical: LINK_PAD }}
               onPress={() => router.push(HELP_CONTACT_HREF)}
               disabled={busy}
             >
@@ -241,7 +250,7 @@ function DeleteForm({ inventory }: { inventory: AccountInventoryDto }) {
             <Pressable
               testID="delete-export-link"
               accessibilityRole="link"
-              hitSlop={{ top: LINK_SLOP, bottom: LINK_SLOP }}
+              style={{ paddingVertical: LINK_PAD }}
               onPress={() => router.push("/more/export")}
               disabled={busy}
             >

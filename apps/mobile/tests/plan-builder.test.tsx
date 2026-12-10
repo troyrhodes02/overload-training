@@ -928,13 +928,15 @@ describe("RD-31: one selection style, no opacity for unavailable rows", () => {
       </ThemeProvider>,
     );
     await act(async () => {});
-    const chest = flat(screen.getByRole("tab", { name: "Chest" }).props.style);
+    const chest = flat(
+      screen.getByRole("button", { name: "Chest" }).props.style,
+    );
     expect(chest.backgroundColor).toBe(colors.dark.accentSoft);
     expect(chest.borderColor).toBe(colors.dark.accentEdge);
     expect(flat(screen.getByText("Chest").props.style).color).toBe(
       colors.dark.accentText,
     );
-    const back = flat(screen.getByRole("tab", { name: "Back" }).props.style);
+    const back = flat(screen.getByRole("button", { name: "Back" }).props.style);
     expect(back.backgroundColor).not.toBe(colors.dark.accentSoft);
   });
 

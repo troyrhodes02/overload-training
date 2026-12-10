@@ -42,8 +42,11 @@ export function ringGeometry(
  * words ("1 of 3 sets logged", "86 percent of goal"), and that label is all
  * VoiceOver reads (A6 §10.2 item 5, RD-A6-30): the ring is one accessible
  * element, so its centre text is never read on its own, and no separate
- * value repeats the number (RD-A6-111). The arc is drawn at its
- * final value (no animation here), which is also the Reduce Motion behaviour.
+ * value repeats the number (RD-A6-111). A goal with nothing measured passes
+ * words ("No performance recorded yet") and draws the track only, so
+ * VoiceOver never hears "0 percent" (the "never 0%" rule; RD-A6-122). The
+ * arc is drawn at its final value (no animation here), which is also the
+ * Reduce Motion behaviour.
  */
 export function Ring({
   value,
@@ -68,12 +71,6 @@ export function Ring({
    * stacks at large sizes). Off: the ring grows at most 1.35×.
    */
   growWithText?: boolean;
-  /**
-   * Nothing measured yet (a goal with no performance). The ring never
-   * announces a number of its own (A6), so VoiceOver never says "0 percent"
-   * (the "never 0%" rule); the label says what is true.
-   */
-  unmeasured?: boolean;
 }) {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();

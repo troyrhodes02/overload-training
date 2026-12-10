@@ -141,7 +141,7 @@ function WeekChanges({
           setSelectedIso(iso);
         }}
       />
-      {note ? <Banner tone="info" message={note} /> : null}
+      {note ? <Banner tone="info" announce message={note} /> : null}
       {changes.swapFrom ? null : (
         <ChangeFailure failure={changes.failure} onReload={onReload} />
       )}

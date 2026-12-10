@@ -883,6 +883,7 @@ function Composer({
           {changed ? (
             <Banner
               tone="info"
+              announce
               message={
                 source.kind === "goal"
                   ? CARD_COPY.goalChanged

@@ -309,7 +309,7 @@ describe("Change this week sheet (A4)", () => {
     expect(
       await screen.findByText("Changes apply to this week only."),
     ).toBeTruthy();
-    const wed = screen.getByRole("tab", {
+    const wed = screen.getByRole("button", {
       name: "Wed, Nov 25, Lower A, planned",
     });
     expect(wed.props.accessibilityState?.selected).toBe(true);
@@ -373,7 +373,7 @@ describe("Change this week sheet (A4)", () => {
     await renderSheet({ "/this-week": { week: FREE_TODAY } });
     await screen.findByText("Changes apply to this week only.");
     await fireEvent.press(
-      screen.getByRole("tab", { name: /^Mon, Nov 23, Upper A/ }),
+      screen.getByRole("button", { name: /^Mon, Nov 23, Upper A/ }),
     );
     await fireEvent.press(screen.getByRole("button", { name: "View workout" }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
@@ -392,7 +392,7 @@ describe("Change this week sheet (A4)", () => {
     await renderSheet({ "/this-week": { week } });
     await screen.findByText("Changes apply to this week only.");
     await fireEvent.press(
-      screen.getByRole("tab", { name: /^Tue, Nov 24, today, Upper B/ }),
+      screen.getByRole("button", { name: /^Tue, Nov 24, today, Upper B/ }),
     );
     await fireEvent.press(
       screen.getByRole("button", { name: "Resume workout" }),

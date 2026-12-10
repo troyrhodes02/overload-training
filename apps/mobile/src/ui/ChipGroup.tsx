@@ -7,10 +7,13 @@ export type ChipOption<T extends string> = { value: T; label: string };
 
 /**
  * Selectable chips (Pitch 21h design §10): one choice or several, wrapping or
- * in one horizontal row. Every option is 44 points tall. VoiceOver reads the
- * group with its label (A6 §10.2 item 5, RD-A6-30): one choice is a radio
- * group of radios, several a group of checkboxes, each with its checked
- * state. Used for the library's muscle filter and the new-exercise form.
+ * in one horizontal row. Every option is 44 points tall. One choice is a
+ * radio group of radios, several a group of checkboxes, each with its
+ * checked state (A6 §10.2 item 5, RD-A6-30). On iOS each chip says "radio
+ * button" or "checkbox" and its state in its value; the group's role and
+ * label carry no trait there and are not spoken (RD-A6-113, RD-A6-117), so
+ * the label is for Android. Used for the library's muscle filter and the
+ * new-exercise form.
  */
 export function ChipGroup<T extends string>({
   label,

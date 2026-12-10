@@ -206,17 +206,20 @@ describe("saving a set", () => {
     expect(
       screen.queryByLabelText("Set 1, 255 pounds, 5 reps, logged"),
     ).toBeNull();
-    expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalledWith(
-      "Set 1 logged, 255 pounds for 5.",
-    );
+    expect(
+      AccessibilityInfo.announceForAccessibilityWithOptions,
+    ).not.toHaveBeenCalledWith("Set 1 logged, 255 pounds for 5.", {
+      queue: true,
+    });
     await act(async () => resolve(storedSet()));
     expect(
       await screen.findByLabelText("Set 1, 255 pounds, 5 reps, logged"),
     ).toBeTruthy();
-    // VoiceOver hears the saved set (A6 RD-A6-29).
-    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
-      "Set 1 logged, 255 pounds for 5.",
-    );
+    // VoiceOver hears the saved set (A6 RD-A6-29), queued behind the focus
+    // move so it is not cut off (RD-A6-119).
+    expect(
+      AccessibilityInfo.announceForAccessibilityWithOptions,
+    ).toHaveBeenCalledWith("Set 1 logged, 255 pounds for 5.", { queue: true });
     expect(screen.getByLabelText("Set 2 weight in pounds").props.value).toBe(
       "255",
     );
@@ -326,9 +329,9 @@ describe("saving a set", () => {
     await fireEvent.press(logButton(1));
     await waitFor(() => expect(put).toHaveBeenCalledWith({ reps: 12 }));
     await waitFor(() =>
-      expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
-        "Set 1 logged, 12 reps.",
-      ),
+      expect(
+        AccessibilityInfo.announceForAccessibilityWithOptions,
+      ).toHaveBeenCalledWith("Set 1 logged, 12 reps.", { queue: true }),
     );
   });
 });

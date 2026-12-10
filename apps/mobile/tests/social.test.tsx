@@ -377,7 +377,7 @@ describe("N7 Shared with me / by me", () => {
     );
     await fireEvent.press(await screen.findByText("Upper A"));
     expect(mockRouter.push).toHaveBeenCalledWith("/invitation/i1");
-    await fireEvent.press(screen.getByRole("tab", { name: "Shared by me" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Shared by me" }));
     expect(
       await screen.findByRole("button", { name: "Withdraw" }),
     ).toBeTruthy();
