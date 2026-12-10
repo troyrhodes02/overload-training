@@ -4,9 +4,14 @@
  * in the shipped plan library, the summary's finished-workout counts and a
  * calendar month's set counts.
  */
+import type { HistoryMonthDto } from "../contracts/history";
 import type { MesocycleSummaryDto, PlanLibraryDto } from "../contracts/plan";
+import { monthLabel } from "../history/month";
 import {
+  dayName,
+  dayShort,
   formatMonthDay,
+  isoWeekday,
   mesocycleWeekForDate,
   plannedEndDate,
 } from "../plan/calendar";
@@ -96,5 +101,74 @@ export function workoutTile(
     filled,
     label: sets,
     a11y: `${working} of ${plural(planned, "planned set", "planned sets")}`,
+  };
+}
+
+/** One finished workout on the Workouts tab (design §6.5). */
+export type ProfileWorkout = {
+  loggedSessionId: string;
+  dateIso: string;
+  /** The shipped name: the session's, or "Wing-It" for a Wing-It workout. */
+  sessionName: string;
+  /** Working sets logged (extras never count); 0 from an older server. */
+  working: number;
+  /** Planned working sets; null for Wing-It or from an older server. */
+  planned: number | null;
+};
+
+/**
+ * The month's finished workouts, newest first (design §6.5; RD-B-11): the
+ * calendar's complete logged workouts, each once, latest date first and in
+ * the calendar's own order within a date. Planned days with nothing logged,
+ * workouts in progress and cardio are not workouts here.
+ */
+export function monthWorkouts(month: HistoryMonthDto): ProfileWorkout[] {
+  const seen = new Set<string>();
+  const out: ProfileWorkout[] = [];
+  for (const day of [...month.days].reverse()) {
+    for (const e of day.entries) {
+      if (e.type !== "workout" || e.loggedSessionId === null) continue;
+      if (e.state !== "complete" || seen.has(e.loggedSessionId)) continue;
+      seen.add(e.loggedSessionId);
+      out.push({
+        loggedSessionId: e.loggedSessionId,
+        dateIso: day.dateIso,
+        sessionName: e.sessionName,
+        working: e.workingSetCount ?? 0,
+        planned: e.kind === "wing_it" ? null : (e.plannedSetCount ?? null),
+      });
+    }
+  }
+  return out;
+}
+
+const MONTH_NAME = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  timeZone: "UTC",
+});
+
+/**
+ * A month's name on the Workouts tab: "December" in this year, "December
+ * 2025" otherwise (the year shows when it is not this year, as RD-B-56).
+ */
+export function profileMonthName(month: string, todayIso: string): string {
+  if (month.slice(0, 4) !== todayIso.slice(0, 4)) return monthLabel(month);
+  const date = new Date(`${month}-01T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? month : MONTH_NAME.format(date);
+}
+
+/**
+ * A Workouts tile's date (design §6.5, §10): "Fri · Dec 4" on the tile,
+ * "Friday, Dec 4" spoken; the year shows when it is not this year.
+ */
+export function workoutTileDate(
+  dateIso: string,
+  todayIso: string,
+): { label: string; spoken: string } {
+  const weekday = isoWeekday(dateIso);
+  const date = formatMonthDay(dateIso, todayIso);
+  return {
+    label: `${dayShort(weekday)} · ${date}`,
+    spoken: `${dayName(weekday)}, ${date}`,
   };
 }

@@ -291,7 +291,7 @@ Block and Remove friend ask first, with the shipped titles and bodies. Blocking 
 
 **Destructive actions:** Remove friend and Block confirm with the shipped words. Decline asks nothing (shipped).
 
-**Keyboard (web):** the tabs are links in a `nav` with `aria-current="page"`; the Friends search is a labelled field; every row and pill is reachable; the send page's Cancel returns to the profile with focus on Send a workout.
+**Keyboard (web):** the tabs are a `tablist` with roving focus (← and → move and choose, Home and End jump; one tab stop), the choice kept in `?tab=` (spec RD-B-69); the Friends search is a labelled field; every row and pill is reachable; the send page's Cancel returns to the profile with focus on Send a workout.
 
 ## 9. Responsive behaviour
 
@@ -307,7 +307,7 @@ Highlights: 2 → 4 columns. Workouts: 3 → 5 columns. At accessibility text si
 
 - **Header:** the handle is the page heading on iPhone (`header` trait); on the web the `h1` is the name (visually the `title2` line), and the handle row is not a heading.
 - **Counts:** each is one element, "86 workouts", a link or button. The lock reads "Private profile, hidden from search".
-- **Tabs:** iPhone `tablist` with `tab` items and their selected state; web links with `aria-current`.
+- **Tabs:** a `tablist` with `tab` items and their selected state on both clients; on the web every panel stays mounted (hidden when not chosen), so each tab's `aria-controls` names its panel (spec RD-B-69, RD-B-80).
 - **Highlight tile:** one element: "Barbell Bench Press, best set 180 pounds for 8 reps, Dec 3, new best set". Bodyweight reads "bodyweight for 15 reps".
 - **Workout tile:** "Friday, Dec 4, Lower A, 9 of 12 planned sets"; above the plan "Thursday, Dec 3, Upper A, 14 sets, 12 planned"; Wing-It "9 sets". The dot row is hidden from assistive technology.
 - **Achievement row:** "100 workouts, reached Nov 20".
@@ -338,7 +338,7 @@ Every screen in §6 is specified in light and dark through tokens only, and the 
 |---|---|---|---|
 | `ProfileHeader` | `components/profile/profile-header.tsx` | `profile/ProfileHeader.tsx` | New (contract §5.2), with `compact` (desktop inline counts) |
 | `ProfileCounts` | inside the header | inside the header | New |
-| `ProfileTabs` | `components/profile/profile-tabs.tsx` (links) | `profile/ProfileTabs.tsx` (tablist) | New |
+| `ProfileTabs` | `components/profile/profile-tabs.tsx` (tablist, `?tab=`) | `profile/ProfileTabs.tsx` (tablist) | New |
 | `HighlightTile` | `components/profile/highlight-tile.tsx` | `profile/HighlightTile.tsx` | New |
 | `AchievementRow` | `components/profile/achievements.tsx` | `profile/Achievements.tsx` | New |
 | `WorkoutTile`, `WorkoutGrid` | `components/profile/workout-grid.tsx` | `profile/WorkoutGrid.tsx` | New |
@@ -437,7 +437,7 @@ None changes an OD-2 detail.
 | Web | iPhone |
 |---|---|
 | Header row in the page | In-screen header (tab root), 44 pt "?" and gear capsules |
-| Tabs as links, URL state (`?tab=`) | `ProfileTabs` in component state; the selected tab survives a push and pop |
+| Tabs as a `tablist`, URL state (`?tab=`) | `ProfileTabs` in component state; the selected tab survives a push and pop |
 | Desktop side column | The rows card under the header |
 | `/people/find` | `more/people` (shipped route) |
 | `/people/[username]/send` (desktop: in the right pane) | `more/send-to/[username]` form sheet |

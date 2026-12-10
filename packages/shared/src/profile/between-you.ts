@@ -43,6 +43,19 @@ function dateLabel(
   return formatMonthDay(isoDateInZone(instant, timeZone), todayIso);
 }
 
+/**
+ * An incoming invitation's "from" line: "Training block from Jordan Lee".
+ * Between you and You's Shared with me card both say it this way (RD-B-49).
+ */
+export function invitationFromLine(inv: InvitationSummaryDto): string {
+  return `${INVITATION_KIND_LABEL[inv.kind]} from ${personName(inv.person)}`;
+}
+
+/** A pending incoming invitation: "Training block from Jordan Lee · waiting for you". */
+export function waitingSubtitle(inv: InvitationSummaryDto): string {
+  return `${invitationFromLine(inv)} · waiting for you`;
+}
+
 function row(
   inv: InvitationSummaryDto,
   direction: "in" | "out",
@@ -52,14 +65,14 @@ function row(
   const kind = INVITATION_KIND_LABEL[inv.kind];
   const pending = inv.status === "pending";
   if (direction === "in") {
-    const from = `${kind} from ${personName(inv.person)}`;
+    const from = invitationFromLine(inv);
     return {
       id: inv.id,
       direction,
       kind: inv.kind,
       title: inv.title,
       subtitle: pending
-        ? `${from} · waiting for you`
+        ? waitingSubtitle(inv)
         : inv.respondedAt
           ? `${from} · added ${dateLabel(inv.respondedAt, todayIso, timeZone)}`
           : `${from} · added`,

@@ -27,6 +27,7 @@ import { FeatureLists } from "@/components/billing/feature-lists";
 import { proFeatures } from "@overload/shared/billing/features";
 import { LOCK_COPY } from "@overload/shared/entitlements/copy";
 import { MAIN_ID, SkipLink } from "@/components/shell/skip-link";
+import { ProfileGallery } from "./profile-gallery";
 
 /**
  * The Layered component gallery (Overload 2.0 A1, RD-8): every shared web
@@ -348,6 +349,8 @@ export default function DesignSystemPage() {
         <FreeAndProGallery />
 
         <AccessibilityGallery />
+
+        <ProfileGallery />
 
         <Section title="Glass (floating chrome only)">
           <div className="rounded-card bg-linear-to-br from-primary/40 via-canvas to-progress-fill p-6">

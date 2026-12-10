@@ -6,11 +6,15 @@ import type {
   MesocycleSummaryDto,
   PlanLibraryDto,
 } from "@overload/shared/contracts/plan";
+import type { HistoryMonthDto } from "@overload/shared/contracts/history";
 import {
   WORKOUT_TILE_MAX_DOTS,
   blockMetaLine,
+  monthWorkouts,
   orderBlocks,
+  profileMonthName,
   workoutTile,
+  workoutTileDate,
 } from "@overload/shared/profile/blocks";
 
 function block(over: Partial<MesocycleSummaryDto>): MesocycleSummaryDto {
@@ -241,6 +245,102 @@ describe("workoutTile (spec §6.2, RD-B-47)", () => {
       filled: 0,
       label: "0 sets",
       a11y: "0 sets",
+    });
+  });
+});
+
+describe("the Workouts tab's months (B PR 3; design §6.5, §10; RD-B-12)", () => {
+  type E = {
+    id: string | null;
+    state?: "complete" | "in_progress";
+    kind?: "planned" | "wing_it";
+    working?: number | null;
+    planned?: number | null;
+  };
+  function monthOf(days: Record<string, (E | "cardio")[]>): HistoryMonthDto {
+    return {
+      month: "2026-12",
+      days: Object.entries(days).map(([dateIso, entries]) => ({
+        dateIso,
+        entries: entries.map((e) =>
+          e === "cardio"
+            ? {
+                type: "cardio",
+                id: "c",
+                cardioType: "Run",
+                durationMinutes: 20,
+              }
+            : {
+                type: "workout",
+                loggedSessionId: e.id,
+                sessionName: `S ${e.id}`,
+                kind: e.kind ?? "planned",
+                state: e.state ?? "complete",
+                workingSetCount: e.working === undefined ? 9 : e.working,
+                plannedSetCount: e.planned === undefined ? 12 : e.planned,
+              },
+        ),
+      })),
+    } as unknown as HistoryMonthDto;
+  }
+
+  it("lists finished workouts only, newest first, once each", () => {
+    const m = monthOf({
+      "2026-12-01": [{ id: "a" }, "cardio"],
+      "2026-12-03": [
+        { id: "b" },
+        { id: "open", state: "in_progress" },
+        { id: null },
+      ],
+      "2026-12-04": [{ id: "a" }],
+    });
+    expect(monthWorkouts(m).map((w) => [w.loggedSessionId, w.dateIso])).toEqual(
+      [
+        ["a", "2026-12-04"],
+        ["b", "2026-12-03"],
+      ],
+    );
+  });
+
+  it("Wing-It has no plan; a missing count is 0 sets, a missing plan none", () => {
+    const m = monthOf({
+      "2026-12-02": [
+        { id: "w", kind: "wing_it", working: 7, planned: 9 },
+        { id: "p", working: null, planned: null },
+      ],
+    });
+    expect(monthWorkouts(m)).toEqual([
+      {
+        loggedSessionId: "w",
+        dateIso: "2026-12-02",
+        sessionName: "S w",
+        working: 7,
+        planned: null,
+      },
+      {
+        loggedSessionId: "p",
+        dateIso: "2026-12-02",
+        sessionName: "S p",
+        working: 0,
+        planned: null,
+      },
+    ]);
+  });
+
+  it("names the month, with its year when it is not this year", () => {
+    expect(profileMonthName("2026-12", "2026-12-10")).toBe("December");
+    expect(profileMonthName("2026-01", "2026-12-10")).toBe("January");
+    expect(profileMonthName("2025-12", "2026-12-10")).toBe("December 2025");
+  });
+
+  it("dates a tile short and spoken", () => {
+    expect(workoutTileDate("2026-12-04", "2026-12-10")).toEqual({
+      label: "Fri · Dec 4",
+      spoken: "Friday, Dec 4",
+    });
+    expect(workoutTileDate("2025-11-21", "2026-12-10")).toEqual({
+      label: "Fri · Nov 21, 2025",
+      spoken: "Friday, Nov 21, 2025",
     });
   });
 });

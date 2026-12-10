@@ -206,11 +206,29 @@ describe("the pages the old sheet held stay reachable (design.md §1)", () => {
   });
 
   it("You has Help, Settings, Friends and Shared; Plan lists Exercises and Gyms", () => {
+    // Overload 2.0 B (spec §10.1): the page renders the profile parts; the
+    // "?" and the gear are its header row, Friends and Shared its two rows
+    // (and, from 768 px, the side column's two cards). Whitespace-tolerant,
+    // so a reformat never fails it; the names and props stay exact.
     const you = read("app/(app)/you/page.tsx");
-    expect(you).toMatch(/href="\/you\/help"/);
-    expect(you).toMatch(/href="\/settings"/);
-    expect(you).toContain('href: "/people"');
-    expect(you).toContain('href: "/shared"');
+    expect(you).toMatch(/<ProfileTopBar\s+me=\{\s*profile\s*\}\s*\/>/);
+    expect(you).toMatch(/<InboxRows\s+data=\{\s*inbox\s*\}[\s/>]/);
+    expect(you).toMatch(/<SideCards\s+data=\{\s*inbox\s*\}\s*\/>/);
+    const header = read("components/profile/profile-header.tsx");
+    expect(header).toMatch(/href\s*=\s*"\/you\/help"/);
+    expect(header).toMatch(/href\s*=\s*"\/settings"/);
+    // From 1024 px You draws no gear (RD-B-78): the sidebar's is there.
+    expect(read("components/shell/nav-items.ts")).toMatch(
+      /SETTINGS_LINK\s*:\s*NavLink\s*=\s*\{\s*href\s*:\s*"\/settings"/,
+    );
+    const rows = read("components/profile/inbox-rows.tsx");
+    expect(rows).toMatch(/\bFRIENDS_HREF\s*=\s*"\/people"/);
+    expect(rows).toMatch(/\bSHARED_HREF\s*=\s*"\/shared"/);
+    expect(rows).toMatch(/href\s*=\s*\{\s*FRIENDS_HREF\s*\}/);
+    expect(rows).toMatch(/href\s*=\s*\{\s*SHARED_HREF\s*\}/);
+    const side = read("components/profile/side-cards.tsx");
+    expect(side).toMatch(/href\s*:\s*FRIENDS_HREF\b/);
+    expect(side).toMatch(/href\s*:\s*SHARED_HREF\b/);
     const resources = read("components/plan/training-resources.tsx");
     expect(resources).toContain('href: "/exercises"');
     expect(resources).toContain('href: "/gyms"');
