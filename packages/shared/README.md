@@ -19,7 +19,7 @@ Tests for this package live in the web's unit project (`apps/web/tests/unit`), w
 | `cardio/`, `exercises/`, `goals/`, `gyms/`, `accounts/`, `feedback/` | validation parsers and limits, taxonomy, `isGymVariable`, loading mode, goal progress, the exercise image URL builder |
 | `billing/plans.ts`, `entitlements/types.ts` | plan and capability names and the plan-capability map (data only; the server resolves and enforces) |
 | `release-notes/`, `tour/content.ts`, `tour/tours.ts`, `appearance/` | release notes, tour copy and order, the tour ids, appearance values |
-| `help/` | Help & Learning Center (Overload 2.0 A5): the 63 articles and eight topics, config-sourced values and the literal-number guard, destinations, contextual help and the call sheet model, the sheet's first steps (`sheet.ts`), deterministic search, reading time, and `validateHelpCatalog` |
+| `help/` | Help & Learning Center (Overload 2.0 A5): the 63 articles and eight topics, config-sourced values and the literal-number guard, destinations, contextual help and the call sheet model, the sheet's first steps (`sheet.ts`), deterministic search, reading time, `validateHelpCatalog`, and the Overload 2.0 invitation's cutover, eligibility and visibility rules (`invitation.ts`) |
 | `site/origin.ts`, `legal/` | the public site origin and the Privacy Policy path and URL |
 | `design/tokens.ts` | colors, radius, type, control heights, overlay, chart (kept equal to the web's `globals.css` by a test) |
 | `enums.ts` | Prisma enum values as tuples (checked against `Prisma.$Enums` by a test) |

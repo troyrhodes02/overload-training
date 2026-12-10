@@ -33,6 +33,10 @@ import { ThisWeekStrip } from "@/components/logging/this-week-strip";
 import { tourAnchor } from "@/lib/tour/steps";
 import { WingItToday } from "@/components/logging/wing-it-today";
 import { WING_IT_COPY } from "@overload/shared/logging/wing-it";
+import { InvitationCard } from "@/components/today/invitation-card";
+import { getOverload2Invitation } from "@/lib/tour/invitation";
+import { getTourAutoStart } from "@/lib/tour/progress";
+import { todayWorkoutInProgress } from "@overload/shared/help/invitation";
 
 export const metadata = { title: "Today · Overload" };
 
@@ -171,10 +175,18 @@ export default async function TodayPage() {
   // request's one entitlement.
   const now = new Date();
   const entitlement = resolveRequestEntitlement(account, now);
-  const [view, week] = await Promise.all([
+  // Overload 2.0 A5 (spec §6.1): the one-time invitation's eligibility, for
+  // the acting account only (computed on read, RD-A5-12).
+  const [view, week, invited] = await Promise.all([
     getTodayView(account, { now, spotlight: false, entitlement }),
     getThisWeek(account),
+    getOverload2Invitation(account),
   ]);
+  // Only for an invited account: the layout's own read, memoized per request.
+  // What's New needs no read here: eligibility already read the same
+  // memoized getWhatsNewDialog in this request, and an invited account has
+  // none pending (spec §5.2), so it is always false on the web's Today.
+  const tourDue = invited ? await getTourAutoStart(account) : false;
   // Only with a finished workout: without one there is nothing to feature.
   const spotlight =
     (view.recent ?? []).length > 0
@@ -195,6 +207,17 @@ export default async function TodayPage() {
   const header = (
     <>
       <TodayHeader today={view.today} greeting={view.greeting} />
+      {/* Overload 2.0 A5 INV1: between the greeting and the block card, while
+          it is offered (RD-A5-14); hidden over a workout, a tour or What's
+          New (spec §7.6). */}
+      {invited ? (
+        <InvitationCard
+          eligible={invited}
+          workoutInProgress={todayWorkoutInProgress(view)}
+          tourDue={tourDue}
+          whatsNewPending={false}
+        />
+      ) : null}
       <UnfinishedWorkouts
         workouts={(view.unfinishedWorkouts ?? []).filter(
           (w) => w.loggedSessionId !== openWingIt,

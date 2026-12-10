@@ -196,6 +196,10 @@ function fakeWorld(
     entitlements: [] as Record<string, unknown>[],
     createCalls: [] as { email: string; password: string }[],
     deleted: [] as string[],
+    // Overload 2.0 A5 (RD-A5-35): what each create wrote, as given.
+    profileData: [] as Record<string, unknown>[],
+    tourData: [] as Record<string, unknown>[],
+    releaseSeen: [] as Record<string, unknown>[],
   };
   if (opts.usernameTakenBy)
     w.profiles.set(opts.usernameTakenBy, {
@@ -242,6 +246,7 @@ function fakeWorld(
         data: { userId: string; username: string; emailVerifiedAt: Date };
       }) => {
         if (opts.failProfile) throw new Error("boom");
+        w.profileData.push(data);
         w.profiles.set(data.userId, {
           username: data.username,
           emailVerifiedAt: data.emailVerifiedAt,
@@ -250,7 +255,15 @@ function fakeWorld(
     },
     tourProgress: {
       createMany: async ({ data }: { data: { userId: string }[] }) => {
-        for (const d of data) w.tours.add(d.userId);
+        for (const d of data) {
+          w.tours.add(d.userId);
+          w.tourData.push(d);
+        }
+      },
+    },
+    releaseSeen: {
+      createMany: async ({ data }: { data: Record<string, unknown>[] }) => {
+        w.releaseSeen.push(...data);
       },
     },
     entitlement: {
@@ -320,6 +333,51 @@ describe("provisioning", () => {
         endsAt: null,
       }),
     ]);
+  });
+
+  it("Overload 2.0 A5 --overload2-invite: a new account dated before the cutover, offered its tour then with no outcome, What's New caught up", async () => {
+    const { w, auth, db } = fakeWorld();
+    const createdAt = new Date("2026-12-08T00:00:00.000Z");
+    const r = await executeProvision(db, auth, {
+      ...input,
+      invitation: { createdAt, seenReleaseId: "2026-12-09-help-and-guides" },
+    });
+    expect(w.profileData).toEqual([
+      expect.objectContaining({ userId: r.userId, createdAt }),
+    ]);
+    expect(w.tourData).toEqual([{ userId: r.userId, offeredAt: createdAt }]);
+    expect(w.releaseSeen).toEqual([
+      {
+        userId: r.userId,
+        lastSeenReleaseId: "2026-12-09-help-and-guides",
+        lastSeenAt: expect.any(Date),
+      },
+    ]);
+  });
+
+  it("without the option, nothing is backdated and no seen row is written", async () => {
+    const { w, auth, db } = fakeWorld();
+    const r = await executeProvision(db, auth, input);
+    expect(w.profileData[0]).not.toHaveProperty("createdAt");
+    expect(w.tourData).toEqual([{ userId: r.userId }]);
+    expect(w.releaseSeen).toEqual([]);
+  });
+
+  it("--overload2-invite never backdates an existing account", async () => {
+    const { w, auth, db } = fakeWorld();
+    await executeProvision(db, auth, input);
+    const before = w.profileData.length;
+    await expect(
+      executeProvision(db, auth, {
+        ...input,
+        invitation: {
+          createdAt: new Date("2026-12-08T00:00:00.000Z"),
+          seenReleaseId: "x",
+        },
+      }),
+    ).rejects.toThrow(/already exists/);
+    expect(w.profileData).toHaveLength(before);
+    expect(w.releaseSeen).toEqual([]);
   });
 
   it("creates only comp entitlement data: no billing, subscription, or Stripe fields", async () => {

@@ -54,6 +54,8 @@ import {
 import { UnfinishedWorkouts } from "./UnfinishedWorkouts";
 import { QuietActions, QuietActionsContext } from "./quiet-actions";
 import { TodayHeader } from "./TodayHeader";
+import { InvitationCard } from "./InvitationCard";
+import { todayWorkoutInProgress } from "@overload/shared/help/invitation";
 import { TodayGoals, TodayRecent } from "./TodaySections";
 import { TodayProgress } from "./Spotlight";
 import { Ring } from "../ui/Ring";
@@ -265,6 +267,10 @@ function TodayContent({
         />
       ) : null}
       {showNote ? <Banner tone="info" message={resolvedNote} /> : null}
+      {/* Overload 2.0 A5 INV1: between the greeting and the block card while
+          it is offered (RD-A5-14); hidden over a workout, a tour or What's
+          New (spec §7.6). */}
+      <InvitationCard workoutInProgress={todayWorkoutInProgress(view)} />
       {/* Earlier days' workouts still in progress (Pitch 21g OVE-228). */}
       <UnfinishedWorkouts workouts={listed} />
       {(() => {

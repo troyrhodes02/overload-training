@@ -49,7 +49,13 @@ describe("the tour's source", () => {
       m[1].trim(),
     );
     expect(targets.length).toBeGreaterThan(0);
-    for (const t of targets) expect(t).toMatch(/^(home|TOUR_TAB_PATHS\.more)$/);
+    for (const t of targets)
+      expect(t).toMatch(/^(home|TOUR_TAB_PATHS\.more|TOUR_TAB_PATHS\[tab\])$/);
+    // Overload 2.0 A5 PR 6: a run returns to the tab it started on, You's
+    // root or, for the invitation's run, Today's: always a tab root.
+    expect(all).toMatch(/type TourStartPlace = "more" \| "today";/);
+    expect(all).toMatch(/const tab = returnTab\.current;/);
+    expect(all).toMatch(/returnTab\.current = fromToday \? "today" : "more";/);
     expect(all).toMatch(
       /today: "\/today",\s*history: "\/history",\s*plan: "\/plan",\s*goals: "\/goals",\s*more: "\/more",/,
     );
@@ -63,7 +69,7 @@ describe("the tour's source", () => {
       /if \(leaveHelpOnBegin\.current\) \{\s*leaveHelpOnBegin\.current = false;\s*beginAtYou\.current = true;\s*router\.dismissTo\(TOUR_TAB_PATHS\.more\);/,
     );
     expect(provider).toMatch(
-      /const fromHelp =\s*mode === "manual" &&\s*\(now === HELP_PATH \|\| now\.startsWith\(`\$\{HELP_PATH\}\/`\)\) &&\s*onlyAboveTabRoot\(nav, "more", leavableForTour\);/,
+      /const fromHelp =\s*mode === "manual" &&\s*!fromToday &&\s*\(now === HELP_PATH \|\| now\.startsWith\(`\$\{HELP_PATH\}\/`\)\) &&\s*onlyAboveTabRoot\(nav, "more", leavableForTour\);/,
     );
     expect(provider).toMatch(
       /const leavableForTour = \(screen: string\) =>\s*screen === "settings" \|\| screen\.startsWith\("help"\);/,

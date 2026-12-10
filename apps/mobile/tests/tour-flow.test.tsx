@@ -182,7 +182,13 @@ const writes = () =>
 // ── Routes: the real screens under the real root navigator.
 // The tour's own start, as the More row calls it, for the refusal test.
 const probe: {
-  start: ((mode?: "manual" | "auto", tourId?: TourId) => boolean) | null;
+  start:
+    | ((
+        mode?: "manual" | "auto",
+        tourId?: TourId,
+        opts?: { from?: "more" | "today" },
+      ) => boolean)
+    | null;
 } = {
   start: null,
 };
@@ -453,6 +459,62 @@ describe("each tour runs start to finish (A5 spec §12)", () => {
     expect(
       screen.getByText(/What moved in Overload 2\.0 · 1 of 6/i),
     ).toBeTruthy();
+  });
+
+  it("the Overload 2.0 invitation's Take the tour runs What moved from Today and returns there (A5 PR 6)", async () => {
+    me = meDto({ tour: { autoStart: false, overload2Invitation: true } });
+    const r = await open("/today");
+    expect(screen.getByTestId("overload2-invitation")).toBeTruthy();
+    await press("Take the tour");
+    // The shipped intro, over Today; the card is gone while the tour runs.
+    expect(screen.getByText(TOUR_NATIVE_INTRO.title)).toBeTruthy();
+    expect(screen.queryByTestId("overload2-invitation")).toBeNull();
+    expect(r.getPathname()).toBe("/today");
+    await press("Start tour");
+    expect(await walk()).toEqual([
+      { title: "Today", path: "/today", lit: true },
+      { title: "Getting around", path: "/today", lit: false },
+      { title: "History", path: "/history", lit: true },
+      { title: "Training resources", path: "/plan", lit: true },
+      { title: "Settings", path: "/more", lit: true },
+      { title: "Help & guides", path: "/more", lit: true },
+    ]);
+    // Back on Today, where it started; its outcome spends the invitation.
+    expect(r.getPathname()).toBe("/today");
+    expect(writes()).toEqual(['PUT /me/tour/outcome {"outcome":"completed"}']);
+    // The run began, so the card is gone for this visit, even while `me`
+    // (here still eligible) has yet to say otherwise (RD-A5-136).
+    expect(screen.queryByTestId("overload2-invitation")).toBeNull();
+  });
+
+  it("the invitation's tour skipped mid-way records skipped and returns to Today; Not now on its intro records nothing", async () => {
+    me = meDto({ tour: { autoStart: false, overload2Invitation: true } });
+    const r = await open("/today");
+    await press("Take the tour");
+    expect(screen.queryByTestId("overload2-invitation")).toBeNull();
+    await press(TOUR_NATIVE_INTRO.dismiss);
+    expect(overlay()).toBeNull();
+    expect(writes()).toEqual([]);
+    expect(r.getPathname()).toBe("/today");
+    // The run never began: the card is back on Today at once (RD-A5-136).
+    expect(screen.getByTestId("overload2-invitation")).toBeTruthy();
+    // A manual start from Today, as the card makes it, then Skip.
+    await act(async () => {
+      probe.start!("manual", "whats-moved", { from: "today" });
+    });
+    await settle(30);
+    await press("Start tour");
+    await settle(200);
+    await press("Next");
+    await settle(200);
+    await press("Next");
+    await settle(200);
+    expect(cardTitle().props.children).toBe("History");
+    expect(r.getPathname()).toBe("/history");
+    await press("Skip tour");
+    expect(overlay()).toBeNull();
+    expect(writes()).toEqual(['PUT /me/tour/outcome {"outcome":"skipped"}']);
+    expect(r.getPathname()).toBe("/today");
   });
 
   it("each step names its tour and place: 'Your first workout · 1 of 6'", async () => {

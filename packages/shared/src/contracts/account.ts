@@ -96,7 +96,18 @@ export type EntitlementDto = {
 };
 
 /** Whether the onboarding tour should start on its own (once per account). */
-export type TourStateDto = { autoStart: boolean };
+export type TourStateDto = {
+  autoStart: boolean;
+  /**
+   * Overload 2.0 A5 (spec §6.2, RD-A5-26): the account is eligible for the
+   * one-time "Overload 2.0 is here" invitation on Today, computed on read
+   * (never stored). Always present from an A5 server; optional so an older
+   * server's answer still type-checks, and a missing field means "not
+   * eligible". Installed builds that predate it ignore it. Spent through the
+   * shipped `PUT /me/tour/outcome`.
+   */
+  overload2Invitation?: boolean;
+};
 
 /** `PUT /me/tour/outcome` (Pitch 21k): the outcome now recorded. */
 export type TourOutcomeResponseDto = { outcome: TourOutcomeValue };

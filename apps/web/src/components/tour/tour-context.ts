@@ -18,6 +18,15 @@ export type TourApi = {
    * `?section=tours`) leaves it to the tour. Stable across renders.
    */
   returningFocus: () => boolean;
+  /**
+   * The Overload 2.0 invitation was answered (Take the tour, Not now or ✕)
+   * in this app session (A5 RD-A5-135): Today's card never shows again until
+   * the next full load, whatever a render made before the answer was saved
+   * says. The server decides the next session.
+   */
+  invitationAnswered: boolean;
+  /** Marks the invitation answered for this app session. */
+  answerInvitation: () => void;
 };
 
 export const TourContext = createContext<TourApi | null>(null);

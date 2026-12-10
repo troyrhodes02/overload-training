@@ -188,6 +188,7 @@ import { GET as deletionInventoryRoute } from "@/app/api/mobile/v1/me/deletion-i
 import { POST as deleteAccountRoute } from "@/app/api/mobile/v1/me/delete/route";
 import { POST as feedbackRoute } from "@/app/api/mobile/v1/feedback/route";
 import { orderedReleaseNotes } from "@overload/shared/release-notes/catalog";
+import { overload2Cutover } from "@overload/shared/help/invitation";
 import { activePlan, library, today as todayIso, type Lib } from "./fixtures";
 import { snapshotAccount } from "./support";
 import {
@@ -3916,6 +3917,63 @@ const CASES: Record<string, () => void> = {
             "whatsNew",
           ].sort(),
         );
+      });
+
+      // Overload 2.0 A5 (OVE-366; spec §14): the computed invitation field.
+      it("tour.overload2Invitation is the token's account's own: B's outcome and What's New never move A's", async () => {
+        const { a, b } = await twoAccounts(lib);
+        const cutover = overload2Cutover()!;
+        for (const acct of [a, b]) {
+          await getTestPrisma().profile.update({
+            where: { userId: acct.userId },
+            data: {
+              createdAt: new Date(cutover.getTime() - 24 * 60 * 60 * 1000),
+            },
+          });
+          await getTestPrisma().releaseSeen.upsert({
+            where: { userId: acct.userId },
+            create: {
+              userId: acct.userId,
+              lastSeenReleaseId: orderedReleaseNotes()[0].id,
+              lastSeenAt: new Date(),
+            },
+            update: { lastSeenReleaseId: orderedReleaseNotes()[0].id },
+          });
+          await getTestPrisma().tourProgress.deleteMany({
+            where: { userId: acct.userId },
+          });
+        }
+        const invitation = async (userId: string) =>
+          (
+            (await call(me as Handler, { token: tokenFor(userId) }))
+              .body as MeDto
+          ).tour.overload2Invitation;
+        expect(await invitation(a.userId)).toBe(true);
+        expect(await invitation(b.userId)).toBe(true);
+        // B's What's New falling behind holds back B's, never A's.
+        await getTestPrisma().releaseSeen.update({
+          where: { userId: b.userId },
+          data: { lastSeenReleaseId: orderedReleaseNotes().at(-1)!.id },
+        });
+        await getTestPrisma().profile.update({
+          where: { userId: b.userId },
+          data: { createdAt: new Date("2026-01-01T12:00:00Z") },
+        });
+        expect(await invitation(b.userId)).toBe(false);
+        expect(await invitation(a.userId)).toBe(true);
+        // B records a tour outcome, naming A in the body: A's is never spent.
+        const r = await call(putTourOutcome as Handler, {
+          token: tokenFor(b.userId),
+          method: "PUT",
+          json: { outcome: "skipped", userId: a.userId },
+        });
+        expect(r.status).toBe(200);
+        expect(await invitation(a.userId)).toBe(true);
+        expect(
+          await getTestPrisma().tourProgress.findUnique({
+            where: { userId: a.userId },
+          }),
+        ).toBeNull();
       });
     });
   },

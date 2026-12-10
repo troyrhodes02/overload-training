@@ -5,6 +5,7 @@ import { getEmailVerification } from "@/lib/accounts/verification";
 import { getAccountAppearance } from "@/lib/accounts/appearance";
 import { resolveEntitlement } from "@/lib/entitlements/resolve";
 import { getTourAutoStart } from "@/lib/tour/progress";
+import { getOverload2Invitation } from "@/lib/tour/invitation";
 import { mobileTourAutoStartEnabled } from "@/lib/api/mobile/version";
 import { getWhatsNewDialog } from "@/lib/release-notes/seen";
 import { getTrialNotice } from "@/lib/billing/trial-notice";
@@ -45,6 +46,9 @@ export async function getMeView(
   opts: { now?: Date; tourAutoStartOn?: boolean } = {},
 ): Promise<MeDto> {
   const now = opts.now ?? new Date();
+  // Read once: the dialog below and the invitation's eligibility share it
+  // (A5 RD-A5-138; a route handler has no per-request React cache).
+  const unseenRead = getWhatsNewDialog(account);
   const [
     profile,
     verification,
@@ -53,14 +57,17 @@ export async function getMeView(
     tourAutoStart,
     unseen,
     notice,
+    overload2Invitation,
   ] = await Promise.all([
     getSettingsProfile(account),
     getEmailVerification(account, email),
     getAccountAppearance(account),
     resolveEntitlement(account, now),
     getTourAutoStart(account),
-    getWhatsNewDialog(account),
+    unseenRead,
     getTrialNotice(account, { inAppShell: true, now }),
+    // Overload 2.0 A5 (spec §6.2): computed for the acting account only.
+    getOverload2Invitation(account, unseenRead),
   ]);
   // One dialog per launch, in the web layout's order. A due tour takes the
   // launch only when the phone will actually start it (the automatic tour is
@@ -77,7 +84,7 @@ export async function getMeView(
     emailVerified: verification.verified,
     appearance,
     entitlement: toEntitlementDto(entitlement),
-    tour: { autoStart: tourAutoStart },
+    tour: { autoStart: tourAutoStart, overload2Invitation },
     whatsNew,
     trialNotice: trialNotice ? { ...trialNotice, purchasable: false } : null,
   };

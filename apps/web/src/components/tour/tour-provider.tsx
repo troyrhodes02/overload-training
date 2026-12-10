@@ -75,17 +75,22 @@ type Run = {
 
 export { useOptionalTour, useTour } from "./tour-context";
 
-/** Saves the outcome in the background; only a failure is ever shown (R22). */
-function recordOutcome(outcome: "completed" | "skipped") {
-  void recordTourOutcomeAction(outcome)
+/**
+ * Saves the outcome in the background; only a failure is ever shown (R22).
+ * Resolves true once the server has it, false if it didn't; never rejects.
+ */
+function recordOutcome(outcome: "completed" | "skipped"): Promise<boolean> {
+  return recordTourOutcomeAction(outcome)
     .then((res) => {
       if (!res.ok) throw new Error(res.error.code);
+      return true;
     })
     .catch(() => {
       toast.error(
         "Couldn't save your tour progress. It may open again next time.",
         { duration: Infinity },
       );
+      return false;
     });
 }
 
@@ -165,6 +170,11 @@ export function TourProvider({
   // Set while a finished replay hands focus back (RD-A5-123).
   const returningRef = useRef(false);
   const returningFocus = useCallback(() => returningRef.current, []);
+  // The Overload 2.0 invitation was answered in this app session (A5
+  // RD-A5-135): held here, above every page, so a Today rendered again
+  // before the server has the answer never draws the card a second time.
+  const [invitationAnswered, setInvitationAnswered] = useState(false);
+  const answerInvitation = useCallback(() => setInvitationAnswered(true), []);
 
   const commit = useCallback((next: Run | null) => {
     runRef.current = next;
@@ -182,13 +192,19 @@ export function TourProvider({
     (outcome: "completed" | "skipped") => {
       const ending = close();
       if (!ending) return;
-      recordOutcome(outcome);
+      const navigates =
+        outcome === "completed" && currentUrl() !== ending.origin;
+      // Done's navigation starts at once, so the screen it lands on may be
+      // rendered before the outcome is saved (Today would still find the
+      // Overload 2.0 invitation due). Once it is saved, that screen is
+      // rendered again from the server (A5 RD-A5-135).
+      void recordOutcome(outcome).then((saved) => {
+        if (saved && navigates) router.refresh();
+      });
       // Before Done's navigation, so the screen it lands on already knows
       // the tour is bringing focus back (Help's Guided tours heading).
       if (ending.returnFocus) returningRef.current = true;
-      if (outcome === "completed" && currentUrl() !== ending.origin) {
-        router.push(ending.origin);
-      }
+      if (navigates) router.push(ending.origin);
       // After the dialog (and its focus trap) has unmounted.
       setTimeout(
         () =>
@@ -333,8 +349,10 @@ export function TourProvider({
       start: (tourId, opts) => start(tourId ?? FIRST_RUN_TOUR, opts),
       active: run !== null,
       returningFocus,
+      invitationAnswered,
+      answerInvitation,
     }),
-    [start, run, returningFocus],
+    [start, run, returningFocus, invitationAnswered, answerInvitation],
   );
 
   const view = run

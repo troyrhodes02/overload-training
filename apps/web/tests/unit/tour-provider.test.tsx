@@ -18,8 +18,9 @@ const mockPush = jest.fn((url: string) => {
   window.history.pushState(null, "", url);
   mockRouteListeners.forEach((listen) => listen());
 });
+const mockRefresh = jest.fn();
 jest.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, refresh: mockRefresh }),
   // The tour's own moves are read from window.location; a constant pathname
   // means no navigation is mistaken for a foreign one here.
   usePathname: () => "/",
@@ -40,6 +41,7 @@ import { TourProvider } from "@/components/tour/tour-provider";
 import { useTour } from "@/components/tour/tour-context";
 import { ArticleTourButton, GuidedTours } from "@/components/help/tour-cards";
 import { TOURS, type TourId } from "@overload/shared/tour/tours";
+import { InvitationCard } from "@/components/today/invitation-card";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -407,5 +409,91 @@ describe("replay from Help", () => {
     await act(async () => api!.start("share-friend"));
     await flush();
     expect(counterLine()).toMatch(/^Plan your week · /);
+  });
+});
+
+/**
+ * Overload 2.0 A5 (OVE-366, RD-A5-135): Done's way back to Today starts at
+ * once, so Today can be rendered before the run's outcome is saved and still
+ * find the account eligible. The answer is held for the app session, and
+ * Today is refreshed once the outcome is saved.
+ */
+describe("the Overload 2.0 invitation's tour", () => {
+  /**
+   * Today as the app renders it: mounted only on "/", so the tour's own
+   * navigation unmounts it and Done mounts it anew, its card drawn from a
+   * render that still says eligible.
+   */
+  function TodayPage() {
+    const [path, setPath] = useState(window.location.pathname);
+    useEffect(() => {
+      const listen = () => setPath(window.location.pathname);
+      mockRouteListeners.add(listen);
+      return () => {
+        mockRouteListeners.delete(listen);
+      };
+    }, []);
+    if (path !== "/") return null;
+    return (
+      <InvitationCard
+        eligible
+        workoutInProgress={false}
+        tourDue={false}
+        whatsNewPending={false}
+      />
+    );
+  }
+  const invitation = () => document.querySelector("[data-invitation]");
+  async function takeTheTour() {
+    const b = [...(invitation()?.querySelectorAll("button") ?? [])].find(
+      (x) => x.textContent === "Take the tour",
+    );
+    if (!b) throw new Error("no Take the tour");
+    await act(async () => b.click());
+    await flush();
+  }
+
+  it("Take the tour, then Done back on Today: the card is not drawn again, and Today is refreshed once the outcome is saved", async () => {
+    await mount(<TodayPage />);
+    expect(invitation()).not.toBeNull();
+    await takeTheTour();
+    expect(counterLine()).toMatch(/^What moved in Overload 2\.0 · /);
+    expect(invitation()).toBeNull();
+    let leftToday = false;
+    for (let guard = 0; guard < 20 && card(); guard++) {
+      if (window.location.pathname !== "/") leftToday = true;
+      const last = [...card()!.querySelectorAll("button")].some(
+        (b) => b.textContent === "Done",
+      );
+      await press(last ? "Done" : "Next");
+    }
+    // Today was left (unmounted) and drawn anew by Done's navigation.
+    expect(leftToday).toBe(true);
+    expect(window.location.pathname).toBe("/");
+    expect(mockRecord.mock.calls).toEqual([["completed"]]);
+    expect(invitation()).toBeNull();
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("an outcome the server refuses still leaves the card closed, with no refresh", async () => {
+    mockRecord.mockImplementationOnce(async () => {
+      throw new Error("offline");
+    });
+    await mount(<TodayPage />);
+    await takeTheTour();
+    await nextToDone();
+    expect(window.location.pathname).toBe("/");
+    expect(invitation()).toBeNull();
+    expect(mockRefresh).not.toHaveBeenCalled();
+  });
+
+  it("a run that ends where it started (Skip on Today) records skipped with no refresh", async () => {
+    await mount(<TodayPage />);
+    await takeTheTour();
+    await press("Skip tour");
+    expect(window.location.pathname).toBe("/");
+    expect(mockRecord.mock.calls).toEqual([["skipped"]]);
+    expect(invitation()).toBeNull();
+    expect(mockRefresh).not.toHaveBeenCalled();
   });
 });
