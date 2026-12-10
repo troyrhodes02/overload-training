@@ -76,7 +76,7 @@ export function GuidedTours({
         className={cn(
           "m-0 list-none p-0",
           layout === "row"
-            ? "-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-1 motion-reduce:snap-none"
+            ? "-mx-4 -mt-1 flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-4 px-4 py-1 motion-reduce:snap-none"
             : "grid grid-cols-2 gap-2.5",
         )}
       >

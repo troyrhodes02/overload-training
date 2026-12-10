@@ -184,7 +184,7 @@ export function DayPickerDialog({
                       type="button"
                       disabled={current || isPending}
                       onClick={() => onDay(day)}
-                      className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm hover:bg-accent focus-visible:-outline-offset-2 disabled:opacity-50"
+                      className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm hover:bg-surface-raised focus-visible:-outline-offset-2 disabled:opacity-50"
                     >
                       <span className="w-10 text-xs font-medium tracking-wide text-text-secondary uppercase">
                         {DAYS_OF_WEEK[day.dayOfWeek - 1].short}
@@ -209,7 +209,7 @@ export function DayPickerDialog({
                     isPending || (mode === "move" && session.dayOfWeek === null)
                   }
                   onClick={() => choose(null, false)}
-                  className="flex min-h-11 w-full items-center px-3 text-left text-sm hover:bg-accent focus-visible:-outline-offset-2 disabled:opacity-50"
+                  className="flex min-h-11 w-full items-center px-3 text-left text-sm hover:bg-surface-raised focus-visible:-outline-offset-2 disabled:opacity-50"
                 >
                   Not on the schedule
                 </button>

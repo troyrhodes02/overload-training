@@ -185,21 +185,27 @@ describe("skip link and tab order (A6 §10.1 item 1)", () => {
 
   it("activating it moves focus to main#main; the next stop is inside the page", () => {
     renderShell();
+    const main = document.getElementById(MAIN_ID);
+    expect(main?.tagName).toBe("MAIN");
+    // Not focusable until the skip link is used (RD-A6-104): a click inside
+    // the page never focuses the landmark.
+    expect(main?.hasAttribute("tabindex")).toBe(false);
     const skip = tabOrder()[0];
     act(() => skip.focus());
     expect(document.activeElement).toBe(skip);
     act(() => skip.click());
-    const main = document.getElementById(MAIN_ID);
-    expect(main?.tagName).toBe("MAIN");
     expect(document.activeElement).toBe(main);
-    // main is a script-only target: never a tab stop itself.
-    expect(main?.tabIndex).toBe(-1);
+    // A script-only target while it holds focus: never a tab stop itself.
+    expect(main?.getAttribute("tabindex")).toBe("-1");
     const order = tabOrder();
     const next = order.find(
       (el) =>
         main!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_CONTAINED_BY,
     );
     expect(next?.textContent).toBe("First control in the page");
+    // Leaving main takes the tabindex away again.
+    act(() => next!.focus());
+    expect(main?.hasAttribute("tabindex")).toBe(false);
   });
 
   it("the page has one main landmark", () => {

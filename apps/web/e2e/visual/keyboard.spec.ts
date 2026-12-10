@@ -50,6 +50,14 @@ test("Skip to content is the first tab stop and moves focus to main", async ({
   expect(main?.id).toBe("main");
   // main is a script-only target: no ring when it takes focus.
   expect(main?.style).toBe("none");
+
+  // It is focusable only while it holds that focus (RD-A6-104).
+  await page.keyboard.press("Tab");
+  expect(
+    await page.evaluate(() =>
+      document.getElementById("main")?.hasAttribute("tabindex"),
+    ),
+  ).toBe(false);
 });
 
 test("keyboard focus is a 2 px outline at a 2 px offset, kept in forced colors", async ({

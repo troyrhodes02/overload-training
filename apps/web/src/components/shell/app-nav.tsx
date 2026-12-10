@@ -83,7 +83,7 @@ export function AppNav({
         </span>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 pb-3">
+      <div className="-mt-1 flex-1 overflow-y-auto px-3 pt-1 pb-3">
         <ul className="flex flex-col gap-1">
           {DESTINATIONS.map((d) => {
             const Icon = d.icon;

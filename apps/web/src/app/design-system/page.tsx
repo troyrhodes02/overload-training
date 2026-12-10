@@ -156,7 +156,6 @@ export default function DesignSystemPage() {
       <SkipLink />
       <main
         id={MAIN_ID}
-        tabIndex={-1}
         className="mx-auto max-w-[1200px] space-y-8 px-4 py-6 outline-none sm:px-6 lg:px-8"
       >
         <header className="flex items-center justify-between gap-4">

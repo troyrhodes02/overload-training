@@ -132,6 +132,19 @@ type FocusIntent =
   | { kind: "mount" }
   | { kind: "after-log"; setNumber: number };
 
+/**
+ * The inline set editor's weight and reps frame (Overload 2.0 A6,
+ * RD-A6-101): the field's own 1 px underline, which thickens to a 2 px
+ * `accentText` underline while the field has focus, instead of the global
+ * outline box. `accentText` holds 3:1 on the current set's accent wash
+ * (4.91:1 at a dark card's top, 5.79:1 in light), where `primary` falls to
+ * 2.78:1. `pb` drops by the extra pixel so nothing moves. Forced colors
+ * drop the colour, so there the label draws the usual outline in
+ * `Highlight`.
+ */
+const SET_FIELD_FRAME =
+  "flex items-baseline justify-center gap-1 border-b border-edge-strong pb-1 focus-within:border-b-2 focus-within:border-accent-text focus-within:pb-[3px] forced-colors:has-[:focus-visible]:outline-2 forced-colors:has-[:focus-visible]:outline-offset-2 forced-colors:has-[:focus-visible]:outline-[Highlight]";
+
 export function ExerciseCard({
   exercise,
   gymLocked,
@@ -752,7 +765,7 @@ export function ExerciseCard({
                   >
                     {needsWeight ? (
                       <div className="min-w-0 space-y-2">
-                        <label className="flex items-baseline justify-center gap-1 border-b border-edge-strong pb-1 focus-within:border-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring">
+                        <label className={SET_FIELD_FRAME}>
                           <input
                             ref={weightRef}
                             aria-label={`Set ${s.setNumber} weight in pounds`}
@@ -835,7 +848,7 @@ export function ExerciseCard({
                       </div>
                     ) : null}
                     <div className="min-w-0 space-y-2">
-                      <label className="flex items-baseline justify-center gap-1 border-b border-edge-strong pb-1 focus-within:border-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring">
+                      <label className={SET_FIELD_FRAME}>
                         <input
                           ref={repsRef}
                           aria-label={`Set ${s.setNumber} reps`}

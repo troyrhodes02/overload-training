@@ -175,9 +175,13 @@ export function Row({
   );
   const shell = cn(
     ROW_SHELL,
-    selected === true && "bg-accent-soft ring-1 ring-accent-edge ring-inset",
+    // A focused selected row takes the hover fill, so its inset outline sits
+    // on surfaceRaised (3:1) rather than the accent wash (2.78:1 at a dark
+    // card's top; RD-A6-102).
+    selected === true &&
+      "bg-accent-soft ring-1 ring-accent-edge ring-inset focus-visible:bg-surface-raised",
     selected === "wide" &&
-      "lg:bg-accent-soft lg:ring-1 lg:ring-accent-edge lg:ring-inset",
+      "lg:bg-accent-soft lg:ring-1 lg:ring-accent-edge lg:ring-inset lg:focus-visible:bg-surface-raised",
     className,
   );
   const interactive = ROW_INTERACTIVE;

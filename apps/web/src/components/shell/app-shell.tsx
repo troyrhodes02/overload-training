@@ -74,9 +74,8 @@ export function AppShell({
               other page keeps the phone-width column. */}
           <main
             id={MAIN_ID}
-            // The skip link's target: focusable by script only, and no ring
-            // when it takes that focus (A6 spec §10.1 item 1).
-            tabIndex={-1}
+            // The skip link's target: it makes main focusable only while it
+            // holds that focus, and no ring shows (A6 §10.1 item 1; RD-A6-104).
             className="mx-auto w-full max-w-screen-sm flex-1 outline-none px-4 pt-2 pb-[calc(1.5rem+var(--tabbar-space))] has-[[data-wide-page]]:max-w-screen-2xl md:pt-6"
           >
             {children}

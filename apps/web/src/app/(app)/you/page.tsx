@@ -145,7 +145,7 @@ export default async function YouPage() {
                 <Link
                   href={r.href}
                   {...tourAnchor(r.tourAnchor)}
-                  className="flex min-h-12 items-center gap-3 px-4 text-[15px] hover:bg-surface-raised"
+                  className="flex min-h-12 items-center gap-3 px-4 text-[15px] hover:bg-surface-raised focus-visible:-outline-offset-2"
                 >
                   <Icon
                     aria-hidden

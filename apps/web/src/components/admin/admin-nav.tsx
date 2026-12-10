@@ -36,7 +36,7 @@ export function AdminNav({ className }: { className?: string }) {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center rounded-md px-3 text-sm whitespace-nowrap",
+                  "inline-flex min-h-11 items-center rounded-md px-3 text-sm whitespace-nowrap focus-visible:-outline-offset-2",
                   active
                     ? "bg-primary/10 font-semibold text-primary"
                     : "text-muted-foreground hover:text-foreground",

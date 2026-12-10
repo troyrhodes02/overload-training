@@ -354,7 +354,7 @@ export function PlannedCardioLine({
         type="button"
         onClick={() => setDialog("edit")}
         aria-label={`Edit cardio: ${cardio.type}, ${cardio.durationMin} minutes, ${dayName(cardio.dayOfWeek)}`}
-        className="ml-10 flex min-h-11 w-[calc(100%-2.5rem)] items-center gap-2 rounded-md pr-3 text-left text-sm hover:bg-accent"
+        className="ml-9 flex min-h-11 w-[calc(100%-2.25rem)] items-center gap-2 rounded-md pr-3 pl-1 text-left text-sm hover:bg-surface-raised focus-visible:-outline-offset-2"
       >
         <CardioLineContent cardio={cardio} />
         <ChevronRight aria-hidden className="size-4 text-text-secondary" />

@@ -16,7 +16,7 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <SkipLink />
       <MarketingHeader />
-      <main id={MAIN_ID} tabIndex={-1} className="flex-1 outline-none">
+      <main id={MAIN_ID} className="flex-1 outline-none">
         {children}
       </main>
       <MarketingFooter />
