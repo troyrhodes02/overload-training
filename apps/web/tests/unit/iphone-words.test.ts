@@ -1,7 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { billingCopy } from "@overload/shared/billing/copy";
-import { FREE_ALWAYS, proFeatures } from "@overload/shared/billing/features";
+import {
+  FREE_ALWAYS,
+  PLAN_LIST_HEADINGS,
+  proFeatures,
+} from "@overload/shared/billing/features";
 import {
   assertIphoneWords,
   iphoneWordProblems,
@@ -239,6 +243,7 @@ describe("A6's own iPhone-visible words (spec §9.3)", () => {
       ...proFeatures({ client: "app", planImport: true }),
       ...proFeatures({ client: "app", planImport: false }),
       ...FREE_ALWAYS,
+      ...Object.values(PLAN_LIST_HEADINGS),
     ];
     for (const w of words) expect(() => assertIphoneWords(w)).not.toThrow();
   });

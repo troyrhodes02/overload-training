@@ -73,6 +73,19 @@ export const FREE_ALWAYS = [
 
 export const FREE_ALWAYS_WEB_ONLY = ["No ads, ever"] as const;
 
+/**
+ * The headings over the two lists (design §7, §9; `p3e-access-*`). "Pro
+ * adds" on Free, "Included in your plan" on every Pro state, and "Pro
+ * includes" while the plan is unknown (RD-A6-12), because that heading says
+ * nothing about which plan the account is on.
+ */
+export const PLAN_LIST_HEADINGS = {
+  proAdds: "Pro adds",
+  included: "Included in your plan",
+  proIncludes: "Pro includes",
+  freeAlways: "Free always includes",
+} as const;
+
 /** The long Free list for /pricing and /welcome (the shipped marketing words). */
 export const FREE_FEATURES = [
   "Plans, mesocycles, and sessions",

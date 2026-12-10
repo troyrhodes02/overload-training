@@ -17,7 +17,9 @@ import { useRefetchWhenFocused } from "../api/training";
 import { goalHref } from "../goals/GoalsScreen";
 import { newGoalHref } from "../goals/goal-model";
 import { InsightBlock } from "../insights/InsightBlock";
+import { CallsFailedLine } from "../insights/CallsFailedLine";
 import { ProNote } from "../insights/ProNote";
+import { PLAN_CHECK_COPY } from "@overload/shared/entitlements/copy";
 import { ProgressChip } from "../insights/ProgressChip";
 import { classificationLine } from "../library/library-model";
 import { Banner } from "../ui/Banner";
@@ -48,6 +50,7 @@ import {
   scopeOptions,
   sessionCall,
   sessionLines,
+  withoutProParts,
   type HistoryStack,
 } from "./history-model";
 
@@ -108,11 +111,17 @@ export function ExerciseHistoryScreen({
         <SkeletonCard rows={5} />
       );
     }
+    // Overload 2.0 A6 (RD-A6-12): a cached answer whose latest refresh
+    // failed or is waiting for a connection keeps its Free parts under the
+    // stale banner, and never its Pro parts.
+    const stale = query.isError || query.isPaused;
     return (
       <HistoryBody
-        view={data}
+        view={stale ? withoutProParts(data) : data}
         stack={stack}
-        stale={query.isError}
+        stale={stale}
+        retrying={query.isFetching}
+        onRetry={() => void query.refetch()}
         changing={query.isPlaceholderData}
         onScope={(key) => {
           void haptic.selection();
@@ -302,6 +311,8 @@ function HistoryBody({
   view,
   stack,
   stale,
+  retrying,
+  onRetry,
   changing,
   onScope,
   showAll,
@@ -309,7 +320,10 @@ function HistoryBody({
 }: {
   view: ExerciseHistoryViewDto;
   stack: HistoryStack;
+  /** The latest read failed or is paused: `view` holds Free parts only. */
   stale: boolean;
+  retrying: boolean;
+  onRetry: () => void;
   changing: boolean;
   onScope: (key: string) => void;
   showAll: () => void;
@@ -417,17 +431,28 @@ function HistoryBody({
         </View>
       ) : null}
 
-      {s.locked ? (
+      {stale && !s.empty ? (
+        // In the Pro note's place: no cached call, record, trend or note.
+        <Surface>
+          <CallsFailedLine
+            testID="insights-failed"
+            message={PLAN_CHECK_COPY.insights}
+            retrying={retrying}
+            onRetry={onRetry}
+          />
+        </Surface>
+      ) : s.locked ? (
         <ProNote surface="exercise-history" message={HISTORY_PRO_NOTE} />
       ) : null}
 
-      {s.records ? <Records records={s.records} /> : null}
+      {s.records ? <Records records={s.records} planUnknown={stale} /> : null}
 
       {!s.empty ? (
         <TrendCard
           history={h}
           scopeName={gymName}
           noGymScope={noGym}
+          planUnknown={stale}
           chart={(v) => (
             <TrendChart
               // A new scope or series starts on its own newest point (review 5c).
@@ -577,10 +602,17 @@ function SessionRow({
  * server withheld is a locked tile, never a number. "All rep records" (Pro
  * only: the server sent the table) opens the full list in place.
  */
-function Records({ records }: { records: ExerciseRecordsDto }) {
+function Records({
+  records,
+  planUnknown,
+}: {
+  records: ExerciseRecordsDto;
+  /** A6: the Pro tiles are not drawn (no number, no lock). */
+  planUnknown: boolean;
+}) {
   const { spacing } = useTheme();
   const [allReps, setAllReps] = useState(false);
-  const tiles = recordTiles(records);
+  const tiles = recordTiles(records, { planUnknown });
   const pairs: (typeof tiles)[] = [];
   for (let i = 0; i < tiles.length; i += 2) pairs.push(tiles.slice(i, i + 2));
   const reps =

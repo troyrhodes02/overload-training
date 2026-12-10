@@ -8,6 +8,7 @@ import {
   FREE_ALWAYS,
   FREE_ALWAYS_WEB_ONLY,
   FREE_FEATURES,
+  PLAN_LIST_HEADINGS,
   PRO_FEATURES,
   proFeatures,
   type FeatureLine,
@@ -96,6 +97,20 @@ describe("the Pro lines (p3e-dBilling-*, p3e-access-*)", () => {
         proFeatures({ client, planImport: false }).join(" ").toLowerCase(),
       ).not.toContain("import");
     }
+  });
+});
+
+describe("the list headings (design §7, §9; RD-A6-12)", () => {
+  it("pins the four headings; the unknown one names no plan state", () => {
+    expect(PLAN_LIST_HEADINGS).toEqual({
+      proAdds: "Pro adds",
+      included: "Included in your plan",
+      proIncludes: "Pro includes",
+      freeAlways: "Free always includes",
+    });
+    // "Pro includes" stands while the plan is unknown: it must not say which
+    // plan the account is on ("adds" implies Free, "your plan" implies Pro).
+    expect(PLAN_LIST_HEADINGS.proIncludes).not.toMatch(/adds|your plan|free/i);
   });
 });
 

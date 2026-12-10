@@ -67,10 +67,12 @@ import {
 import { WingItSection, type WingItPlacement } from "./WingItSection";
 import { WING_IT_COPY, WING_IT_NAME } from "@overload/shared/logging/wing-it";
 import { useStartWingItWorkout } from "./useStartWingIt";
-import { plannedCalls, TODAY_PRO_NOTE } from "./today-calls";
+import { plannedCalls, TODAY_PRO_NOTE, todayCallsState } from "./today-calls";
+import { CallsFailedLine } from "../insights/CallsFailedLine";
 import { ProNote } from "../insights/ProNote";
+import { PLAN_CHECK_COPY } from "@overload/shared/entitlements/copy";
 import { ProgressChip } from "../insights/ProgressChip";
-import { chipFor } from "../workout/insight-model";
+import { chipFor, type InsightReadState } from "../workout/insight-model";
 import { suggestedLoadLabel } from "@overload/shared/progression/suggested-load";
 import type { PlannedProgressionDto } from "@overload/shared/contracts/progression";
 
@@ -116,7 +118,16 @@ export function TodayView() {
             insightRead,
             todayInsights.data,
           )}
+          callsFailed={
+            todayCallsState(insightRead) === "failed"
+              ? {
+                  retrying: todayInsights.isFetching,
+                  onRetry: () => void todayInsights.refetch(),
+                }
+              : null
+          }
           view={today.data}
+          read={insightRead}
           full={todayInsights}
           week={thisWeek.data?.week ?? null}
           onReloadWeek={() => {
@@ -170,9 +181,14 @@ function wingItPlacement(dashboard: DashboardDto): WingItPlacement {
   return "planned";
 }
 
+/** Today's calls read failed or is paused: the line's Retry (RD-A6-13). */
+type CallsFailed = { retrying: boolean; onRetry: () => void } | null;
+
 function TodayContent({
   calls,
+  callsFailed,
   view,
+  read,
   full,
   week,
   onReloadWeek,
@@ -183,12 +199,14 @@ function TodayContent({
   onResolved,
 }: {
   calls: PlannedProgressionDto[] | null;
+  callsFailed: CallsFailed;
   wingItStarter: WingItStarter;
   view: TodayDto;
+  /** The full read's state, shared by the calls and the Spotlight (A6). */
+  read: InsightReadState;
   /** The full `GET /today` (the gated read): the Spotlight comes from it. */
   full: {
     data: TodayDto | undefined;
-    isError: boolean;
     refetch: () => unknown;
   };
   /** This block week (OVE-241), or null with none (no strip then). */
@@ -283,6 +301,7 @@ function TodayContent({
               starter={checked}
               onResolved={onResolved}
               calls={calls}
+              callsFailed={callsFailed}
             />
           </TourAnchor>
         );
@@ -316,7 +335,7 @@ function TodayContent({
       )}
       {/* Overload 2.0 A3 Spotlight: under the workout, above Goals, from the
           full read (the web's right column; design.md §10.1). */}
-      <TodayProgress view={view} full={full} />
+      <TodayProgress view={view} read={read} full={full} />
       {/* Overload 2.0 A3: Goals (not while a missed day waits) and Recent. */}
       {view.dashboard.kind === "missed_day" ? null : <TodayGoals />}
       <TodayRecent recent={view.recent} />
@@ -330,12 +349,14 @@ function DashboardBlock({
   starter,
   onResolved,
   calls,
+  callsFailed,
 }: {
   dashboard: DashboardDto;
   stale: boolean;
   starter: Starter;
   onResolved: (note: string) => void;
   calls: PlannedProgressionDto[] | null;
+  callsFailed: CallsFailed;
 }) {
   const { colors, spacing } = useTheme();
   switch (dashboard.kind) {
@@ -407,7 +428,7 @@ function DashboardBlock({
           {dashboard.scheduledDeloadWeek && dashboard.kind !== "complete" ? (
             <DeloadWeekBanner help="page" />
           ) : null}
-          <WorkoutCard day={dashboard} calls={calls}>
+          <WorkoutCard day={dashboard} calls={calls} callsFailed={callsFailed}>
             <DayActions day={dashboard} stale={stale} starter={starter} />
           </WorkoutCard>
           <CardioSection entries={dashboard.cardio} />
@@ -519,12 +540,18 @@ export function WorkoutCard({
   day,
   waitingOn,
   calls = null,
+  callsFailed = null,
   children,
 }: {
   day: DashboardTodayDto;
   waitingOn?: string;
   /** Each planned exercise's gated call, in list order (OVE-230), or null. */
   calls?: PlannedProgressionDto[] | null;
+  /**
+   * Overload 2.0 A6 (RD-A6-13): the calls read failed or is paused. The
+   * card says so in the Pro note's place, for a day still to train.
+   */
+  callsFailed?: CallsFailed;
   children?: React.ReactNode;
 }) {
   const { colors, spacing } = useTheme();
@@ -688,7 +715,17 @@ export function WorkoutCard({
           })}
         </View>
       )}
-      {!waitingOn && calls?.some((c) => c.locked !== null) ? (
+      {!waitingOn &&
+      callsFailed &&
+      (day.kind === "pending" || day.kind === "in_progress") &&
+      day.exercises.length > 0 ? (
+        <CallsFailedLine
+          testID="today-calls-failed"
+          message={PLAN_CHECK_COPY.todayCalls}
+          retrying={callsFailed.retrying}
+          onRetry={callsFailed.onRetry}
+        />
+      ) : !waitingOn && calls?.some((c) => c.locked !== null) ? (
         <ProNote surface="today-plan" message={TODAY_PRO_NOTE} />
       ) : null}
       {children}

@@ -366,11 +366,14 @@ describe("Today's Progress section", () => {
       <Providers>
         <TodayProgress
           view={v}
-          full={{
-            data: full.data,
+          read={{
+            isFetching: false,
             isError: full.isError ?? false,
-            refetch,
+            isPaused: false,
+            hasData: full.data !== undefined,
+            isInvalidated: false,
           }}
+          full={{ data: full.data, refetch }}
         />
       </Providers>,
     );

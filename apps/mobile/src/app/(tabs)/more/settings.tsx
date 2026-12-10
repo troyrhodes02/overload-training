@@ -1,6 +1,5 @@
 import { Alert, Linking, ScrollView, View } from "react-native";
 import { router, Stack } from "expo-router";
-import { billingCopy } from "@overload/shared/billing/copy";
 import { icons } from "@overload/shared/design/icons";
 import { PRIVACY_POLICY_URL } from "@overload/shared/legal/privacy";
 import {
@@ -11,6 +10,7 @@ import {
   timeZoneCity,
   type SettingsRowId,
 } from "@overload/shared/settings/rows";
+import { planRowValue } from "../../../account/plan-model";
 import { useMe } from "../../../api/queries";
 import { useMySocial } from "../../../api/social";
 import { useSession } from "../../../auth/session";
@@ -42,12 +42,9 @@ export default function SettingsScreen() {
   const social = useMySocial();
   const { signOut } = useSession();
 
-  const plan = me.data
-    ? billingCopy(me.data.entitlement.displayState, {
-        trialDaysLeft: me.data.entitlement.trialDaysLeft,
-        endsOn: null,
-      }).shortLabel
-    : "—";
+  // Overload 2.0 A6 (RD-A6-43): no value until `me` has loaded, and none
+  // when its latest refetch failed or is paused: never a cached plan label.
+  const plan = planRowValue(me);
   const zone = me.data ? timeZoneCity(me.data.profile.timeZone) : "—";
   // A failed social read shows the row without a subtitle (design S1 States).
   const privacy = social.data

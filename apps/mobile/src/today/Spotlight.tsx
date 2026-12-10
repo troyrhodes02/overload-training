@@ -27,7 +27,8 @@ import {
 } from "../exercise-history/history-model";
 import { setHistoryView } from "../history/view-store";
 import { ProgressChip } from "../insights/ProgressChip";
-import { chipFor } from "../workout/insight-model";
+import { chipFor, type InsightReadState } from "../workout/insight-model";
+import { spotlightView } from "./spotlight-model";
 import { SectionLabel } from "../ui/SectionLabel";
 import { Skeleton } from "../ui/Skeleton";
 import { Chip, Surface } from "../ui/Surface";
@@ -440,31 +441,38 @@ function SpotlightFailed({ onRetry }: { onRetry: () => void }) {
  * empty, or the full read says null). While the full read loads, a skeleton;
  * when it failed, or answered without the field, one line with Retry
  * (RD-A3-31, RD-A3-36). The rest of Today never waits on it.
+ *
+ * Overload 2.0 A6 (RD-A6-41): what shows comes from `spotlightView`, on the
+ * same read state Today's calls use, so a failed or paused refresh shows the
+ * failed line and never the cached card, value, call or lock line.
  */
 export function TodayProgress({
   view,
+  read,
   full,
 }: {
   /** The core read (Recent says whether anything was ever finished). */
   view: TodayDto;
+  /** The full read's state (`useInsightReadState`, as Today's calls use). */
+  read: InsightReadState;
   /** The full `GET /today` (the insight read). */
   full: {
     data: TodayDto | undefined;
-    isError: boolean;
     refetch: () => unknown;
   };
 }) {
   const { spacing } = useTheme();
   if ((view.recent ?? []).length === 0) return null;
-  const s = full.data ? full.data.spotlight : undefined;
-  if (s === null) return null;
-  const body = s ? (
-    <SpotlightCard spotlight={s} />
-  ) : full.data || full.isError ? (
-    <SpotlightFailed onRetry={() => void full.refetch()} />
-  ) : (
-    <SpotlightSkeleton />
-  );
+  const shown = spotlightView(read, full.data);
+  if (shown.kind === "none") return null;
+  const body =
+    shown.kind === "card" ? (
+      <SpotlightCard spotlight={shown.spotlight} />
+    ) : shown.kind === "failed" ? (
+      <SpotlightFailed onRetry={() => void full.refetch()} />
+    ) : (
+      <SpotlightSkeleton />
+    );
   return (
     <View testID="today-progress" style={{ gap: spacing.sm }}>
       <SectionLabel

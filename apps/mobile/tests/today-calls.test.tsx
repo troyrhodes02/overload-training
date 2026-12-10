@@ -173,10 +173,13 @@ describe("Today's calls on the iPhone", () => {
     expect(screen.getByText("3 × 6–8")).toBeTruthy();
   });
 
-  it("a failed calls read leaves the plain list (Today itself is fine)", async () => {
+  it("a failed calls read leaves the plain list and says so (Today itself is fine; A6 RD-A6-13)", async () => {
     await show(today(day()), new ApiError("network", "offline", 0));
     expect(screen.getByText("3 × 6–8")).toBeTruthy();
     expect(screen.queryByText("Progress")).toBeNull();
+    expect(
+      await screen.findByText("Couldn't load today's calls."),
+    ).toBeTruthy();
   });
 });
 
