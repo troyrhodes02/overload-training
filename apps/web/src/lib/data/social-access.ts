@@ -415,6 +415,30 @@ export async function listRelationships(
   return out;
 }
 
+/**
+ * Overload 2.0 B (spec §8.2, RD-B-5): how many accepted friends the actor
+ * has, counted with exactly the predicates `listRelationships` uses for its
+ * `friends` list (accepted, the other person active with a username, no
+ * block either way), so the profile's Friends count always equals the
+ * Friends list. It reads no profile field and no training table, and
+ * returns a number only.
+ */
+export async function countFriends(account: Account): Promise<number> {
+  const me = account.userId;
+  const rows = await account.db.$queryRaw<{ n: number }[]>`
+    SELECT count(*)::int AS "n"
+    FROM "friendships" f
+    JOIN "profiles" p ON p."user_id" = CASE WHEN f."user_low" = ${me}::uuid THEN f."user_high" ELSE f."user_low" END
+    WHERE (f."user_low" = ${me}::uuid OR f."user_high" = ${me}::uuid)
+      AND f."status"::text = 'accepted'
+      AND p."status"::text = 'active' AND p."username" IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM "user_blocks" b
+        WHERE (b."user_id" = ${me}::uuid AND b."blocked_user_id" = p."user_id")
+           OR (b."user_id" = p."user_id" AND b."blocked_user_id" = ${me}::uuid))`;
+  return rows[0]?.n ?? 0;
+}
+
 /* --------------------------------------------------------------- blocks */
 
 /**

@@ -262,6 +262,12 @@ export const MOBILE_ENDPOINTS: readonly MobileEndpoint[] = [
     auth: "account",
   },
   { method: "GET", route: "api/mobile/v1/social/counts", auth: "account" },
+  // Overload 2.0 B: your own profile's summary (owner-only, computed on read).
+  {
+    method: "GET",
+    route: "api/mobile/v1/me/profile-summary",
+    auth: "account",
+  },
   { method: "GET", route: "api/mobile/v1/invitations", auth: "account" },
   { method: "POST", route: "api/mobile/v1/invitations", auth: "account" },
   { method: "GET", route: "api/mobile/v1/invitations/[id]", auth: "account" },

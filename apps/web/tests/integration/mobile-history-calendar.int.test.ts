@@ -125,6 +125,9 @@ it("answers this month with every date, the day's entries, and the server's word
       blockName: "Hypertrophy Block 3",
       gymName: "Downtown Gym",
       exerciseCount: 1,
+      // Overload 2.0 B (spec §9.2 E2): additive, optional set counts.
+      workingSetCount: 1,
+      plannedSetCount: 1,
     },
   ]);
   // The same answer the web page reads.

@@ -11,6 +11,7 @@ import {
   parseMonth,
 } from "@overload/shared/history/month";
 import { weekEntriesByDate } from "@overload/shared/history/calendar-entries";
+import { splitWorkingSets } from "@overload/shared/progression/history";
 import type {
   CalendarEntryDto,
   HistoryMonthDto,
@@ -141,6 +142,12 @@ export async function getHistoryMonth(
  * logged ids; it never changes an entry's id, name, or state. The gym is the
  * one the logged detail shows: a Wing-It workout's own gym, a planned
  * workout's first exercise's gym.
+ *
+ * Overload 2.0 B (spec §6.2, §8.3; RD-B-11): the same read also gives each
+ * logged workout its working sets (`splitWorkingSets`, extras never count,
+ * as `historyRowFacts` counts them) and its planned sets (the sum of its
+ * exercises' planned sets; null for Wing-It), for the profile's Workouts
+ * grid. Both are optional on the wire; the History calendar ignores them.
  */
 async function addContext(
   account: Account,
@@ -160,8 +167,9 @@ async function addContext(
       loggedExercises: {
         orderBy: { position: "asc" },
         select: {
+          plannedSets: true,
           gym: { select: { name: true } },
-          _count: { select: { sets: true } },
+          sets: { select: { setNumber: true } },
         },
       },
     },
@@ -174,8 +182,17 @@ async function addContext(
           r.kind === "wing_it"
             ? (r.gym?.name ?? null)
             : (r.loggedExercises[0]?.gym?.name ?? r.gym?.name ?? null),
-        exerciseCount: r.loggedExercises.filter((le) => le._count.sets > 0)
+        exerciseCount: r.loggedExercises.filter((le) => le.sets.length > 0)
           .length,
+        workingSetCount: r.loggedExercises.reduce(
+          (n, le) =>
+            n + splitWorkingSets(le.sets, le.plannedSets).workingSets.length,
+          0,
+        ),
+        plannedSetCount:
+          r.kind === "wing_it"
+            ? null
+            : r.loggedExercises.reduce((n, le) => n + (le.plannedSets ?? 0), 0),
       },
     ]),
   );
@@ -186,6 +203,8 @@ async function addContext(
       if (!c) continue;
       e.gymName = c.gymName;
       e.exerciseCount = c.exerciseCount;
+      e.workingSetCount = c.workingSetCount;
+      e.plannedSetCount = c.plannedSetCount;
     }
   }
 }

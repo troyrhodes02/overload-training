@@ -122,3 +122,24 @@ it("History → Exercises reads only the gated readers (Overload 2.0 A4, OVE-354
     /\bcheckPlan\(account, \{ route: "exercise-list-pane" \}\)/,
   );
 });
+
+it("the profile summary reads the exercise list only without calls (Overload 2.0 B, RD-B-43)", () => {
+  // spec §10.4: Highlights come from the History → Exercises list read
+  // WITHOUT calls, inside lib/profile/summary.ts, exactly once. The summary
+  // resolves no entitlement, checks no plan, reads no call and uses no
+  // ungated builder, so its answer is the same on every plan state.
+  const summary = code(path.join(SRC, "lib/profile/summary.ts"));
+  expect(summary.match(/\blistLoggedExercises\(/g)).toHaveLength(1);
+  expect(summary).toMatch(
+    /\blistLoggedExercises\(account, \{ calls: false \}\)/,
+  );
+  expect(summary).not.toMatch(UNGATED);
+  expect(summary).not.toMatch(
+    /\b(getExerciseListCalls|resolveRequestEntitlement|resolveEntitlement|computeEntitlement|checkPlan|requireCapability|getOccurrenceProgression|getExerciseHistory)\b/,
+  );
+  expect(summary).not.toMatch(/from\s+["']@\/lib\/db["']/);
+  expect(summary).not.toMatch(/\bplan\s*===|"pro"|'pro'/);
+  // The web You page takes Highlights from the summary, never from the list.
+  const you = code(path.join(SRC, "app/(app)/you/page.tsx"));
+  expect(you).not.toMatch(/\blistLoggedExercises\b/);
+});
