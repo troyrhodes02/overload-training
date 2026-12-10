@@ -42,6 +42,12 @@ import { resetWhatsNewLaunch } from "../src/account/whats-new-model";
 import { ACCOUNT_KEYS } from "../src/api/account";
 import { clearAccountQueries, QUERY_KEYS } from "../src/api/queries";
 import { meDto, Providers } from "./harness";
+import {
+  assertIphoneWords,
+  IPHONE_PLAN_STATE_FORBIDDEN,
+  IPHONE_PURCHASE_FORBIDDEN,
+} from "@overload/shared/billing/iphone-words";
+import { renderedText } from "./support/rendered-text";
 
 const mockApi = { request: jest.fn() };
 jest.mock("../src/api/ApiProvider", () => ({ useApi: () => mockApi }));
@@ -190,8 +196,8 @@ describe("Y1 You (Pitch 27C; was M1 More)", () => {
       expect(screen.queryByText(gone)).toBeNull();
     }
     expect(screen.queryByText(/^Overload \d/)).toBeNull();
-    // Nothing here offers to buy anything.
-    expect(screen.queryByText(/subscribe|upgrade|\$/i)).toBeNull();
+    // Nothing here offers to buy anything (A6 spec §7.3: the rendered text).
+    assertIphoneWords(renderedText(), IPHONE_PURCHASE_FORBIDDEN);
   });
 });
 
@@ -554,7 +560,18 @@ describe("A3 Plan & access", () => {
       "Your full history",
       "Your data export",
     ]);
-    expect(screen.queryByText(/\$|price|checkout|subscribe/i)).toBeNull();
+    // The plan-state words may name a subscription, never offer one (A6 spec
+    // §7.3, RD-A6-14). Only they get that allowance: the rest of the screen
+    // is held to the full purchase set (RD-A6-58).
+    const served = plan({ problem: true, displayState: "grace" });
+    const stateWords = [served.label, served.explanation];
+    const text = renderedText();
+    for (const w of stateWords) {
+      assertIphoneWords(w, IPHONE_PLAN_STATE_FORBIDDEN);
+    }
+    assertIphoneWords(
+      stateWords.reduce((rest, w) => rest.split(w).join(""), text),
+    );
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });

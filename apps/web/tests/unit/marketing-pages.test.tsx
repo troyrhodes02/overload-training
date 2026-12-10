@@ -177,6 +177,8 @@ describe("pricing (design Screen 2)", () => {
 describe("marketing truth (P21-AC8)", () => {
   const MARKETING_FILES = [
     "src/lib/marketing/copy.ts",
+    // The public plan lists live in the shared package since A6 (RD-A6-2).
+    "../../packages/shared/src/billing/features.ts",
     "src/lib/marketing/cta.ts",
     "src/lib/marketing/screenshots.ts",
     "src/app/(marketing)/welcome/page.tsx",

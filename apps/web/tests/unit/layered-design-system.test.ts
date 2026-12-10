@@ -5,7 +5,9 @@ import {
   contrastRatio,
   TEXT_PAIRS,
   UI_PAIRS,
+  type ContrastPair,
 } from "@overload/shared/design/contrast";
+import { statusColors } from "@overload/shared/design/status-colors";
 import {
   INPUT_PATH_MAX_MS,
   motion,
@@ -22,28 +24,33 @@ import { WEB_SRC } from "../support/code-roots";
 describe("Layered contrast (design.md §2.4)", () => {
   for (const scheme of ["light", "dark"] as const) {
     const c = colors[scheme];
-    it.each(TEXT_PAIRS.map(([fg, bg, min]) => [fg, bg, min]))(
-      `${scheme}: text %s on %s reads at %s:1`,
-      (fg, bg, min) => {
-        expect(
-          contrastRatio(
-            c[fg as keyof typeof c],
-            c[bg as keyof typeof c],
-            c.surface,
-          ),
-        ).toBeGreaterThanOrEqual(min as number);
+    const row = ([fg, bg, min, over]: ContrastPair) =>
+      [fg, bg, over ?? "surface", min] as const;
+    it.each(TEXT_PAIRS.map(row))(
+      `${scheme}: text %s on %s over %s reads at %s:1`,
+      (fg, bg, over, min) => {
+        expect(contrastRatio(c[fg], c[bg], c[over])).toBeGreaterThanOrEqual(
+          min,
+        );
       },
     );
-    it.each(UI_PAIRS.map(([fg, bg, min]) => [fg, bg, min]))(
-      `${scheme}: part %s on %s stands off at %s:1`,
-      (fg, bg, min) => {
+    it.each(UI_PAIRS.map(row))(
+      `${scheme}: part %s on %s over %s stands off at %s:1`,
+      (fg, bg, over, min) => {
+        expect(contrastRatio(c[fg], c[bg], c[over])).toBeGreaterThanOrEqual(
+          min,
+        );
+      },
+    );
+
+    // The amber status color is not a ColorTokens key (status-colors.ts), so
+    // it is measured here (A6 spec §4.2): text on the canvas and the card.
+    it.each(["canvas", "surface"] as const)(
+      `${scheme}: text attention on %s reads at 4.5:1`,
+      (bg) => {
         expect(
-          contrastRatio(
-            c[fg as keyof typeof c],
-            c[bg as keyof typeof c],
-            c.surface,
-          ),
-        ).toBeGreaterThanOrEqual(min as number);
+          contrastRatio(statusColors[scheme].attention, c[bg]),
+        ).toBeGreaterThanOrEqual(4.5);
       },
     );
   }
@@ -53,6 +60,106 @@ describe("Layered contrast (design.md §2.4)", () => {
       contrastRatio(colors.dark.primaryForeground, colors.dark.primary),
     ).toBeCloseTo(4.79, 2);
   });
+
+  /**
+   * The pairs below their bar on purpose (A6 spec §4.2, RD-A6-24; A1 design
+   * §2.4: a part whose meaning is also given another way is exempt). Each
+   * names its reason, and each really is below its bar in at least one
+   * appearance: one that passes everywhere belongs in TEXT_PAIRS or UI_PAIRS,
+   * and a pair is never both tested and exempt. A new exemption is a
+   * deliberate edit here.
+   */
+  const EXEMPT: readonly {
+    fg: keyof (typeof colors)["light"];
+    /** The foreground's opacity, when it is drawn translucent. */
+    alpha?: number;
+    bg: keyof (typeof colors)["light"];
+    min: number;
+    reason: string;
+  }[] = [
+    {
+      fg: "accentEdge",
+      bg: "surface",
+      min: 3,
+      reason:
+        "never the only cue (RD-A6-24): the current set and selected items also carry weight, and focus is the outline",
+    },
+    {
+      fg: "accentEdge",
+      bg: "canvas",
+      min: 3,
+      reason: "never the only cue (RD-A6-24)",
+    },
+    {
+      fg: "accentEdge",
+      bg: "surfaceRaised",
+      min: 3,
+      reason: "never the only cue (RD-A6-24)",
+    },
+    {
+      fg: "ring",
+      alpha: 0.5,
+      bg: "canvas",
+      min: 3,
+      reason:
+        "the shipped half-opacity focus ring, replaced by the full 2 px outline in A6's web accessibility PR (RD-A6-19)",
+    },
+    {
+      fg: "ring",
+      bg: "surfaceInset",
+      min: 3,
+      reason:
+        "the 2 px offset places the focus outline on the parent, never on an inset field",
+    },
+    {
+      fg: "edge",
+      bg: "surface",
+      min: 3,
+      reason: "decorative: never the only cue",
+    },
+    {
+      fg: "edgeStrong",
+      bg: "surface",
+      min: 3,
+      reason: "decorative: never the only cue",
+    },
+    {
+      fg: "cardRing",
+      bg: "canvas",
+      min: 3,
+      reason: "decorative: never the only cue",
+    },
+    {
+      fg: "deloadSegment",
+      bg: "surfaceRaised",
+      min: 3,
+      reason: "the week segments are also said in text (A1 design §2.4)",
+    },
+  ];
+
+  it.each(EXEMPT.map((e) => [e.fg, e.bg, e]))(
+    "exempt: %s on %s is below its bar somewhere, has a reason, and is not also tested",
+    (_fg, _bg, e) => {
+      const { fg, alpha, bg, min, reason } = e as (typeof EXEMPT)[number];
+      expect(reason.length).toBeGreaterThan(10);
+      const below = (["light", "dark"] as const).some((scheme) => {
+        const c = colors[scheme];
+        const front =
+          alpha === undefined
+            ? c[fg]
+            : `${c[fg].slice(0, 7)}${Math.round(alpha * 255)
+                .toString(16)
+                .padStart(2, "0")}`;
+        return contrastRatio(front, c[bg], c.surface) < min;
+      });
+      expect(below).toBe(true);
+      if (alpha === undefined) {
+        for (const [pf, pb] of [...TEXT_PAIRS, ...UI_PAIRS]) {
+          expect([pf, pb]).not.toEqual([fg, bg]);
+        }
+      }
+    },
+  );
 });
 
 describe("Layered motion (design.md §8)", () => {

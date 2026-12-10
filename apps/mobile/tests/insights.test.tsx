@@ -33,6 +33,11 @@ import { clearAccountQueries } from "../src/api/queries";
 import { WorkoutScreen } from "../src/workout/WorkoutScreen";
 import { Providers } from "./harness";
 import { card, view, workout } from "./fixtures/workout";
+import {
+  assertIphoneWords,
+  IPHONE_PURCHASE_FORBIDDEN,
+} from "@overload/shared/billing/iphone-words";
+import { renderedText } from "./support/rendered-text";
 
 const mockApi = { request: jest.fn() };
 jest.mock("../src/api/ApiProvider", () => ({ useApi: () => mockApi }));
@@ -378,7 +383,10 @@ describe("a Free account's card", () => {
       "Progress, hold, and deload calls for this lift are part of Pro.",
     );
     expect(note).toBeTruthy();
-    expect(screen.queryByText(/Explore Pro|Upgrade|Subscribe|\$/)).toBeNull();
+    // "Explore Pro" is web-only, and no purchase word is on the screen (A6
+    // spec §7.3).
+    expect(screen.queryByText(/Explore Pro/)).toBeNull();
+    assertIphoneWords(renderedText(), IPHONE_PURCHASE_FORBIDDEN);
     expect(screen.queryByRole("link")).toBeNull();
     expect(
       screen.getAllByRole("button", { name: "Log set 1" }).length,

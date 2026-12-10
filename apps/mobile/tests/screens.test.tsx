@@ -14,6 +14,11 @@ import {
 } from "@testing-library/react-native";
 import { ApiError } from "../src/api/errors";
 import { appConfig, meDto, Providers } from "./harness";
+import {
+  assertIphoneWords,
+  IPHONE_PURCHASE_FORBIDDEN,
+} from "@overload/shared/billing/iphone-words";
+import { renderedText } from "./support/rendered-text";
 import SignInScreen from "../src/app/(auth)/sign-in";
 import SignUpScreen from "../src/app/(auth)/sign-up";
 import ResetPasswordScreen from "../src/app/(auth)/reset-password";
@@ -235,7 +240,8 @@ describe.each(["light", "dark"] as const)("in %s appearance", (scheme) => {
     );
     // Overload 2.0 A2: the profile header leads with the public name.
     expect(screen.getAllByText(/@sam_lifts/).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/upgrade|subscribe|buy|price|\$/i)).toBeNull();
+    // No purchase word anywhere on the screen (A6 spec §7.3).
+    assertIphoneWords(renderedText(), IPHONE_PURCHASE_FORBIDDEN);
     // Overload 2.0 A4 (RD-A4-16): Sign out moved to Settings.
     expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
     await render(
@@ -245,7 +251,8 @@ describe.each(["light", "dark"] as const)("in %s appearance", (scheme) => {
     );
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
     expect(screen.getByText("Pro — trial · 9d")).toBeTruthy();
-    expect(screen.queryByText(/upgrade|subscribe|buy|price|\$/i)).toBeNull();
+    // No purchase word anywhere on the screen (A6 spec §7.3).
+    assertIphoneWords(renderedText(), IPHONE_PURCHASE_FORBIDDEN);
   });
 
   it("Y1 opens Help and Settings from its header (Overload 2.0 A2)", async () => {

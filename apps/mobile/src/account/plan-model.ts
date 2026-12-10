@@ -3,15 +3,9 @@ import type { MePlanDto } from "@overload/shared/contracts/account";
 /**
  * A3 Plan & access's rows (Pitch 21j design §6 A3; RD-15). The label, the
  * explanation, and the Pro lines are the server's words; this only chooses
- * the headings. Nothing here offers a purchase.
+ * the headings. Nothing here offers a purchase. "Free always includes" is the
+ * shared list (`@overload/shared/billing/features`, Overload 2.0 A6 RD-A6-15).
  */
-
-/** Always Free, on every plan (CLAUDE.md: capture, history, export). */
-export const FREE_ALWAYS = [
-  "Logging every set",
-  "Your full history",
-  "Your data export",
-] as const;
 
 export const BILLING_FOOTNOTE =
   "Plans and billing are managed on the Overload website.";
