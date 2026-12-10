@@ -29,6 +29,12 @@ import {
 } from "../src/today/week-model";
 import { Providers } from "./harness";
 
+// Ordinary text size: the cells' third line (the session) shows. The
+// accessibility-size layout is covered in iphone-a11y.test.tsx (A6).
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
+}));
 const mockApi = { request: jest.fn() };
 jest.mock("../src/api/ApiProvider", () => ({ useApi: () => mockApi }));
 jest.mock("../src/config/env", () => ({

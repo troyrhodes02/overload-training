@@ -82,13 +82,32 @@ function createCardSwipe(initial: SwipeOptions): CardSwipe & {
   const opacity = new Animated.Value(1);
   const state = { options: initial, noSwipe: false, entering: false };
   const width = () => Dimensions.get("window").width;
-  const back = () =>
+  const back = () => {
+    // Reduce Motion (Overload 2.0 A6 §10.2 item 1, RD-A6-28): a card that
+    // didn't page fades out where the finger left it and fades back in at
+    // rest, instead of sliding back.
+    if (state.options.reduceMotion) {
+      Animated.timing(opacity, {
+        toValue: 0,
+        duration: reducedMotion.crossfadeMs,
+        useNativeDriver: true,
+      }).start(() => {
+        translateX.setValue(0);
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: reducedMotion.crossfadeMs,
+          useNativeDriver: true,
+        }).start();
+      });
+      return;
+    }
     Animated.timing(translateX, {
       toValue: 0,
       duration: motion.standard.durationMs,
       easing: EMPHASIS,
       useNativeDriver: true,
     }).start();
+  };
 
   const settle = (direction: 1 | -1) => {
     const { go: change, reduceMotion: reduce } = state.options;
@@ -176,7 +195,8 @@ function createCardSwipe(initial: SwipeOptions): CardSwipe & {
 /**
  * The swipe for one card. `go(direction)` changes the card; the card follows
  * the finger, then slides out and the next one slides in (emphasis) or,
- * with Reduce Motion, fades (100 ms) before the next one shows.
+ * with Reduce Motion, fades (100 ms) before the next one shows. A swipe that
+ * doesn't page slides back, or with Reduce Motion fades back (A6).
  */
 export function useCardSwipe(options: SwipeOptions): CardSwipe {
   const [swipeApi] = useState(() => createCardSwipe(options));

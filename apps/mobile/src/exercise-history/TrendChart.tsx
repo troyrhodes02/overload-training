@@ -6,14 +6,18 @@ import {
   type ScrollViewInstance,
 } from "react-native";
 import type { TrendPointDto } from "@overload/shared/contracts/exercise-history";
+import { announce } from "../ui/announce";
+import { CHART_AXIS_MAX_SCALE, useLargeText } from "../ui/dynamic-type";
 import { haptic } from "../ui/haptics";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
 import {
+  axisLabels,
   chartGeometry,
   chartSummary,
   PLOT_HEIGHT,
   pointReadout,
+  touchedPoint,
   Y_AXIS_WIDTH,
 } from "./chart-model";
 
@@ -25,11 +29,13 @@ const DOT = 8;
  * trend points, drawn with plain Views — a line of rotated segments, a dot
  * per finished workout, a hollow square for a scheduled-deload week — so it
  * needs no native module and the installed development build keeps working.
- * Tokens only, so it follows light and dark. Every point is a tap target
- * (44 pt with its slop); the newest is selected first, the readout under the
- * chart says its date, value, and sets, and a long history scrolls sideways,
- * opening at the newest point. VoiceOver reads one summary sentence; "Show
- * values" lists every point as text.
+ * Tokens only, so it follows light and dark. A tap selects the nearest point
+ * within its 44-point column (A6 RD-A6-32), so close points never overlap as
+ * targets; the newest is selected first, the readout under the chart says
+ * its date, value, and sets (spoken on each choice, A6 RD-A6-29), and a long
+ * history scrolls sideways, opening at the newest point. VoiceOver reads one
+ * summary sentence; "Show values" lists every point as text. At
+ * accessibility text sizes each axis keeps three labels (A6 RD-A6-31).
  */
 export function TrendChart({
   points,
@@ -41,6 +47,7 @@ export function TrendChart({
   title: string;
 }) {
   const { colors, radius, spacing } = useTheme();
+  const large = useLargeText();
   const [width, setWidth] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -51,11 +58,14 @@ export function TrendChart({
   const current = geometry
     ? geometry.points[selected ?? geometry.points.length - 1]
     : null;
+  const labels = geometry ? axisLabels(geometry, large) : null;
 
-  function select(index: number) {
-    if (index === selected) return;
+  function select(index: number | null) {
+    if (index === null || !geometry || index === current?.index) return;
     void haptic.selection();
     setSelected(index);
+    // iOS ignores the readout's live region: say the new choice (A6).
+    announce(pointReadout(geometry.points[index], unit));
   }
 
   return (
@@ -79,7 +89,7 @@ export function TrendChart({
           overflow: "hidden",
         }}
       >
-        {geometry ? (
+        {geometry && labels ? (
           <>
             {/* The y axis stays put while a long history scrolls. */}
             <View
@@ -87,11 +97,12 @@ export function TrendChart({
               accessibilityElementsHidden
               style={{ width: Y_AXIS_WIDTH, height: PLOT_HEIGHT }}
             >
-              {geometry.ticks.map((t) => (
+              {labels.yTicks.map((t) => (
                 <Text
                   key={t.value}
                   size="xs"
                   tone="muted"
+                  maxFontSizeMultiplier={CHART_AXIS_MAX_SCALE}
                   style={{
                     position: "absolute",
                     right: spacing.xs,
@@ -149,14 +160,12 @@ export function TrendChart({
                 {geometry.points.map((p) => {
                   const isSelected = current?.index === p.index;
                   return (
-                    <Pressable
+                    <View
                       key={`pt-${p.index}`}
                       testID="trend-point"
-                      accessibilityRole="button"
                       accessibilityLabel={`${p.dateLabel}, ${p.value} ${unit === "lb" ? "pounds" : "reps"}${p.setsLabel ? `, ${p.setsLabel}` : ""}${p.deload ? ", deload week" : ""}`}
                       accessibilityState={{ selected: isSelected }}
-                      hitSlop={8}
-                      onPress={() => select(p.index)}
+                      pointerEvents="none"
                       style={{
                         position: "absolute",
                         left: p.x - 14,
@@ -197,15 +206,16 @@ export function TrendChart({
                               }
                         }
                       />
-                    </Pressable>
+                    </View>
                   );
                 })}
-                {geometry.xLabels.map((l) => (
+                {labels.xLabels.map((l) => (
                   <Text
                     key={`x-${l.index}`}
                     size="xs"
                     tone="muted"
                     numberOfLines={1}
+                    maxFontSizeMultiplier={CHART_AXIS_MAX_SCALE}
                     accessibilityElementsHidden
                     importantForAccessibility="no"
                     style={{
@@ -219,6 +229,23 @@ export function TrendChart({
                     {l.label}
                   </Text>
                 ))}
+                {/* One touch layer over the plot: a tap selects the nearest
+                    point within its 44-point column (A6 RD-A6-32). On top
+                    and childless, so the touch's x is the plot's. */}
+                <Pressable
+                  testID="trend-plot"
+                  accessible={false}
+                  onPress={(e) =>
+                    select(touchedPoint(geometry, e.nativeEvent.locationX))
+                  }
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    top: 0,
+                    width: geometry.contentWidth,
+                    height: PLOT_HEIGHT + LABEL_ROW,
+                  }}
+                />
               </View>
             </ScrollView>
           </>

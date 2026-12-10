@@ -328,11 +328,14 @@ describe("L2 New exercise", () => {
 
   async function fill() {
     await fireEvent.changeText(screen.getByLabelText("Name"), "Landmine Press");
-    // Before a primary is chosen it appears in both groups; the first is primary.
-    await fireEvent.press(
-      screen.getAllByRole("button", { name: "Shoulders" })[0]!,
-    );
-    await fireEvent.press(screen.getByRole("button", { name: "Barbell" }));
+    // Before a primary is chosen it appears in both groups: a radio in the
+    // primary group, a checkbox in the secondary one (A6 RD-A6-30).
+    expect(
+      screen.getByRole("checkbox", { name: "Shoulders" }).props
+        .accessibilityState?.checked,
+    ).toBe(false);
+    await fireEvent.press(screen.getByRole("radio", { name: "Shoulders" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Barbell" }));
   }
 
   it("shows the shared rules' messages and sends nothing", async () => {
@@ -365,9 +368,10 @@ describe("L2 New exercise", () => {
     );
     await fill();
     // The primary muscle is not offered again as a secondary one.
-    expect(screen.getAllByRole("button", { name: "Shoulders" })).toHaveLength(
-      1,
-    );
+    expect([
+      ...screen.queryAllByRole("radio", { name: "Shoulders" }),
+      ...screen.queryAllByRole("checkbox", { name: "Shoulders" }),
+    ]).toHaveLength(1);
     await save();
     expect(
       await screen.findByText(
@@ -387,10 +391,8 @@ describe("L2 New exercise", () => {
       secondaryMuscles: [],
     });
     // A changed field is a new intent, with a new key.
-    // Triceps in the secondary group (the last of its two buttons).
-    await fireEvent.press(
-      screen.getAllByRole("button", { name: "Triceps" }).at(-1)!,
-    );
+    // Triceps in the secondary group: a checkbox there (A6 RD-A6-30).
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Triceps" }));
     fail = false;
     await save();
     await waitFor(() => expect(writes()).toHaveLength(3));
@@ -418,11 +420,14 @@ describe("L2 New exercise", () => {
         <NewExerciseScreen initialName="Landmine Press" />
       </Providers>,
     );
-    // Before a primary is chosen it appears in both groups; the first is primary.
-    await fireEvent.press(
-      screen.getAllByRole("button", { name: "Shoulders" })[0]!,
-    );
-    await fireEvent.press(screen.getByRole("button", { name: "Barbell" }));
+    // Before a primary is chosen it appears in both groups: a radio in the
+    // primary group, a checkbox in the secondary one (A6 RD-A6-30).
+    expect(
+      screen.getByRole("checkbox", { name: "Shoulders" }).props
+        .accessibilityState?.checked,
+    ).toBe(false);
+    await fireEvent.press(screen.getByRole("radio", { name: "Shoulders" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Barbell" }));
     await save();
     expect(
       await screen.findByText("Keep the name to 100 characters or fewer."),

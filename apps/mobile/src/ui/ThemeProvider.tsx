@@ -6,7 +6,11 @@ import {
   useMemo,
   useState,
 } from "react";
-import { Appearance as RNAppearance, useColorScheme } from "react-native";
+import {
+  AccessibilityInfo,
+  Appearance as RNAppearance,
+  useColorScheme,
+} from "react-native";
 import * as SystemUI from "expo-system-ui";
 import {
   DEFAULT_APPEARANCE,
@@ -18,6 +22,7 @@ import {
   writeAppearanceMirror,
 } from "./appearance-mirror";
 import { buildTheme, resolveScheme, type Theme } from "./theme";
+import { useAccessibilitySetting } from "./useReduceMotion";
 
 type ThemeContextValue = {
   theme: Theme;
@@ -50,8 +55,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Increase Contrast and Bold Text (Overload 2.0 A6 §10.2 items 3 and 8;
+  // RD-A6-23): React Native core reads, followed while they change, so the
+  // whole app re-renders with the derived palette or the heavier weights.
+  const increasedContrast = useAccessibilitySetting(
+    () => AccessibilityInfo.isDarkerSystemColorsEnabled(),
+    "darkerSystemColorsChanged",
+  );
+  const boldText = useAccessibilitySetting(
+    () => AccessibilityInfo.isBoldTextEnabled(),
+    "boldTextChanged",
+  );
+
   const scheme = resolveScheme(preference, system);
-  const theme = useMemo(() => buildTheme(scheme), [scheme]);
+  const theme = useMemo(
+    () => buildTheme(scheme, { increasedContrast, boldText }),
+    [scheme, increasedContrast, boldText],
+  );
 
   // Native surfaces (tab bar, alerts, keyboards, status bar) follow too.
   useEffect(() => {

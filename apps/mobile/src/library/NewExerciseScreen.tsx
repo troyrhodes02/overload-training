@@ -239,6 +239,7 @@ export function NewExerciseScreen({
             label="Secondary muscles"
             options={MUSCLES.filter((m) => m.value !== primary)}
             selected={secondary}
+            multiple
             disabled={pending}
             onToggle={(m) => {
               setSecondary((s) =>

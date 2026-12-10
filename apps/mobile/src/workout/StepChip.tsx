@@ -10,6 +10,7 @@ import {
 import { haptic } from "../ui/haptics";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
+import { useLargeText } from "../ui/dynamic-type";
 
 /** The step sheet's rows: "2.5 lb", "5 lb ✓", "10 lb", then Cancel. */
 export function stepSheetOptions(
@@ -43,6 +44,7 @@ export function StepChip({
   onChange: (step: number) => void;
 }) {
   const { colors, radius, spacing } = useTheme();
+  const large = useLargeText();
   function open() {
     const { options, steps } = stepSheetOptions(equipment, step);
     ActionSheetIOS.showActionSheetWithOptions(
@@ -81,7 +83,9 @@ export function StepChip({
         borderColor: colors.edgeStrong,
       })}
     >
-      <Text size="sm" weight="semibold" numberOfLines={1}>
+      {/* One line at ordinary sizes; at accessibility sizes it wraps
+          rather than truncating the step (A6 RD-A6-31). */}
+      <Text size="sm" weight="semibold" numberOfLines={large ? undefined : 1}>
         {`${stepChipLabel(step)} ⌄`}
       </Text>
     </Pressable>

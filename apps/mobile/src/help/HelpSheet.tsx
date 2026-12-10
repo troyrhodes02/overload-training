@@ -8,7 +8,7 @@ import {
   type CallHelpInput,
   type HelpContextId,
 } from "@overload/shared/help/contextual";
-import { useReduceMotion } from "../tour/TourOverlay";
+import { sheetAnimation, useReduceMotion } from "../ui/useReduceMotion";
 import { Skeleton } from "../ui/Skeleton";
 import { Symbol } from "../ui/Symbol";
 import { Text } from "../ui/Text";
@@ -228,7 +228,7 @@ export function HelpSheet({
   return (
     <Modal
       visible={visible}
-      animationType={reduceMotion ? "fade" : "slide"}
+      animationType={sheetAnimation(reduceMotion)}
       presentationStyle="pageSheet"
       onRequestClose={close}
       onDismiss={onDismiss}

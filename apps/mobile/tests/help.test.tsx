@@ -819,8 +819,8 @@ describe("feedback prefill (RD-A5-92)", () => {
     mockParams = { category: "question" };
     await feedback();
     expect(
-      screen.getByRole("button", { name: "Question" }).props.accessibilityState
-        ?.selected,
+      screen.getByRole("radio", { name: "Question" }).props.accessibilityState
+        ?.checked,
     ).toBe(true);
     expect(screen.getByLabelText("Message").props.value).toBe(
       "kettlebell swing tempo",

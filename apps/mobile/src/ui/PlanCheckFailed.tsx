@@ -1,9 +1,9 @@
-import { useEffect } from "react";
-import { AccessibilityInfo, View } from "react-native";
+import { View } from "react-native";
 import { PLAN_CHECK_COPY } from "@overload/shared/entitlements/copy";
 import { Button } from "./Button";
 import { Text } from "./Text";
 import { useTheme } from "./ThemeProvider";
+import { useAnnounce } from "./announce";
 
 /**
  * F1 the plan-check line on the iPhone (Overload 2.0 A6 design §4, §7, §13;
@@ -29,9 +29,7 @@ export function PlanCheckFailed({
   retrying?: boolean;
 }) {
   const { colors, radius, spacing } = useTheme();
-  useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(PLAN_CHECK_COPY.title);
-  }, []);
+  useAnnounce(PLAN_CHECK_COPY.title);
   return (
     <View
       testID="plan-check-failed"

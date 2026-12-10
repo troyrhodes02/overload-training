@@ -49,7 +49,8 @@ export function ExerciseActionsRow({
   return (
     <View
       testID="exercise-actions"
-      style={{ flexDirection: "row", gap: spacing.xs }}
+      // 8 points between the actions' touch areas (A6 RD-A6-32).
+      style={{ flexDirection: "row", gap: spacing.sm }}
     >
       {actions.map((a) => {
         const disabled = !a.enabled || busy;

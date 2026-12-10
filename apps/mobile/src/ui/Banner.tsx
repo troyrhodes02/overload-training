@@ -3,8 +3,13 @@ import { Symbol } from "./Symbol";
 import { Text } from "./Text";
 import { buttonAppearance } from "./Button";
 import { useTheme } from "./ThemeProvider";
+import { useAnnounce } from "./announce";
 
-/** An inline message above an action (design §8): never a floating toast. */
+/**
+ * An inline message above an action (design §8): never a floating toast.
+ * VoiceOver hears it when it appears and when its words change (A6 RD-A6-29;
+ * iOS ignores the live region, which stays for Android).
+ */
 export function Banner({
   tone = "error",
   message,
@@ -18,6 +23,7 @@ export function Banner({
   const theme = useTheme();
   const { colors, radius, spacing } = theme;
   const error = tone === "error";
+  useAnnounce(message);
   return (
     <View
       accessibilityRole="alert"

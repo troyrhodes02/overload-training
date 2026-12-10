@@ -597,3 +597,15 @@ export function withoutProParts(
     },
   };
 }
+
+/**
+ * Record tiles in rows (A4 design H5; A6 RD-A6-31): two across, or one per
+ * row at accessibility text sizes, so a tile's value never truncates.
+ */
+export function tileRows<T>(tiles: readonly T[], large: boolean): T[][] {
+  const per = large ? 1 : 2;
+  const rows: T[][] = [];
+  for (let i = 0; i < tiles.length; i += per)
+    rows.push(tiles.slice(i, i + per));
+  return rows;
+}

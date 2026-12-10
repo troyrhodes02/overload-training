@@ -3,6 +3,7 @@ import { PLAN_CHECK_COPY } from "@overload/shared/entitlements/copy";
 import { Button } from "../ui/Button";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
+import { useAnnounce } from "../ui/announce";
 
 /**
  * The calls-failed line (Overload 2.0 A6 design §4 and §7; spec §6.2, §6.3;
@@ -18,6 +19,8 @@ import { useTheme } from "../ui/ThemeProvider";
  * (TanStack does not report a paused read as fetching). That is accepted
  * (RD-A6-80): the line already says the calls couldn't load, and the read
  * resumes, and the line clears, on its own once the phone is back online.
+ *
+ * VoiceOver hears the line once, when it appears (A6 RD-A6-29, RD-A6-71).
  */
 export function CallsFailedLine({
   message,
@@ -37,6 +40,7 @@ export function CallsFailedLine({
   testID?: string;
 }) {
   const { spacing } = useTheme();
+  useAnnounce(message);
   return (
     <View
       testID={testID}

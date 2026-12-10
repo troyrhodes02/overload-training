@@ -8,7 +8,9 @@ import { useTheme } from "./ThemeProvider";
 
 /**
  * A two-or-three-way switch, as iOS's segmented control (Pitch 21h design L1:
- * All / Favorites). Each segment is a 44-point button with its selected state.
+ * All / Favorites). VoiceOver reads it as one group of tabs with its label,
+ * and each segment as a tab with its selected state (A6 §10.2 item 5,
+ * RD-A6-30). Each segment is 44 points tall with the track's padding.
  */
 export function SegmentedControl<T extends string>({
   label,
@@ -29,6 +31,7 @@ export function SegmentedControl<T extends string>({
   const { colors, radius, spacing, controlHeight } = useTheme();
   return (
     <View
+      accessibilityRole="tablist"
       accessibilityLabel={label}
       style={{
         flexDirection: "row",
@@ -42,7 +45,7 @@ export function SegmentedControl<T extends string>({
         return (
           <Pressable
             key={o.value}
-            accessibilityRole="button"
+            accessibilityRole="tab"
             accessibilityLabel={
               o.locked ? `${o.label}${LOCK_COPY.spokenSuffix}` : o.label
             }

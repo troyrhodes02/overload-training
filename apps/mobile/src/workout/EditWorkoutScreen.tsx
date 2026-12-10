@@ -41,6 +41,7 @@ import { Text } from "../ui/Text";
 import { fontFamily, inputTextSize } from "../ui/theme";
 import { useModalClose } from "../ui/use-modal-close";
 import { useTheme } from "../ui/ThemeProvider";
+import { sheetAnimation, useReduceMotion } from "../ui/useReduceMotion";
 import { HelpButton } from "../help/HelpButton";
 import { headerActions } from "../ui/stackOptions";
 import { ADD_CHIPS } from "./AddExerciseScreen";
@@ -649,6 +650,7 @@ function PickerSheet({
   onChoose: (c: Choice, muscle: MuscleGroupValue | null) => void;
 }) {
   const { colors, spacing } = useTheme();
+  const reduceMotion = useReduceMotion();
   const [muscle, setMuscle] = useState<MuscleGroupValue | null>(null);
   const open = picker !== null;
   // Each opening starts on the section's group: reset as the sheet closes.
@@ -714,7 +716,7 @@ function PickerSheet({
   return (
     <Modal
       visible={open}
-      animationType="slide"
+      animationType={sheetAnimation(reduceMotion)}
       presentationStyle="pageSheet"
       onRequestClose={dismiss}
     >

@@ -52,7 +52,7 @@ import {
 } from "../api/cards";
 import { ApiError } from "../api/errors";
 import { deleteLocalImage } from "../account/screenshot-files";
-import { useReduceMotion } from "../tour/TourOverlay";
+import { useReduceMotion } from "../ui/useReduceMotion";
 import { Banner } from "../ui/Banner";
 import { Button } from "../ui/Button";
 import { GroupedList, ListRow } from "../ui/GroupedList";

@@ -316,6 +316,18 @@ describe("A9 Delete account", () => {
 
   it("Contact support opens Help at Still stuck? (the web's /help#contact)", async () => {
     await open({});
+    // Each link is a 44-point target, 8 points clear of the other (A6
+    // RD-A6-32): a 20-point line with 12 points of slop above and below,
+    // and the links 32 points apart.
+    for (const id of ["delete-contact-link", "delete-export-link"]) {
+      expect(screen.getByTestId(id).props.hitSlop).toEqual({
+        top: 12,
+        bottom: 12,
+      });
+    }
+    expect(screen.getByTestId("delete-links").props.style).toMatchObject({
+      gap: 32,
+    });
     await fireEvent.press(
       screen.getByRole("link", { name: "Contact support" }),
     );

@@ -408,7 +408,7 @@ describe("rendered buttons in dark mode", () => {
         onChange={() => {}}
       />,
     );
-    const all = screen.getByRole("button", { name: "All" });
+    const all = screen.getByRole("tab", { name: "All" });
     expect(all.props.accessibilityState).toMatchObject({ selected: true });
     const bg = [all.props.style]
       .flat()

@@ -149,11 +149,10 @@ describe("Ring", () => {
       <Ring value={0.86} label="86%" accessibilityLabel="86 percent of goal" />,
     );
     const ring = screen.getByLabelText("86 percent of goal");
-    expect(ring.props.accessibilityValue).toEqual({
-      min: 0,
-      max: 100,
-      now: 86,
-    });
+    // One label, said once (A6 RD-A6-30, RD-A6-111): no separate value
+    // repeats the number, and the ring is one element for VoiceOver.
+    expect(ring.props.accessibilityValue).toBeUndefined();
+    expect(ring.props.accessible).toBe(true);
     expect(screen.getByText("86%").props.numberOfLines).toBe(1);
   });
 });

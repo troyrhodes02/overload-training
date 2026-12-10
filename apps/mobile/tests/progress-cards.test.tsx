@@ -2708,7 +2708,7 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
     await openWith(PHOTO);
     const surface = await startAdjust();
     await fireEvent.press(
-      screen.getByRole("button", { name: CARD_COPY.adjust.fit }),
+      screen.getByRole("tab", { name: CARD_COPY.adjust.fit }),
     );
     await waitFor(() => expect(lastFraming()?.mode).toBe("fit"));
     // A 3:4 photo at 100 % Fit spans the width, 1440 of 1920 px tall: it
@@ -2741,7 +2741,7 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
       screen.getByRole("button", { name: CARD_COPY.adjust.reset });
     expect(reset()).toBeDisabled();
     await fireEvent.press(
-      screen.getByRole("button", { name: CARD_COPY.adjust.fit }),
+      screen.getByRole("tab", { name: CARD_COPY.adjust.fit }),
     );
     await waitFor(() => expect(lastFraming()?.mode).toBe("fit"));
     await fireEvent.press(
@@ -2764,7 +2764,7 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
     );
     // Fill again keeps the flip and starts centered at its own size.
     await fireEvent.press(
-      screen.getByRole("button", { name: CARD_COPY.adjust.fill }),
+      screen.getByRole("tab", { name: CARD_COPY.adjust.fill }),
     );
     await waitFor(() =>
       expect(lastFraming()).toMatchObject({ mode: "fill", flip: true }),
@@ -2874,7 +2874,7 @@ describe("R3 Adjust: framing the photo or video (design §17.2, RD-57 to RD-62)"
     expect(p0.left + p0.width / 2).toBeCloseTo(149, 6);
     await startAdjust();
     await fireEvent.press(
-      screen.getByRole("button", { name: CARD_COPY.adjust.fit }),
+      screen.getByRole("tab", { name: CARD_COPY.adjust.fit }),
     );
     await fireEvent.press(
       screen.getByRole("switch", { name: CARD_COPY.adjust.flip }),

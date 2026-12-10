@@ -11,6 +11,7 @@ import { Text } from "../ui/Text";
 import { TextField, type TextInputHandle } from "../ui/TextField";
 import { useModalClose } from "../ui/use-modal-close";
 import { useTheme } from "../ui/ThemeProvider";
+import { useAnnounce } from "../ui/announce";
 import {
   BUILDER_COPY,
   fieldErrors,
@@ -183,6 +184,8 @@ export function NewBlockScreen() {
 /** The non-blocking deload warning (RD-22: `attention` text, no glyph). */
 export function AttentionText({ text }: { text: string }) {
   const { colors, spacing } = useTheme();
+  // iOS ignores the live region: spoken when it appears or changes (A6).
+  useAnnounce(text);
   return (
     <Text
       size="sm"

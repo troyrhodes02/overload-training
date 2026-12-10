@@ -28,6 +28,9 @@ import {
   type DeletionView,
 } from "./deletion-model";
 
+/** A link line is 20 points; 12 above and below make a 44-point target. */
+const LINK_SLOP = 12;
+
 /**
  * A9 Delete account (Pitch 21j design §6 A9, §15; RD-16, RD-17, RD-19).
  * What will go, in the lifter's own numbers; the billing note; the current
@@ -220,24 +223,33 @@ function DeleteForm({ inventory }: { inventory: AccountInventoryDto }) {
           <Text size="sm" tone="muted">
             {BILLING_NOTE}
           </Text>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push(HELP_CONTACT_HREF)}
-            disabled={busy}
-          >
-            <Text size="sm" tone="primary">
-              Contact support
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push("/more/export")}
-            disabled={busy}
-          >
-            <Text size="sm" tone="primary">
-              Before you go, you can export your data.
-            </Text>
-          </Pressable>
+          {/* Two links, each a 44-point touch area with 8 points between
+              them (A6 RD-A6-32): the slop reaches 12 points past the
+              20-point line, and the links sit 32 points apart. */}
+          <View testID="delete-links" style={{ gap: LINK_SLOP * 2 + 8 }}>
+            <Pressable
+              testID="delete-contact-link"
+              accessibilityRole="link"
+              hitSlop={{ top: LINK_SLOP, bottom: LINK_SLOP }}
+              onPress={() => router.push(HELP_CONTACT_HREF)}
+              disabled={busy}
+            >
+              <Text size="sm" tone="primary">
+                Contact support
+              </Text>
+            </Pressable>
+            <Pressable
+              testID="delete-export-link"
+              accessibilityRole="link"
+              hitSlop={{ top: LINK_SLOP, bottom: LINK_SLOP }}
+              onPress={() => router.push("/more/export")}
+              disabled={busy}
+            >
+              <Text size="sm" tone="primary">
+                Before you go, you can export your data.
+              </Text>
+            </Pressable>
+          </View>
         </View>
         {formError ? <Banner message={formError} /> : null}
         <TextField

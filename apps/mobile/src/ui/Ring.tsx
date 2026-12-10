@@ -39,7 +39,10 @@ export function ringGeometry(
  * The Layered progress ring (Overload 2.0 design.md §5.1): a 4-point
  * `edgeStrong` track and an accent arc with round caps from 12 o'clock. The
  * centre shows one line ("1 of 3", "86%"); `accessibilityLabel` says it in
- * words ("1 of 3 sets logged", "86 percent of goal"). The arc is drawn at its
+ * words ("1 of 3 sets logged", "86 percent of goal"), and that label is all
+ * VoiceOver reads (A6 §10.2 item 5, RD-A6-30): the ring is one accessible
+ * element, so its centre text is never read on its own, and no separate
+ * value repeats the number (RD-A6-111). The arc is drawn at its
  * final value (no animation here), which is also the Reduce Motion behaviour.
  */
 export function Ring({
@@ -50,7 +53,6 @@ export function Ring({
   accessibilityLabel,
   stroke: baseStroke = 4,
   growWithText = false,
-  unmeasured = false,
 }: {
   /** 0–1. */
   value: number;
@@ -67,8 +69,9 @@ export function Ring({
    */
   growWithText?: boolean;
   /**
-   * Nothing measured yet (a goal with no performance): no value is announced,
-   * so VoiceOver never says "0 percent" (the "never 0%" rule).
+   * Nothing measured yet (a goal with no performance). The ring never
+   * announces a number of its own (A6), so VoiceOver never says "0 percent"
+   * (the "never 0%" rule); the label says what is true.
    */
   unmeasured?: boolean;
 }) {
@@ -85,9 +88,6 @@ export function Ring({
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
-      accessibilityValue={
-        unmeasured ? undefined : { min: 0, max: 100, now: Math.round(v * 100) }
-      }
       testID="ring"
       style={{
         width: size,

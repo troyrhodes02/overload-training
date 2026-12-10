@@ -487,10 +487,10 @@ describe("X2 Exercise history", () => {
     );
     expect(screen.getByText("× 3")).toBeTruthy();
     // The trend card: e1RM first, then Weight; no locks.
-    const e1rm = screen.getByRole("button", { name: "e1RM" });
+    const e1rm = screen.getByRole("tab", { name: "e1RM" });
     expect(e1rm.props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByText("2 sessions · Epley estimate")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Weight" }));
+    await fireEvent.press(screen.getByRole("tab", { name: "Weight" }));
     expect(screen.getByText("2 sessions · heaviest working set")).toBeTruthy();
     expect(
       screen.queryByText("The e1RM and weight trends are part of Pro."),
@@ -549,20 +549,20 @@ describe("X2 Exercise history", () => {
     ).toBeNull();
     // The trend: e1RM and Weight locked, Reps (best set) selected and drawn.
     expect(
-      screen.getByRole("button", { name: "Reps" }).props.accessibilityState,
+      screen.getByRole("tab", { name: "Reps" }).props.accessibilityState,
     ).toMatchObject({ selected: true });
     expect(screen.getByText("Reps (best set)")).toBeTruthy();
     expect(
       screen.getByText("2 sessions · reps of each session's best set"),
     ).toBeTruthy();
     await fireEvent.press(
-      screen.getByRole("button", { name: "e1RM, part of Pro" }),
+      screen.getByRole("tab", { name: "e1RM, part of Pro" }),
     );
     expect(
       screen.getByText("The e1RM and weight trends are part of Pro."),
     ).toBeTruthy();
     await fireEvent.press(
-      screen.getByRole("button", { name: "Weight, part of Pro" }),
+      screen.getByRole("tab", { name: "Weight, part of Pro" }),
     );
     expect(
       screen.getByText("The e1RM and weight trends are part of Pro."),

@@ -29,3 +29,17 @@ export function setValueSpoken(
     ? `${s.reps} reps`
     : `${formatWeight(s.weightLbs)} pounds, ${s.reps} reps`;
 }
+
+/**
+ * What VoiceOver hears once a set is saved (Overload 2.0 A6 §10.2 item 4,
+ * RD-A6-29): "Set 2 logged, 255 pounds for 5." or, bodyweight, "Set 2
+ * logged, 12 reps." The saved values, as the lifter entered them.
+ */
+export function loggedSetAnnouncement(
+  setNumber: number,
+  s: Pick<SetValue, "weightLbs" | "reps">,
+): string {
+  return s.weightLbs === null
+    ? `Set ${setNumber} logged, ${s.reps} reps.`
+    : `Set ${setNumber} logged, ${formatWeight(s.weightLbs)} pounds for ${s.reps}.`;
+}

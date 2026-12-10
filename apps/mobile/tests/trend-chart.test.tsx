@@ -3,6 +3,7 @@
  * server's points and computes nothing about training — no interpolation, no
  * zero for a missing session, every point reachable, a summary for VoiceOver.
  */
+import { AccessibilityInfo } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { TrendPointDto } from "@overload/shared/contracts/exercise-history";
 import {
@@ -116,8 +117,16 @@ describe("TrendChart", () => {
     expect(screen.getAllByTestId("trend-point")).toHaveLength(3);
     expect(screen.getAllByTestId("trend-segment")).toHaveLength(2);
     expect(screen.getByText("Day 3 · 239 lb · 239 × 5")).toBeTruthy();
-    await fireEvent.press(screen.getAllByTestId("trend-point")[0]);
+    // One touch layer: a tap selects the point whose 44-point column holds
+    // it (A6 RD-A6-32), here 10 points right of the first point.
+    const first = chartGeometry(pts, 360).points[0];
+    await fireEvent.press(screen.getByTestId("trend-plot"), {
+      nativeEvent: { locationX: first.x + 10, locationY: 40 },
+    });
     expect(screen.getByText("Day 1 · 205 lb · 205 × 5")).toBeTruthy();
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith(
+      "Day 1 · 205 lb · 205 × 5",
+    );
     expect(screen.getByTestId("trend-chart").props.accessibilityLabel).toMatch(
       /^e1RM trend, 3 sessions/,
     );
