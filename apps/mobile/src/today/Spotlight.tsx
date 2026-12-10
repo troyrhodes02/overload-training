@@ -418,6 +418,8 @@ function SpotlightFailed({ onRetry }: { onRetry: () => void }) {
       </Text>
       <Pressable
         accessibilityRole="button"
+        // Told apart from the calls line's Retry on Today (A6 RD-A6-79).
+        accessibilityHint={SPOTLIGHT_COPY.retryHint}
         onPress={onRetry}
         style={{
           minHeight: 44,

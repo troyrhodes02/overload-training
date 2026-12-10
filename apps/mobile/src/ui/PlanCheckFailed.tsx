@@ -15,6 +15,11 @@ import { useTheme } from "./ThemeProvider";
  * secondary 44-point Retry that re-runs the read (`refetch()`), reading
  * "Retrying…" and disabled while it runs. VoiceOver hears the title once,
  * when the line appears.
+ *
+ * Retry while the phone is offline: the read is paused, and a re-run pauses
+ * again at once with no "Retrying…" (TanStack does not report a paused read
+ * as fetching). That is accepted (RD-A6-80): the line already says the plan
+ * couldn't be checked, and the read resumes on its own once back online.
  */
 export function PlanCheckFailed({
   onRetry,

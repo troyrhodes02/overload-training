@@ -20,6 +20,7 @@ import {
   PRO_NOTE,
 } from "@overload/shared/entitlements/copy";
 import type { DisplayState } from "@overload/shared/entitlements/types";
+import { SPOTLIGHT_COPY } from "@overload/shared/progression/spotlight-display";
 import { IPHONE_BILLING_FORBIDDEN } from "@overload/shared/help/catalog";
 import { walkTs, WEB_ROOT } from "../support/code-roots";
 
@@ -244,6 +245,8 @@ describe("A6's own iPhone-visible words (spec §9.3)", () => {
       ...proFeatures({ client: "app", planImport: false }),
       ...FREE_ALWAYS,
       ...Object.values(PLAN_LIST_HEADINGS),
+      // The Spotlight's lines, its Retry hint included (RD-A6-79).
+      ...Object.values(SPOTLIGHT_COPY),
     ];
     for (const w of words) expect(() => assertIphoneWords(w)).not.toThrow();
   });

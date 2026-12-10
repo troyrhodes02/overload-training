@@ -539,14 +539,34 @@ export function recordTiles(
 const PRO_TILE_KEYS = new Set(["best-e1rm", "rep-records"]);
 
 /**
+ * "Next time" with its Pro parts taken out: exactly the web's `gateNext`
+ * without `progression_insights` (`lib/entitlements/gate.ts`, which the web's
+ * plan-unknown read runs with `WITHHOLD_ALL`). The call's tag and
+ * recommendation go; the not-enough-history line, which Free keeps, stays;
+ * "Calls for machines are made per gym" goes, because it describes calls
+ * Free never gets (RD-A6-78).
+ */
+function nextWithoutCall(n: HistoryNextDto | null): HistoryNextDto | null {
+  if (n === null || n.kind === "no_gym") return null;
+  return {
+    kind: "call",
+    tag: null,
+    recommendation: null,
+    insufficientNote: n.insufficientNote,
+  };
+}
+
+/**
  * The exercise page's answer with every Pro part taken out (Overload 2.0 A6
  * spec §6.3, §9.1; RD-A6-12), for a cached answer whose latest refresh failed
- * or is waiting for a connection. Pure, no I/O. Removed: "Next time" (`next`,
- * `nextByWorkout`), the best e1RM and the rep records, the e1RM and weight
+ * or is waiting for a connection. Pure, no I/O. Removed: every "Next time"
+ * call (its tag and recommendation, in `next` and `nextByWorkout`), the
+ * per-gym line, the best e1RM and the rep records, the e1RM and weight
  * trends, every session's call (`none`), and `locked` (so no Pro note).
- * Kept, because they are Free: every session as logged, the best set, the
- * heaviest set, a bodyweight lift's most reps, the reps trend, the scopes and
- * the goals. A null Pro field here means "not known", so the screen draws
+ * Kept, because they are Free: the not-enough-history line (RD-A6-78, the
+ * web's `gateHistory`), every session as logged, the best set, the heaviest
+ * set, a bodyweight lift's most reps, the reps trend, the scopes and the
+ * goals. A null Pro field here means "not known", so the screen draws
  * neither its value nor a lock (`recordTiles` and `trendSegments` with
  * `planUnknown`).
  */
@@ -558,8 +578,11 @@ export function withoutProParts(
     ...view,
     history: {
       ...h,
-      next: null,
-      nextByWorkout: [],
+      next: nextWithoutCall(h.next),
+      nextByWorkout: h.nextByWorkout.flatMap((w) => {
+        const next = nextWithoutCall(w.next);
+        return next ? [{ ...w, next }] : [];
+      }),
       records:
         h.records && h.records.kind === "loaded"
           ? { ...h.records, bestE1rm: null, repRecords: null }

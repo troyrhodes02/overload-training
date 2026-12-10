@@ -18,6 +18,7 @@ import {
   TRAINING_KEYS,
   useInsightReadState,
   useRefetchWhenFocused,
+  useRefetchWhenInvalidatedWhileFocused,
   useResolveMissedDay,
   useToday,
   useTodayInsights,
@@ -92,6 +93,10 @@ export function TodayView() {
     todayInsights,
     TRAINING_KEYS.todayInsights,
   );
+  // A6 RD-A6-76: a write made on Today (a missed day settled, a workout moved
+  // or skipped in the week strip) marks the calls stale while Today stays in
+  // view; re-read them then, so the Spotlight never waits on a skeleton.
+  useRefetchWhenInvalidatedWhileFocused(TRAINING_KEYS.todayInsights);
   useRefetchWhenFocused(TRAINING_KEYS.today);
   // This week's strip (OVE-241): its own read, so Today never waits on it.
   const thisWeek = useThisWeek();
@@ -119,7 +124,12 @@ export function TodayView() {
             todayInsights.data,
           )}
           callsFailed={
-            todayCallsState(insightRead) === "failed"
+            todayCallsState({
+              ...insightRead,
+              retryingAfterFailure:
+                todayInsights.isFetching &&
+                todayInsights.errorUpdatedAt > todayInsights.dataUpdatedAt,
+            }) === "failed"
               ? {
                   retrying: todayInsights.isFetching,
                   onRetry: () => void todayInsights.refetch(),
@@ -164,7 +174,15 @@ export function TodayView() {
       title="Today"
       // Overload 2.0 A3: the mark and date row, then the greeting.
       header={<TodayHeader greeting={view?.greeting} today={view?.today} />}
-      onRefresh={() => Promise.all([today.refetch(), thisWeek.refetch()])}
+      // The calls and the Spotlight too (A6 RD-A6-77): a pull re-reads every
+      // read Today shows.
+      onRefresh={() =>
+        Promise.all([
+          today.refetch(),
+          thisWeek.refetch(),
+          todayInsights.refetch(),
+        ])
+      }
     >
       {body}
     </TabScreen>
@@ -722,6 +740,7 @@ export function WorkoutCard({
         <CallsFailedLine
           testID="today-calls-failed"
           message={PLAN_CHECK_COPY.todayCalls}
+          retryHint={PLAN_CHECK_COPY.todayCallsRetryHint}
           retrying={callsFailed.retrying}
           onRetry={callsFailed.onRetry}
         />

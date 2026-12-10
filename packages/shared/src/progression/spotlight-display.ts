@@ -24,6 +24,11 @@ export const SPOTLIGHT_COPY = {
   lockedBodyweight: "The trend and today's call are part of Pro.",
   failed: "Progress isn't available right now.",
   retry: "Retry",
+  /**
+   * VoiceOver's hint on the failed line's Retry, so it is told apart from
+   * the calls line's Retry on Today (Overload 2.0 A6, RD-A6-79).
+   */
+  retryHint: "Loads your progress again",
   loading: "Loading progress",
 } as const;
 

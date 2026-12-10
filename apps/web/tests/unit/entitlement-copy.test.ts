@@ -79,6 +79,7 @@ describe("PLAN_CHECK_COPY (spec §6.2)", () => {
       retrying: "Retrying…",
       workoutCalls: "Couldn't load the calls for this workout.",
       todayCalls: "Couldn't load today's calls.",
+      todayCallsRetryHint: "Loads today's calls again",
       insights: "Couldn't load your strength insights.",
       listCalls: "Couldn't load the calls for your exercises.",
       card: "Couldn't load the call for this lift.",

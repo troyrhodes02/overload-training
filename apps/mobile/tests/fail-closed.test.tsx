@@ -7,11 +7,15 @@
  * cached answer; Retry recovers; a Free account is unchanged; and every
  * rendered screen passes the iPhone purchase guard.
  */
+import { useEffect as mockUseEffect } from "react";
+import { Alert } from "react-native";
 import { onlineManager, type QueryClient } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
   screen,
+  userEvent,
   within,
 } from "@testing-library/react-native";
 import type {
@@ -22,11 +26,16 @@ import type {
 } from "@overload/shared/contracts/exercise-history";
 import type { MePlanDto } from "@overload/shared/contracts/account";
 import type { DashboardTodayDto } from "@overload/shared/contracts/logging";
+import type {
+  ThisWeekDay,
+  ThisWeekDto,
+} from "@overload/shared/contracts/schedule";
 import type { PlannedProgressionDto } from "@overload/shared/contracts/progression";
 import type { SpotlightDto, TodayDto } from "@overload/shared/contracts/views";
 import type { ExerciseDetailDto } from "@overload/shared/contracts/exercises";
 import {
   assertIphoneWords,
+  IPHONE_PLAN_STATE_FORBIDDEN,
   IPHONE_PURCHASE_FORBIDDEN,
 } from "@overload/shared/billing/iphone-words";
 import { PLAN_LIST_HEADINGS } from "@overload/shared/billing/features";
@@ -37,7 +46,11 @@ import { ApiError } from "../src/api/errors";
 import { ACCOUNT_KEYS } from "../src/api/account";
 import { GOAL_KEYS } from "../src/api/goals";
 import { QUERY_KEYS } from "../src/api/queries";
-import { TRAINING_KEYS } from "../src/api/training";
+import {
+  invalidateInsights,
+  markTrainingStale,
+  TRAINING_KEYS,
+} from "../src/api/training";
 import {
   planRowValue,
   planSections,
@@ -46,6 +59,7 @@ import {
 import { PlanAccessScreen } from "../src/account/PlanAccessScreen";
 import SettingsScreen from "../src/app/(tabs)/more/settings";
 import {
+  nextLines,
   recordTiles,
   trendSegments,
   withoutProParts,
@@ -79,8 +93,12 @@ jest.mock("expo-router", () => ({
   },
   useLocalSearchParams: () => ({ view: "exercises" }),
   usePathname: () => "/today",
-  useFocusEffect: () => {},
+  // A real effect, run only while a test puts the screen in view
+  // (`mockFocus.on`), so the other tests keep the no-op focus they had.
+  useFocusEffect: (effect: () => void | (() => void)) =>
+    mockUseEffect(() => (mockFocus.on ? effect() : undefined), [effect]),
 }));
+const mockFocus = { on: false };
 jest.mock("../src/ui/haptics", () => ({
   haptic: {
     light: jest.fn(),
@@ -93,16 +111,51 @@ jest.mock("../src/auth/session", () => ({
   useSession: () => ({ signOut: jest.fn() }),
 }));
 
-/** Serve `GET` paths; an Error is thrown, an unknown path is a 404. */
+/**
+ * Serve paths: a `"PUT /path"` key answers that method, a bare path answers
+ * any; an Error is thrown, a function is called for each request (so a test
+ * can hold one open), and an unknown path is a 404.
+ */
 let routes: Record<string, unknown> = {};
 function serve(next: Record<string, unknown>) {
   routes = next;
-  mockApi.request.mockImplementation(async (path: string) => {
-    const r = routes[path];
-    if (r === undefined) throw new ApiError("not_found", "nope", 404);
-    if (r instanceof Error) throw r;
-    return r;
-  });
+  mockApi.request.mockImplementation(
+    async (path: string, opts: { method?: string } = {}) => {
+      const keyed = `${opts.method ?? "GET"} ${path}`;
+      const r = keyed in routes ? routes[keyed] : routes[path];
+      if (r === undefined) throw new ApiError("not_found", "nope", 404);
+      if (r instanceof Error) throw r;
+      return typeof r === "function" ? (r as () => unknown)() : r;
+    },
+  );
+}
+/** How many times `path` was read. */
+const reads = (path: string) =>
+  mockApi.request.mock.calls.filter(
+    ([p, o]) => p === path && (!o?.method || o.method === "GET"),
+  ).length;
+/** A request held open until the test answers it. */
+function held<T>() {
+  let answer: (value: T) => void = () => {};
+  const promise = new Promise<T>((resolve) => (answer = resolve));
+  return { route: () => promise, answer };
+}
+/** The screen's host scroll view, the one a pull refreshes. */
+function scrollView() {
+  type Node = { type?: unknown; children?: unknown[] };
+  const find = (n: unknown): Node | null => {
+    if (!n || typeof n !== "object") return null;
+    const node = n as Node;
+    if (node.type === "RCTScrollView") return node;
+    for (const c of node.children ?? []) {
+      const hit = find(c);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const hit = find(screen.container);
+  if (!hit) throw new Error("no scroll view rendered");
+  return hit as typeof screen.container;
 }
 const OFFLINE = new ApiError("network", "offline", 0);
 
@@ -121,6 +174,7 @@ const guard = () =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFocus.on = false;
   resetProNotes();
   resetHistoryViewForTests();
   onlineManager.setOnline(true);
@@ -483,6 +537,11 @@ describe("the fail-closed models", () => {
     expect(todayCallsState(ok)).toBe("ok");
     expect(todayCallsState({ ...ok, isError: true })).toBe("failed");
     expect(todayCallsState({ ...ok, isPaused: true })).toBe("failed");
+    // A Retry with nothing cached reads as a first load; the line stays.
+    expect(todayCallsState({ ...ok, retryingAfterFailure: true })).toBe(
+      "failed",
+    );
+    expect(todayCallsState({ ...ok, retryingAfterFailure: false })).toBe("ok");
     // A Retry keeps the line (it reads "Retrying…") until an answer lands.
     expect(todayCallsState({ ...ok, isError: true })).toBe("failed");
   });
@@ -554,7 +613,15 @@ describe("the fail-closed models", () => {
   it("withoutProParts removes every Pro field and keeps every Free one", () => {
     const v = withoutProParts(historyView(PRO_HISTORY));
     const h = v.history;
-    expect(h.next).toBeNull();
+    // The call goes; the shape the web's gate leaves for Free stays
+    // (RD-A6-78), and with no Free line in it nothing is drawn.
+    expect(h.next).toEqual({
+      kind: "call",
+      tag: null,
+      recommendation: null,
+      insufficientNote: null,
+    });
+    expect(nextLines(h)).toEqual([]);
     expect(h.nextByWorkout).toEqual([]);
     expect(h.locked).toBeNull();
     expect(h.trend.e1rm).toBeNull();
@@ -594,6 +661,83 @@ describe("the fail-closed models", () => {
       kind: "bodyweight",
       mostReps: { reps: 12, dateIso: "2026-11-18", dateLabel: "Nov 18" },
     });
+  });
+
+  it("withoutProParts keeps the Free not-enough-history line, as the web's gate does (RD-A6-78)", () => {
+    const NOTE = "Log it in one more session for a call.";
+    const one = withoutProParts(
+      historyView({
+        ...PRO_HISTORY,
+        next: {
+          kind: "call",
+          tag: null,
+          recommendation: null,
+          insufficientNote: NOTE,
+        },
+      }),
+    ).history;
+    expect(one.next).toEqual({
+      kind: "call",
+      tag: null,
+      recommendation: null,
+      insufficientNote: NOTE,
+    });
+    expect(nextLines(one).map((l) => l.kind === "call" && l.next)).toEqual([
+      { kind: "call", tag: null, recommendation: null, insufficientNote: NOTE },
+    ]);
+    // Several workouts: each call goes, each Free line stays, and the per-gym
+    // line (about calls Free never gets) is dropped, as in `gateHistory`.
+    const call = PRO_HISTORY.next!;
+    const several = withoutProParts(
+      historyView({
+        ...PRO_HISTORY,
+        next: null,
+        nextByWorkout: [
+          { sessionName: "Push", repRange: { min: 6, max: 8 }, next: call },
+          {
+            sessionName: "Pull",
+            repRange: { min: 8, max: 10 },
+            next: {
+              kind: "call",
+              tag: null,
+              recommendation: null,
+              insufficientNote: NOTE,
+            },
+          },
+          {
+            sessionName: "Legs",
+            repRange: { min: 5, max: 5 },
+            next: { kind: "no_gym" },
+          },
+        ],
+      }),
+    ).history;
+    expect(several.next).toBeNull();
+    expect(several.nextByWorkout).toEqual([
+      {
+        sessionName: "Push",
+        repRange: { min: 6, max: 8 },
+        next: {
+          kind: "call",
+          tag: null,
+          recommendation: null,
+          insufficientNote: null,
+        },
+      },
+      {
+        sessionName: "Pull",
+        repRange: { min: 8, max: 10 },
+        next: {
+          kind: "call",
+          tag: null,
+          recommendation: null,
+          insufficientNote: NOTE,
+        },
+      },
+    ]);
+    expect(
+      several.nextByWorkout.some((w) => w.next.kind === "call" && w.next.tag),
+    ).toBe(false);
   });
 
   it("with the plan unknown, the Pro tiles and segments are not drawn: no value and no lock", () => {
@@ -725,6 +869,86 @@ describe("Today: the calls line and the Spotlight (RD-A6-13, RD-A6-41)", () => {
     expect(await screen.findByText(PLAN_CHECK_COPY.todayCalls)).toBeTruthy();
     expect(screen.getByText(SPOTLIGHT_COPY.failed)).toBeTruthy();
     expectNoProOnToday();
+    guard();
+  });
+
+  it("each Retry names what it loads, for VoiceOver (RD-A6-79)", async () => {
+    serve({ "/today?fields=core": CORE, "/today": OFFLINE });
+    await showToday();
+    await screen.findByText(PLAN_CHECK_COPY.todayCalls);
+    const calls = within(screen.getByTestId("today-calls-failed")).getByRole(
+      "button",
+      { name: "Retry" },
+    );
+    const spot = within(screen.getByTestId("spotlight-failed")).getByRole(
+      "button",
+      { name: "Retry" },
+    );
+    expect(calls.props.accessibilityHint).toBe(
+      PLAN_CHECK_COPY.todayCallsRetryHint,
+    );
+    expect(spot.props.accessibilityHint).toBe(SPOTLIGHT_COPY.retryHint);
+    expect(calls.props.accessibilityHint).not.toBe(
+      spot.props.accessibilityHint,
+    );
+    // The hints are in the rendered text the guard scans.
+    guard();
+  });
+
+  it("Retry held open: the calls line reads Retrying… and is disabled, the Spotlight waits on its skeleton; then both recover", async () => {
+    serve({ "/today?fields=core": CORE, "/today": OFFLINE });
+    await showToday(cached(TRAINING_KEYS.todayInsights, PRO_TODAY));
+    await screen.findByText(PLAN_CHECK_COPY.todayCalls);
+    const open = held<TodayDto>();
+    serve({ "/today?fields=core": CORE, "/today": open.route });
+    await fireEvent.press(
+      within(screen.getByTestId("today-calls-failed")).getByRole("button", {
+        name: "Retry",
+      }),
+    );
+    const busy = await within(
+      screen.getByTestId("today-calls-failed"),
+    ).findByRole("button", { name: PLAN_CHECK_COPY.retrying });
+    const line = screen.getByTestId("today-calls-failed");
+    expect(busy.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(within(line).queryByRole("button", { name: "Retry" })).toBeNull();
+    // The Spotlight's pending state is its skeleton (spotlightView: a fetch
+    // after a failure is invalidated), never the cached card (RD-A6-82).
+    expect(screen.getByTestId("spotlight-skeleton")).toBeTruthy();
+    expect(screen.queryByTestId("spotlight-card")).toBeNull();
+    expect(screen.queryByTestId("spotlight-failed")).toBeNull();
+    expectNoProOnToday();
+    guard();
+
+    await act(async () => open.answer(PRO_TODAY));
+    expect(await screen.findByText("Try 185 lb today (+5 lb)")).toBeTruthy();
+    expect(screen.getByTestId("spotlight-card")).toBeTruthy();
+    expect(screen.queryByTestId("today-calls-failed")).toBeNull();
+  });
+
+  it("the Spotlight's Retry held open: its skeleton, and the calls line reads Retrying…; then the card", async () => {
+    serve({ "/today?fields=core": CORE, "/today": OFFLINE });
+    await showToday();
+    await screen.findByText(SPOTLIGHT_COPY.failed);
+    const open = held<TodayDto>();
+    serve({ "/today?fields=core": CORE, "/today": open.route });
+    await fireEvent.press(
+      within(screen.getByTestId("spotlight-failed")).getByRole("button", {
+        name: "Retry",
+      }),
+    );
+    expect(await screen.findByTestId("spotlight-skeleton")).toBeTruthy();
+    expect(screen.queryByTestId("spotlight-failed")).toBeNull();
+    expect(
+      within(screen.getByTestId("today-calls-failed")).getByRole("button", {
+        name: PLAN_CHECK_COPY.retrying,
+      }).props.accessibilityState,
+    ).toMatchObject({ disabled: true });
+    guard();
+
+    await act(async () => open.answer(PRO_TODAY));
+    expect(await screen.findByTestId("spotlight-card")).toBeTruthy();
+    expect(screen.queryByTestId("spotlight-skeleton")).toBeNull();
   });
 
   it("Free, answered: unchanged (the note and the boxed lock line, no line)", async () => {
@@ -752,6 +976,182 @@ describe("Today: the calls line and the Spotlight (RD-A6-13, RD-A6-41)", () => {
     expect(await screen.findByText("Try 185 lb today (+5 lb)")).toBeTruthy();
     expect(screen.getByTestId("spotlight-card")).toBeTruthy();
     expect(screen.queryByText(PLAN_CHECK_COPY.todayCalls)).toBeNull();
+  });
+});
+
+// ------------------------------------------ Today: re-read on a write there
+
+describe("Today re-reads its calls after a write made on Today (RD-A6-76, RD-A6-77)", () => {
+  /** The Spotlight after the write: another lift, so the re-read shows. */
+  const AFTER = todayDto(
+    [PRO_CALL],
+    spotlight({ exerciseName: "Incline Dumbbell Press" }),
+  );
+  /** The full read answers PRO_TODAY first, then AFTER. */
+  const insights = () => (reads("/today") <= 1 ? PRO_TODAY : AFTER);
+  let client: QueryClient | null = null;
+  const keep = (c: QueryClient) => {
+    client = c;
+  };
+  async function showToday(seed?: (c: QueryClient) => void) {
+    await render(
+      <Providers seed={seedAll(keep, ...(seed ? [seed] : []))}>
+        <TodayView />
+      </Providers>,
+    );
+    expect(await screen.findByTestId("spotlight-card")).toBeTruthy();
+    expect(screen.getByText("Barbell Bench Press")).toBeTruthy();
+    expect(reads("/today")).toBe(1);
+  }
+  /** The re-read landed: the new card, no skeleton left behind. */
+  async function expectReRead() {
+    expect(await screen.findByText("Incline Dumbbell Press")).toBeTruthy();
+    expect(screen.getByTestId("spotlight-card")).toBeTruthy();
+    expect(screen.queryByTestId("spotlight-skeleton")).toBeNull();
+    expect(reads("/today")).toBe(2);
+    guard();
+  }
+
+  it("a missed day shifted on Today: the Spotlight is re-read and shown, not left on a skeleton", async () => {
+    mockFocus.on = true;
+    const MISSED = {
+      ...CORE,
+      dashboard: {
+        kind: "missed_day" as const,
+        today: "2026-12-09",
+        missed: {
+          mesocycleId: "m-1",
+          sessionId: "s-legs",
+          sessionName: "Legs",
+          missedOn: "2026-12-07",
+          daysAgo: 2,
+        },
+        below: day(),
+        cardio: [],
+      },
+    };
+    let resolved = false;
+    serve({
+      "/today?fields=core": () => (resolved ? CORE : MISSED),
+      "/today": insights,
+      "PUT /mesocycles/m-1/missed-days/2026-12-07": () => {
+        resolved = true;
+        return { id: "r1", missedOn: "2026-12-07", outcome: "shifted" };
+      },
+    });
+    jest
+      .spyOn(Alert, "alert")
+      .mockImplementation((_t, _m, buttons) =>
+        buttons?.find((b) => b.text === "Shift the week")?.onPress?.(),
+      );
+    await showToday();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Shift the week" }),
+    );
+    expect(
+      await screen.findByText("This week shifted forward a day."),
+    ).toBeTruthy();
+    await expectReRead();
+  });
+
+  it("a workout moved in the week strip's sheet: the Spotlight is re-read and shown", async () => {
+    mockFocus.on = true;
+    const LABELS: [string, string, string][] = [
+      ["2026-12-07", "Mon", "7"],
+      ["2026-12-08", "Tue", "8"],
+      ["2026-12-09", "Wed", "9"],
+      ["2026-12-10", "Thu", "10"],
+      ["2026-12-11", "Fri", "11"],
+      ["2026-12-12", "Sat", "12"],
+      ["2026-12-13", "Sun", "13"],
+    ];
+    const workout = (sessionId: string, name: string, on: string) => ({
+      sessionId,
+      scheduledFor: on,
+      sessionName: name,
+      state: "upcoming" as const,
+      loggedSessionId: null,
+      movedFrom: null,
+      adjustable: true,
+      exercises: [{ name: "Bench", scheme: "3 × 6–8" }],
+    });
+    const holds: Record<string, ReturnType<typeof workout>> = {
+      "2026-12-09": workout("s-upper", "Upper A", "2026-12-09"),
+      "2026-12-11": workout("s-lower", "Lower A", "2026-12-11"),
+    };
+    const days: ThisWeekDay[] = LABELS.map(([iso, wd, n]) => ({
+      dateIso: iso,
+      weekday: wd,
+      dayOfMonth: n,
+      dayLabel: `${wd}, Dec ${n}`,
+      isToday: iso === "2026-12-09",
+      isPast: iso < "2026-12-09",
+      workout: holds[iso] ?? null,
+      skipped: [],
+    }));
+    const week: ThisWeekDto = {
+      mesocycleId: "m-1",
+      weekNumber: 2,
+      lengthWeeks: 5,
+      rangeLabel: "Dec 7 – 13",
+      scheduledDeloadWeek: false,
+      today: "2026-12-09",
+      days,
+      blockedReason: null,
+    };
+    serve({
+      "/today?fields=core": CORE,
+      "/today": insights,
+      "/this-week": { week },
+      "POST /mesocycles/m-1/schedule/move": { status: "moved" },
+    });
+    await showToday();
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Swap day" }),
+    );
+    await fireEvent.press(
+      await screen.findByRole("radio", { name: "Fri, Dec 11, Lower A" }),
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Swap days" }));
+    expect(
+      await screen.findByText("Week updated. Next week is unchanged."),
+    ).toBeTruthy();
+    await expectReRead();
+  });
+
+  it("pull to refresh re-reads the calls and the Spotlight too", async () => {
+    serve({ "/today?fields=core": CORE, "/today": insights });
+    await showToday();
+    await userEvent.pullToRefresh(scrollView());
+    await expectReRead();
+  });
+
+  it("out of view, a write only marks the read stale (no background re-read); in view it re-reads", async () => {
+    serve({ "/today?fields=core": CORE, "/today": insights });
+    // Out of view: Today mounted behind another tab, as after every write
+    // made on the workout screen.
+    await showToday();
+    await act(() => invalidateInsights(client!));
+    await act(async () => {});
+    expect(reads("/today")).toBe(1);
+    expect(client!.getQueryState(TRAINING_KEYS.todayInsights)).toMatchObject({
+      isInvalidated: true,
+      fetchStatus: "idle",
+    });
+  });
+
+  it("in view, logging a set re-reads nothing (it marks no insight read stale)", async () => {
+    mockFocus.on = true;
+    serve({ "/today?fields=core": CORE, "/today": insights });
+    await showToday();
+    await act(() => markTrainingStale(client!, "ls-1"));
+    await act(async () => {});
+    expect(reads("/today")).toBe(1);
+    expect(screen.getByTestId("spotlight-card")).toBeTruthy();
+
+    // A write that can change a call does re-read, at once.
+    await act(() => invalidateInsights(client!));
+    await expectReRead();
   });
 });
 
@@ -816,6 +1216,30 @@ describe("History → Exercises (RD-A6-42)", () => {
     guard();
   });
 
+  it("Retry held open: the line reads Retrying… and is disabled, with no tag; then the tags", async () => {
+    serve({ "/history/exercises": OFFLINE });
+    await showList(cached(TRAINING_KEYS.loggedExercises, PRO_LIST));
+    await screen.findByText(PLAN_CHECK_COPY.listCalls);
+    const open = held<LoggedExerciseListDto>();
+    serve({ "/history/exercises": open.route });
+    await fireEvent.press(
+      within(screen.getByTestId("list-calls-failed")).getByRole("button", {
+        name: "Retry",
+      }),
+    );
+    const busy = await within(
+      screen.getByTestId("list-calls-failed"),
+    ).findByRole("button", { name: PLAN_CHECK_COPY.retrying });
+    expect(busy.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByText("Barbell Row")).toBeTruthy();
+    expectNoCalls();
+    guard();
+
+    await act(async () => open.answer(PRO_LIST));
+    expect(await screen.findByText("Progress")).toBeTruthy();
+    expect(screen.queryByTestId("list-calls-failed")).toBeNull();
+  });
+
   it("failed with no cached list: the shipped load error, no line", async () => {
     serve({ "/history/exercises": OFFLINE });
     await showList();
@@ -824,6 +1248,7 @@ describe("History → Exercises (RD-A6-42)", () => {
     ).toBeTruthy();
     expect(screen.queryByText(PLAN_CHECK_COPY.listCalls)).toBeNull();
     expectNoCalls();
+    guard();
   });
 
   it("paused with no cached list: the skeleton, no tag, no note", async () => {
@@ -832,6 +1257,7 @@ describe("History → Exercises (RD-A6-42)", () => {
     await showList();
     expect(screen.getByLabelText("Loading")).toBeTruthy();
     expectNoCalls();
+    guard();
   });
 
   it("Free, answered: unchanged (one Pro note, no line)", async () => {
@@ -920,6 +1346,65 @@ describe("the exercise page (RD-A6-12)", () => {
     guard();
   });
 
+  it("Retry held open: the line reads Retrying… and is disabled, with no Pro part; then the call", async () => {
+    serve({
+      "/exercises/ex-bench": EXERCISE,
+      "/exercises/ex-bench/history": OFFLINE,
+    });
+    await showPage(cached(HISTORY_KEY, historyView(PRO_HISTORY)));
+    await screen.findByText(PLAN_CHECK_COPY.insights);
+    const open = held<ExerciseHistoryViewDto>();
+    serve({
+      "/exercises/ex-bench": EXERCISE,
+      "/exercises/ex-bench/history": open.route,
+    });
+    await fireEvent.press(
+      within(screen.getByTestId("insights-failed")).getByRole("button", {
+        name: "Retry",
+      }),
+    );
+    const busy = await within(screen.getByTestId("insights-failed")).findByRole(
+      "button",
+      { name: PLAN_CHECK_COPY.retrying },
+    );
+    expect(busy.props.accessibilityState).toMatchObject({ disabled: true });
+    expectNoProOnExercisePage();
+    guard();
+
+    await act(async () => open.answer(historyView(PRO_HISTORY)));
+    expect(
+      await screen.findByText("Try 190 lb next time (+5 lb)"),
+    ).toBeTruthy();
+    expect(screen.queryByTestId("insights-failed")).toBeNull();
+  });
+
+  it("refresh failed with the Free not-enough-history line cached: the line stays (RD-A6-78)", async () => {
+    const NOTE = "Log it in one more session for a call.";
+    serve({
+      "/exercises/ex-bench": EXERCISE,
+      "/exercises/ex-bench/history": OFFLINE,
+    });
+    await showPage(
+      cached(
+        HISTORY_KEY,
+        historyView({
+          ...PRO_HISTORY,
+          next: {
+            kind: "call",
+            tag: null,
+            recommendation: null,
+            insufficientNote: NOTE,
+          },
+        }),
+      ),
+    );
+    expect(await screen.findByText(PLAN_CHECK_COPY.insights)).toBeTruthy();
+    expect(screen.getByText("Next time")).toBeTruthy();
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    expect(screen.queryByText("Try 190 lb next time (+5 lb)")).toBeNull();
+    guard();
+  });
+
   it("failed with no cached answer: the shipped load error and nothing else", async () => {
     serve({
       "/exercises/ex-bench": EXERCISE,
@@ -931,6 +1416,7 @@ describe("the exercise page (RD-A6-12)", () => {
     ).toBeTruthy();
     expect(screen.queryByText(PLAN_CHECK_COPY.insights)).toBeNull();
     expectNoProOnExercisePage();
+    guard();
   });
 
   it("Free, answered: unchanged (the note, two locked tiles)", async () => {
@@ -992,6 +1478,26 @@ describe("Plan & access while the plan is unknown (RD-A6-12)", () => {
     expect(
       screen.getByText("We couldn't take your last payment."),
     ).toBeTruthy();
+    expect(screen.queryByTestId("plan-check-failed")).toBeNull();
+  });
+
+  it("Retry held open: Retrying… and disabled, still no label; then the plan", async () => {
+    const served = plan();
+    serve({ "/me/plan": OFFLINE });
+    await showPlan(cached(ACCOUNT_KEYS.plan, served));
+    await screen.findByTestId("plan-check-failed");
+    const open = held<MePlanDto>();
+    serve({ "/me/plan": open.route });
+    await fireEvent.press(screen.getByRole("button", { name: "Retry" }));
+    const busy = await within(
+      screen.getByTestId("plan-check-failed"),
+    ).findByRole("button", { name: PLAN_CHECK_COPY.retrying });
+    expect(busy.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.queryByText(served.label)).toBeNull();
+    guard();
+
+    await act(async () => open.answer(served));
+    expect(await screen.findByText(served.label)).toBeTruthy();
     expect(screen.queryByTestId("plan-check-failed")).toBeNull();
   });
 
@@ -1061,6 +1567,7 @@ describe("the Settings plan row (RD-A6-43)", () => {
       await screen.findByRole("button", { name: "Plan & access" }),
     ).toBeTruthy();
     expect(screen.queryByText("Pro — trial · 9d")).toBeNull();
+    guard();
   });
 
   it("me not loaded: no value, not a dash", async () => {
@@ -1070,6 +1577,7 @@ describe("the Settings plan row (RD-A6-43)", () => {
       await screen.findByRole("button", { name: "Plan & access" }),
     ).toBeTruthy();
     expect(planRow().props.accessibilityLabel).toBe("Plan & access");
+    guard();
   });
 
   it("an answered me shows its label, as shipped", async () => {
@@ -1080,5 +1588,8 @@ describe("the Settings plan row (RD-A6-43)", () => {
         name: "Plan & access, Pro — trial · 9d",
       }),
     ).toBeTruthy();
+    // The row holds a plan-state label: the plan-state set, as §15 says.
+    assertIphoneWords(renderedText(), IPHONE_PLAN_STATE_FORBIDDEN);
+    guard();
   });
 });

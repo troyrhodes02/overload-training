@@ -77,6 +77,11 @@ export const PLAN_CHECK_COPY = {
   workoutCalls: "Couldn't load the calls for this workout.",
   /** iPhone Today (RD-A6-13). */
   todayCalls: "Couldn't load today's calls.",
+  /**
+   * iPhone Today: VoiceOver's hint on the calls line's Retry, so it is told
+   * apart from the Spotlight's Retry on the same screen (RD-A6-79).
+   */
+  todayCallsRetryHint: "Loads today's calls again",
   /** iPhone exercise page after a failed refresh. */
   insights: "Couldn't load your strength insights.",
   /** iPhone History → Exercises after a failed refresh (RD-A6-42). */

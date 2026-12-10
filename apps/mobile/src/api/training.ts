@@ -248,6 +248,45 @@ export function useInsightReadState(
 }
 
 /**
+ * Re-read `queryKey` the moment a write marks it stale while this screen is
+ * in view (Overload 2.0 A6, RD-A6-76). Today's calls and Spotlight are only
+ * marked stale by a training write (`invalidateInsights`, `refetchType:
+ * "none"`), so a screen in the background never re-reads after each write;
+ * but a write made on Today itself (Shift or Skip on the missed-day card, a
+ * Move or Skip in the week strip's sheet) leaves Today in view, and without
+ * this its Spotlight would wait on a skeleton until the lifter left the tab.
+ *
+ * Only an explicit invalidation counts (TanStack's `invalidate` action), never
+ * a failed fetch, so a failure never loops; logging a set invalidates no
+ * insight read, so it causes no re-read here. A read waiting for a connection
+ * is left alone: it resumes on its own once the phone is back online. A read
+ * already in flight started before the write, so it is restarted.
+ */
+export function useRefetchWhenInvalidatedWhileFocused(
+  queryKey: readonly unknown[],
+) {
+  const client = useQueryClient();
+  const key = JSON.stringify(queryKey);
+  useFocusEffect(
+    useCallback(
+      () =>
+        client.getQueryCache().subscribe((event) => {
+          if (event.type !== "updated" || event.action.type !== "invalidate") {
+            return;
+          }
+          if (JSON.stringify(event.query.queryKey) !== key) return;
+          if (event.query.state.fetchStatus === "paused") return;
+          void client.refetchQueries({
+            queryKey: JSON.parse(key) as unknown[],
+            exact: true,
+          });
+        }),
+      [client, key],
+    ),
+  );
+}
+
+/**
  * Today's planned-list calls (Pitch 21g OVE-230, web parity): `GET /today`
  * without core fields, read AFTER and apart from the core Today read, so
  * Today opens as fast as before and the calls fill in when they arrive. Only
@@ -294,6 +333,8 @@ export function invalidateInsights(
         // Today's calls are only marked stale: Today (a tab, so mounted
         // behind every other screen) reads them again when it is next shown
         // (useInsightReadState), never in the background after each write.
+        // A write made on Today while it is in view re-reads them at once
+        // (useRefetchWhenInvalidatedWhileFocused, A6 RD-A6-76).
         ...(queryKey[0] === "today-insights"
           ? { refetchType: "none" as const }
           : {}),

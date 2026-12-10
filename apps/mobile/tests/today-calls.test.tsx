@@ -8,11 +8,13 @@ import { render, screen } from "@testing-library/react-native";
 import type { DashboardTodayDto } from "@overload/shared/contracts/logging";
 import type { PlannedProgressionDto } from "@overload/shared/contracts/progression";
 import type { TodayDto } from "@overload/shared/contracts/views";
+import { assertIphoneWords } from "@overload/shared/billing/iphone-words";
 import { ApiError } from "../src/api/errors";
 import { resetProNotes } from "../src/insights/pro-note-store";
 import { plannedCalls } from "../src/today/today-calls";
 import { TodayView } from "../src/today/TodayView";
 import { Providers } from "./harness";
+import { renderedText } from "./support/rendered-text";
 
 const mockApi = { request: jest.fn() };
 jest.mock("../src/api/ApiProvider", () => ({ useApi: () => mockApi }));
@@ -180,6 +182,7 @@ describe("Today's calls on the iPhone", () => {
     expect(
       await screen.findByText("Couldn't load today's calls."),
     ).toBeTruthy();
+    assertIphoneWords(renderedText());
   });
 });
 

@@ -13,6 +13,8 @@ import { colors } from "@overload/shared/design/tokens";
 import type { GoalsOverviewDto } from "@overload/shared/contracts/goals";
 import type { SpotlightDto, TodayDto } from "@overload/shared/contracts/views";
 import { spotlightSentence } from "@overload/shared/progression/spotlight";
+import { assertIphoneWords } from "@overload/shared/billing/iphone-words";
+import { SPOTLIGHT_COPY } from "@overload/shared/progression/spotlight-display";
 import {
   SpotlightCard,
   sparklinePoints,
@@ -23,6 +25,7 @@ import {
 import { GOAL_CARD_STACK_SCALE, TodayGoals } from "../src/today/TodaySections";
 import { Ring, RING_FIXED_MAX_SCALE, ringGeometry } from "../src/ui/Ring";
 import { Providers } from "./harness";
+import { renderedText } from "./support/rendered-text";
 
 let mockFontScale = 1;
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
@@ -401,6 +404,9 @@ describe("Today's Progress section", () => {
     ).toBeTruthy();
     const retry = screen.getByRole("button", { name: "Retry" });
     expect(retry.props.style).toMatchObject({ minHeight: 44, minWidth: 44 });
+    // A6 RD-A6-79: VoiceOver hears what this Retry loads.
+    expect(retry.props.accessibilityHint).toBe(SPOTLIGHT_COPY.retryHint);
+    assertIphoneWords(renderedText());
     fireEvent.press(retry);
     expect(refetch).toHaveBeenCalled();
   });
@@ -410,6 +416,7 @@ describe("Today's Progress section", () => {
     expect(
       screen.getByText("Progress isn't available right now."),
     ).toBeTruthy();
+    assertIphoneWords(renderedText());
   });
 
   it("the label, All exercises, then the card", async () => {
