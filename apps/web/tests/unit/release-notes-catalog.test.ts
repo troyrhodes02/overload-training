@@ -82,16 +82,13 @@ it("the Overload 2.0 A6 entry is the guidance words, newer than A5, and not sign
   expect(() => assertIphoneWords(`${title}\n${body}`)).not.toThrow();
 });
 
-it("every release note passes the iPhone purchase-word guard, except one shipped entry", () => {
-  // Every entry reaches the iPhone's What's New through GET /release-notes.
-  // One published entry (2026-11-04, before the iPhone app) names "pricing"
-  // as a public page. Published entries are never rewritten here (entries.ts
-  // header); it is pinned so no new entry joins it (A6 PR 7, RD-A6-125).
-  const SHIPPED_EXCEPTIONS = ["2026-11-04-public-changelog"];
+it("every release note passes the iPhone purchase-word guard", () => {
+  // Every entry reaches the iPhone's What's New through GET /release-notes
+  // (A6 PR 7, RD-A6-125). 2026-11-04-public-changelog was corrected in place.
   const failing = RELEASE_NOTES.filter(
     (e) => iphoneWordProblems(`${e.title}\n${e.body}`).length > 0,
   ).map((e) => e.id);
-  expect(failing).toEqual(SHIPPED_EXCEPTIONS);
+  expect(failing).toEqual([]);
 });
 
 it("a valid newest-first list passes unchanged, file order kept on a shared date", () => {

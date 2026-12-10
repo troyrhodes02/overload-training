@@ -336,7 +336,9 @@ export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
     id: "2026-11-04-public-changelog",
     date: "2026-11-04",
     title: "Overload's changelog is now public",
-    body: "The same updates you see here are now listed on Overload's public changelog, next to the pricing, privacy, and terms pages. Find the links at the bottom of Settings.",
+    // Corrected in place (A6 PR 7, RD-A6-125): the iPhone shows this entry and
+    // has no pricing page or Settings links, so the wording names neither.
+    body: "The same updates you see here are now listed on Overload's public changelog on the web, next to the privacy and terms pages.",
     significant: false,
     audience: "internal",
   },
