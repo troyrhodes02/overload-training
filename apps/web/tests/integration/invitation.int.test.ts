@@ -16,11 +16,18 @@ import { orderedReleaseNotes } from "@overload/shared/release-notes/catalog";
 import { overload2Cutover } from "@overload/shared/help/invitation";
 import { createTestAccount } from "./support/accounts";
 import { getTestPrisma } from "./support/db";
+import { pinDateTo } from "./support/clock";
 
 const db = () => getTestPrisma();
 const CUTOVER = overload2Cutover()!;
 const HOUR = 60 * 60 * 1000;
 const newest = () => orderedReleaseNotes()[0].id;
+
+// Every creation time below is set relative to the cutover, and "now" (the
+// time recordTourOutcome stamps) is pinned two days after it, so no case
+// depends on today's date: the cutover is re-dated at Production.
+beforeAll(() => pinDateTo(new Date(CUTOVER.getTime() + 48 * HOUR)));
+afterAll(() => jest.useRealTimers());
 
 /** An account created at `createdAt`, with What's New caught up (no dialog). */
 async function accountCreated(
@@ -106,8 +113,12 @@ it("an account created at or after the cutover is never eligible", async () => {
   expect(await getOverload2Invitation(at)).toBe(false);
   const later = await accountCreated(new Date(CUTOVER.getTime() + 36 * HOUR));
   expect(await getOverload2Invitation(later)).toBe(false);
-  // A brand-new account (created now, after the provisional cutover) too.
+  // A brand-new account an hour after the cutover, What's New untouched.
   const fresh = await createTestAccount();
+  await db().profile.update({
+    where: { userId: fresh.userId },
+    data: { createdAt: new Date(CUTOVER.getTime() + HOUR) },
+  });
   expect(await getOverload2Invitation(fresh)).toBe(false);
 });
 

@@ -1,7 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import type { Account } from "@/lib/data/account";
-import { getWhatsNewDialog } from "@/lib/release-notes/seen";
+import {
+  getWhatsNewDialog,
+  type WhatsNewDialogData,
+} from "@/lib/release-notes/seen";
 import {
   overload2Cutover,
   overload2InvitationEligible,
@@ -20,13 +23,21 @@ import {
  * `recordTourOutcome`. Memoized per request (React cache), like
  * `getTourAutoStart`. A failed read means "not eligible": the invitation
  * never takes Today or `GET /me` down.
+ *
+ * `whatsNew` is the caller's own read of the account's What's New dialog,
+ * when it already makes one (`GET /me`, whose route handler has no React
+ * cache): passed in, What's New is read once per request, not twice
+ * (RD-A5-138). Without it, the memoized `getWhatsNewDialog` is read here.
  */
 export const getOverload2Invitation = cache(
-  async function getOverload2Invitation(account: Account): Promise<boolean> {
+  async function getOverload2Invitation(
+    account: Account,
+    whatsNew?: Promise<WhatsNewDialogData | null>,
+  ): Promise<boolean> {
     const cutover = overload2Cutover();
     if (!cutover) return false;
     try {
-      const [profile, tour, whatsNew] = await Promise.all([
+      const [profile, tour, dialog] = await Promise.all([
         account.db.profile.findUnique({
           where: { userId: account.userId },
           select: { createdAt: true },
@@ -35,12 +46,12 @@ export const getOverload2Invitation = cache(
           where: { userId: account.userId },
           select: { outcomeAt: true },
         }),
-        getWhatsNewDialog(account),
+        whatsNew ?? getWhatsNewDialog(account),
       ]);
       if (!profile) return false;
       return overload2InvitationEligible({
         createdAt: profile.createdAt,
-        whatsNewPending: whatsNew !== null,
+        whatsNewPending: dialog !== null,
         tourOutcomeAt: tour?.outcomeAt ?? null,
         cutover,
       });

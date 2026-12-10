@@ -165,8 +165,23 @@ type TourContextValue = {
     tourId?: TourId,
     opts?: { from?: TourStartPlace },
   ) => boolean;
-  /** A run is on screen. */
+  /** A run is on screen (its intro included). */
   active: boolean;
+  /**
+   * The run is past its intro: Start tour was chosen and a step is being
+   * found or shown (Overload 2.0 A5, RD-A5-136). Not now on the intro ends a
+   * run that never began.
+   */
+  begun: boolean;
+  /**
+   * The Overload 2.0 invitation was answered in this app session (a run
+   * from its Take the tour began, or Not now or ✕): Today's card stays
+   * closed until the app restarts, even when Today is drawn anew before
+   * `me` says it is spent (A5 RD-A5-136).
+   */
+  invitationAnswered: boolean;
+  /** Marks the invitation answered for this app session. */
+  answerInvitation: () => void;
 };
 
 /**
@@ -179,6 +194,9 @@ export type TourStartPlace = "more" | "today";
 const TourContext = createContext<TourContextValue>({
   start: () => false,
   active: false,
+  begun: false,
+  invitationAnswered: false,
+  answerInvitation: () => {},
 });
 
 export function useTour(): TourContextValue {
@@ -301,6 +319,13 @@ export function TourProvider({
       for (const effect of effects) {
         if (effect.kind === "record") writeOutcome(effect.outcome);
         else if (effect.kind === "offered") {
+          // Not followed by a refetch of `me`: its cached `tour.autoStart`
+          // stays true until `me` next loads. Harmless while
+          // MOBILE_TOUR_AUTO_START is off (no automatic run starts). When 21l
+          // turns it on, an automatic run that ends with no outcome (the app
+          // backgrounded) leaves that stale true holding the Overload 2.0
+          // invitation back (`nativeTourDueOrActive`); 21l must invalidate
+          // QUERY_KEYS.me once this write resolves (A5 RD-A5-137).
           markTourOffered(api).catch(() => {});
         } else if (effect.kind === "return") {
           const { pathname: now, navState: nav } = live.current;
@@ -581,9 +606,18 @@ export function TourProvider({
     return () => clearTimeout(t);
   }, [closing, timing.dismissMs]);
   const dismissed = useCallback(() => setMounted(false), []);
+  // Held here, above the tabs, so it outlives a Today screen drawn anew.
+  const [invitationAnswered, setInvitationAnswered] = useState(false);
+  const answerInvitation = useCallback(() => setInvitationAnswered(true), []);
   const context = useMemo(
-    () => ({ start, active: state.phase !== "idle" }),
-    [start, state.phase],
+    () => ({
+      start,
+      active: state.phase !== "idle",
+      begun: state.phase === "locating" || state.phase === "showing",
+      invitationAnswered,
+      answerInvitation,
+    }),
+    [start, state.phase, invitationAnswered, answerInvitation],
   );
   const actions = useMemo(
     () => ({

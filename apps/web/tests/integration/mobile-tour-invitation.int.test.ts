@@ -27,6 +27,7 @@ import { orderedReleaseNotes } from "@overload/shared/release-notes/catalog";
 import { overload2Cutover } from "@overload/shared/help/invitation";
 import { createTestAccount } from "./support/accounts";
 import { getTestPrisma } from "./support/db";
+import { pinDateTo } from "./support/clock";
 
 type Handler = (
   request: Request,
@@ -36,12 +37,20 @@ type Handler = (
 const db = () => getTestPrisma();
 const CUTOVER = overload2Cutover()!;
 
+const DAY = 24 * 60 * 60 * 1000;
+
 const PINNED = { MOBILE_MIN_APP_VERSION: "1.2.0" } as const;
 const ORIGINAL = Object.fromEntries(
   Object.keys(PINNED).map((k) => [k, process.env[k]]),
 );
-beforeAll(() => Object.assign(process.env, PINNED));
+beforeAll(() => {
+  Object.assign(process.env, PINNED);
+  // "Now" (what PUT /me/tour/outcome stamps) two days after the cutover, so
+  // no case depends on today's date: the cutover is re-dated at Production.
+  pinDateTo(new Date(CUTOVER.getTime() + 2 * DAY));
+});
 afterAll(() => {
+  jest.useRealTimers();
   for (const [k, v] of Object.entries(ORIGINAL)) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
@@ -83,7 +92,7 @@ async function existingAccount(): Promise<Account> {
   const a = await createTestAccount();
   await db().profile.update({
     where: { userId: a.userId },
-    data: { createdAt: new Date(CUTOVER.getTime() - 24 * 60 * 60 * 1000) },
+    data: { createdAt: new Date(CUTOVER.getTime() - DAY) },
   });
   await db().releaseSeen.create({
     data: {
@@ -141,6 +150,10 @@ describe("GET /me: tour.overload2Invitation", () => {
 
   it("is false for an account created after the cutover", async () => {
     const fresh = await createTestAccount();
+    await db().profile.update({
+      where: { userId: fresh.userId },
+      data: { createdAt: new Date(CUTOVER.getTime() + DAY / 24) },
+    });
     expect((await me(fresh)).tour.overload2Invitation).toBe(false);
   });
 

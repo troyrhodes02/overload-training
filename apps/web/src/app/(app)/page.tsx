@@ -36,7 +36,6 @@ import { WING_IT_COPY } from "@overload/shared/logging/wing-it";
 import { InvitationCard } from "@/components/today/invitation-card";
 import { getOverload2Invitation } from "@/lib/tour/invitation";
 import { getTourAutoStart } from "@/lib/tour/progress";
-import { getWhatsNewDialog } from "@/lib/release-notes/seen";
 import { todayWorkoutInProgress } from "@overload/shared/help/invitation";
 
 export const metadata = { title: "Today · Overload" };
@@ -183,10 +182,11 @@ export default async function TodayPage() {
     getThisWeek(account),
     getOverload2Invitation(account),
   ]);
-  // Only for an invited account: the layout's own reads, memoized per request.
-  const [tourDue, whatsNew] = invited
-    ? await Promise.all([getTourAutoStart(account), getWhatsNewDialog(account)])
-    : [false, null];
+  // Only for an invited account: the layout's own read, memoized per request.
+  // What's New needs no read here: eligibility already read the same
+  // memoized getWhatsNewDialog in this request, and an invited account has
+  // none pending (spec §5.2), so it is always false on the web's Today.
+  const tourDue = invited ? await getTourAutoStart(account) : false;
   // Only with a finished workout: without one there is nothing to feature.
   const spotlight =
     (view.recent ?? []).length > 0
@@ -215,7 +215,7 @@ export default async function TodayPage() {
           eligible={invited}
           workoutInProgress={todayWorkoutInProgress(view)}
           tourDue={tourDue}
-          whatsNewPending={whatsNew !== null}
+          whatsNewPending={false}
         />
       ) : null}
       <UnfinishedWorkouts

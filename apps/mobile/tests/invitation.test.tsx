@@ -47,7 +47,13 @@ jest.mock("../src/ui/haptics", () => ({
   },
 }));
 // The tour API as Today sees it (the real provider runs in tour-flow).
-const mockTour = { start: jest.fn(() => true), active: false };
+const mockTour = {
+  start: jest.fn(() => true),
+  active: false,
+  begun: false,
+  invitationAnswered: false,
+  answerInvitation: jest.fn(),
+};
 jest.mock("../src/tour/TourProvider", () => ({
   ...jest.requireActual("../src/tour/TourProvider"),
   useTour: () => mockTour,
@@ -130,7 +136,13 @@ const card = () => screen.queryByTestId("overload2-invitation");
 beforeEach(() => {
   jest.clearAllMocks();
   mockTour.active = false;
-  mockTour.start.mockImplementation(() => true);
+  mockTour.begun = false;
+  mockTour.invitationAnswered = false;
+  // An accepted start opens the tour's intro: a run is on screen.
+  mockTour.start.mockImplementation(() => {
+    mockTour.active = true;
+    return true;
+  });
   outcome = () => ({ outcome: "skipped" });
   jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
@@ -243,7 +255,7 @@ describe("when it is hidden", () => {
 });
 
 describe("answering it", () => {
-  it("Take the tour starts 'What moved in Overload 2.0' from Today, writes nothing itself, and is gone", async () => {
+  it("Take the tour starts 'What moved in Overload 2.0' from Today, writes nothing itself, and is hidden while the tour is on screen", async () => {
     await show();
     await fireEvent.press(
       screen.getByRole("button", { name: "Take the tour" }),
@@ -254,6 +266,15 @@ describe("answering it", () => {
     });
     expect(writes()).toEqual([]);
     expect(card()).toBeNull();
+    // Not answered until the run begins (tour-flow.test.tsx, RD-A5-136).
+    expect(mockTour.answerInvitation).not.toHaveBeenCalled();
+  });
+
+  it("is hidden once answered in this app session, even while `me` still says eligible (RD-A5-136)", async () => {
+    mockTour.invitationAnswered = true;
+    await show();
+    expect(card()).toBeNull();
+    expect(writes()).toEqual([]);
   });
 
   it("a refused start (something over Today) leaves the card", async () => {
@@ -272,6 +293,7 @@ describe("answering it", () => {
       await fireEvent.press(screen.getByRole("button", { name }));
       expect(card()).toBeNull();
       expect(writes()).toEqual(['PUT /me/tour/outcome {"outcome":"skipped"}']);
+      expect(mockTour.answerInvitation).toHaveBeenCalledTimes(1);
       expect(mockTour.start).not.toHaveBeenCalled();
     },
   );

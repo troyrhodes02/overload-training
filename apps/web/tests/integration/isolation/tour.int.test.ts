@@ -3,6 +3,7 @@ import { establishProfile, type Account } from "@/lib/data/account";
 import { accountFor } from "@/lib/data/operator";
 import { AccountScopeError } from "@/lib/data/scope";
 import { getTestPrisma } from "../support/db";
+import { pinDateTo } from "../support/clock";
 import {
   getTourAutoStart,
   markTourOffered,
@@ -118,6 +119,11 @@ it("B can't create a row for A, and an upsert naming A never reaches A's row", a
  */
 describe("the Overload 2.0 invitation (A5)", () => {
   const cutover = overload2Cutover()!;
+  // Creation times are set relative to the cutover, and "now" (what
+  // recordTourOutcome stamps) is pinned after it, so no case depends on
+  // today's date: the cutover is re-dated at Production.
+  beforeAll(() => pinDateTo(new Date(cutover.getTime() + 48 * 60 * 60 * 1000)));
+  afterAll(() => jest.useRealTimers());
   /** An account that existed before Overload 2.0, What's New caught up or not. */
   async function existing(seen = true): Promise<Account> {
     const acct = await newAccount();

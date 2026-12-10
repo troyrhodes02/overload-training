@@ -29,7 +29,13 @@ export function TodayHeader({
         </span>
         <span>{longDateLabel(today)}</span>
       </p>
-      <h1 className="text-[22px] leading-[30px] tracking-[-0.02em] text-balance md:text-[32px] md:leading-10">
+      {/* Focusable by script only: where focus lands when a card above the
+          block closes under it (the Overload 2.0 invitation, A5). */}
+      <h1
+        data-today-heading=""
+        tabIndex={-1}
+        className="text-[22px] leading-[30px] tracking-[-0.02em] text-balance outline-none md:text-[32px] md:leading-10"
+      >
         {lead}
         {rest ? <span className="text-text-secondary"> {rest}</span> : null}
       </h1>

@@ -26,7 +26,11 @@ import { cn } from "@/lib/utils";
  * `recordTourOutcomeAction` (no new write path, RD-A5-12), close the card
  * (a height collapse, a fade with Reduce Motion, the `exit` preset) and
  * refresh. A failed write is silent: the card is gone for this visit and
- * returns next time (design §14). Every answer closes it for this visit.
+ * returns next time (design §14). Every answer closes it for the rest of the
+ * app session (RD-A5-135): the answer is also held by the tour provider, so a
+ * Today rendered again before the server has it (Done's way back from the
+ * tour) never draws the card a second time. Not now and ✕ hand keyboard
+ * focus to Today's heading, never to the page body.
  */
 export function InvitationCard({
   eligible,
@@ -44,6 +48,7 @@ export function InvitationCard({
   const tours = useOptionalTour();
   const [answer, setAnswer] = useState<"none" | "closing" | "gone">("none");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const self = useRef<HTMLDivElement>(null);
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
@@ -57,10 +62,21 @@ export function InvitationCard({
     tourDueOrActive: tourDue || (tours?.active ?? false),
     whatsNewPending,
   });
-  if (!visible || answer === "gone") return null;
+  // Answered earlier in this app session, on a Today drawn before this one;
+  // a card closing on its own answer keeps its exit motion.
+  const answeredEarlier = answer === "none" && tours?.invitationAnswered;
+  if (!visible || answer === "gone" || answeredEarlier) return null;
 
   const decline = () => {
     if (answer !== "none") return;
+    // The control is about to go: keyboard focus moves to Today's heading
+    // rather than falling to the page body.
+    if (self.current?.contains(document.activeElement)) {
+      document
+        .querySelector<HTMLElement>("[data-today-heading]")
+        ?.focus({ preventScroll: true });
+    }
+    tours?.answerInvitation();
     setAnswer("closing");
     timer.current = setTimeout(() => setAnswer("gone"), motion.exit.durationMs);
     void recordTourOutcomeAction("skipped").then(
@@ -73,11 +89,13 @@ export function InvitationCard({
   const takeTour = () => {
     if (answer !== "none") return;
     setAnswer("gone");
+    tours?.answerInvitation();
     tours?.start(INVITATION_TOUR);
   };
 
   return (
     <div
+      ref={self}
       data-invitation=""
       className={cn(
         "grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-160 ease-exit motion-reduce:transition-opacity",

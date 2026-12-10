@@ -7,7 +7,7 @@
  * Today. It shows only while `invitationVisible` holds, writes nothing on
  * render, starts "What moved in Overload 2.0" from Take the tour, and records
  * `skipped` once through the shipped `recordTourOutcomeAction` on Not now and
- * ✕. Every answer closes it for this visit.
+ * ✕. Every answer closes it for the rest of the app session (RD-A5-135).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -31,6 +31,7 @@ jest.mock("@/app/(app)/tour-actions", () => ({
 }));
 
 import { InvitationCard } from "@/components/today/invitation-card";
+import { TodayHeader } from "@/components/today/today-header";
 import { TourContext, type TourApi } from "@/components/tour/tour-context";
 import { INVITATION_COPY } from "@overload/shared/help/invitation";
 import { motion } from "@overload/shared/design/motion";
@@ -42,8 +43,15 @@ import { motion } from "@overload/shared/design/motion";
 let root: Root | null = null;
 let host: HTMLElement;
 const start = jest.fn();
-function tourApi(active = false): TourApi {
-  return { start, active, returningFocus: () => false };
+const answerInvitation = jest.fn();
+function tourApi(active = false, invitationAnswered = false): TourApi {
+  return {
+    start,
+    active,
+    returningFocus: () => false,
+    invitationAnswered,
+    answerInvitation,
+  };
 }
 
 type Props = Parameters<typeof InvitationCard>[0];
@@ -124,6 +132,12 @@ describe("when the card shows", () => {
     await mount({}, tourApi(true));
     expect(card()).toBeNull();
   });
+
+  it("is hidden once answered in this app session, even when the server still says eligible (RD-A5-135)", async () => {
+    await mount({}, tourApi(false, true));
+    expect(card()).toBeNull();
+    expect(mockRecord).not.toHaveBeenCalled();
+  });
 });
 
 describe("answering it", () => {
@@ -132,6 +146,7 @@ describe("answering it", () => {
     await click("Take the tour");
     expect(start).toHaveBeenCalledTimes(1);
     expect(start).toHaveBeenCalledWith("whats-moved");
+    expect(answerInvitation).toHaveBeenCalledTimes(1);
     expect(mockRecord).not.toHaveBeenCalled();
     expect(card()).toBeNull();
   });
@@ -146,6 +161,7 @@ describe("answering it", () => {
       await act(async () => button(name)?.click());
       expect(mockRecord).toHaveBeenCalledTimes(1);
       expect(mockRecord).toHaveBeenCalledWith("skipped");
+      expect(answerInvitation).toHaveBeenCalledTimes(1);
       expect(start).not.toHaveBeenCalled();
       await act(async () => {
         await Promise.resolve();
@@ -172,6 +188,38 @@ describe("answering it", () => {
     expect(mockRefresh).not.toHaveBeenCalled();
     expect(card()).toBeNull();
   });
+
+  it.each(["Not now", INVITATION_COPY.dismiss])(
+    "%s by keyboard hands focus to Today's heading, never the page body",
+    async (name) => {
+      jest.useFakeTimers();
+      // Today's real heading, above the card as the page draws them.
+      const top = document.createElement("div");
+      document.body.appendChild(top);
+      const headerRoot = createRoot(top);
+      await act(async () =>
+        headerRoot.render(
+          <TodayHeader today="2026-12-09" greeting="Good evening, Sam." />,
+        ),
+      );
+      const heading = top.querySelector("h1")!;
+      try {
+        await mount();
+        button(name).focus();
+        expect(document.activeElement).toBe(button(name));
+        await click(name);
+        expect(document.activeElement).toBe(heading);
+        await act(async () => {
+          jest.advanceTimersByTime(motion.exit.durationMs);
+        });
+        expect(card()).toBeNull();
+        expect(document.activeElement).toBe(heading);
+      } finally {
+        await act(async () => headerRoot.unmount());
+        top.remove();
+      }
+    },
+  );
 
   it("an answer the server refuses is silent too", async () => {
     mockAnswer = async () => ({ ok: false, error: { code: "internal_error" } });
