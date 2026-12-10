@@ -146,6 +146,61 @@ export function nearestIndex(geometry: ChartGeometry, x: number): number {
   return Math.min(n - 1, Math.max(0, i));
 }
 
+/** A touch target's width (Overload 2.0 A6 §10.2 item 7, RD-A6-32). */
+export const TOUCH_COLUMN = 44;
+
+/**
+ * The point a touch on the plot selects (A6 §10.2 item 7): the nearest one
+ * whose 44-point column holds the touch, so close points never fight over
+ * one tap and the whole height of the plot is the target. With points more
+ * than 44 apart, a touch in the gap between two columns selects nothing.
+ */
+export function touchedPoint(
+  geometry: ChartGeometry,
+  x: number,
+): number | null {
+  if (geometry.points.length === 0) return null;
+  const i = nearestIndex(geometry, x);
+  const p = geometry.points[i];
+  return Math.abs(x - p.x) <= TOUCH_COLUMN / 2 ? i : null;
+}
+
+/**
+ * The axis labels shown (A6 §10.2 item 6, RD-A6-31). At accessibility text
+ * sizes the chart keeps three on each axis (the first, the middle and the
+ * last), so larger labels never overlap. The grid lines stay.
+ */
+export function axisLabels(
+  geometry: ChartGeometry,
+  large: boolean,
+): {
+  xLabels: ChartGeometry["xLabels"];
+  yTicks: ChartGeometry["ticks"];
+} {
+  if (!large) return { xLabels: geometry.xLabels, yTicks: geometry.ticks };
+  const three = <T>(list: readonly T[]): T[] =>
+    list.length <= 3
+      ? [...list]
+      : [
+          list[0],
+          list[Math.floor((list.length - 1) / 2)],
+          list[list.length - 1],
+        ];
+  const n = geometry.points.length;
+  const xIndexes = three(geometry.points.map((p) => p.index));
+  return {
+    xLabels:
+      n === 0
+        ? []
+        : xIndexes.map((i) => ({
+            index: i,
+            x: geometry.points[i].x,
+            label: geometry.points[i].dateLabel,
+          })),
+    yTicks: three(geometry.ticks),
+  };
+}
+
 /** One sentence for VoiceOver: the series, how many sessions, first and last. */
 export function chartSummary(
   title: string,
@@ -159,6 +214,22 @@ export function chartSummary(
   const last = points[n - 1];
   const values = points.map((p) => p.value);
   return `${title} trend, ${n} session${n === 1 ? "" : "s"}, from ${first.value} ${word} on ${first.dateLabel} to ${last.value} ${word} on ${last.dateLabel}; lowest ${Math.min(...values)}, highest ${Math.max(...values)}`;
+}
+
+/**
+ * A point in words for VoiceOver (A6 RD-A6-119): the date, the value, the
+ * sets and the deload week, with no "×" or "·" to be read as symbols. The
+ * sets are the server's `setsLabel` ("205 × 5 · 5", "185 × 8 · 190 × 7",
+ * extra sets after " + "), each load said as "205 pounds for 5".
+ */
+export function pointSpoken(p: ChartPoint, unit: "lb" | "reps"): string {
+  const sets = p.setsLabel
+    ? p.setsLabel
+        .replace(/(\d+(?:\.\d+)?) × /g, "$1 pounds for ")
+        .replace(/ \+ /g, ", plus ")
+        .replace(/ · /g, ", ")
+    : "";
+  return `${p.dateLabel}, ${p.value} ${unit === "lb" ? "pounds" : "reps"}${sets ? `, ${sets}` : ""}${p.deload ? ", deload week" : ""}`;
 }
 
 /** The readout under the chart for the selected point. */

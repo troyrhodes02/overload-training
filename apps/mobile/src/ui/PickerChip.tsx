@@ -1,11 +1,14 @@
 import { Pressable } from "react-native";
+import { tabRole } from "./tab-roles";
 import { Text } from "./Text";
 import { useTheme } from "./ThemeProvider";
 
 /**
  * One muscle-group chip of a picker (Swap, Add, Change, Edit workout, and the
  * plan's exercise picker). Selected is `accentSoft` with `accentEdge` and the
- * accent text, never a solid fill (Overload 2.0 A4b RD-31, OD-15).
+ * accent text, never a solid fill (Overload 2.0 A4b RD-31, OD-15). A tab
+ * with its selected state: a button on iOS, where React Native gives `tab`
+ * no trait (A6 RD-A6-117), so VoiceOver says it can be tapped.
  */
 export function PickerChip({
   label,
@@ -24,7 +27,7 @@ export function PickerChip({
   const { colors, radius, spacing } = useTheme();
   return (
     <Pressable
-      accessibilityRole="tab"
+      accessibilityRole={tabRole()}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ selected, disabled: !!disabled }}
       disabled={disabled}

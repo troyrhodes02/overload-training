@@ -13,6 +13,7 @@ import {
 import { useSwapCandidates, useSwapExercise } from "../api/training";
 import { Banner } from "../ui/Banner";
 import { PickerChip } from "../ui/PickerChip";
+import { tabRowRole } from "../ui/tab-roles";
 import { Button } from "../ui/Button";
 import { haptic } from "../ui/haptics";
 import { LoadErrorState } from "../ui/LoadErrorState";
@@ -158,7 +159,7 @@ export function SwapScreen({
             horizontal
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            accessibilityRole="tablist"
+            accessibilityRole={tabRowRole()}
             accessibilityLabel="Muscle group"
             contentContainerStyle={{ gap: spacing.sm }}
           >

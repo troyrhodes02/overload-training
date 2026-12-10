@@ -6,7 +6,12 @@
  * day · Skip workout · Wing-It under Start), then Goals and Recent.
  */
 import { Alert } from "react-native";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react-native";
 import type { DashboardTodayDto } from "@overload/shared/contracts/logging";
 import type {
   ThisWeekDay,
@@ -228,7 +233,9 @@ describe("Overload 2.0 A3: Today on the iPhone", () => {
     await show({ "/today": todayDto(day()), "/this-week": { week: week() } });
     expect(await screen.findByText("Strength Block 2")).toBeTruthy();
     expect(screen.getByText("Week 4 of 6")).toBeTruthy();
-    expect(screen.getAllByRole("tab")).toHaveLength(7);
+    expect(
+      within(screen.getByTestId("week-strip-days")).getAllByRole("button"),
+    ).toHaveLength(7);
     expect(screen.getByLabelText("Block weeks: week 4 of 6")).toBeTruthy();
     expect(screen.getByText("Deload")).toBeTruthy();
     expect(screen.getByText("Week 5 · Mon, Nov 30")).toBeTruthy();

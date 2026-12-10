@@ -7,9 +7,13 @@ export type ChipOption<T extends string> = { value: T; label: string };
 
 /**
  * Selectable chips (Pitch 21h design §10): one choice or several, wrapping or
- * in one horizontal row. Every option is a 44-point button with its selected
- * state, so VoiceOver reads the group as choices. Used for the library's
- * muscle filter and the new-exercise form.
+ * in one horizontal row. Every option is 44 points tall. One choice is a
+ * radio group of radios, several a group of checkboxes, each with its
+ * checked state (A6 §10.2 item 5, RD-A6-30). On iOS each chip says "radio
+ * button" or "checkbox" and its state in its value; the group's role and
+ * label carry no trait there and are not spoken (RD-A6-113, RD-A6-117), so
+ * the label is for Android. Used for the library's muscle filter and the
+ * new-exercise form.
  */
 export function ChipGroup<T extends string>({
   label,
@@ -18,6 +22,7 @@ export function ChipGroup<T extends string>({
   onToggle,
   layout = "wrap",
   disabled = false,
+  multiple = false,
 }: {
   /** The group's accessible name ("Primary muscle"). */
   label: string;
@@ -26,6 +31,8 @@ export function ChipGroup<T extends string>({
   onToggle: (value: T) => void;
   layout?: "wrap" | "row";
   disabled?: boolean;
+  /** Several can be chosen at once (checkboxes, not radios). */
+  multiple?: boolean;
 }) {
   const { colors, spacing, controlHeight } = useTheme();
   const chips = options.map((o) => {
@@ -33,9 +40,9 @@ export function ChipGroup<T extends string>({
     return (
       <Pressable
         key={o.value}
-        accessibilityRole="button"
+        accessibilityRole={multiple ? "checkbox" : "radio"}
         accessibilityLabel={o.label}
-        accessibilityState={{ selected: on, disabled }}
+        accessibilityState={{ checked: on, disabled }}
         disabled={disabled}
         onPress={() => {
           void haptic.selection();
@@ -76,6 +83,7 @@ export function ChipGroup<T extends string>({
         horizontal
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        accessibilityRole={multiple ? undefined : "radiogroup"}
         accessibilityLabel={label}
         contentContainerStyle={{ gap: spacing.sm }}
       >
@@ -85,6 +93,7 @@ export function ChipGroup<T extends string>({
   }
   return (
     <View
+      accessibilityRole={multiple ? undefined : "radiogroup"}
       accessibilityLabel={label}
       style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}
     >

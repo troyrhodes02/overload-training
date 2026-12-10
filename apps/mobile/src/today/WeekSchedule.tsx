@@ -22,6 +22,10 @@ import { Symbol } from "../ui/Symbol";
 import { Text } from "../ui/Text";
 import { tint } from "../ui/theme";
 import { useTheme } from "../ui/ThemeProvider";
+import { sheetAnimation, useReduceMotion } from "../ui/useReduceMotion";
+import { useAnnounce } from "../ui/announce";
+import { useLargeText, WEEK_CELL_MAX_SCALE } from "../ui/dynamic-type";
+import { tabRole, tabRowRole } from "../ui/tab-roles";
 import { loggedWorkoutHref, workoutHref } from "../workout/routes";
 import type { QuietAction } from "./quiet-actions";
 import {
@@ -37,6 +41,11 @@ import {
   weekHeading,
   type SwapOption,
 } from "./week-model";
+
+/** Points between two day cells' touch areas (A6 §10.2 item 7). */
+export const WEEK_TOUCH_GAP = 8;
+/** How far a day cell's look reaches past its touch area on each side. */
+export const WEEK_CELL_OVERHANG = 3;
 
 /** A change the server refused: its words, and Reload when the week is stale. */
 export type ScheduleFailure = { message: string; stale: boolean };
@@ -66,6 +75,7 @@ export function WeekStrip({
   onSelect: (iso: string) => void;
 }) {
   const { colors, radius, spacing } = useTheme();
+  const large = useLargeText();
   const segments = blockSegments(week);
   const deload = deloadLine(week);
   // Overload 2.0 A3 (design.md §5.2 BlockCard, r3c-today-*): ONE card — the
@@ -98,8 +108,20 @@ export function WeekStrip({
         </Text>
       </View>
       <View
-        accessibilityRole="tablist"
-        style={{ flexDirection: "row", gap: 2, marginHorizontal: -6 }}
+        testID="week-strip-days"
+        // The day cells are tabs: buttons in a tab bar on iOS, where React
+        // Native gives `tab` no trait (A6 RD-A6-117).
+        accessibilityRole={tabRowRole()}
+        // The hit layer: 8 points between the cells' touch areas (A6 §10.2
+        // item 7, RD-A6-32, RD-A6-118). Each cell's look reaches 3 points
+        // past its touch area on either side, so the drawn cells keep their
+        // 2-point gap and the strip its width (-6 + 3 = the shipped -6 for
+        // the drawn cells).
+        style={{
+          flexDirection: "row",
+          gap: WEEK_TOUCH_GAP,
+          marginHorizontal: -WEEK_CELL_OVERHANG,
+        }}
       >
         {week.days.map((day) => {
           const selected = day.dateIso === selectedIso;
@@ -110,90 +132,115 @@ export function WeekStrip({
             <Pressable
               key={day.dateIso}
               testID={`week-day-${day.dateIso}`}
-              accessibilityRole="tab"
+              accessibilityRole={tabRole()}
               accessibilityLabel={dayLabel(day)}
               accessibilityState={{ selected }}
               onPress={() => {
                 if (!selected) void haptic.selection();
                 onSelect(day.dateIso);
               }}
-              style={({ pressed }) => ({
-                flex: 1,
-                minHeight: 72,
-                paddingVertical: spacing.xs,
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 2,
-                borderRadius: radius.panel,
-                borderWidth: 2,
-                borderColor:
-                  selected && !today ? colors.accentEdge : "transparent",
-                backgroundColor: today ? colors.primary : "transparent",
-                opacity: pressed ? 0.7 : 1,
-              })}
+              style={{ flex: 1, minHeight: 72 }}
             >
-              <Text
-                variant="caption"
-                style={{
-                  fontSize: 12,
-                  lineHeight: 16,
-                  color: today
-                    ? colors.primaryForeground
-                    : colors.textSecondary,
-                }}
-              >
-                {day.weekday}
-              </Text>
-              <Text
-                variant={today || w ? "headline" : "body"}
-                style={{
-                  fontSize: 19,
-                  lineHeight: 24,
-                  color: today
-                    ? colors.primaryForeground
-                    : w
-                      ? colors.foreground
-                      : colors.textSecondary,
-                }}
-              >
-                {day.dayOfMonth}
-              </Text>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 1,
-                  maxWidth: "100%",
-                  paddingHorizontal: 1,
-                }}
-              >
-                {w?.state === "complete" ? (
-                  <Symbol
-                    name="checkmark"
-                    size={9}
-                    color={today ? colors.primaryForeground : colors.accentText}
-                  />
-                ) : null}
-                <Text
-                  variant="caption"
-                  numberOfLines={1}
-                  style={[
-                    {
-                      flexShrink: 1,
-                      fontSize: 11.5,
-                      lineHeight: 15,
+              {({ pressed }) => (
+                <View
+                  testID={`week-day-cell-${day.dateIso}`}
+                  // The drawn cell overhangs its Pressable, and the New
+                  // Architecture hit-tests that overhang (a child outside
+                  // its parent's bounds still takes touches). It takes none,
+                  // so the touch area is the Pressable alone, 8 points from
+                  // the next (RD-A6-118).
+                  pointerEvents="none"
+                  style={{
+                    flex: 1,
+                    marginHorizontal: -WEEK_CELL_OVERHANG,
+                    paddingVertical: spacing.xs,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 2,
+                    borderRadius: radius.panel,
+                    borderWidth: 2,
+                    borderColor:
+                      selected && !today ? colors.accentEdge : "transparent",
+                    backgroundColor: today ? colors.primary : "transparent",
+                    opacity: pressed ? 0.7 : 1,
+                  }}
+                >
+                  <Text
+                    variant="caption"
+                    maxFontSizeMultiplier={WEEK_CELL_MAX_SCALE}
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 16,
+                      color: today
+                        ? colors.primaryForeground
+                        : colors.textSecondary,
+                    }}
+                  >
+                    {/* Two lines at accessibility sizes (A6 RD-A6-31): the
+                        weekday's letter and the date; the session is in the
+                        cell's spoken label and in the day shown below. */}
+                    {large ? day.weekday.charAt(0) : day.weekday}
+                  </Text>
+                  <Text
+                    variant={today || w ? "headline" : "body"}
+                    maxFontSizeMultiplier={WEEK_CELL_MAX_SCALE}
+                    style={{
+                      fontSize: 19,
+                      lineHeight: 24,
                       color: today
                         ? colors.primaryForeground
                         : w
                           ? colors.foreground
                           : colors.textSecondary,
-                    },
-                    skippedOnly ? { textDecorationLine: "line-through" } : null,
-                  ]}
-                >
-                  {cellLabel(day)}
-                </Text>
-              </View>
+                    }}
+                  >
+                    {day.dayOfMonth}
+                  </Text>
+                  {large ? null : (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 1,
+                        maxWidth: "100%",
+                        paddingHorizontal: 1,
+                      }}
+                    >
+                      {w?.state === "complete" ? (
+                        <Symbol
+                          name="checkmark"
+                          size={9}
+                          color={
+                            today ? colors.primaryForeground : colors.accentText
+                          }
+                        />
+                      ) : null}
+                      <Text
+                        variant="caption"
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={WEEK_CELL_MAX_SCALE}
+                        style={[
+                          {
+                            flexShrink: 1,
+                            fontSize: 11.5,
+                            lineHeight: 15,
+                            color: today
+                              ? colors.primaryForeground
+                              : w
+                                ? colors.foreground
+                                : colors.textSecondary,
+                          },
+                          skippedOnly
+                            ? { textDecorationLine: "line-through" }
+                            : null,
+                        ]}
+                      >
+                        {cellLabel(day)}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
             </Pressable>
           );
         })}
@@ -599,9 +646,17 @@ export function SwapSheet({
 }) {
   const { colors, radius, spacing } = useTheme();
   const from = changes.swapFrom;
+  const reduceMotion = useReduceMotion();
   const [target, setTarget] = useState<string | null>(null);
   const options: SwapOption[] = from ? swapOptions(week, from.day) : [];
   const chosen = options.find((o) => o.day.dateIso === target) ?? null;
+  const preview =
+    from && chosen ? afterSwapLines(from.day, from.workout, chosen.day) : null;
+  // iOS ignores the live region: the week after the swap is spoken each time
+  // a day is chosen (A6 RD-A6-29).
+  useAnnounce(
+    preview ? ["This week after the swap", ...preview].join(". ") : null,
+  );
   const close = () => {
     setTarget(null);
     changes.closeSwap();
@@ -609,7 +664,7 @@ export function SwapSheet({
   return (
     <Modal
       visible={from !== null}
-      animationType="slide"
+      animationType={sheetAnimation(reduceMotion)}
       presentationStyle="pageSheet"
       onRequestClose={close}
     >
@@ -703,7 +758,7 @@ export function SwapSheet({
               );
             })}
           </View>
-          {from && chosen ? (
+          {preview ? (
             <View
               accessibilityLiveRegion="polite"
               style={{
@@ -714,7 +769,7 @@ export function SwapSheet({
               }}
             >
               <Text weight="semibold">This week after the swap</Text>
-              {afterSwapLines(from.day, from.workout, chosen.day).map((l) => (
+              {preview.map((l) => (
                 <Text key={l}>{l}</Text>
               ))}
             </View>

@@ -9,6 +9,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react-native";
 import type { DashboardTodayDto } from "@overload/shared/contracts/logging";
 import type {
@@ -29,6 +30,12 @@ import {
 } from "../src/today/week-model";
 import { Providers } from "./harness";
 
+// Ordinary text size: the cells' third line (the session) shows. The
+// accessibility-size layout is covered in iphone-a11y.test.tsx (A6).
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
+}));
 const mockApi = { request: jest.fn() };
 jest.mock("../src/api/ApiProvider", () => ({ useApi: () => mockApi }));
 jest.mock("../src/config/env", () => ({
@@ -255,10 +262,14 @@ describe("Today's week strip", () => {
       "/today": todayDto(pending()),
       "/this-week": { week: WEEK },
     });
-    expect(screen.getAllByRole("tab")).toHaveLength(7);
+    // The days are tabs: buttons in a tab bar on iOS (A6 RD-A6-117).
     expect(
-      screen.getByRole("tab", { name: "Tue, Nov 24, today, Upper A, planned" })
-        .props.accessibilityState,
+      within(screen.getByTestId("week-strip-days")).getAllByRole("button"),
+    ).toHaveLength(7);
+    expect(
+      screen.getByRole("button", {
+        name: "Tue, Nov 24, today, Upper A, planned",
+      }).props.accessibilityState,
     ).toMatchObject({ selected: true });
     expect(screen.getByRole("button", { name: "Swap day" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Skip workout" })).toBeTruthy();
@@ -270,7 +281,7 @@ describe("Today's week strip", () => {
       "/this-week": { week: WEEK },
     });
     await fireEvent.press(
-      screen.getByRole("tab", { name: "Wed, Nov 25, Lower A, planned" }),
+      screen.getByRole("button", { name: "Wed, Nov 25, Lower A, planned" }),
     );
     expect(screen.getByTestId("week-day-preview")).toBeTruthy();
     expect(screen.getAllByText("Lower A")).toHaveLength(2); // the cell and the preview
@@ -297,7 +308,7 @@ describe("Today's week strip", () => {
       },
     });
     await fireEvent.press(
-      screen.getByRole("tab", { name: "Wed, Nov 25, Lower A, planned" }),
+      screen.getByRole("button", { name: "Wed, Nov 25, Lower A, planned" }),
     );
     await fireEvent.press(screen.getByRole("button", { name: "Skip workout" }));
     expect(Alert.alert).toHaveBeenCalledWith(
@@ -326,7 +337,7 @@ describe("Today's week strip", () => {
       "POST /workouts": { loggedSessionId: "ls-new" },
     });
     await fireEvent.press(
-      screen.getByRole("tab", { name: "Wed, Nov 25, Lower A, planned" }),
+      screen.getByRole("button", { name: "Wed, Nov 25, Lower A, planned" }),
     );
     await fireEvent.press(screen.getByRole("button", { name: "Train today" }));
     pressAlertButton("Move to today");
@@ -442,6 +453,6 @@ describe("Today's week strip", () => {
     );
     expect(await screen.findByText("Good morning, Sam.")).toBeTruthy();
     expect(screen.queryByText(/^This week/)).toBeNull();
-    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.queryByTestId("week-strip-days")).toBeNull();
   });
 });

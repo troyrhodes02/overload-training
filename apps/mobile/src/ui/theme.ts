@@ -12,6 +12,7 @@ import {
   statusColors,
   type StatusColorTokens,
 } from "@overload/shared/design/status-colors";
+import { increasedContrast } from "@overload/shared/design/contrast-mode";
 import type { Appearance } from "@overload/shared/appearance/appearance";
 
 /**
@@ -151,16 +152,27 @@ function derive(scheme: Scheme, c: ColorTokens): DerivedColors {
   };
 }
 
-const THEME_COLORS: Record<Scheme, ThemeColors> = {
+function themeColors(scheme: Scheme, contrast: boolean): ThemeColors {
+  // Increase Contrast (A6 §7.4, §10.2 item 3; RD-A6-23, RD-A6-54): the
+  // palette derived from the same tokens, so no token value changes. The
+  // control colors are derived from whichever palette is in use.
+  const base = contrast
+    ? increasedContrast(tokenColors[scheme])
+    : tokenColors[scheme];
+  return { ...base, ...statusColors[scheme], ...derive(scheme, base) };
+}
+
+const THEME_COLORS: Record<
+  Scheme,
+  Record<"standard" | "increased", ThemeColors>
+> = {
   light: {
-    ...tokenColors.light,
-    ...statusColors.light,
-    ...derive("light", tokenColors.light),
+    standard: themeColors("light", false),
+    increased: themeColors("light", true),
   },
   dark: {
-    ...tokenColors.dark,
-    ...statusColors.dark,
-    ...derive("dark", tokenColors.dark),
+    standard: themeColors("dark", false),
+    increased: themeColors("dark", true),
   },
 };
 
@@ -174,18 +186,46 @@ export type Theme = {
   primaryButtonHeight: number;
   /** The scrim behind sheets and dialogs (Layered `scrim`). */
   overlay: string;
+  /** iOS Increase Contrast is on: `colors` is the derived palette (A6). */
+  increasedContrast: boolean;
+  /** iOS Bold Text is on: `Text` raises its weight one step (A6). */
+  boldText: boolean;
 };
 
-export function buildTheme(scheme: Scheme): Theme {
+/** The device accessibility settings a theme follows (A6 §10.2). */
+export type ThemeAccessibility = {
+  increasedContrast?: boolean;
+  boldText?: boolean;
+};
+
+export function buildTheme(
+  scheme: Scheme,
+  a11y: ThemeAccessibility = {},
+): Theme {
+  const increased = a11y.increasedContrast === true;
+  const colors = THEME_COLORS[scheme][increased ? "increased" : "standard"];
   return {
     scheme,
-    colors: THEME_COLORS[scheme],
+    colors,
     radius,
     spacing,
     controlHeight,
     primaryButtonHeight: controlHeight.xl,
-    overlay: THEME_COLORS[scheme].scrim,
+    overlay: colors.scrim,
+    increasedContrast: increased,
+    boldText: a11y.boldText === true,
   };
+}
+
+/**
+ * Bold Text (A6 §10.2 item 8): one step heavier. The bundled Geist stops at
+ * semibold, so semibold stays semibold. iOS never synthesizes a bold for a
+ * custom font, which is why the app does it here.
+ */
+export function bolderFamily(family: string): string {
+  if (family === fontFamily.regular) return fontFamily.medium;
+  if (family === fontFamily.medium) return fontFamily.semibold;
+  return family;
 }
 
 /** The account preference over the device setting (design §3, RD-10). */

@@ -36,6 +36,7 @@ import { StateView } from "../ui/StateView";
 import { Chip, Surface } from "../ui/Surface";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
+import { useLargeText } from "../ui/dynamic-type";
 import { callView } from "../workout/insight-model";
 import { TrendChart } from "./TrendChart";
 import { HelpButton } from "../help/HelpButton";
@@ -50,6 +51,7 @@ import {
   scopeOptions,
   sessionCall,
   sessionLines,
+  tileRows,
   withoutProParts,
   type HistoryStack,
 } from "./history-model";
@@ -146,6 +148,7 @@ export function ExerciseHistoryScreen({
         {notice ? (
           <Banner
             tone="info"
+            announce
             message={notice.message}
             action={
               notice.viewHref && stack !== "root"
@@ -610,10 +613,11 @@ function Records({
   planUnknown: boolean;
 }) {
   const { spacing } = useTheme();
+  const large = useLargeText();
   const [allReps, setAllReps] = useState(false);
   const tiles = recordTiles(records, { planUnknown });
-  const pairs: (typeof tiles)[] = [];
-  for (let i = 0; i < tiles.length; i += 2) pairs.push(tiles.slice(i, i + 2));
+  // Two across, or one per row at accessibility sizes (A6 RD-A6-31).
+  const pairs = tileRows(tiles, large);
   const reps =
     records.kind === "loaded" && records.repRecords !== null
       ? records.repRecords
@@ -623,7 +627,11 @@ function Records({
       <SectionLabel>Records</SectionLabel>
       <View style={{ gap: spacing.sm }}>
         {pairs.map((pair, i) => (
-          <View key={i} style={{ flexDirection: "row", gap: spacing.sm }}>
+          <View
+            key={i}
+            testID="record-tile-row"
+            style={{ flexDirection: "row", gap: spacing.sm }}
+          >
             {pair.map((t) => (
               <RecordTile
                 key={t.key}
@@ -635,7 +643,7 @@ function Records({
                 spoken={t.spoken}
               />
             ))}
-            {pair.length === 1 && tiles.length > 1 ? (
+            {pair.length === 1 && tiles.length > 1 && !large ? (
               <View style={{ flex: 1 }} />
             ) : null}
           </View>

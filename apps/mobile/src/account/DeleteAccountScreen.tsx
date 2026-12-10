@@ -28,6 +28,9 @@ import {
   type DeletionView,
 } from "./deletion-model";
 
+/** A link line is 20 points; 12 above and below make a 44-point target. */
+export const LINK_PAD = 12;
+
 /**
  * A9 Delete account (Pitch 21j design §6 A9, §15; RD-16, RD-17, RD-19).
  * What will go, in the lifter's own numbers; the billing note; the current
@@ -220,24 +223,42 @@ function DeleteForm({ inventory }: { inventory: AccountInventoryDto }) {
           <Text size="sm" tone="muted">
             {BILLING_NOTE}
           </Text>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push(HELP_CONTACT_HREF)}
-            disabled={busy}
+          {/* Two links, each a 44-point touch area with 8 points between
+              them (A6 RD-A6-32, RD-A6-118). The 12 points above and below
+              each 20-point line are padding inside the link, not hitSlop:
+              the New Architecture only hit-tests outside a view's parent
+              when a child overflows it, so slop past the links' container
+              took no touches. The container's -12 margins keep every line
+              where it was: 8 below the billing note, 32 apart, 16 above the
+              password field. Its last 12 points overflow the group, which
+              is the case the New Architecture does hit-test. */}
+          <View
+            testID="delete-links"
+            style={{ gap: 8, marginVertical: -LINK_PAD }}
           >
-            <Text size="sm" tone="primary">
-              Contact support
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push("/more/export")}
-            disabled={busy}
-          >
-            <Text size="sm" tone="primary">
-              Before you go, you can export your data.
-            </Text>
-          </Pressable>
+            <Pressable
+              testID="delete-contact-link"
+              accessibilityRole="link"
+              style={{ paddingVertical: LINK_PAD }}
+              onPress={() => router.push(HELP_CONTACT_HREF)}
+              disabled={busy}
+            >
+              <Text size="sm" tone="primary">
+                Contact support
+              </Text>
+            </Pressable>
+            <Pressable
+              testID="delete-export-link"
+              accessibilityRole="link"
+              style={{ paddingVertical: LINK_PAD }}
+              onPress={() => router.push("/more/export")}
+              disabled={busy}
+            >
+              <Text size="sm" tone="primary">
+                Before you go, you can export your data.
+              </Text>
+            </Pressable>
+          </View>
         </View>
         {formError ? <Banner message={formError} /> : null}
         <TextField

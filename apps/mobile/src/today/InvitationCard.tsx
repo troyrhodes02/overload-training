@@ -14,7 +14,7 @@ import { recordTourOutcome } from "../api/account";
 import { QUERY_KEYS, useAppConfig, useMe } from "../api/queries";
 import { HelpActionButton } from "../help/HelpActionButton";
 import { useTour } from "../tour/TourProvider";
-import { useReduceMotion } from "../tour/TourOverlay";
+import { useReduceMotion } from "../ui/useReduceMotion";
 import { Surface } from "../ui/Surface";
 import { Symbol } from "../ui/Symbol";
 import { Text } from "../ui/Text";

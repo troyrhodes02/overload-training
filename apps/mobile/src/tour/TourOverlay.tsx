@@ -77,25 +77,8 @@ export type TourOverlayActions = {
   onSkip: () => void;
 };
 
-/** Reduce Motion, read once and followed while it changes. */
-export function useReduceMotion(): boolean {
-  const [reduce, setReduce] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((v) => alive && setReduce(v))
-      .catch(() => {});
-    const sub = AccessibilityInfo.addEventListener(
-      "reduceMotionChanged",
-      (v: boolean) => setReduce(v),
-    );
-    return () => {
-      alive = false;
-      sub?.remove();
-    };
-  }, []);
-  return reduce;
-}
+/** Moved to `ui/` (Overload 2.0 A6 RD-A6-28); kept here for the tour. */
+export { useReduceMotion } from "../ui/useReduceMotion";
 
 /**
  * `view` null means the run has ended: the Modal is told to dismiss

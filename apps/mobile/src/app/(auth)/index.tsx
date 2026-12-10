@@ -63,7 +63,7 @@ export default function WelcomeScreen() {
         </Text>
       </View>
       <View style={{ gap: spacing.sm }}>
-        {notice ? <Banner tone="info" message={notice} /> : null}
+        {notice ? <Banner tone="info" announce message={notice} /> : null}
         <Button label="Sign in" onPress={() => go("/sign-in")} />
         {signupOpen ? (
           <Button

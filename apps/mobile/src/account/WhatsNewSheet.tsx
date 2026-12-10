@@ -9,6 +9,7 @@ import { useTour } from "../tour/TourProvider";
 import { Button } from "../ui/Button";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
+import { sheetAnimation, useReduceMotion } from "../ui/useReduceMotion";
 import { ReleaseNoteList } from "./ReleaseNoteItem";
 import { markWhatsNewShown, shouldShowWhatsNew } from "./whats-new-model";
 
@@ -53,10 +54,12 @@ export function WhatsNewSheetView({
 }) {
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
   return (
     <Modal
+      testID="whats-new-modal"
       visible={data !== null}
-      animationType="slide"
+      animationType={sheetAnimation(reduceMotion)}
       presentationStyle="pageSheet"
       onRequestClose={onClose}
       onDismiss={undefined}

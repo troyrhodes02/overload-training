@@ -29,6 +29,7 @@ import {
   ModalHeader,
   ModalLoad,
   NumberField,
+  useTyping,
 } from "./builder-ui";
 import type { MesocycleWeekDto } from "@overload/shared/contracts/plan";
 import { AttentionText } from "./NewBlockScreen";
@@ -89,6 +90,7 @@ function DetailsEditor({
   const [failure, setFailure] = useState<string | null>(null);
   const saving = useRef(false);
   const lengthRef = useRef<TextInputHandle>(null);
+  const cadence = useTyping();
   const deloadRef = useRef<TextInputHandle>(null);
   const active = block.status === "active";
   const dirty = !sameDetails(form, initial);
@@ -208,6 +210,7 @@ function DetailsEditor({
             error={errors.lengthWeeks}
             onChangeText={(t) => set("lengthWeeks", t)}
             onNext={() => deloadRef.current?.focus()}
+            {...cadence.bind("length")}
           />
           <NumberField
             ref={deloadRef}
@@ -216,10 +219,11 @@ function DetailsEditor({
             error={errors.deloadEveryWeeks}
             onChangeText={(t) => set("deloadEveryWeeks", t)}
             onPrevious={() => lengthRef.current?.focus()}
+            {...cadence.bind("deload")}
           />
         </View>
         {warning && !errors.deloadEveryWeeks ? (
-          <AttentionText text={warning} />
+          <AttentionText text={warning} typing={cadence.typing} />
         ) : null}
         {block.status === "draft" ? (
           <Text

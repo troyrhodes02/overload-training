@@ -21,11 +21,30 @@ export function setValueLabel(s: SetValue): string {
   return `${value}${rir ? ` ${rir}` : ""}${s.extra ? " · extra" : ""}`;
 }
 
-/** The same set, spoken: "255 pounds, 5 reps". */
+/** A rep count in words: "1 rep", "5 reps". */
+export function repsSpoken(reps: number): string {
+  return `${reps} ${reps === 1 ? "rep" : "reps"}`;
+}
+
+/** The same set, spoken: "255 pounds, 5 reps" ("1 rep" for one). */
 export function setValueSpoken(
   s: Pick<SetValue, "weightLbs" | "reps">,
 ): string {
   return s.weightLbs === null
-    ? `${s.reps} reps`
-    : `${formatWeight(s.weightLbs)} pounds, ${s.reps} reps`;
+    ? repsSpoken(s.reps)
+    : `${formatWeight(s.weightLbs)} pounds, ${repsSpoken(s.reps)}`;
+}
+
+/**
+ * What VoiceOver hears once a set is saved (Overload 2.0 A6 §10.2 item 4,
+ * RD-A6-29): "Set 2 logged, 255 pounds for 5." or, bodyweight, "Set 2
+ * logged, 12 reps." The saved values, as the lifter entered them.
+ */
+export function loggedSetAnnouncement(
+  setNumber: number,
+  s: Pick<SetValue, "weightLbs" | "reps">,
+): string {
+  return s.weightLbs === null
+    ? `Set ${setNumber} logged, ${repsSpoken(s.reps)}.`
+    : `Set ${setNumber} logged, ${formatWeight(s.weightLbs)} pounds for ${s.reps}.`;
 }

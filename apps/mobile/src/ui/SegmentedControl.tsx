@@ -4,11 +4,17 @@ import { icons } from "@overload/shared/design/icons";
 import { haptic } from "./haptics";
 import { Symbol } from "./Symbol";
 import { Text } from "./Text";
+import { tabRole, tabRowRole } from "./tab-roles";
 import { useTheme } from "./ThemeProvider";
 
 /**
  * A two-or-three-way switch, as iOS's segmented control (Pitch 21h design L1:
- * All / Favorites). Each segment is a 44-point button with its selected state.
+ * All / Favorites). Each segment is a tab with its selected state; on iOS
+ * that is a button in a tab bar, because React Native gives `tab` and
+ * `tablist` no iOS trait (A6 §10.2 item 5, RD-A6-30, RD-A6-117). VoiceOver
+ * reaches each segment on its own and does not speak the group's `label`;
+ * it is kept for Android, where TalkBack reads the tab list. Each segment
+ * is 44 points tall with the track's padding.
  */
 export function SegmentedControl<T extends string>({
   label,
@@ -29,6 +35,7 @@ export function SegmentedControl<T extends string>({
   const { colors, radius, spacing, controlHeight } = useTheme();
   return (
     <View
+      accessibilityRole={tabRowRole()}
       accessibilityLabel={label}
       style={{
         flexDirection: "row",
@@ -42,7 +49,7 @@ export function SegmentedControl<T extends string>({
         return (
           <Pressable
             key={o.value}
-            accessibilityRole="button"
+            accessibilityRole={tabRole()}
             accessibilityLabel={
               o.locked ? `${o.label}${LOCK_COPY.spokenSuffix}` : o.label
             }

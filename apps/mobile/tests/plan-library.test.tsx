@@ -269,7 +269,7 @@ describe("L2 activation (RD-7)", () => {
     );
     await renderBlock("d1");
     // Today is chosen by default; pick tomorrow instead.
-    await fireEvent.press(screen.getByRole("button", { name: "Tomorrow" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Tomorrow" }));
     await fireEvent.press(
       screen.getByRole("button", { name: "Activate Upper/Lower — 4 Days" }),
     );

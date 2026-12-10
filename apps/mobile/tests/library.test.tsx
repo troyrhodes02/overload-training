@@ -194,7 +194,7 @@ describe("L1 filters", () => {
     expect(
       await screen.findByText("None of your favorites match these filters."),
     ).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Back" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Back" }));
     await waitFor(() =>
       expect(paths()).toContain(
         "/exercises?view=favorites&muscle=back&q=bench%20press",

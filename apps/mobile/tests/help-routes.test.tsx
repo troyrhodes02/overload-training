@@ -222,8 +222,8 @@ describe("deep links into Help", () => {
     await open("/feedback?category=question&message=injected%20words");
     expect(screen.getByLabelText("Message").props.value).toBe("");
     expect(
-      screen.getByRole("button", { name: "Question" }).props.accessibilityState
-        ?.selected,
+      screen.getByRole("radio", { name: "Question" }).props.accessibilityState
+        ?.checked,
     ).toBe(true);
   });
 });
@@ -276,8 +276,8 @@ describe("into Help and through it", () => {
       "kettlebell swing tempo",
     );
     expect(
-      screen.getByRole("button", { name: "Question" }).props.accessibilityState
-        ?.selected,
+      screen.getByRole("radio", { name: "Question" }).props.accessibilityState
+        ?.checked,
     ).toBe(true);
     // The words travelled in memory, never in the route (RD-A5-92).
     expect(r.getPathnameWithParams()).not.toContain("kettlebell");

@@ -689,7 +689,7 @@ describe("A6 Send feedback", () => {
         <FeedbackScreen />
       </Providers>,
     );
-    await fireEvent.press(screen.getByRole("button", { name: "Bug" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Bug" }));
     await fireEvent.changeText(
       screen.getByLabelText("Message"),
       "The rest day shows Upper B.",
@@ -716,7 +716,7 @@ describe("A6 Send feedback", () => {
         <FeedbackScreen />
       </Providers>,
     );
-    await fireEvent.press(screen.getByRole("button", { name: "Idea" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Idea" }));
     await fireEvent.changeText(screen.getByLabelText("Message"), "More charts");
     await fireEvent.press(screen.getByRole("button", { name: "Send" }));
     expect(
@@ -758,8 +758,8 @@ describe("A6 Send feedback", () => {
       </Providers>,
     );
     expect(
-      screen.getByRole("button", { name: "Question" }).props.accessibilityState
-        ?.selected,
+      screen.getByRole("radio", { name: "Question" }).props.accessibilityState
+        ?.checked,
     ).toBe(true);
     await fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
     expect(alert).toHaveBeenCalledWith(

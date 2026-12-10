@@ -3,7 +3,7 @@
  * logged only after the server's 200, failures keep the typed numbers, and
  * the weight box holds only the server's trusted weight or a saved set's.
  */
-import { Alert, Appearance } from "react-native";
+import { AccessibilityInfo, Alert, Appearance } from "react-native";
 import {
   act,
   fireEvent,
@@ -202,14 +202,24 @@ describe("saving a set", () => {
     await fireEvent.press(logButton(1));
     expect(await screen.findAllByText("Saving…")).toBeTruthy();
     expect(put).toHaveBeenCalledWith({ weightLbs: 255, reps: 5 });
-    // Not logged before the server answers.
+    // Not logged before the server answers, and nothing is announced yet.
     expect(
       screen.queryByLabelText("Set 1, 255 pounds, 5 reps, logged"),
     ).toBeNull();
+    expect(
+      AccessibilityInfo.announceForAccessibilityWithOptions,
+    ).not.toHaveBeenCalledWith("Set 1 logged, 255 pounds for 5.", {
+      queue: true,
+    });
     await act(async () => resolve(storedSet()));
     expect(
       await screen.findByLabelText("Set 1, 255 pounds, 5 reps, logged"),
     ).toBeTruthy();
+    // VoiceOver hears the saved set (A6 RD-A6-29), queued behind the focus
+    // move so it is not cut off (RD-A6-119).
+    expect(
+      AccessibilityInfo.announceForAccessibilityWithOptions,
+    ).toHaveBeenCalledWith("Set 1 logged, 255 pounds for 5.", { queue: true });
     expect(screen.getByLabelText("Set 2 weight in pounds").props.value).toBe(
       "255",
     );
@@ -318,6 +328,11 @@ describe("saving a set", () => {
     await fireEvent.changeText(screen.getByLabelText("Set 1 reps"), "12");
     await fireEvent.press(logButton(1));
     await waitFor(() => expect(put).toHaveBeenCalledWith({ reps: 12 }));
+    await waitFor(() =>
+      expect(
+        AccessibilityInfo.announceForAccessibilityWithOptions,
+      ).toHaveBeenCalledWith("Set 1 logged, 12 reps.", { queue: true }),
+    );
   });
 });
 

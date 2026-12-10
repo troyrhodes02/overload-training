@@ -234,7 +234,6 @@ function ActiveBody({
             value={goalRingValue(g.percent)}
             label={goalRingLabel(g.percent)}
             accessibilityLabel={goalRingSpoken(g.percent)}
-            unmeasured={g.percent === null}
             size={DETAIL_RING.size}
             stroke={DETAIL_RING.stroke}
           />

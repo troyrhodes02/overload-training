@@ -56,11 +56,8 @@ import {
   type NavState,
 } from "./navigation";
 import { nativeTourSteps } from "./steps";
-import {
-  TourOverlay,
-  useReduceMotion,
-  type TourOverlayView,
-} from "./TourOverlay";
+import { useReduceMotion } from "../ui/useReduceMotion";
+import { TourOverlay, type TourOverlayView } from "./TourOverlay";
 import { TOUR_TAB_PATHS, type NativeTourStep, type Rect } from "./types";
 
 /**

@@ -2,6 +2,7 @@ import type { ComponentRef, Ref } from "react";
 import { Text as RNText, type TextProps as RNTextProps } from "react-native";
 import type { TypeRoleName } from "@overload/shared/design/tokens";
 import {
+  bolderFamily,
   fontFamily,
   roleStyle,
   textSize,
@@ -32,7 +33,8 @@ export type TextProps = RNTextProps & {
 
 /**
  * Geist at a token size and weight (Overload 2.0 design.md §3). The weight picks the bundled
- * family, so iOS never synthesizes a bold. Numbers are always tabular.
+ * family, so iOS never synthesizes a bold. Numbers are always tabular. With
+ * iOS Bold Text on, the family is one step heavier (A6 §10.2 item 8).
  */
 export function Text({
   size = "base",
@@ -43,7 +45,10 @@ export function Text({
   style,
   ...rest
 }: TextProps) {
-  const { colors } = useTheme();
+  const { colors, boldText } = useTheme();
+  const type = variant
+    ? roleStyle(variant)
+    : { ...textSize(size), fontFamily: fontFamily[weight] };
   const color = {
     default: colors.foreground,
     muted: colors.mutedForeground,
@@ -57,9 +62,10 @@ export function Text({
       {...rest}
       style={[
         {
-          ...(variant
-            ? roleStyle(variant)
-            : { ...textSize(size), fontFamily: fontFamily[weight] }),
+          ...type,
+          fontFamily: boldText
+            ? bolderFamily(type.fontFamily)
+            : type.fontFamily,
           color,
           fontVariant: ["tabular-nums"],
           textAlign: align,

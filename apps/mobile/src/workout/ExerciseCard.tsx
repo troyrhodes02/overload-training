@@ -45,6 +45,8 @@ import {
   useLogSet,
   useSetSkipped,
 } from "../api/training";
+import { announce, useAnnounce } from "../ui/announce";
+import { setNumeralStyle, useLargeText } from "../ui/dynamic-type";
 import { Button } from "../ui/Button";
 import { haptic } from "../ui/haptics";
 import { Ring } from "../ui/Ring";
@@ -62,7 +64,7 @@ import { ExerciseActionsRow } from "./ExerciseActionsRow";
 import { fewerSetsConfirmation, showMoreActions } from "./exercise-actions";
 import { RirPicker } from "./RirPicker";
 import { StepChip } from "./StepChip";
-import { setValueLabel, setValueSpoken } from "./labels";
+import { loggedSetAnnouncement, setValueLabel, setValueSpoken } from "./labels";
 import { changeFailureMessage, needsRefresh } from "./messages";
 import {
   addExerciseHref,
@@ -214,6 +216,7 @@ export function ExerciseCard({
   draftStore?: DraftStore;
 }) {
   const { colors, radius, spacing } = useTheme();
+  const large = useLargeText();
   const client = useQueryClient();
   const logSet = useLogSet();
   const setSkipped = useSetSkipped();
@@ -232,6 +235,10 @@ export function ExerciseCard({
   const [changeError, setChangeError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // iOS ignores the live regions: each message is spoken as it appears (A6).
+  useAnnounce(changeError);
+  useAnnounce(fieldError?.message);
+  useAnnounce(notice);
   /** The weight field has focus: the hint reads "Type a weight". */
   const [typingWeight, setTypingWeight] = useState(false);
   const weightRef = useRef<TextInputInstance>(null);
@@ -509,6 +516,15 @@ export function ExerciseCard({
         return rest;
       });
       void haptic.light();
+      // VoiceOver hears what was saved (A6 RD-A6-29), queued behind the
+      // focus moving to the next set so neither cuts the other off
+      // (RD-A6-119).
+      announce(
+        loggedSetAnnouncement(n, {
+          weightLbs: needsWeight ? weightLbs : null,
+          reps: reps.value,
+        }),
+      );
     } catch (error) {
       focusAfter.current = null;
       void haptic.warning();
@@ -1026,7 +1042,7 @@ export function ExerciseCard({
                         paddingHorizontal: spacing.sm,
                       }}
                     >
-                      <Text tone="muted" style={{ width: 52 }}>
+                      <Text tone="muted" style={setNumeralStyle(large)}>
                         Set {s.setNumber}
                       </Text>
                       <Text tone="muted" style={{ flex: 1 }}>
@@ -1155,6 +1171,7 @@ function LoggedRow({
   onPress?: () => void;
 }) {
   const { colors, radius, spacing } = useTheme();
+  const large = useLargeText();
   const shown = { ...set, reps: set.reps ?? 0 };
   const rir = rirSpoken(set.rir);
   return (
@@ -1174,7 +1191,7 @@ function LoggedRow({
         backgroundColor: pressed ? tint(colors.primary, 0.1) : "transparent",
       })}
     >
-      <Text tone="muted" style={{ width: 52 }}>
+      <Text tone="muted" style={setNumeralStyle(large)}>
         Set {set.setNumber}
       </Text>
       <Text weight="medium" style={{ flex: 1 }}>

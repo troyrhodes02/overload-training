@@ -302,7 +302,7 @@ function TodayContent({
           message="Can't reach Overload. Showing what was last loaded."
         />
       ) : null}
-      {showNote ? <Banner tone="info" message={resolvedNote} /> : null}
+      {showNote ? <Banner tone="info" announce message={resolvedNote} /> : null}
       {/* Overload 2.0 A5 INV1: between the greeting and the block card while
           it is offered (RD-A5-14); hidden over a workout, a tour or What's
           New (spec §7.6). */}
@@ -1154,7 +1154,7 @@ function WeekSection({
           }}
         />
       </TourAnchor>
-      {note ? <Banner tone="info" message={note} /> : null}
+      {note ? <Banner tone="info" announce message={note} /> : null}
       {changes.swapFrom ? null : (
         <ChangeFailure failure={changes.failure} onReload={onReload} />
       )}

@@ -11,6 +11,7 @@ import { Surface } from "../ui/Surface";
 import { Text } from "../ui/Text";
 import { tint } from "../ui/theme";
 import { useTheme } from "../ui/ThemeProvider";
+import { sheetAnimation, useReduceMotion } from "../ui/useReduceMotion";
 
 /**
  * All exercises (Overload 2.0 A3 workout design §9.6): a page sheet over the
@@ -38,10 +39,12 @@ export function AllExercisesSheet({
   onFinish: () => void;
 }) {
   const { colors, spacing } = useTheme();
+  const reduceMotion = useReduceMotion();
   return (
     <Modal
+      testID="all-exercises-modal"
       visible={visible}
-      animationType="slide"
+      animationType={sheetAnimation(reduceMotion)}
       presentationStyle="pageSheet"
       onRequestClose={onClose}
     >
