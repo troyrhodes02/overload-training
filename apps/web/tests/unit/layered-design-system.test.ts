@@ -232,4 +232,54 @@ describe("the shared icon map (design.md §6)", () => {
     expect(icons.today.lucide).toBe("sun"); // RD-7
     expect(icons.correct.lucide).toBe("pencil"); // OD-2
   });
+
+  // Overload 2.0 B (design §13; RD-B-33, RD-B-44).
+  const PROFILE_ICONS = {
+    highlights: { lucide: "star", sf: "star" },
+    workouts: { lucide: "calendar-check", sf: "calendar.badge.checkmark" },
+    achievement: { lucide: "medal", sf: "medal" },
+    ownerOnly: { lucide: "eye-off", sf: "eye.slash" },
+    sharedTemplate: { lucide: "copy", sf: "doc.on.doc" },
+    requested: { lucide: "clock", sf: "clock" },
+    blockedPerson: { lucide: "ban", sf: "nosign" },
+    personNotFound: { lucide: "user-x", sf: "person.crop.circle.badge.xmark" },
+    calendar: { lucide: "calendar", sf: "calendar" },
+    menuOpen: { lucide: "chevron-down", sf: "chevron.down" },
+  } as const;
+
+  it("B's ten additions are design §13's pairs; trophy stays newBestSet's alone (RD-B-44)", () => {
+    for (const [concept, spec] of Object.entries(PROFILE_ICONS)) {
+      expect([concept, icons[concept as keyof typeof icons]]).toEqual([
+        concept,
+        spec,
+      ]);
+    }
+    expect(icons.newBestSet.lucide).toBe("trophy");
+    expect(icons.highlights.lucide).not.toBe("trophy");
+  });
+
+  it("B's SF Symbols are names the installed expo-symbols knows (no native change)", () => {
+    const mobileRoot = path.resolve(__dirname, "..", "..", "..", "mobile");
+    const expoSymbols = path.dirname(
+      require.resolve("expo-symbols/package.json", { paths: [mobileRoot] }),
+    );
+    const names = fs.readFileSync(
+      path.join(
+        path.dirname(
+          require.resolve("sf-symbols-typescript/package.json", {
+            paths: [expoSymbols],
+          }),
+        ),
+        "dist",
+        "index.d.ts",
+      ),
+      "utf8",
+    );
+    for (const { sf } of Object.values(PROFILE_ICONS)) {
+      expect([
+        sf,
+        names.includes(`'${sf}'`) || names.includes(`"${sf}"`),
+      ]).toEqual([sf, true]);
+    }
+  });
 });

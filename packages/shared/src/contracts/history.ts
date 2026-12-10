@@ -123,6 +123,10 @@ export type CalendarEntryDto =
       gymName: string | null;
       /** Exercises with at least one saved set; null when nothing is logged. */
       exerciseCount: number | null;
+      /** Overload 2.0 B: working sets logged (extras never count); absent from an older server and for a day with nothing logged. */
+      workingSetCount?: number;
+      /** Overload 2.0 B: planned working sets; null for Wing-It; absent from an older server. */
+      plannedSetCount?: number | null;
     }
   | {
       type: "cardio";
