@@ -245,6 +245,17 @@ describe("A6 guards", () => {
       )
       .map(rel);
     expect(offenders).toEqual([]);
+    // Overload 2.0 B (spec §10.4, RD-B-43): the mobile profile summary reaches
+    // the no-calls exercise list ONLY through getProfileSummary, whose read
+    // lives in lib/profile/summary.ts. That is not an A6 unknown-plan view
+    // option: the profile shows no call on any plan, so the mobile answer is
+    // identical for every plan state. The mobile file itself sets nothing.
+    const profile = code(path.join(SRC, "lib/api/mobile/profile.ts"));
+    expect(profile).toMatch(
+      /import \{ getProfileSummary \} from "@\/lib\/profile\/summary"/,
+    );
+    expect(profile).not.toMatch(/\bcalls\s*:/);
+    expect(profile).not.toMatch(/\blistLoggedExercises\b/);
     // RD-A6-61: the checked entitlement is a web-page option only. The mobile
     // workout read never passes one to getWorkoutView.
     const passesEntitlement = mobile

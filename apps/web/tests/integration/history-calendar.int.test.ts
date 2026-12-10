@@ -267,9 +267,15 @@ async function seed(timeZone: string): Promise<Seeded> {
 
 /** The calendar's entries without the day panel's context fields. */
 const bare = (entries: CalendarEntryDto[]) =>
-  entries.map((e) =>
-    e.type === "workout" ? { ...e, gymName: null, exerciseCount: null } : e,
-  );
+  entries.map((e) => {
+    if (e.type !== "workout") return e;
+    // Context the list's week view doesn't carry (spec RD-25; Overload 2.0 B
+    // adds the two set counts, pinned in profile-summary.int.test.ts).
+    const copy = { ...e, gymName: null, exerciseCount: null };
+    delete copy.workingSetCount;
+    delete copy.plannedSetCount;
+    return copy;
+  });
 
 /** What the History list shows for each date, read week by week. */
 async function listEntriesFor(account: Account, dates: string[]) {
@@ -354,6 +360,9 @@ describe.each(["UTC", "Pacific/Kiritimati", "Pacific/Pago_Pago"])(
           blockName: "Hypertrophy Block 3",
           gymName: "Downtown Gym",
           exerciseCount: 1,
+          // Overload 2.0 B (RD-B-11): one working set of one planned.
+          workingSetCount: 1,
+          plannedSetCount: 1,
         },
         expect.objectContaining({
           loggedSessionId: s.ids.wingItA,

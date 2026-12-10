@@ -216,6 +216,7 @@ import { POST as friendDecline } from "@/app/api/mobile/v1/friends/[username]/de
 import { POST as blocksPost } from "@/app/api/mobile/v1/blocks/route";
 import { DELETE as blockDelete } from "@/app/api/mobile/v1/blocks/[username]/route";
 import { GET as countsRoute } from "@/app/api/mobile/v1/social/counts/route";
+import { GET as profileSummaryRoute } from "@/app/api/mobile/v1/me/profile-summary/route";
 import {
   GET as invitationsGet,
   POST as invitationsPost,
@@ -741,6 +742,44 @@ const WORKOUT_CASES: Record<string, () => void> = {
             state: "complete",
           }),
         ]);
+      });
+
+      it("the set counts come from the bearer's own sets only (Overload 2.0 B, E2)", async () => {
+        const { a, b } = await twoAccounts(lib);
+        const day = addDays(todayIso(), -7);
+        const read = () =>
+          call(historyMonthRoute as Handler, {
+            token: tokenFor(a.userId),
+            query: `month=${day.slice(0, 7)}`,
+          });
+        const before = await read();
+        const entry = (before.body as HistoryMonthDto).days.find(
+          (d) => d.dateIso === day,
+        )!.entries[0];
+        // Two exercises of three planned sets, every one logged.
+        expect(entry).toMatchObject({ workingSetCount: 6, plannedSetCount: 6 });
+        // B logs a workout of its own on the same days of the same month.
+        const bPlan = await activePlan(b, lib, "Bravo", { startWeeksAgo: 1 });
+        const { loggedSessionId } = await startOrResumeWorkout(b, {
+          sessionId: bPlan.session.id,
+          scheduledFor: day,
+          gymId: bPlan.gym.id,
+        });
+        const les = await getTestPrisma().loggedExercise.findMany({
+          where: { loggedSessionId },
+        });
+        for (const le of les)
+          for (let n = 1; n <= 4; n++)
+            await logSetAndReconcile(b, {
+              loggedExerciseId: le.id,
+              setNumber: n,
+              weightLbs: 95,
+              reps: 9,
+            });
+        await completeWorkoutAndReconcile(b, { loggedSessionId });
+        const after = await read();
+        expect(after.body).toEqual(before.body);
+        await noIds(after, b.userId, loggedSessionId, bPlan.meso.id);
       });
     });
   },
@@ -5064,6 +5103,62 @@ const CASES: Record<string, () => void> = {
           pendingInvitations: 0,
           incomingRequests: 0,
         });
+      });
+    });
+  },
+
+  /* ------------------------- Overload 2.0 B: your own profile's summary */
+
+  "GET api/mobile/v1/me/profile-summary": () => {
+    accountEndpointMatrix(
+      "GET /me/profile-summary",
+      profileSummaryRoute as Handler,
+    );
+    describe("GET /me/profile-summary: isolation", () => {
+      it("answers the bearer's own summary only, with none of the other account's ids", async () => {
+        const { a, b, plan } = await twoAccounts(lib);
+        const aSummary = await call(profileSummaryRoute as Handler, {
+          token: tokenFor(a.userId),
+        });
+        expect(aSummary.status).toBe(200);
+        expect(aSummary.body.counts).toEqual({
+          workouts: 2,
+          friends: 0,
+          goalsReached: 0,
+        });
+        const bSummary = await call(profileSummaryRoute as Handler, {
+          token: tokenFor(b.userId),
+        });
+        expect(bSummary.status).toBe(200);
+        expect(bSummary.body).toEqual({
+          counts: { workouts: 0, friends: 0, goalsReached: 0 },
+          achievements: [],
+          blockWorkouts: {},
+          highlights: [],
+        });
+        const aWorkouts = (
+          await getTestPrisma().loggedSession.findMany({
+            where: { userId: a.userId },
+            select: { id: true },
+          })
+        ).map((r) => r.id);
+        await noIds(bSummary, ...aMarkers(a, plan), ...aWorkouts);
+        // A's answer names A's own rows; B's never changes it.
+        expect(aSummary.text).toContain(plan.meso.id);
+        await noIds(aSummary, b.userId);
+      });
+
+      it("ignores any query or account id the request names", async () => {
+        const { a, b } = await twoAccounts(lib);
+        const own = await call(profileSummaryRoute as Handler, {
+          token: tokenFor(b.userId),
+        });
+        const named = await call(profileSummaryRoute as Handler, {
+          token: tokenFor(b.userId),
+          query: `userId=${a.userId}&username=x&month=2026-01`,
+        });
+        expect(named.status).toBe(200);
+        expect(named.body).toEqual(own.body);
       });
     });
   },
