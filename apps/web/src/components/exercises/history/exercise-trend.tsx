@@ -116,8 +116,11 @@ export function ExerciseTrend({
             {scopeName ? <span> · {scopeName}</span> : null}
           </h2>
           {/* A5 CX3: how the estimate behind the trend is made; a
-              bodyweight lift's trend is reps, with no estimate (RD-A5-104). */}
-          {loaded ? <HelpButton context="exercise.trend" /> : null}
+              bodyweight lift's trend is reps, with no estimate (RD-A5-104).
+              Not while the plan is unknown: no estimate is drawn (RD-A6-67). */}
+          {loaded && !planUnknown ? (
+            <HelpButton context="exercise.trend" />
+          ) : null}
         </div>
       }
     />

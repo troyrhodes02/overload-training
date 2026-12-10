@@ -245,5 +245,14 @@ describe("A6 guards", () => {
       )
       .map(rel);
     expect(offenders).toEqual([]);
+    // RD-A6-61: the checked entitlement is a web-page option only. The mobile
+    // workout read never passes one to getWorkoutView.
+    const passesEntitlement = mobile
+      .filter((f) =>
+        /getWorkoutView\([^;]*?\{[^}]*\bentitlement\b/.test(code(f)),
+      )
+      .map(rel);
+    expect(passesEntitlement).toEqual([]);
+    expect(mobile.some((f) => /getWorkoutView\(/.test(code(f)))).toBe(true);
   });
 });

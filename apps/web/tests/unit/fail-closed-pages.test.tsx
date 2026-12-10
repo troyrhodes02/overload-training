@@ -634,6 +634,20 @@ describe("the summary", () => {
     expect(t).toContain("Barbell Bench Press 3 sets");
     expect(errorSpy).toHaveBeenCalledWith("[a6] calls summary PlanReadError");
   });
+
+  it("a Wing-It summary has no calls on any plan, so no line and no gated read (RD-A6-67)", async () => {
+    mockDetail.mockResolvedValue({ ...detail, kind: "wing_it" });
+    const t = text(renderToStaticMarkup(await summaryPage()));
+    expect(mockSummary).not.toHaveBeenCalled();
+    expect(t).toContain("Barbell Bench Press 3 sets");
+    expect(lines(t)).toBe(0);
+    expectNothingAboutThePlan(t);
+
+    mockResolve.mockReset().mockResolvedValue(PRO);
+    const resolved = text(renderToStaticMarkup(await summaryPage()));
+    expect(mockSummary).not.toHaveBeenCalled();
+    expect(lines(resolved)).toBe(0);
+  });
 });
 
 // ---------------------------------------------------------------------------

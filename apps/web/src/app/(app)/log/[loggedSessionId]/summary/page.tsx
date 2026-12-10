@@ -53,8 +53,11 @@ export default async function WorkoutSummaryPage({
   if (!detail) notFound();
   // Still open: it is continued in the workout, not summarized.
   if (detail.finished === false) redirect(`/log/${detail.loggedSessionId}`);
+  // A Wing-It workout has no calls on any plan (RD-A6-60): no gated read,
+  // and no line, whatever the plan check said (RD-A6-67).
+  const wingIt = detail.kind === "wing_it";
   const [read, goals] = await Promise.all([
-    plan.status === "resolved"
+    plan.status === "resolved" && !wingIt
       ? getSessionProgressionSummary(account, detail.loggedSessionId, {
           entitlement: plan.entitlement,
         }).then(
@@ -71,8 +74,13 @@ export default async function WorkoutSummaryPage({
     getSessionGoalSummary(account, detail.loggedSessionId),
   ]);
   const summary = read?.ok ? read.summary : null;
-  const line: "plan" | "calls" | null =
-    plan.status === "unknown" ? "plan" : read?.ok ? null : "calls";
+  const line: "plan" | "calls" | null = wingIt
+    ? null
+    : plan.status === "unknown"
+      ? "plan"
+      : read?.ok
+        ? null
+        : "calls";
   const lineEl =
     line === "plan" ? (
       <PlanCheckFailed />
