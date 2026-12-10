@@ -70,7 +70,7 @@ export function AllExercisesSheet({
                   aria-current={current ? "step" : undefined}
                   onClick={() => onSelect(i)}
                   className={cn(
-                    "flex min-h-14 w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex min-h-14 w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-raised",
                     current && "bg-accent-soft",
                   )}
                 >

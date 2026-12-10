@@ -240,7 +240,7 @@ function TemplateTile({
       disabled={disabled}
       onClick={onSelect}
       onKeyDown={onKeyDown}
-      className="group flex min-w-0 flex-col items-center gap-1.5 rounded-control p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+      className="group flex min-w-0 flex-col items-center gap-1.5 rounded-control p-1 disabled:cursor-default"
     >
       <canvas
         ref={canvasRef}
@@ -919,7 +919,7 @@ export function ProgressCardComposer({
               assets ? "" : "invisible"
             } ${
               inAdjust
-                ? "cursor-grab touch-none ring-2 ring-primary ring-offset-2 ring-offset-background outline-none active:cursor-grabbing"
+                ? "cursor-grab touch-none ring-2 ring-primary ring-offset-2 ring-offset-background active:cursor-grabbing"
                 : ""
             }`}
             {...gestures}

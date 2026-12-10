@@ -175,7 +175,7 @@ export function SuggestionChips({
           <button
             type="button"
             onClick={() => onPick?.(s.phrase)}
-            className="inline-flex min-h-10 items-center rounded-full bg-surface-raised px-3.5 text-[15px] leading-5 text-foreground ring-1 ring-edge-strong ring-inset hover:bg-surface-inset focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="inline-flex min-h-11 items-center rounded-full bg-surface-raised px-3.5 text-[15px] leading-5 text-foreground ring-1 ring-edge-strong ring-inset hover:bg-surface-inset"
           >
             {s.phrase}
           </button>
@@ -235,7 +235,7 @@ function SearchField({
           }
         }}
         className={cn(
-          "h-12 w-full appearance-none rounded-[14px] bg-surface-raised pr-11 pl-10 text-base text-foreground ring-1 ring-edge-strong ring-inset placeholder:text-text-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden",
+          "h-12 w-full appearance-none rounded-[14px] bg-surface-raised pr-11 pl-10 text-base text-foreground ring-1 ring-edge-strong ring-inset placeholder:text-text-secondary [&::-webkit-search-cancel-button]:hidden",
           value && "ring-accent-edge",
         )}
       />
@@ -244,7 +244,7 @@ function SearchField({
           type="button"
           onClick={onClear}
           aria-label="Clear search"
-          className="absolute top-1/2 right-1 grid size-11 -translate-y-1/2 place-items-center rounded-full text-text-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="absolute top-1/2 right-1 grid size-11 -translate-y-1/2 place-items-center rounded-full text-text-secondary hover:text-foreground"
         >
           <HELP_ICONS.close aria-hidden className="size-4" strokeWidth={2} />
         </button>

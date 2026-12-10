@@ -9,6 +9,7 @@ import {
   type ColorTokens,
 } from "@overload/shared/design/tokens";
 import { statusColors } from "@overload/shared/design/status-colors";
+import { increasedContrast } from "@overload/shared/design/contrast-mode";
 import { splashBackground } from "@overload/shared/design/splash";
 import { WEB_SRC } from "../support/code-roots";
 
@@ -184,6 +185,89 @@ describe("design tokens match globals.css", () => {
     for (const f of ["dialog.tsx", "sheet.tsx", "alert-dialog.tsx"]) {
       expect(ui(f)).toMatch(/bg-scrim/);
       expect(ui(f)).not.toMatch(/bg-black/);
+    }
+  });
+});
+
+/**
+ * Overload 2.0 A6 (spec §10.1 item 9, §15; RD-A6-23, RD-A6-50): the web's
+ * Increase Contrast values are hand-written in globals.css, inside
+ * `@media (prefers-contrast: more)`, in three blocks after the theme blocks:
+ * light `:root`, the Dark appearance `.dark`, and System on a dark device
+ * (`@media (prefers-color-scheme: dark) { :root:not(.light) }`). Each sets
+ * exactly the names `increasedContrast` changes, to its values, so a token
+ * change that is not carried into them fails here.
+ */
+describe("Increase Contrast blocks match increasedContrast(colors)", () => {
+  const start = css.indexOf("@media (prefers-contrast: more)");
+  /** The text inside the balanced `{…}` that opens at or after `from`. */
+  function braced(text: string, from: number): string {
+    const open = text.indexOf("{", from);
+    let depth = 0;
+    for (let i = open; i < text.length; i++) {
+      if (text[i] === "{") depth++;
+      else if (text[i] === "}" && --depth === 0) return text.slice(open + 1, i);
+    }
+    throw new Error("unbalanced braces");
+  }
+  const media = start >= 0 ? braced(css, start) : "";
+
+  /** One inner block's declarations, keyed like ColorTokens. */
+  function inner(text: string, selector: RegExp): Record<string, string> {
+    const m = selector.exec(text);
+    if (!m) throw new Error(`no ${selector} in the contrast block`);
+    const body = text.slice(m.index + m[0].length, text.indexOf("}", m.index));
+    return Object.fromEntries(
+      [...body.matchAll(/--([a-z-]+)\s*:\s*([^;]+);/g)].map((d) => [
+        camel(d[1]),
+        d[2].trim(),
+      ]),
+    );
+  }
+
+  /** The names the derived palette changes, with their derived values. */
+  function changed(theme: "light" | "dark"): Record<string, string> {
+    const base = colors[theme] as Record<string, string>;
+    const derived = increasedContrast(colors[theme]) as Record<string, string>;
+    return Object.fromEntries(
+      Object.entries(derived).filter(([k, v]) => base[k] !== v),
+    );
+  }
+
+  it("sits after every theme block", () => {
+    expect(start).toBeGreaterThan(css.search(/^\s*:root:not\(\.light\)\s*\{/m));
+    expect(start).toBeGreaterThan(css.search(/^\.dark\s*\{/m));
+  });
+
+  it("light (:root) is the derived light palette", () => {
+    expect(inner(media, /^\s*:root\s*\{/m)).toEqual(changed("light"));
+  });
+
+  it("the Dark appearance (.dark) is the derived dark palette", () => {
+    expect(inner(media, /^\s*\.dark\s*\{/m)).toEqual(changed("dark"));
+  });
+
+  it("System on a dark device is the derived dark palette", () => {
+    const sys = media.indexOf("@media (prefers-color-scheme: dark)");
+    expect(sys).toBeGreaterThan(media.search(/^\s*\.dark\s*\{/m));
+    expect(inner(braced(media, sys), /^\s*:root:not\(\.light\)\s*\{/m)).toEqual(
+      changed("dark"),
+    );
+  });
+
+  it("changes the edges, textSecondary and accentEdge, and no other token", () => {
+    for (const t of ["light", "dark"] as const) {
+      expect(Object.keys(changed(t)).sort()).toEqual(
+        [
+          "accentEdge",
+          "border",
+          "cardRing",
+          "edge",
+          "edgeStrong",
+          "mutedForeground",
+          "textSecondary",
+        ].sort(),
+      );
     }
   });
 });

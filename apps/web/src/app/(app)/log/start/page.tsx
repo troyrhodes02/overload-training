@@ -74,9 +74,9 @@ export default async function StartWorkoutPage({
             aria-describedby="unfinished-warning-text"
             className="rounded-lg border border-attention bg-card p-6"
           >
-            <p id="unfinished-warning" className="font-medium">
+            <h1 id="unfinished-warning" className="font-medium">
               {copy.title}
-            </p>
+            </h1>
             <p
               id="unfinished-warning-text"
               className="mt-1 text-sm text-muted-foreground"
@@ -106,7 +106,7 @@ export default async function StartWorkoutPage({
 
   return (
     <section className="space-y-4">
-      <p className="font-medium">Where are you training?</p>
+      <h1 className="font-medium">Where are you training?</h1>
       <div className="rounded-lg border border-border bg-card p-4">
         <GymPicker
           mode="start"

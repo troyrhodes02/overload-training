@@ -501,7 +501,7 @@ function RecipientPicker({ onPick }: { onPick: (p: PersonDto) => void }) {
                 <button
                   type="button"
                   onClick={() => onPick(p)}
-                  className="flex min-h-14 w-full flex-col justify-center px-4 py-2 text-left outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                  className="flex min-h-14 w-full flex-col justify-center px-4 py-2 text-left hover:bg-surface-raised focus-visible:-outline-offset-2"
                 >
                   <span className="truncate text-[15px] font-semibold">
                     {p.displayName ?? `@${p.username}`}

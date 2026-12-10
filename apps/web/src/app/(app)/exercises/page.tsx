@@ -48,7 +48,7 @@ export default async function ExerciseLibraryPage({ searchParams }: PageProps) {
       </LibraryControls>
 
       {/* Thumb-reach primary action on phones, at the bottom edge. */}
-      <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 border-t border-edge bg-canvas/95 px-4 py-3 backdrop-blur md:hidden">
+      <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 glass border-t border-edge px-4 py-3 md:hidden">
         <Button asChild className="h-11 w-full">
           <Link href="/exercises/new">
             <Plus aria-hidden />
@@ -108,7 +108,7 @@ function Results({
               >
                 <Link
                   href={`/exercises/${e.id}${query ? `?from=${encodeURIComponent(query)}` : ""}`}
-                  className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-md focus-visible:-outline-offset-2"
                 >
                   <ExerciseThumb name={e.name} imageUrl={e.imageUrl} />
                   <div className="min-w-0">

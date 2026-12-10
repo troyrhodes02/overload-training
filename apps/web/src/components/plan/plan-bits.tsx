@@ -28,7 +28,7 @@ export function MesocycleStatusBadge({
  */
 export function StickyActions({ children }: { children: ReactNode }) {
   return (
-    <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 border-t border-edge bg-canvas/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+    <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 border-t border-edge px-4 py-3 max-md:glass md:static md:border-0 md:p-0">
       <div className="mx-auto w-full max-w-screen-sm md:max-w-none">
         {children}
       </div>
@@ -40,7 +40,7 @@ export function BackLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href}
-      className="inline-flex min-h-11 items-center text-sm text-text-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="inline-flex min-h-11 items-center text-sm text-text-secondary hover:text-foreground"
     >
       ‹ {label}
     </Link>
@@ -100,7 +100,7 @@ export function ReadinessPanel({
             <li key={`${issue.code}-${i}`}>
               <Link
                 href={readinessIssueHref(mesocycleId, issue)}
-                className="flex min-h-11 items-center gap-2 rounded-sm px-1 text-sm hover:bg-surface-inset focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="flex min-h-11 items-center gap-2 rounded-sm px-1 text-sm hover:bg-surface-inset"
               >
                 <span className="flex-1">{readinessIssueMessage(issue)}</span>
                 <ChevronRight

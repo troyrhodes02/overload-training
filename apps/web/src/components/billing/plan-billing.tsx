@@ -437,7 +437,7 @@ function PlanBillingResolved({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-11 sm:h-9"
+                  className="h-11"
                   disabled={busy !== null}
                   onClick={() => {
                     setBusy("verify");
@@ -458,7 +458,7 @@ function PlanBillingResolved({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-11 sm:h-9"
+                  className="h-11"
                   onClick={() => window.location.reload()}
                 >
                   Already verified? Refresh
@@ -520,11 +520,7 @@ function CheckoutConfirm({
         {disclosure.leave}
       </p>
       <div className="flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
-        <Button
-          className="h-11 sm:h-9"
-          disabled={disabled}
-          onClick={onContinue}
-        >
+        <Button className="h-11" disabled={disabled} onClick={onContinue}>
           {busy ? (
             <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
           ) : null}
@@ -532,7 +528,7 @@ function CheckoutConfirm({
         </Button>
         <Button
           variant="ghost"
-          className="h-11 sm:h-9"
+          className="h-11"
           disabled={disabled}
           onClick={onBack}
         >

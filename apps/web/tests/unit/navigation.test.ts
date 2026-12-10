@@ -140,8 +140,9 @@ describe("the phone tab bar (design.md §2)", () => {
   it("is phone-only, labelled, glass, and marks the current tab", () => {
     expect(bar).toMatch(/md:hidden/);
     expect(bar).toMatch(/aria-label="Primary"/);
-    // "page" on the exact page, "true" anywhere else inside the destination.
-    expect(bar).toMatch(/pathname === d\.href \? "page" : "true"/);
+    // "page" on the exact page, "true" anywhere else inside the destination,
+    // from the navigation's one helper (A6 spec §10.1 item 3).
+    expect(bar).toMatch(/navAriaCurrent\(pathname, d\.href, true\)/);
     expect(bar).toMatch(/\bglass\b/);
     expect(bar).toMatch(/env\(safe-area-inset-bottom\)/);
     // A hidden bar is gone for the keyboard and assistive tech (inert).

@@ -221,7 +221,7 @@ export function SourceIntake({
         </Button>
       </header>
 
-      <main className="mx-auto w-full max-w-2xl flex-1 space-y-5 px-4 py-6 pb-24">
+      <div className="mx-auto w-full max-w-2xl flex-1 space-y-5 px-4 py-6 pb-24">
         <div>
           <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">
             How is your plan saved?
@@ -282,7 +282,7 @@ export function SourceIntake({
               aria-disabled={busy || parts.length >= MAX_PARTS}
               aria-label="Choose files to upload, or drop them here"
               data-dragging={dragging || undefined}
-              className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-edge bg-card p-6 text-center outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring data-[dragging]:border-primary data-[dragging]:bg-muted aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+              className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-edge bg-card p-6 text-center transition-colors hover:bg-muted/50 data-[dragging]:border-primary data-[dragging]:bg-muted aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
               onClick={() => {
                 if (!uploadDisabled) fileInput.current?.click();
               }}
@@ -395,9 +395,9 @@ export function SourceIntake({
             <p className="flex-1 text-destructive">{error}</p>
           </div>
         )}
-      </main>
+      </div>
 
-      <div className="sticky bottom-(--tabbar-space) border-t border-edge bg-canvas/95 px-4 py-3 backdrop-blur">
+      <div className="glass sticky bottom-(--tabbar-space) border-t border-edge px-4 py-3">
         <div className="mx-auto flex max-w-2xl flex-col gap-3 md:flex-row md:items-center md:gap-6">
           {usage && <UsageMeter usage={usage} className="md:flex-1" />}
           <Button

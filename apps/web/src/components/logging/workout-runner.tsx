@@ -306,12 +306,12 @@ export function WorkoutRunner({
         <Link
           href="/"
           aria-label="Back to Today"
-          className="layered-card grid size-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="layered-card grid size-11 place-items-center rounded-full"
         >
           <ChevronLeft aria-hidden className="size-5" />
         </Link>
         <div className="min-w-0 text-center">
-          <h1 className="truncate text-[17px] leading-6 font-semibold">
+          <h1 className="line-clamp-2 text-[17px] leading-6 font-semibold break-words">
             {workout.sessionName}
           </h1>
           <p className="truncate text-[13px] text-text-secondary tabular-nums">
@@ -384,7 +384,7 @@ export function WorkoutRunner({
                   <span
                     key={e.loggedExerciseId}
                     className={cn(
-                      "h-1.5 rounded-full transition-[width]",
+                      "h-1.5 rounded-full transition-[width] motion-reduce:transition-none",
                       n === index ? "w-4.5 bg-primary" : "w-1.5",
                       n !== index &&
                         (s === "done" || s === "not_done"

@@ -93,7 +93,7 @@ function Capsule({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="group grid size-11 shrink-0 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="group grid size-11 shrink-0 place-items-center rounded-full"
     >
       <span
         aria-hidden
@@ -140,7 +140,7 @@ function ArticleRow({
       onClick={onOpen}
       aria-label={article ? `${article.title}, ${sub}` : HELP_COPY.helpArticle}
       data-help-article-row={article?.id ?? ""}
-      className="layered-card flex min-h-14 w-full items-center gap-3 rounded-card px-4 py-3 text-left hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="layered-card flex min-h-14 w-full items-center gap-3 rounded-card px-4 py-3 text-left hover:bg-surface-raised"
     >
       <IconTile icon={HELP_ICONS[icon]} />
       <span className="grid min-w-0 flex-1 gap-0.5">
@@ -205,8 +205,9 @@ const TITLE =
  * pushing further and Back returning; the sheet never navigates, so it shows
  * no deep link, tour or contact link (RD-A5-9). The explanation renders at
  * once; article text comes from the catalogue, loaded on demand with a
- * one-line skeleton (RD-A5-52). Reduce Motion: it fades instead of sliding
- * or scaling; the surface is solid, so Reduce Transparency changes nothing.
+ * one-line skeleton (RD-A5-52). Reduce Motion: it appears and leaves at
+ * once, with no slide, scale or fade (RD-A6-105); the surface is solid, so
+ * Reduce Transparency changes nothing.
  *
  * It is rendered inside its Dialog.Root at all times, as the Layered dialog
  * is: Radix mounts the overlay and content only while open and keeps them
@@ -231,7 +232,7 @@ export function HelpSheet({
           (the runner's NO_SWIPE list; React events bubble from a portal). */}
       <DialogPrimitive.Overlay
         data-help-overlay=""
-        className="fixed inset-0 z-50 bg-scrim duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0"
+        className="fixed inset-0 z-50 bg-scrim duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none!"
       />
       <DialogPrimitive.Content
         aria-describedby={undefined}
@@ -246,8 +247,9 @@ export function HelpSheet({
           "inset-x-0 bottom-0 rounded-t-sheet px-5 pt-2.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))]",
           // From 768: a centred dialog, 560 wide.
           "md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:max-h-[85dvh] md:w-[560px] md:max-w-[calc(100%-2rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[24px] md:p-6",
-          // Standard motion; Reduce Motion keeps only the fade.
-          "duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+          // Standard motion. Under Reduce Motion the sheet appears and leaves
+          // at once, as the overlay primitives do (RD-A6-93, RD-A6-105).
+          "duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none!",
           "motion-safe:max-md:data-[state=closed]:slide-out-to-bottom-8 motion-safe:max-md:data-[state=open]:slide-in-from-bottom-8",
           "motion-safe:md:data-[state=closed]:zoom-out-95 motion-safe:md:data-[state=open]:zoom-in-95",
         )}

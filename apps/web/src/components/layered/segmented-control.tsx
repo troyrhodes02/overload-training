@@ -17,7 +17,7 @@ export type Segment = {
 
 const itemClass = (selected: boolean) =>
   cn(
-    "inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-3 text-[15px] leading-5 font-semibold whitespace-nowrap transition-colors duration-150 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+    "relative inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-3 text-[15px] leading-5 font-semibold whitespace-nowrap transition-colors duration-150 motion-reduce:transition-none before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']",
     selected
       ? "bg-surface text-foreground ring-1 ring-edge-strong"
       : "text-text-secondary hover:text-foreground",
@@ -27,7 +27,8 @@ const itemClass = (selected: boolean) =>
  * The Layered segmented control (design.md §5.1; A4 §15). Two modes:
  * links, for segments that are URLs (a nav whose current item carries
  * `aria-current`), or a tablist for in-page state (← → move the choice).
- * 36 tall inside a 44 hit row; no glow on the selected segment (OD-15).
+ * 36 tall inside a 44 hit row (each option's hit area is the full 44 row,
+ * A6 RD-A6-92); no glow on the selected segment (OD-15).
  */
 export function SegmentedControl({
   segments,

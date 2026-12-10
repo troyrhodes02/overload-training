@@ -52,7 +52,7 @@ export function BillingQuestions() {
           >
             <Accordion.Header asChild>
               <h3>
-                <Accordion.Trigger className="group flex min-h-12 w-full items-center justify-between gap-3 py-3 text-left text-base leading-[22px] text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                <Accordion.Trigger className="group flex min-h-12 w-full items-center justify-between gap-3 py-3 text-left text-base leading-[22px] text-foreground">
                   {q.title}
                   <ChevronDown
                     aria-hidden

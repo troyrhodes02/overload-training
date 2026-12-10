@@ -116,7 +116,7 @@ export function ExerciseRecords({
       {/* The rep-record frontier is Pro (null when withheld on Free). */}
       {!planUnknown && repRecords !== null && repRecords.length > 0 ? (
         <details className="layered-card group rounded-card">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-[15px] font-semibold text-accent-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-card px-4 text-[15px] font-semibold text-accent-text [&::-webkit-details-marker]:hidden">
             All rep records
             <ChevronRight
               aria-hidden

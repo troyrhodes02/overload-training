@@ -6,6 +6,7 @@ import { Settings } from "lucide-react";
 import { OverloadLockup } from "@/components/brand/overload-lockup";
 import { PlaceholderAvatar } from "@/components/layered/avatar";
 import { cn } from "@/lib/utils";
+import { navAriaCurrent } from "@/lib/navigation/current";
 import { tourAnchor } from "@/lib/tour/steps";
 import type { ShellAccount } from "./shell-account";
 import {
@@ -82,7 +83,7 @@ export function AppNav({
         </span>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 pb-3">
+      <div className="-mt-1 flex-1 overflow-y-auto px-3 pt-1 pb-3">
         <ul className="flex flex-col gap-1">
           {DESTINATIONS.map((d) => {
             const Icon = d.icon;
@@ -93,7 +94,7 @@ export function AppNav({
                 <Link
                   href={d.href}
                   aria-current={
-                    active && pathname === d.href ? "page" : undefined
+                    active ? navAriaCurrent(pathname, d.href, true) : undefined
                   }
                   {...(d.tourAnchor ? tourAnchor(d.tourAnchor) : {})}
                   className={cn(
@@ -128,14 +129,12 @@ export function AppNav({
                             href={c.href}
                             aria-current={
                               on
-                                ? pathname === c.href
-                                  ? "page"
-                                  : "true"
+                                ? navAriaCurrent(pathname, c.href, true)
                                 : undefined
                             }
                             {...(c.tourAnchor ? tourAnchor(c.tourAnchor) : {})}
                             className={cn(
-                              "flex min-h-9 items-center gap-2 rounded-control px-2.5 text-[14px]",
+                              "flex min-h-11 items-center gap-2 rounded-control px-2.5 text-[14px]",
                               on
                                 ? "font-semibold text-foreground"
                                 : "text-text-secondary hover:text-foreground",
@@ -169,7 +168,7 @@ export function AppNav({
               // "page" on the link's own page; "true" on its pages below it,
               // as the destinations' sub-pages do.
               aria-current={
-                on ? (pathname === l.href ? "page" : "true") : undefined
+                on ? navAriaCurrent(pathname, l.href, true) : undefined
               }
               title={l.label}
               {...(l.tourAnchor ? tourAnchor(l.tourAnchor) : {})}

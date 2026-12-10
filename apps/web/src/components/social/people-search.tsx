@@ -91,7 +91,7 @@ export function PeopleSearch({
                 <button
                   type="button"
                   onClick={() => onPick(p)}
-                  className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-muted/50 focus-visible:-outline-offset-2"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">

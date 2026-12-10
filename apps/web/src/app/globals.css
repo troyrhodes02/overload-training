@@ -212,6 +212,51 @@
   }
 }
 
+/*
+  Increase Contrast (Overload 2.0 A6, spec §10.1 item 9; RD-A6-23, RD-A6-50).
+  The values are increasedContrast(colors) from
+  packages/shared/src/design/contrast-mode.ts, hand-written here because the
+  web has no token build step: edges at double alpha, textSecondary 10% toward
+  text, accentEdge at the accent, and the shadcn names that mirror them. Only
+  the changed names are set; no token value changes. The three blocks follow
+  the theme blocks above in the same order (light, the Dark appearance,
+  System on a dark device), so the cascade resolves as theirs does.
+  apps/web/tests/unit/design-tokens.test.ts pins every value.
+*/
+@media (prefers-contrast: more) {
+  :root {
+    --muted-foreground: #4f586c;
+    --border: #0c12203e;
+    --edge: #0c122028;
+    --edge-strong: #0c12203e;
+    --card-ring: #0c122034;
+    --text-secondary: #4f586c;
+    --accent-edge: #0159fd;
+  }
+
+  .dark {
+    --muted-foreground: #a3abb9;
+    --border: #ffffff42;
+    --edge: #ffffff28;
+    --edge-strong: #ffffff42;
+    --card-ring: #ffffff42;
+    --text-secondary: #a3abb9;
+    --accent-edge: #1a66ff;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light) {
+      --muted-foreground: #a3abb9;
+      --border: #ffffff42;
+      --edge: #ffffff28;
+      --edge-strong: #ffffff42;
+      --card-ring: #ffffff42;
+      --text-secondary: #a3abb9;
+      --accent-edge: #1a66ff;
+    }
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -335,7 +380,25 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  /*
+    Keyboard focus (Overload 2.0 A6, spec §10.1 item 2; RD-A6-19): one 2 px
+    outline in the ring color at a 2 px offset, for every focusable element.
+    It passes 3:1 on canvas, surface and surfaceRaised in both themes, and as
+    an outline (not a box-shadow) it stays in forced-colors mode, where it
+    takes the system highlight. Components do not draw their own focus ring:
+    the guard in tests/unit/web-accessibility-guards.test.ts refuses
+    outline-none without a listed reason, and box-shadow focus rings.
+  */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline-color: Highlight;
+    }
   }
   body {
     @apply bg-background text-foreground;

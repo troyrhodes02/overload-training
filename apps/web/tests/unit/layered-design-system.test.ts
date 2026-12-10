@@ -82,7 +82,7 @@ describe("Layered contrast (design.md §2.4)", () => {
       bg: "surface",
       min: 3,
       reason:
-        "never the only cue (RD-A6-24): the current set and selected items also carry weight, and focus is the outline",
+        "never the only cue (RD-A6-24): the current set and selected items also carry weight, and focus is the outline (the set editor's fields: a 2 px accentText underline, RD-A6-101)",
     },
     {
       fg: "accentEdge",
@@ -109,7 +109,7 @@ describe("Layered contrast (design.md §2.4)", () => {
       bg: "surfaceInset",
       min: 3,
       reason:
-        "the 2 px offset places the focus outline on the parent, never on an inset field",
+        "the 2 px offset places the focus outline on the parent, never on an inset field; menu items keep that offset, and no inset outline sits on this hover fill (RD-A6-102)",
     },
     {
       fg: "edge",

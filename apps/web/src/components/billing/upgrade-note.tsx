@@ -121,7 +121,7 @@ export function UpgradeNoteView({
           {message}{" "}
           <Link
             href={UPGRADE_HREF}
-            className="rounded-sm font-semibold text-accent-text underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="rounded-sm font-semibold text-accent-text underline-offset-2 hover:underline"
           >
             {EXPLORE_PRO}
           </Link>

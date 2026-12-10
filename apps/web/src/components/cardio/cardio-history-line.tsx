@@ -51,7 +51,7 @@ export function CardioHistoryLine({
           type="button"
           onClick={() => setOpen(true)}
           aria-label={`Edit cardio: ${shown.type}, ${shown.durationMin} minutes, ${entry.dateLabel}`}
-          className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+          className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-raised focus-visible:-outline-offset-2"
         >
           {body}
           <span className="flex items-center gap-1 text-text-secondary">

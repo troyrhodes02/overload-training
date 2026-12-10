@@ -82,7 +82,7 @@ export function PickerList({
                 disabled={inSession}
                 aria-disabled={inSession}
                 onClick={() => setChosen(e)}
-                className="flex min-h-14 w-full items-center gap-3 px-3 py-1 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:opacity-60"
+                className="flex min-h-14 w-full items-center gap-3 px-3 py-1 text-left focus-visible:-outline-offset-2 disabled:cursor-default disabled:opacity-60"
               >
                 <ExerciseThumb name={e.name} imageUrl={e.imageUrl} />
                 <span className="min-w-0 flex-1">

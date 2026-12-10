@@ -113,7 +113,7 @@ export function SiteMobileNav({ actions }: { actions: ReactNode }) {
                     onClick={() => setOpen(false)}
                     aria-current={current ? "page" : undefined}
                     className={cn(
-                      "flex min-h-12 items-center rounded-md px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                      "flex min-h-12 items-center rounded-md px-3 text-sm font-medium",
                       current
                         ? "bg-primary/10 font-semibold text-primary"
                         : "text-muted-foreground hover:bg-accent hover:text-foreground",

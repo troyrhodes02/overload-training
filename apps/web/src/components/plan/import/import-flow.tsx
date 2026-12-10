@@ -536,7 +536,7 @@ function ReviewStep({
           {/* Phones: the action sits at the end of the content, as before.
               md+: it pins to the bottom of the viewport so Create plan is
               always reachable. */}
-          <div className="flex items-center justify-between gap-3 md:sticky md:bottom-0 md:z-10 md:-mx-2 md:border-t md:border-edge md:bg-canvas/95 md:px-2 md:py-3 md:backdrop-blur xl:mx-0 xl:px-0">
+          <div className="flex items-center justify-between gap-3 md:sticky md:bottom-0 md:z-10 md:-mx-2 md:border-t md:border-edge md:px-2 md:py-3 md:glass xl:mx-0 xl:px-0">
             {blocked ? (
               <span className="flex items-center gap-2 text-sm text-destructive">
                 <TriangleAlert aria-hidden className="size-4" />
@@ -734,15 +734,17 @@ function TextSaveField({
   placeholder: string;
   onSave: (value: string) => void;
 }) {
+  const id = React.useId();
   return (
     <div className="space-y-1">
       <div className="flex items-center gap-2">
-        <label className="text-xs font-medium text-text-secondary">
+        <label htmlFor={id} className="text-xs font-medium text-text-secondary">
           {label}
         </label>
         <FieldStatusChip status={status} />
       </div>
       <Input
+        id={id}
         defaultValue={defaultValue}
         disabled={disabled}
         onBlur={(e) => {
@@ -845,6 +847,7 @@ function ExerciseRow({
     );
   }
   const unresolved = isUnresolved(ex);
+  const rowName = draftExerciseName(ex.match);
   // Phones: the original stacked card (match, fields, chips). md+: one compact
   // row — the match on the left, sets / rep min / rep max on the right — by
   // placing the same three blocks on a grid (DOM order is unchanged).
@@ -872,18 +875,21 @@ function ExerciseRow({
       <div className="flex flex-wrap items-end gap-3 md:col-start-2 md:row-span-2 md:row-start-1 md:flex-nowrap">
         <NumField
           label="Sets"
+          rowName={rowName}
           field={ex.sets}
           disabled={disabled}
           onSave={(v) => save({ sets: v })}
         />
         <NumField
           label="Rep min"
+          rowName={rowName}
           field={ex.repMin}
           disabled={disabled}
           onSave={(v) => save({ repMin: v })}
         />
         <NumField
           label="Rep max"
+          rowName={rowName}
           field={ex.repMax}
           disabled={disabled}
           onSave={(v) => save({ repMax: v })}
@@ -1120,6 +1126,7 @@ function CustomExerciseForm({
         data-match-focus
         onChange={(e) => setName(e.target.value)}
         placeholder="Exercise name"
+        aria-label="Custom exercise name"
       />
       <div className="flex gap-2">
         <NativeSelect
@@ -1179,27 +1186,40 @@ function CustomExerciseForm({
   );
 }
 
+/** The name a review row goes by: the matched exercise, or the plan's words. */
+function draftExerciseName(match: DraftMatch): string {
+  return match.kind === "matched" || match.kind === "custom_staged"
+    ? match.name
+    : match.raw;
+}
+
 function NumField({
   label,
+  rowName,
   field,
   disabled,
   onSave,
 }: {
   label: string;
+  /** The exercise the row is for, so the field's name says which row. */
+  rowName: string;
   field: DraftField<number>;
   disabled: boolean;
   onSave: (value: number | null) => void;
 }) {
   const current = field.value?.toString() ?? "";
+  const id = React.useId();
   return (
     <div className="space-y-1">
       <div className="flex items-center gap-1">
-        <label className="text-xs font-medium text-text-secondary">
+        <label htmlFor={id} className="text-xs font-medium text-text-secondary">
           {label}
         </label>
         <FieldStatusChip status={field.status} />
       </div>
       <Input
+        id={id}
+        aria-label={`${label} for ${rowName}`}
         key={`num-${current}-${field.status}`}
         inputMode="numeric"
         className="h-11 w-16 tabular-nums md:h-9"

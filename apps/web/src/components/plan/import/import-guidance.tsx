@@ -89,7 +89,7 @@ Hammer Curl: 2 x 10-12`;
 export function ImportGuide() {
   return (
     <details className="group layered-card rounded-card">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium outline-none select-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-card px-4 py-3 text-sm font-medium select-none [&::-webkit-details-marker]:hidden">
         How to format your plan
         <span className="ml-auto hidden text-xs font-normal text-text-secondary sm:inline">
           Up to {MAX_DAYS} days, {MAX_EXERCISES_PER_DAY} exercises a day

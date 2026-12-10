@@ -76,7 +76,7 @@ export function GuidedTours({
         className={cn(
           "m-0 list-none p-0",
           layout === "row"
-            ? "-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-1 motion-reduce:snap-none"
+            ? "-mx-4 -mt-1 flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-4 px-4 py-1 motion-reduce:snap-none"
             : "grid grid-cols-2 gap-2.5",
         )}
       >
@@ -106,7 +106,7 @@ export function TourCard({ tour }: { tour: TourDefinition }) {
       onClick={() => tours?.start(tour.id)}
       aria-label={tourCardLabel(tour)}
       {...tourStarter(tour.id)}
-      className="layered-card flex min-h-32 flex-col items-start gap-3 rounded-card p-4 text-left hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="layered-card flex min-h-32 flex-col items-start gap-3 rounded-card p-4 text-left hover:bg-surface-raised"
     >
       <span
         aria-hidden

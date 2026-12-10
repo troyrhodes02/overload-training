@@ -238,7 +238,7 @@ function MonthHeader({
       <Link
         href={calendarHref(target)}
         aria-label={dir === "prev" ? "Previous month" : "Next month"}
-        className="-m-2 flex size-11 items-center justify-center rounded-md text-text-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="-m-2 flex size-11 items-center justify-center rounded-md text-text-secondary hover:text-foreground"
       >
         <Icon className="size-4" />
       </Link>
@@ -308,7 +308,7 @@ function DayCell({
       onClick={onSelect}
       onKeyDown={onKeyDown}
       onFocus={onFocus}
-      className="flex min-h-12 w-full flex-col items-center justify-start gap-1 rounded-md pt-1 hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="flex min-h-12 w-full flex-col items-center justify-start gap-1 rounded-md pt-1 hover:bg-surface-raised"
     >
       <span
         className={cn(
@@ -415,7 +415,7 @@ function DayPanel({
                       month,
                       date,
                     )}
-                    className="block hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="block hover:bg-surface-raised focus-visible:-outline-offset-2"
                   >
                     {row}
                   </Link>

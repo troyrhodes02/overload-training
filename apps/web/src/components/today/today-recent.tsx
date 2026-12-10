@@ -25,7 +25,7 @@ export function TodayRecent({ recent }: { recent: RecentWorkoutDto[] }) {
             <li key={w.loggedSessionId}>
               <Link
                 href={`/history/${w.loggedSessionId}`}
-                className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 hover:bg-surface-raised focus-visible:-outline-offset-2"
               >
                 <span className="min-w-0">
                   <span className="block truncate text-[15px] font-medium">

@@ -129,7 +129,7 @@ export function InvitationCard({
               <button
                 type="button"
                 onClick={takeTour}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent-soft px-3.5 text-[15px] font-semibold text-accent-text ring-1 ring-accent-edge ring-inset hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent-soft px-3.5 text-[15px] font-semibold text-accent-text ring-1 ring-accent-edge ring-inset hover:brightness-95"
               >
                 <HELP_ICONS.start
                   aria-hidden
@@ -141,7 +141,7 @@ export function InvitationCard({
               <button
                 type="button"
                 onClick={decline}
-                className="inline-flex min-h-11 items-center rounded-full px-2 text-[15px] font-semibold text-text-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="inline-flex min-h-11 items-center rounded-full px-2 text-[15px] font-semibold text-text-secondary hover:text-foreground"
               >
                 {INVITATION_COPY.notNow}
               </button>
@@ -151,7 +151,7 @@ export function InvitationCard({
             type="button"
             onClick={decline}
             aria-label={INVITATION_COPY.dismiss}
-            className="-mt-2.5 -mr-2.5 grid size-11 shrink-0 place-items-center rounded-full text-text-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="-mt-2.5 -mr-2.5 grid size-11 shrink-0 place-items-center rounded-full text-text-secondary hover:text-foreground"
           >
             <HELP_ICONS.close
               aria-hidden

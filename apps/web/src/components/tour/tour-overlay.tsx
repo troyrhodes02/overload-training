@@ -235,7 +235,7 @@ export function TourOverlay({
           onInteractOutside={(e) => e.preventDefault()}
           className={cn(
             "fixed z-50 flex flex-col gap-3 rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-float outline-none",
-            "duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none",
+            "duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none!",
             isNote
               ? "top-1/2 left-1/2 w-[min(20rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2"
               : isPhone

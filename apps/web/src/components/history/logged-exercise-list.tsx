@@ -86,7 +86,7 @@ export function LoggedExerciseList({
 
   return (
     <div className="grid gap-3">
-      <label className="flex min-h-11 items-center gap-2 rounded-control bg-surface-raised px-3 ring-1 ring-edge ring-inset focus-within:ring-2 focus-within:ring-ring">
+      <label className="flex min-h-11 items-center gap-2 rounded-control bg-surface-raised px-3 ring-1 ring-edge ring-inset has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring">
         <Search
           aria-hidden
           strokeWidth={1.75}
@@ -107,7 +107,7 @@ export function LoggedExerciseList({
             type="button"
             onClick={() => setQuery("")}
             aria-label={LOGGED_EXERCISES_COPY.clearSearch}
-            className="-mr-2 inline-flex size-11 items-center justify-center rounded-full text-text-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="-mr-2 inline-flex size-11 items-center justify-center rounded-full text-text-secondary hover:text-foreground"
           >
             <X aria-hidden className="size-4" />
           </button>
@@ -124,7 +124,7 @@ export function LoggedExerciseList({
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label={LOGGED_EXERCISES_COPY.sortMenuLabel(sort)}
-            className="-mr-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[15px] font-semibold text-accent-text hover:bg-accent-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="-mr-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[15px] font-semibold text-accent-text hover:bg-accent-soft"
           >
             <ArrowUpDown aria-hidden strokeWidth={2} className="size-4" />
             {LOGGED_EXERCISES_COPY.sortLabels[sort]}
@@ -155,7 +155,7 @@ export function LoggedExerciseList({
           <button
             type="button"
             onClick={() => setQuery("")}
-            className="inline-flex min-h-11 items-center rounded-full px-3.5 text-[15px] font-semibold text-accent-text hover:bg-accent-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="inline-flex min-h-11 items-center rounded-full px-3.5 text-[15px] font-semibold text-accent-text hover:bg-accent-soft"
           >
             {LOGGED_EXERCISES_COPY.clearSearch}
           </button>

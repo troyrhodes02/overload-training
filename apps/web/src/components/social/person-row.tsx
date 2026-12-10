@@ -30,7 +30,7 @@ export function PersonRow({
       {href ? (
         <Link
           href={href}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-md"
         >
           {body}
           {trailing ? null : (

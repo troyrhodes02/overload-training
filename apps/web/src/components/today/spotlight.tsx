@@ -44,7 +44,7 @@ export function SpotlightCard({ spotlight }: { spotlight: SpotlightDto }) {
       href={s.historyHref}
       aria-label={s.accessibilityLabel}
       data-spotlight-state={s.state}
-      className="block rounded-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="block rounded-card"
     >
       <LayeredCard hero className="grid gap-2.5">
         <span className="flex items-start justify-between gap-3">

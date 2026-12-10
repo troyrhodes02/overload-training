@@ -13,7 +13,7 @@ export function SpotlightRetry() {
       type="button"
       disabled={pending}
       onClick={() => start(() => router.refresh())}
-      className="inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-[15px] font-semibold text-accent-text hover:bg-accent-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:text-text-secondary"
+      className="inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-[15px] font-semibold text-accent-text hover:bg-accent-soft disabled:text-text-secondary"
     >
       {SPOTLIGHT_COPY.retry}
     </button>

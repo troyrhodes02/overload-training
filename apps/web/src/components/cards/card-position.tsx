@@ -97,7 +97,7 @@ export function PositionGrid({
               onClick={() => onChange(p)}
               onKeyDown={onKeyDown}
               className={cn(
-                "flex size-11 rounded-[10px] p-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default motion-reduce:transition-none",
+                "flex size-11 rounded-[10px] p-2 transition-colors disabled:cursor-default motion-reduce:transition-none",
                 on
                   ? "bg-primary"
                   : "bg-surface-raised ring-1 ring-edge ring-inset hover:bg-surface-inset",

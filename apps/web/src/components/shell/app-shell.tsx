@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AppNav } from "./app-nav";
 import type { ShellAccount } from "./shell-account";
 import { AppearanceSync } from "./appearance-sync";
+import { MAIN_ID, SkipLink } from "./skip-link";
 import { TabBar } from "./tab-bar";
 import { OverloadLockup } from "@/components/brand/overload-lockup";
 import { Toaster } from "@/components/ui/sonner";
@@ -54,6 +55,8 @@ export function AppShell({
   return (
     <TourProvider autoStart={tourAutoStart}>
       <div className="flex min-h-dvh flex-col md:flex-row">
+        {/* The first tab stop: past the navigation to the page (A6). */}
+        <SkipLink />
         <AppearanceSync appearance={appearance} />
         {/* Left rail at md+; renders nothing below md. */}
         <AppNav account={account} isAdmin={isAdmin} />
@@ -69,7 +72,12 @@ export function AppShell({
           {/* A page that needs room (the plan-import review) renders an element with
               data-wide-page; :has() widens the region for that page only. Every
               other page keeps the phone-width column. */}
-          <main className="mx-auto w-full max-w-screen-sm flex-1 px-4 pt-2 pb-[calc(1.5rem+var(--tabbar-space))] has-[[data-wide-page]]:max-w-screen-2xl md:pt-6">
+          <main
+            id={MAIN_ID}
+            // The skip link's target: it makes main focusable only while it
+            // holds that focus, and no ring shows (A6 §10.1 item 1; RD-A6-104).
+            className="mx-auto w-full max-w-screen-sm flex-1 outline-none px-4 pt-2 pb-[calc(1.5rem+var(--tabbar-space))] has-[[data-wide-page]]:max-w-screen-2xl md:pt-6"
+          >
             {children}
           </main>
         </div>
