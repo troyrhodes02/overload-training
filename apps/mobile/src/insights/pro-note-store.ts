@@ -1,20 +1,24 @@
 import { useSyncExternalStore } from "react";
+import {
+  PRO_NOTE_DISMISS_KEY,
+  type ProNoteSurface,
+} from "@overload/shared/entitlements/copy";
+
+export type { ProNoteSurface };
 
 /**
  * Which Pro notes the lifter dismissed in THIS run of the app (Pitch 21g
  * RD-12). Kept in memory only: the phone has no preference store, and the
  * note is presentation, never the enforcement (the server already withheld
  * the call). It returns on the next launch, which keeps it rare and quiet.
+ *
+ * Overload 2.0 A6 (spec §7.1; RD-A6-18): the surfaces are the shared ones,
+ * keyed by the same `PRO_NOTE_DISMISS_KEY` map as the web. The summary and
+ * Today's finished state share `day-complete`, as on the web. The shipped
+ * keys (`summary`, `exercise-history`) lived only until the app restarted,
+ * and an update restarts it, so nothing a lifter chose is lost.
  */
-export type ProNoteSurface =
-  | "exercise-card"
-  | "summary"
-  | "today-plan"
-  | "exercise-history"
-  /** Overload 2.0 A4: the one note that ends History → Exercises on Free. */
-  | "history-exercises";
-
-let dismissed = new Set<ProNoteSurface>();
+let dismissed = new Set<string>();
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void): () => void {
@@ -23,13 +27,15 @@ function subscribe(listener: () => void): () => void {
 }
 
 export function dismissProNote(surface: ProNoteSurface): void {
-  if (dismissed.has(surface)) return;
-  dismissed = new Set(dismissed).add(surface);
+  const key = PRO_NOTE_DISMISS_KEY[surface];
+  if (dismissed.has(key)) return;
+  dismissed = new Set(dismissed).add(key);
   listeners.forEach((l) => l());
 }
 
 export function useProNoteDismissed(surface: ProNoteSurface): boolean {
-  return useSyncExternalStore(subscribe, () => dismissed.has(surface));
+  const key = PRO_NOTE_DISMISS_KEY[surface];
+  return useSyncExternalStore(subscribe, () => dismissed.has(key));
 }
 
 /** Forget every dismissal: on sign-out (clearAccountQueries) and in tests. */

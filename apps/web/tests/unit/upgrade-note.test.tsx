@@ -5,6 +5,10 @@ import {
   UpgradeNoteView,
 } from "@/components/billing/upgrade-note";
 import { UPGRADE_HREF } from "@/lib/billing/config";
+import {
+  PRO_NOTE,
+  PRO_NOTE_SURFACES,
+} from "@overload/shared/entitlements/copy";
 import { ExerciseRecords } from "@/components/exercises/history/exercise-records";
 import { SessionHistoryList } from "@/components/exercises/history/session-history-list";
 import type {
@@ -21,46 +25,35 @@ import type {
 
 const noop = () => {};
 
-describe("UpgradeNoteView", () => {
-  it("block: a title, one sentence, and Explore Pro linking to the plan flow", () => {
-    const html = renderToStaticMarkup(
-      <UpgradeNoteView
-        variant="block"
-        titleId="t1"
-        title="Strength insights are part of Pro"
-        message="See estimated strength trends, personal-record insights, and smarter progression recommendations based on your training history."
-        onDismiss={noop}
-      />,
-    );
-    expect(UPGRADE_HREF).toBe("/settings/billing");
-    expect(html).toContain('href="/settings/billing"');
-    expect(html).toContain(">Explore Pro<");
-    expect(html).toContain('aria-labelledby="t1"');
-    expect(html).toContain('<h2 id="t1"');
-    expect(html).toContain("Strength insights are part of Pro");
-    // Dismissible by keyboard: a real button with an accessible name.
-    expect(html).toMatch(
-      /<button[^>]*aria-label="Dismiss: Strength insights are part of Pro"/,
-    );
-    // No blur, no fake preview, no countdown.
-    expect(html).not.toMatch(/blur|countdown|days left/i);
-  });
-
-  it("inline: one sentence and the same action", () => {
-    const html = renderToStaticMarkup(
-      <UpgradeNoteView
-        titleId="t2"
-        message="Progress, hold, and deload calls for this lift are part of Pro."
-        onDismiss={noop}
-      />,
-    );
-    expect(html).toContain("calls for this lift are part of Pro.");
-    expect(html).toContain('href="/settings/billing"');
-    expect(html).not.toContain("<h2");
-  });
+describe("UpgradeNoteView (Overload 2.0 A6 N1)", () => {
+  it.each(PRO_NOTE_SURFACES)(
+    "%s: the shared words, tinted with sparkles, Explore Pro, and a 44 px dismiss",
+    (surface) => {
+      const html = renderToStaticMarkup(
+        <UpgradeNoteView surface={surface} onDismiss={noop} />,
+      );
+      const { title, message } = PRO_NOTE[surface];
+      expect(html).toContain(message.replace(/'/g, "&#x27;"));
+      if (title) expect(html).toContain(title);
+      // One form in every place (RD-A6-5): the tint, its edge, sparkles.
+      expect(html).toMatch(/class="[^"]*bg-accent-soft[^"]*ring-accent-edge/);
+      expect(html).toContain("lucide-sparkles");
+      expect(html).not.toContain("lucide-lock");
+      expect(html).toContain('role="note"');
+      expect(UPGRADE_HREF).toBe("/settings/billing");
+      expect(html).toContain('href="/settings/billing"');
+      expect(html).toContain(">Explore Pro<");
+      // Dismissible by keyboard: a real 44 px button with a name.
+      expect(html).toMatch(
+        /<button[^>]*class="[^"]*size-11[^"]*"[^>]*aria-label="Dismiss the Pro note"/,
+      );
+      // No blur, no fake preview, no countdown, no glow (OD-15).
+      expect(html).not.toMatch(/blur|countdown|days left|shadow-glow/i);
+    },
+  );
 
   it("is never server-rendered (no flash of a note the lifter dismissed)", () => {
-    expect(renderToStaticMarkup(<UpgradeNote surface="x" message="m" />)).toBe(
+    expect(renderToStaticMarkup(<UpgradeNote surface="exerciseCard" />)).toBe(
       "",
     );
   });

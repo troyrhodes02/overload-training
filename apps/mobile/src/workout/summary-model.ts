@@ -1,4 +1,5 @@
 import type { LoggedWorkoutDetailDto } from "@overload/shared/contracts/logging";
+import { PLAN_CHECK_COPY } from "@overload/shared/entitlements/copy";
 import type { SessionProgressionSummaryDto } from "@overload/shared/contracts/progression";
 import { callView, type CallView } from "./insight-model";
 
@@ -68,4 +69,5 @@ export function goalProgressLabel(row: {
 }
 
 export const SUMMARY_DELOAD_LINE = "Deload week — recovery, not a verdict.";
-export const SUMMARY_CALLS_ERROR = "Couldn't load next-time calls.";
+/** The shared words (Overload 2.0 A6, spec §6.2), name kept for the tests. */
+export const SUMMARY_CALLS_ERROR = PLAN_CHECK_COPY.summary;

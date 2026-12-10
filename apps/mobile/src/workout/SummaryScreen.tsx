@@ -24,7 +24,6 @@ import { Ring } from "../ui/Ring";
 import { summaryHeader } from "@overload/shared/logging/workout-nav";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
-import { SUMMARY_PRO_NOTE } from "./insight-model";
 import { setValueLabel } from "./labels";
 import { loggedWorkoutHref } from "./routes";
 import {
@@ -202,7 +201,7 @@ export function SummaryScreen({
             {callsReady && goals.length > 0 ? <GoalRows rows={goals} /> : null}
 
             {callsReady && summary?.locked ? (
-              <ProNote surface="summary" message={SUMMARY_PRO_NOTE} />
+              <ProNote surface="dayComplete" />
             ) : null}
           </>
         ) : query.isError ? (

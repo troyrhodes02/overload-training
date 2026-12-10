@@ -14,6 +14,8 @@ import {
   type FeatureLine,
 } from "@overload/shared/billing/features";
 import * as marketing from "@/lib/marketing/copy";
+import { proHighlights } from "@/lib/billing/pro-highlights";
+import { helpArticle } from "@overload/shared/help/catalog";
 
 /**
  * Overload 2.0 A6 (spec §7.2, §15; RD-A6-2, RD-A6-15, RD-A6-16, RD-A6-49):
@@ -172,5 +174,109 @@ describe("/pricing and /welcome read the shared lists, words unchanged (PR 1)", 
       ...proFeatures({ client: "web", planImport: false }),
     ]);
     expect([...marketing.PRO_FEATURES]).toEqual(SHIPPED_PRO);
+  });
+});
+
+/**
+ * PR 4 (RD-A6-49): the trial notice and iPhone Plan & access (through
+ * `GET /me/plan` `proIncludes`) read `proHighlights`, which is now the shared
+ * lines, so their words change here, with the help articles beside them.
+ */
+describe("proHighlights is the shared Pro lines (PR 4)", () => {
+  it.each([
+    [{ client: "web" as const }, "web" as const],
+    [{ client: "app" as const }, "app" as const],
+    [{}, "web" as const],
+  ])(
+    "%j reads the shared %s lines, import only while it is on",
+    (opts, client) => {
+      for (const planImport of [true, false]) {
+        expect(
+          proHighlights({ ...opts, planImportEnabled: planImport }),
+        ).toEqual(proFeatures({ client, planImport }));
+      }
+    },
+  );
+
+  it("the before and after lines of §7.2, pinned", () => {
+    expect(proHighlights({ planImportEnabled: true })).toEqual([
+      "Progress, hold, and deload calls, with the weight to try and the reason",
+      "e1RM trend and stall detection",
+      "Rep records and the call each past session led to",
+      "Import a written plan",
+    ]);
+    expect(
+      proHighlights({ planImportEnabled: true, client: "app" }).at(-1),
+    ).toBe("Import a written plan, on the web");
+    const all = [
+      ...proHighlights({ planImportEnabled: true }),
+      ...proHighlights({ planImportEnabled: true, client: "app" }),
+    ].join("\n");
+    for (const retired of [
+      "with the weight to try and why, using your RIR",
+      "Estimated one-rep max trends and stall detection",
+      "Importing a plan you've already written",
+    ]) {
+      expect(all).not.toContain(retired);
+    }
+  });
+});
+
+/**
+ * Help parity (spec §15, design §9; RD-A6-36, RD-A6-86): `free-and-pro` says
+ * what the lists say. Each Pro line shown with import off names its Help term
+ * in the article's Pro section and never in its Free section. The import line
+ * is exempt: Help never presents plan import (RD-A5-69), so the article must
+ * not name it at all.
+ */
+describe("help parity: free-and-pro and the shared lists (PR 4)", () => {
+  const section = (
+    article: NonNullable<ReturnType<typeof helpArticle>>,
+    heading: string,
+  ): string => {
+    const out: string[] = [];
+    let inside = false;
+    for (const b of article.body) {
+      if (b.type === "h") {
+        inside = b.text === heading;
+        continue;
+      }
+      if (!inside) continue;
+      if (b.type === "p" || b.type === "callout") out.push(b.text);
+      if (b.type === "steps") out.push(...b.items);
+    }
+    return out.join("\n").toLowerCase();
+  };
+
+  it.each(["web", "ios"] as const)("on %s", (platform) => {
+    const article = helpArticle("free-and-pro", platform)!;
+    expect(article).not.toBeNull();
+    const pro = section(article, "Pro");
+    const free = section(article, "Free");
+    expect(pro.length).toBeGreaterThan(0);
+    expect(free.length).toBeGreaterThan(0);
+    const shown = PLAN_CAPABILITIES.pro.filter((c) => c !== "plan_import");
+    for (const cap of shown) {
+      const term = PRO_FEATURES[cap].helpTerm.toLowerCase();
+      expect([cap, pro.includes(term)]).toEqual([cap, true]);
+      expect([cap, free.includes(term)]).toEqual([cap, false]);
+    }
+    // No Pro line appears in the Free paragraph, word for word either.
+    for (const line of proFeatures({ client: "web", planImport: true })) {
+      expect(free).not.toContain(line.toLowerCase());
+    }
+    // Every "Free always includes" row is in the Free section's words.
+    for (const term of [
+      "logging every set",
+      "history",
+      "data export",
+      "no ads",
+    ]) {
+      expect([term, free.includes(term)]).toEqual([term, true]);
+    }
+    const whole = article.body
+      .map((b) => ("text" in b ? b.text : b.items.join(" ")))
+      .join(" ");
+    expect(whole).not.toMatch(/import/i);
   });
 });

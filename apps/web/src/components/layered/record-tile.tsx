@@ -1,5 +1,6 @@
 import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
+import { LOCK_COPY } from "@overload/shared/entitlements/copy";
 
 /**
  * A record tile (A4 design.md §6 H5; RD-A4-10): the label, the value in
@@ -26,7 +27,7 @@ export function RecordTile({
   return (
     <div
       role="group"
-      aria-label={locked ? `${label}, part of Pro` : spoken}
+      aria-label={locked ? `${label}${LOCK_COPY.spokenSuffix}` : spoken}
       data-locked={locked || undefined}
       className="layered-card flex min-h-[92px] flex-col rounded-card p-3.5"
     >
@@ -36,7 +37,7 @@ export function RecordTile({
       {locked ? (
         <span className="mt-2.5 flex items-center gap-1.5 text-[15px] leading-5 text-text-secondary">
           <Lock aria-hidden strokeWidth={2} className="size-4" />
-          Part of Pro
+          {LOCK_COPY.tile}
         </span>
       ) : (
         <>

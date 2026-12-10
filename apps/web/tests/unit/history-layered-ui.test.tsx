@@ -582,7 +582,14 @@ describe("ExerciseTrend (RD-A4-9)", () => {
     expect(host.textContent).toContain("8 reps in the best set");
     act(() => (tabs[0] as HTMLButtonElement).click());
     const panel = host.querySelector('[role="tabpanel"]')!;
-    expect(panel.textContent).toBe("e1RM trends are part of Pro.");
+    // A6 (RD-A6-4): the shared trend lock line, with the lock, the same
+    // words as the iPhone's.
+    expect(panel.textContent).toBe(
+      "The e1RM and weight trends are part of Pro.",
+    );
+    expect(
+      panel.querySelector('[data-testid="lock-line"] .lucide-lock'),
+    ).not.toBeNull();
   });
 
   it("bodyweight: Reps only, no segments", () => {

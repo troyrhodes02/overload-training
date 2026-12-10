@@ -210,12 +210,7 @@ export function LoggedExerciseList({
       {notice ? (
         notice
       ) : data.locked ? (
-        <UpgradeNote
-          surface="history-exercises"
-          variant="block"
-          title={LOGGED_EXERCISES_COPY.proNoteTitle}
-          message={LOGGED_EXERCISES_COPY.proNoteBody}
-        />
+        <UpgradeNote surface="historyExercises" />
       ) : null}
     </div>
   );

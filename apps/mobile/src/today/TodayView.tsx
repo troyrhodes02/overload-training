@@ -68,7 +68,7 @@ import {
 import { WingItSection, type WingItPlacement } from "./WingItSection";
 import { WING_IT_COPY, WING_IT_NAME } from "@overload/shared/logging/wing-it";
 import { useStartWingItWorkout } from "./useStartWingIt";
-import { plannedCalls, TODAY_PRO_NOTE, todayCallsState } from "./today-calls";
+import { plannedCalls, todayCallsState } from "./today-calls";
 import { CallsFailedLine } from "../insights/CallsFailedLine";
 import { ProNote } from "../insights/ProNote";
 import { PLAN_CHECK_COPY } from "@overload/shared/entitlements/copy";
@@ -745,7 +745,7 @@ export function WorkoutCard({
           onRetry={callsFailed.onRetry}
         />
       ) : !waitingOn && calls?.some((c) => c.locked !== null) ? (
-        <ProNote surface="today-plan" message={TODAY_PRO_NOTE} />
+        <ProNote surface="todayPlan" />
       ) : null}
       {children}
     </Surface>

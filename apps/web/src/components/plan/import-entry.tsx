@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { Lock, Upload, Info, FileUp } from "lucide-react";
+import { Upload, Info, FileUp } from "lucide-react";
+import { LOCK_COPY } from "@overload/shared/entitlements/copy";
+import { LockLine } from "@/components/layered/lock-line";
 import { Button } from "@/components/ui/button";
 import type { Account } from "@/lib/data/account";
 import { can } from "@/lib/entitlements/resolve";
 import { checkPlan } from "@/lib/entitlements/plan-check";
 import { isPlanImportEnabled } from "@/lib/import/config";
-import { UPGRADE_HREF } from "@/lib/billing/config";
 import { tourAnchor } from "@/lib/tour/steps";
 
 /**
@@ -34,18 +35,11 @@ export async function ImportEntry({ account }: { account: Account }) {
 
   if (!isPro) {
     if (!isPlanImportEnabled()) return null;
+    // A6 (RD-A6-4): a withheld feature, so the plain lock line, in the
+    // shared words, with Explore Pro (`p3e-entStates-*`).
     return (
-      <div className="flex items-start gap-2 rounded-md px-3 py-2 text-sm text-text-secondary">
-        <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
-        <p className="flex-1">
-          Importing a written plan is part of Pro.{" "}
-          <Link
-            href={UPGRADE_HREF}
-            className="text-primary underline-offset-4 hover:underline"
-          >
-            Explore Pro
-          </Link>
-        </p>
+      <div className="px-3 py-2">
+        <LockLine explore>{LOCK_COPY.planImport}</LockLine>
       </div>
     );
   }

@@ -115,21 +115,25 @@ describe("PRO_NOTE_DISMISS_KEY (RD-A6-18)", () => {
       path.join("components", "billing", "upgrade-note.tsx"),
     ]);
 
+    // A6 PR 4: every note names its shared surface, and the note stores its
+    // dismissal under that surface's shipped key (`PRO_NOTE_DISMISS_KEY`).
     const used = new Set<string>();
     for (const f of files) {
       const src = fs.readFileSync(f, "utf8");
       for (const m of src.matchAll(/<UpgradeNote\b/g)) {
         const props = src.slice(m.index, src.indexOf("/>", m.index));
-        const surface = /surface=(?:"([^"]+)"|\{([^}]+)\})/.exec(props);
-        expect([f, surface?.[1] ?? surface?.[2] ?? null]).toEqual([
-          f,
-          expect.any(String),
-        ]);
-        used.add(surface![1] ?? surface![2]);
+        const surface = /surface="([^"]+)"/.exec(props);
+        expect([f, surface?.[1] ?? null]).toEqual([f, expect.any(String)]);
+        used.add(surface![1]);
       }
     }
-    expect([...used].sort()).toEqual(
-      Object.values(PRO_NOTE_DISMISS_KEY).sort(),
+    expect([...used].sort()).toEqual([...PRO_NOTE_SURFACES].sort());
+    const note = fs.readFileSync(
+      path.join(WEB_SRC, "components", "billing", "upgrade-note.tsx"),
+      "utf8",
+    );
+    expect(note).toContain(
+      "`overload.upgradeNote.dismissed.${PRO_NOTE_DISMISS_KEY[surface]}`",
     );
   });
 });

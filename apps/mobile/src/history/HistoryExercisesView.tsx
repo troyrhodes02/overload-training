@@ -317,13 +317,7 @@ function ExercisesBody({
       )}
 
       {callsLine ??
-        (data.locked ? (
-          <ProNote
-            surface="history-exercises"
-            title={LOGGED_EXERCISES_COPY.proNoteTitle}
-            message={LOGGED_EXERCISES_COPY.proNoteBody}
-          />
-        ) : null)}
+        (data.locked ? <ProNote surface="historyExercises" /> : null)}
     </View>
   );
 }

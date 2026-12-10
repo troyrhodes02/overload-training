@@ -104,10 +104,7 @@ function CompleteBlock({
         </ul>
       ) : null}
       {summary?.locked ? (
-        <UpgradeNote
-          surface="day-complete"
-          message="What to do next time on each lift, and why, is part of Pro."
-        />
+        <UpgradeNote surface="dayComplete" className="mt-4" />
       ) : null}
       {state.loggedSessionId ? <SessionGoalRows rows={sessionGoals} /> : null}
       <div className="mt-4 flex items-center gap-4 text-sm">

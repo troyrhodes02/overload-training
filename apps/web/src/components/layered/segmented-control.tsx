@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, type KeyboardEvent } from "react";
 import { Lock } from "lucide-react";
+import { LOCK_COPY } from "@overload/shared/entitlements/copy";
 import { cn } from "@/lib/utils";
 
 export type Segment = {
@@ -94,7 +95,9 @@ export function SegmentedControl({
         >
           {s.locked ? lockIcon : null}
           {s.label}
-          {s.locked ? <span className="sr-only">, part of Pro</span> : null}
+          {s.locked ? (
+            <span className="sr-only">{LOCK_COPY.spokenSuffix}</span>
+          ) : null}
         </button>
       ))}
     </div>

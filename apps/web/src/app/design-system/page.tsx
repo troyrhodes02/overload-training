@@ -20,6 +20,12 @@ import { ArticleView } from "@/components/help/article-view";
 import { BestMatchCard, SuggestionChips } from "@/components/help/help-search";
 import { StillStuck, TopicGrid } from "@/components/help/help-panes";
 import { BillingQuestions } from "@/components/settings/billing-questions";
+import { UpgradeNoteView } from "@/components/billing/upgrade-note";
+import { LockLine } from "@/components/layered/lock-line";
+import { PlanCheckFailed } from "@/components/billing/plan-check-failed";
+import { FeatureLists } from "@/components/billing/feature-lists";
+import { proFeatures } from "@overload/shared/billing/features";
+import { LOCK_COPY } from "@overload/shared/entitlements/copy";
 
 /**
  * The Layered component gallery (Overload 2.0 A1, RD-8): every shared web
@@ -327,6 +333,8 @@ export default function DesignSystemPage() {
 
       <HelpGallery />
 
+      <FreeAndProGallery />
+
       <Section title="Glass (floating chrome only)">
         <div className="rounded-card bg-linear-to-br from-primary/40 via-canvas to-progress-fill p-6">
           <GlassSurface className="mx-auto flex h-16 max-w-sm items-center justify-around px-3">
@@ -414,6 +422,34 @@ function HelpGallery() {
             />
           </LayeredCard>
         ) : null}
+      </div>
+    </Section>
+  );
+}
+
+/**
+ * Overload 2.0 A6 (spec §15 "Visual", design §13): the Pro note (sparkles,
+ * dismissible), the lock line plain and boxed (a lock, never dismissible),
+ * the plan-check line (no icon, no plan word) and Plan & Billing's two list
+ * cards, drawn as `p3e-entStates-*`, `p3x-spotlight-*` and `p3e-dBilling-*`
+ * draw them. The lists show the import line, as the staging board does.
+ */
+function FreeAndProGallery() {
+  return (
+    <Section title="Free and Pro (A6)">
+      <div className="grid gap-8 lg:grid-cols-2">
+        <div className="grid content-start gap-3">
+          <UpgradeNoteView surface="exerciseCard" />
+          <UpgradeNoteView surface="historyExercises" />
+          <LockLine boxed>{LOCK_COPY.spotlight}</LockLine>
+          <LockLine explore>{LOCK_COPY.planImport}</LockLine>
+          <LockLine>{LOCK_COPY.trend}</LockLine>
+          <PlanCheckFailed />
+          <PlanCheckFailed compact />
+        </div>
+        <FeatureLists
+          proLines={proFeatures({ client: "web", planImport: true })}
+        />
       </div>
     </Section>
   );

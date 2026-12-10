@@ -73,6 +73,11 @@ import {
 } from "@/components/settings/settings-list";
 import { ProfilePrivacyRedirect } from "@/components/settings/profile-privacy-redirect";
 import { PlanBilling } from "@/components/billing/plan-billing";
+import {
+  FREE_ALWAYS,
+  FREE_ALWAYS_WEB_ONLY,
+  proFeatures,
+} from "@overload/shared/billing/features";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -294,6 +299,8 @@ describe("old links still land (spec §9, design §12)", () => {
   });
 });
 
+const PRO_LINES = proFeatures({ client: "web", planImport: true });
+
 describe("S2 Plan & Billing, restyled (RD-A4-21)", () => {
   const screenDto = (
     over: Partial<BillingScreenDto> = {},
@@ -319,20 +326,28 @@ describe("S2 Plan & Billing, restyled (RD-A4-21)", () => {
   });
 
   it("the plan card, the shipped Subscribe choice, and the plan lists beside it", async () => {
-    await mount(<PlanBilling screen={screenDto()} status={null} />);
+    await mount(
+      <PlanBilling screen={screenDto()} status={null} proLines={PRO_LINES} />,
+    );
     // Overload 2.0 A5 CX4: the Questions block sits under the plan card.
     expect([...host.querySelectorAll("h2")].map(text)).toEqual([
       "Your plan",
       "Questions",
-      "Compare plans",
+      "Pro adds",
+      "Free always includes",
     ]);
     expect(host.textContent).toContain("Pro — trial · 9 days left");
     expect(button("Monthly — $4.99/mo")).toBeDefined();
     expect(button("Annual — $39.99/yr")).toBeDefined();
-    // The plan lists' headings (the Questions rows are h3 in the first column).
-    expect(
-      [...host.querySelectorAll("section + section h3")].map(text),
-    ).toEqual(["Free", "Pro"]);
+    // A6 PR 4 (RD-A6-17, RD-A6-85): the shared lists beside the plan card,
+    // as `p3e-dBilling-*` draws them, with no plan name, price or Current.
+    const lists = host.querySelector('[data-testid="feature-lists"]')!;
+    expect([...lists.querySelectorAll("li")].map(text)).toEqual([
+      ...PRO_LINES,
+      ...FREE_ALWAYS,
+      ...FREE_ALWAYS_WEB_ONLY,
+    ]);
+    expect(lists.textContent).not.toMatch(/Current|\$/);
     // The side column from 1024 (p3e-dBilling-*).
     expect(host.firstElementChild?.className).toMatch(
       /lg:grid-cols-\[minmax\(0,1fr\)_360px\]/,
@@ -351,6 +366,7 @@ describe("S2 Plan & Billing, restyled (RD-A4-21)", () => {
       <PlanBilling
         screen={screenDto({ emailVerified: false })}
         status={null}
+        proLines={PRO_LINES}
       />,
     );
     expect(host.textContent).toContain("Verify your email to subscribe");
@@ -367,6 +383,7 @@ describe("S2 Plan & Billing, restyled (RD-A4-21)", () => {
           inAppShell: true,
         })}
         status={null}
+        proLines={PRO_LINES}
       />,
     );
     expect(host.textContent).toContain(
@@ -390,6 +407,7 @@ describe("S2 Plan & Billing, restyled (RD-A4-21)", () => {
           canManage: true,
         })}
         status={null}
+        proLines={PRO_LINES}
       />,
     );
     await act(async () => button("Manage billing")!.click());
@@ -426,6 +444,7 @@ describe("S2 Plan & Billing, restyled (RD-A4-21)", () => {
             problem: displayState === "grace",
           })}
           status={null}
+          proLines={PRO_LINES}
         />,
       );
       const block = host.querySelector("[data-billing-questions]");
@@ -442,7 +461,9 @@ describe("S2 Plan & Billing, restyled (RD-A4-21)", () => {
   );
 
   it("a question opens to its summary and Read the guide in the app's Help", async () => {
-    await mount(<PlanBilling screen={screenDto()} status={null} />);
+    await mount(
+      <PlanBilling screen={screenDto()} status={null} proLines={PRO_LINES} />,
+    );
     const block = host.querySelector("[data-billing-questions]")!;
     const trigger = block.querySelector<HTMLButtonElement>("h3 button")!;
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
@@ -456,7 +477,11 @@ describe("S2 Plan & Billing, restyled (RD-A4-21)", () => {
 
   it("an app shell has no Questions block (purchase-free, OVE-112)", async () => {
     await mount(
-      <PlanBilling screen={screenDto({ inAppShell: true })} status={null} />,
+      <PlanBilling
+        screen={screenDto({ inAppShell: true })}
+        status={null}
+        proLines={PRO_LINES}
+      />,
     );
     expect(host.querySelector("[data-billing-questions]")).toBeNull();
   });

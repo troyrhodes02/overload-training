@@ -1,20 +1,15 @@
 import { ScrollView } from "react-native";
 import { PullRefresh } from "../ui/PullRefresh";
 import { Stack } from "expo-router";
-import {
-  FREE_ALWAYS,
-  PLAN_LIST_HEADINGS,
-} from "@overload/shared/billing/features";
-import { icons } from "@overload/shared/design/icons";
 import { usePlanAccess } from "../api/account";
 import { Banner } from "../ui/Banner";
-import { GroupedList, ListRow } from "../ui/GroupedList";
 import { LoadErrorState } from "../ui/LoadErrorState";
 import { PlanCheckFailed } from "../ui/PlanCheckFailed";
 import { SkeletonCard } from "../ui/Skeleton";
 import { Surface } from "../ui/Surface";
 import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
+import { FeatureLists } from "./FeatureLists";
 import { BILLING_FOOTNOTE, planSections, readUnconfirmed } from "./plan-model";
 
 /**
@@ -78,27 +73,7 @@ export function PlanAccessScreen() {
             </>
           )}
         </Surface>
-        {s.proLines.length > 0 ? (
-          <GroupedList header={s.proHeading}>
-            {s.proLines.map((line) => (
-              <ListRow
-                key={line}
-                title={line}
-                icon={icons.included.sf as never}
-              />
-            ))}
-          </GroupedList>
-        ) : null}
-        <GroupedList header={PLAN_LIST_HEADINGS.freeAlways}>
-          {FREE_ALWAYS.map((line) => (
-            <ListRow
-              key={line}
-              title={line}
-              icon={icons.included.sf as never}
-              iconTone="muted"
-            />
-          ))}
-        </GroupedList>
+        <FeatureLists proHeading={s.proHeading} proLines={s.proLines} />
         <Text
           variant="caption"
           tone="muted"

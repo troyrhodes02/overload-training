@@ -3,7 +3,9 @@
 import { useState, type ReactNode } from "react";
 import { Sparkles } from "lucide-react";
 import { HelpButton } from "@/components/help/help-button";
+import { LockLine } from "@/components/layered/lock-line";
 import { SegmentedControl } from "@/components/layered/segmented-control";
+import { LOCK_COPY } from "@overload/shared/entitlements/copy";
 import { Toggle } from "@/components/ui/toggle";
 import type { TrendDto } from "@overload/shared/progression/history-types";
 import { TrendChart } from "./trend-chart";
@@ -180,9 +182,8 @@ function TrendSegments({
         className="layered-card rounded-card p-4"
       >
         {view.trend === null ? (
-          <p className="text-[15px] text-text-secondary">
-            {view.tab} trends are part of Pro.
-          </p>
+          // A6 (RD-A6-4): the shared trend lock line, the same on iPhone.
+          <LockLine>{LOCK_COPY.trend}</LockLine>
         ) : (
           <TrendView key={view.key} view={{ ...view, trend: view.trend }} />
         )}

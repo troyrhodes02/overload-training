@@ -511,7 +511,7 @@ describe("A3 Plan & access", () => {
     problem: false,
     cancelAtPeriodEnd: false,
     endsOn: null,
-    proIncludes: ["Estimated one-rep max trends and stall detection"],
+    proIncludes: ["e1RM trend and stall detection"],
     ...over,
   });
 
@@ -555,7 +555,7 @@ describe("A3 Plan & access", () => {
     expect(
       screen.getAllByTestId("list-row-title").map((n) => rowTitle(n)),
     ).toEqual([
-      "Estimated one-rep max trends and stall detection",
+      "e1RM trend and stall detection",
       "Logging every set",
       "Your full history",
       "Your data export",

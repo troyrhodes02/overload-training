@@ -52,8 +52,21 @@ jest.mock("next/navigation", () => ({
 jest.mock("@/components/sharing/workout-share-menu", () => ({
   WorkoutShareMenu: () => <span>share-menu</span>,
 }));
+// The note's own words, by its shared surface (A6 PR 4).
 jest.mock("@/components/billing/upgrade-note", () => ({
-  UpgradeNote: ({ message }: { message: string }) => <p>{message}</p>,
+  UpgradeNote: ({
+    surface,
+  }: {
+    surface: import("@overload/shared/entitlements/copy").ProNoteSurface;
+  }) => (
+    <p>
+      {
+        jest.requireActual<typeof import("@overload/shared/entitlements/copy")>(
+          "@overload/shared/entitlements/copy",
+        ).PRO_NOTE[surface].message
+      }
+    </p>
+  ),
 }));
 jest.mock("next/link", () => {
   const { createElement } = jest.requireActual<typeof import("react")>("react");

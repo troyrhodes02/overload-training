@@ -1,3 +1,4 @@
+import { LOCK_COPY } from "@overload/shared/entitlements/copy";
 import type {
   ExerciseHistoryDto,
   ExerciseHistoryViewDto,
@@ -343,7 +344,7 @@ export type TrendSegment = {
 };
 
 /** The words shown in place of a chart when a locked segment is chosen. */
-export const TREND_LOCKED_COPY = "The e1RM and weight trends are part of Pro.";
+export const TREND_LOCKED_COPY = LOCK_COPY.trend;
 
 /**
  * The trend card's segments (A4 RD-A4-9): a loaded lift has e1RM · Weight

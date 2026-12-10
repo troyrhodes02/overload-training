@@ -30,6 +30,7 @@ import { ProgressChip } from "../insights/ProgressChip";
 import { chipFor, type InsightReadState } from "../workout/insight-model";
 import { spotlightView } from "./spotlight-model";
 import { SectionLabel } from "../ui/SectionLabel";
+import { LockLine } from "../ui/LockLine";
 import { Skeleton } from "../ui/Skeleton";
 import { Chip, Surface } from "../ui/Surface";
 import { Symbol } from "../ui/Symbol";
@@ -218,7 +219,7 @@ export function spotlightPressedFace(
 
 export function SpotlightCard({ spotlight }: { spotlight: SpotlightDto }) {
   const s = spotlight;
-  const { colors, spacing, radius } = useTheme();
+  const { colors, spacing } = useTheme();
   const { fontScale } = useWindowDimensions();
   const stacked = fontScale >= SPOTLIGHT_STACK_SCALE;
   const figure = spotlightFigure(s);
@@ -335,29 +336,11 @@ export function SpotlightCard({ spotlight }: { spotlight: SpotlightDto }) {
           ) : null}
 
           {s.locked ? (
-            <View
-              testID="spotlight-locked"
-              style={{
-                flexDirection: "row",
-                alignItems: "flex-start",
-                gap: spacing.sm,
-                paddingHorizontal: spacing.md,
-                paddingVertical: spacing.sm,
-                borderRadius: radius.lg,
-                borderWidth: 1,
-                borderColor: colors.edge,
-                backgroundColor: colors.surfaceRaised,
-              }}
-            >
-              <Symbol
-                name={icons.proNote.sf}
-                size={15}
-                color={colors.accentText}
-              />
-              <Text variant="callout" tone="muted" style={{ flex: 1 }}>
-                {spotlightLockedLine(s)}
-              </Text>
-            </View>
+            // A6 (RD-A6-4, RD-A6-47): a withheld value, so the lock, in the
+            // shipped raised box (`p3x-spotlight-*`, `p3e-freeToday-*`).
+            <LockLine boxed testID="spotlight-locked">
+              {spotlightLockedLine(s)}
+            </LockLine>
           ) : null}
 
           <View

@@ -164,10 +164,7 @@ export default async function WorkoutSummaryPage({
           {lineEl ? (
             lineEl
           ) : summary?.locked ? (
-            <UpgradeNote
-              surface="day-complete"
-              message="What to do next time on each lift, and why, is part of Pro."
-            />
+            <UpgradeNote surface="dayComplete" />
           ) : summary?.scheduledDeloadWeek ? (
             <p className="text-[15px] text-text-secondary">
               Deload week — recovery, not a verdict.
