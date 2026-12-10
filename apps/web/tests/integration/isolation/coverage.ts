@@ -50,6 +50,15 @@
  * Trial notices (OVE-112): Profile.trialEndingNoticeAt / trialEndedNoticeAt
  * ride the Profile coverage; trial-notices.int.test.ts proves one account's
  * notice state is never read, moved, or revealed by another.
+ * Overload 2.0 B (Profile & Friends): no new owned model; new owner-only
+ * reads. profile-summary.int.test.ts proves the profile summary and the
+ * friend count never read or reveal another account's rows;
+ * friend-canary.int.test.ts proves a friend, a requester, a stranger and a
+ * blocked or blocking account read none of the owner's training data through
+ * any mobile GET route or profile read; send-to-person.int.test.ts proves
+ * Send a workout from a profile always sends as the session's account and
+ * reaches only the sender's own sources; mobile-api.int.test.ts covers
+ * GET /me/profile-summary.
  */
 export const ISOLATION_COVERAGE: Record<string, string[]> = {
   // Friends & Workout Sharing (Pitch 27): sharing.int.test.ts proves another
