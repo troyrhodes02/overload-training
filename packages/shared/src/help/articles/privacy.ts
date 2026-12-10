@@ -99,7 +99,7 @@ export const PRIVACY_ARTICLES: readonly HelpArticle[] = [
         WEB,
       ),
       p(
-        "Open **Settings → Export your data**, then save or send the file from the share sheet.",
+        "Open **Settings → Export your data**, tap **Export**, then save or send the file from the share sheet.",
         IOS,
       ),
       p("It's private to you, always free, and there whatever your plan."),

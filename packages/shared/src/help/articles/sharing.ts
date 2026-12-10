@@ -18,9 +18,9 @@ export const SHARING_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["friend request", "username", "people", "search people"],
     body: [
       steps([
-        "Open **You** and choose **Friends**.",
-        "Search a username and tap **Add friend**.",
-        "When they accept, you're friends. Requests to you wait in Friends for you to accept or decline.",
+        "Open **You** and choose **Friends and requests**.",
+        "Search a username (on iPhone, tap **+** first), open the person, and tap **Add friend**.",
+        "When they accept, you're friends. Requests to you wait under **Requests** for you to accept or decline.",
       ]),
       p(
         "You can find only people who chose to be findable by username, and the same goes for you: until you turn it on in Profile & privacy, you're hidden from search.",
@@ -87,15 +87,15 @@ export const SHARING_ARTICLES: readonly HelpArticle[] = [
         "**A planned workout:** its exercises with their planned sets and reps.",
       ),
       p(
-        "**A block:** its sessions on their days with planned sets and reps, its length and its deload cadence.",
+        "**A block:** its name, its split (the **Structure** you chose), its length and deload cadence; its sessions on their days, each with its exercises and their planned sets and reps; and its planned cardio, with each entry's day, type and minutes.",
       ),
       callout(
-        "The weights you lifted, the reps you did, RIR, dates, gyms and records.",
+        "The weights you lifted, the reps you did, RIR, records, calls, goals, gyms and gym-specific weights, workout dates, and a block's start date.",
         { lead: "Never shared." },
       ),
       h("How to share"),
       p(
-        "From History, open a finished workout and choose **Share**. From Plan, share a planned workout or your block. Send it to a person by username, or make a private link or code.",
+        "From History, open a finished workout, tap the **Share** icon and choose **Share workout structure**. From Plan, share a planned workout or your block. Send it to a person by username, or make a private link or code.",
       ),
       p(
         "A link can be stopped at any time, and anyone who already added it keeps their copy. The other person reviews what you sent and adds their own copy, which never changes yours.",
@@ -132,7 +132,7 @@ export const SHARING_ARTICLES: readonly HelpArticle[] = [
         "Add it. Nothing joins your plan until you confirm, and what you add is your own copy.",
       ]),
       p(
-        "A finished workout's structure lets you log the same workout yourself, with your own weights. A block arrives as a draft in Plan Library.",
+        "A finished workout's structure lets you log the same workout yourself, with your own weights. A block you add becomes a draft in Plan Library.",
       ),
       p(
         "You can decline anything sent to you, and blocked people can't send you anything.",
@@ -158,7 +158,7 @@ export const SHARING_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["card", "image", "video", "story", "post"],
     body: [
       steps([
-        "Tap the share icon on a reached goal or a finished workout, and choose the set.",
+        "On a finished workout, tap the **Share** icon, choose **Share a set as a card**, then choose the set. On a reached goal's page, choose **Share achievement**.",
         "Pick a template, where its text sits, and a background: dark, light, or your own photo or video.",
         "Share it.",
       ]),
@@ -228,7 +228,9 @@ export const SHARING_ARTICLES: readonly HelpArticle[] = [
       p(
         "**Block** ends your friendship and any requests, withdraws workouts waiting between you, and hides you from each other. A blocked person can never send you anything.",
       ),
-      p("You can see and undo blocks in your blocked accounts, from Friends."),
+      p(
+        "In **Friends and requests**, **Blocked** lists the people you've blocked, and **Unblock** undoes it.",
+      ),
     ],
     deepLinks: [{ destination: "friends" }],
     related: ["add-friends", "profile-privacy", "what-friends-can-see"],

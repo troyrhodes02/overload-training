@@ -63,7 +63,7 @@ export const GETTING_STARTED_ARTICLES: readonly HelpArticle[] = [
       ),
       h("Things that moved"),
       p(
-        "Exercises, Gyms and Plan Library are in Plan, under Training resources. Settings is behind the gear on You, and Help & guides opens from the ? on You.",
+        "Exercises and Gyms are in Plan, under Training resources, with Plan Library below them once you have a block. Settings is behind the gear on You, and Help & guides opens from the ? on You.",
       ),
       p("The tour shows each of these in about a minute."),
     ],
@@ -101,9 +101,9 @@ export const GETTING_STARTED_ARTICLES: readonly HelpArticle[] = [
         "**History**: every workout week by week, a month calendar, and Exercises, with each lift's records and trend.",
       ),
       p(
-        "**Plan**: your active block and its sessions, Change this week, and Training resources: Plan Library, Exercises and Gyms.",
+        "**Plan**: your active block and its sessions, Change this week, Training resources (Exercises and Gyms) and, once you have a block, Plan Library.",
       ),
-      p("**Goals**: your active goals, reached goals and a new goal."),
+      p("**Goals**: your active goals, Goal history and New goal."),
       p(
         "**You**: your profile, friends, what's been shared with you, Help & guides (the ?) and Settings (the gear).",
       ),
@@ -126,7 +126,7 @@ export const GETTING_STARTED_ARTICLES: readonly HelpArticle[] = [
     id: "where-did-exercises-and-gyms-go",
     title: "Where did Exercises and Gyms go?",
     summary:
-      "Exercises and Gyms moved to Plan, under Training resources, beside your Plan Library.",
+      "Exercises and Gyms moved to Plan, under Training resources, above Plan Library once you have a block.",
     topic: "getting-started",
     questions: [
       "where are my exercises",
@@ -137,7 +137,7 @@ export const GETTING_STARTED_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["exercise library", "gym list", "training resources", "moved"],
     body: [
       p(
-        "In Overload 2.0, **Exercises** and **Gyms** live in **Plan**, under **Training resources**, next to **Plan Library**. They are part of how you set up your training, so they sit with your plan.",
+        "In Overload 2.0, **Exercises** and **Gyms** live in **Plan**, under **Training resources**, with **Plan Library** below them once you have a block. They are part of how you set up your training, so they sit with your plan.",
       ),
       steps([
         "Open **Plan**.",
@@ -182,7 +182,7 @@ export const GETTING_STARTED_ARTICLES: readonly HelpArticle[] = [
         "Settings is one list: your account, Profile & privacy, Time zone, your plan, Appearance, What's New, Take a tour, Help & guides, Send feedback and Your data, with Sign out and Delete account at the end.",
       ),
       p(
-        "What's New and Take a tour moved into Settings, and Sign out is at the bottom of it.",
+        "What's New and Take a tour moved into Settings, and Sign out is at the bottom of it. Take a tour opens Guided tours in Help & guides, where any tour replays.",
       ),
     ],
     deepLinks: [{ destination: "settings" }],

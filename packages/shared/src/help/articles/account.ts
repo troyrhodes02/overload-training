@@ -200,7 +200,7 @@ export const ACCOUNT_ARTICLES: readonly HelpArticle[] = [
     id: "reset-your-password",
     title: "Reset your password",
     summary:
-      "Choose Forgot password on the sign-in screen, and Overload emails you a link to set a new password on the website.",
+      "Ask for a reset link on the sign-in screen, and Overload emails you a link to set a new password on the website.",
     topic: "account",
     questions: [
       "forgot my password",
@@ -211,7 +211,7 @@ export const ACCOUNT_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["forgot", "locked out", "sign in", "login"],
     body: [
       steps([
-        "On the sign-in screen, choose **Forgot password** and enter your email.",
+        "On the sign-in screen, choose **Forgot password?** and enter your email.",
         "Open the link in the email. It works once and expires after an hour.",
         "Set your new password on the Overload website, then sign in with it.",
       ]),
