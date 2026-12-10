@@ -23,8 +23,10 @@ import { renderToStaticMarkup } from "react-dom/server";
  * - Plan & Billing shows each state's shipped label and explanation, the
  *   shared lists, and purchase buttons only when checkout is on.
  *
- * The page-level unknown cells and the summary's Free note are in
- * `fail-closed-pages.test.tsx` and `workout-summary-page.test.tsx`.
+ * The workout summary page and Today's finished day are rendered as pages,
+ * with their reads mocked and the real `UpgradeNote`, so the `dayComplete`
+ * words and the shared `day-complete` dismissal key are proven on both. The
+ * other pages' unknown cells are in `fail-closed-pages.test.tsx`.
  */
 
 jest.mock("next/navigation", () => ({
@@ -35,6 +37,12 @@ jest.mock("next/navigation", () => ({
   }),
   usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(),
+  notFound: () => {
+    throw new Error("NOT_FOUND");
+  },
+  redirect: (to: string) => {
+    throw new Error(`REDIRECT ${to}`);
+  },
 }));
 jest.mock("next/link", () => {
   const { createElement } = jest.requireActual<typeof import("react")>("react");
@@ -76,6 +84,49 @@ jest.mock("@/lib/tour/steps", () => ({ tourAnchor: () => ({}) }));
 const mockCheckPlan = jest.fn();
 jest.mock("@/lib/entitlements/plan-check", () => ({
   checkPlan: (...a: unknown[]) => mockCheckPlan(...a),
+  logViewFailure: jest.fn(),
+}));
+// The summary page and Today's finished day (A6 PR 4 review): their reads,
+// mocked; every component they draw, including `UpgradeNote`, is real.
+jest.mock("@/lib/data/account", () => ({
+  requireAccount: async () => ({ userId: "u-1", timeZone: "UTC" }),
+}));
+const mockDetail = jest.fn();
+const mockSessionSummary = jest.fn();
+jest.mock("@/lib/logging/queries", () => ({
+  getLoggedWorkoutDetail: (...a: unknown[]) => mockDetail(...a),
+}));
+jest.mock("@/lib/progression/queries", () => ({
+  getSessionProgressionSummary: (...a: unknown[]) => mockSessionSummary(...a),
+}));
+jest.mock("@/lib/goals/queries", () => ({
+  ...jest.requireActual<typeof import("@/lib/goals/queries")>(
+    "@/lib/goals/queries",
+  ),
+  getSessionGoalSummary: async () => [],
+}));
+const mockGetTodayView = jest.fn();
+jest.mock("@/lib/views/today", () => ({
+  getTodayView: (...a: unknown[]) => mockGetTodayView(...a),
+  getTodaySpotlight: jest.fn(),
+}));
+jest.mock("@/lib/logging/this-week", () => ({ getThisWeek: async () => null }));
+jest.mock("@/lib/tour/invitation", () => ({
+  getOverload2Invitation: async () => false,
+}));
+jest.mock("@/lib/tour/progress", () => ({
+  getTourAutoStart: async () => false,
+}));
+jest.mock("@/app/(app)/goals/actions", () => ({
+  createGoalAction: jest.fn(),
+  archiveGoalAction: jest.fn(),
+  acknowledgeGoalCompletionAction: jest.fn(),
+}));
+jest.mock("@/app/(app)/tour-actions", () => ({
+  recordTourOutcomeAction: jest.fn(),
+}));
+jest.mock("@/components/sharing/workout-share-menu", () => ({
+  WorkoutShareMenu: () => null,
 }));
 jest.mock("@/lib/entitlements/resolve", () => ({
   can: (r: { capabilities: ReadonlySet<string> }, c: string) =>
@@ -122,6 +173,11 @@ import ExercisePageLoading from "@/app/(app)/history/exercises/[exerciseId]/load
 import LibraryExerciseLoading from "@/app/(app)/exercises/[id]/loading";
 import PlanLoading from "@/app/(app)/plan/loading";
 import SettingsLoading from "@/app/(app)/settings/loading";
+import TodayPage from "@/app/(app)/page";
+import WorkoutSummaryPage from "@/app/(app)/log/[loggedSessionId]/summary/page";
+import type { LoggedWorkoutDetailDto } from "@overload/shared/contracts/logging";
+import type { SessionProgressionSummaryDto } from "@overload/shared/contracts/progression";
+import type { TodayDto } from "@overload/shared/contracts/views";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -299,6 +355,8 @@ describe("Today's workout card", () => {
     expect(text()).not.toContain("Try 185 lb today");
   });
 
+  // Capability-gated: this part takes no display state, so each column
+  // renders the same gated answer (see the header).
   it.each(PRO_ACCESS)("%s: the call and no note", () => {
     draw(<WorkoutCard day={DAY} progression={[PRO_CALL]} wingItHref={null} />);
     expect(notes()).toHaveLength(0);
@@ -381,6 +439,8 @@ describe("the Spotlight", () => {
     ).toBe(LOCK_COPY.spotlightBodyweight);
   });
 
+  // Capability-gated: this part takes no display state, so each column
+  // renders the same gated answer (see the header).
   it.each(PRO_ACCESS)("%s: the value and the call, no lock", () => {
     draw(<SpotlightCard spotlight={spotlight()} />);
     expect(text()).toContain("Add 5 lb next time");
@@ -453,6 +513,8 @@ describe("the workout's exercise card", () => {
     expect(text()).not.toContain(PRO_REC.action);
   });
 
+  // Capability-gated: this part takes no display state, so each column
+  // renders the same gated answer (see the header).
   it.each(PRO_ACCESS)("%s: the call and no note", () => {
     draw(
       <ExerciseCard
@@ -474,6 +536,209 @@ describe("the workout's exercise card", () => {
     draw(<ExerciseCard exercise={CARD} gymLocked={false} />);
     expect(notes()).toHaveLength(0);
     expect(text()).not.toMatch(PLAN_WORDS);
+  });
+});
+
+// ---------------------------------------------------------------- Summary and day complete
+
+const SUMMARY_SET = (setNumber: number) => ({
+  loggedSetId: `s-${setNumber}`,
+  setNumber,
+  weightLbs: 185,
+  reps: 8,
+  rir: null,
+  extra: false,
+});
+const SUMMARY_DETAIL = {
+  loggedSessionId: "ls-1",
+  kind: "planned",
+  finished: true,
+  sessionName: "Upper B",
+  dateIso: "2026-12-09",
+  dateLabel: "Wed, Dec 9",
+  gymName: null,
+  exercises: [
+    {
+      loggedExerciseId: "le-1",
+      exerciseId: "ex-1",
+      historyHref: "/history/exercises/ex-1",
+      performedName: "Barbell Bench Press",
+      plannedName: "Barbell Bench Press",
+      swapped: false,
+      archived: false,
+      skipped: false,
+      requiresExternalWeight: true,
+      plannedSets: 3,
+      sets: [1, 2, 3].map(SUMMARY_SET),
+    },
+  ],
+} as LoggedWorkoutDetailDto;
+const NEXT_REC = buildRecommendation({
+  scheduledDeload: false,
+  state: "progress",
+  rirEffect: null,
+  evidence: { kind: "progress", sessions: 2, repMax: 8 },
+  externalLoad: true,
+  workingWeightLbs: 185,
+  progressLoadLbs: 190,
+  gymName: null,
+  latestIsLastTime: true,
+  referenceIso: "2026-12-09",
+  when: "next",
+})!;
+const PRO_SESSION_SUMMARY: SessionProgressionSummaryDto = {
+  loggedSessionId: "ls-1",
+  scheduledDeloadWeek: false,
+  locked: null,
+  exercises: [
+    {
+      performedExerciseId: "ex-1",
+      performedExerciseName: "Barbell Bench Press",
+      tag: "progress",
+      rirEffect: null,
+      suggestion: null,
+      historyHref: null,
+      recommendation: NEXT_REC,
+      plannedSets: 3,
+      loggedWorkingSets: 3,
+    },
+  ],
+};
+const FREE_SESSION_SUMMARY: SessionProgressionSummaryDto = {
+  ...PRO_SESSION_SUMMARY,
+  locked: "progression_insights",
+  exercises: [],
+};
+/** Today with the day's workout finished (`CompleteBlock`). */
+const completeToday = (
+  sessionSummary: SessionProgressionSummaryDto | null,
+): TodayDto => ({
+  today: "2026-12-09",
+  greeting: "Good evening, Sam.",
+  dashboard: {
+    ...DAY,
+    kind: "complete",
+    loggedSessionId: "ls-1",
+    exercises: DAY.exercises.map((e) => ({ ...e, done: true })),
+    setsLogged: 3,
+  },
+  plannedProgression: [],
+  sessionSummary,
+  sessionGoals: [],
+  goals: null,
+  unfinishedWorkouts: [],
+  recent: [],
+});
+/** A resolved plan check for one display state, as `checkPlan` returns it. */
+const resolvedAs = (state: DisplayState, caps: string[]) => ({
+  status: "resolved" as const,
+  entitlement: {
+    account: { userId: "u-1" },
+    resolved: { capabilities: new Set(caps), displayState: state },
+  },
+});
+const DAY_COMPLETE_KEY = `overload.upgradeNote.dismissed.${PRO_NOTE_DISMISS_KEY.dayComplete}`;
+
+describe("Summary and day complete (the dayComplete note)", () => {
+  const surfaces = [
+    [
+      "the workout summary page",
+      async () => {
+        mockDetail.mockResolvedValue(SUMMARY_DETAIL);
+        draw(
+          await WorkoutSummaryPage({
+            params: Promise.resolve({ loggedSessionId: "ls-1" }),
+          }),
+        );
+      },
+    ],
+    [
+      "Today's finished day",
+      async () => {
+        draw(await TodayPage());
+      },
+    ],
+  ] as const;
+  /** Serve the gated summary to both surfaces. */
+  const serveSummary = (summary: SessionProgressionSummaryDto | null) => {
+    mockSessionSummary.mockResolvedValue(summary);
+    mockGetTodayView.mockResolvedValue(completeToday(summary));
+  };
+
+  describe.each(surfaces)("%s", (_name, show) => {
+    it("Free: the real note in the dayComplete words, with Explore Pro, and no call; dismissed under day-complete", async () => {
+      mockCheckPlan.mockResolvedValue(resolvedAs("free", []));
+      serveSummary(FREE_SESSION_SUMMARY);
+      await show();
+      expectNote("dayComplete");
+      expect(PRO_NOTE_DISMISS_KEY.dayComplete).toBe("day-complete");
+      expect(text()).not.toContain(NEXT_REC.action);
+      expect(host.querySelector(".lucide-lock")).toBeNull();
+      const dismiss = host.querySelector<HTMLButtonElement>(
+        'button[aria-label="Dismiss the Pro note"]',
+      )!;
+      act(() => dismiss.click());
+      expect(notes()).toHaveLength(0);
+      expect(window.localStorage.getItem(DAY_COMPLETE_KEY)).toBe("1");
+      expect(Object.keys(window.localStorage)).toEqual([DAY_COMPLETE_KEY]);
+    });
+
+    it("Free, dismissed earlier on either surface (the one day-complete key): no note", async () => {
+      window.localStorage.setItem(DAY_COMPLETE_KEY, "1");
+      mockCheckPlan.mockResolvedValue(resolvedAs("free", []));
+      serveSummary(FREE_SESSION_SUMMARY);
+      await show();
+      expect(notes()).toHaveLength(0);
+      expect(text()).not.toContain(NEXT_REC.action);
+    });
+
+    // The gate reads capabilities only, so every Pro-access column gets the
+    // same gated summary. What is state-specific is that the page reads it
+    // with the request's own entitlement, so that is asserted per column.
+    it.each(PRO_ACCESS)(
+      "%s: the call, no note; read with this state's entitlement",
+      async (state) => {
+        const plan = resolvedAs(state, ["progression_insights"]);
+        mockCheckPlan.mockResolvedValue(plan);
+        serveSummary(PRO_SESSION_SUMMARY);
+        await show();
+        expect(notes()).toHaveLength(0);
+        expect(text()).toContain(NEXT_REC.action);
+        expect(text()).not.toContain(PRO_NOTE.dayComplete.message);
+        const read = mockSessionSummary.mock.calls.length
+          ? mockSessionSummary.mock.calls[0]![2]
+          : mockGetTodayView.mock.calls[0]![1];
+        expect((read as { entitlement: unknown }).entitlement).toBe(
+          plan.entitlement,
+        );
+      },
+    );
+
+    it("unknown: the plan-check line, no note, no call, no plan word", async () => {
+      mockCheckPlan.mockResolvedValue({ status: "unknown" });
+      // What the unknown path reads: no gated summary at all.
+      serveSummary(null);
+      await show();
+      expect(
+        host.querySelector('[data-testid="plan-check-failed"]'),
+      ).not.toBeNull();
+      expect(notes()).toHaveLength(0);
+      expect(text()).not.toContain(NEXT_REC.action);
+      expect(text()).not.toMatch(PLAN_WORDS);
+      expect(host.querySelector(".lucide-lock, .lucide-sparkles")).toBeNull();
+    });
+  });
+
+  it("unknown: neither surface reads the gated summary", async () => {
+    mockCheckPlan.mockResolvedValue({ status: "unknown" });
+    serveSummary(null);
+    await surfaces[0][1]();
+    expect(mockSessionSummary).not.toHaveBeenCalled();
+    await surfaces[1][1]();
+    expect(mockGetTodayView).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ withoutPro: true }),
+    );
   });
 });
 
@@ -508,6 +773,8 @@ describe("History → Exercises", () => {
     expect(text()).not.toMatch(/Progress\b|Deload|trend flat/);
   });
 
+  // Capability-gated: this part takes no display state, so each column
+  // renders the same gated answer (see the header).
   it.each(PRO_ACCESS)("%s: the tags and no note", () => {
     draw(
       <LoggedExerciseList
@@ -624,6 +891,8 @@ describe("the exercise page", () => {
     expect(text()).not.toContain("247");
   });
 
+  // Capability-gated: this part takes no display state, so each column
+  // renders the same gated answer (see the header).
   it.each(PRO_ACCESS)("%s: the values, no note and no lock", () => {
     draw(exercisePage(HISTORY_BASE));
     expect(notes()).toHaveLength(0);
@@ -685,6 +954,8 @@ describe("Plan's import entry", () => {
     expect(h).toBe("");
   });
 
+  // Capability-gated: this part takes no display state, so each column
+  // renders the same gated answer (see the header).
   it.each(PRO_ACCESS)("%s, import on: the entry, no lock", async () => {
     const restore = withImport(true);
     mockCheckPlan.mockResolvedValue(resolved(["plan_import"]));
@@ -819,7 +1090,10 @@ describe("Plan & Billing", () => {
     },
   );
 
-  it("import on: the import line joins Pro adds; the public pages never list it", () => {
+  // The public pages' lists (/pricing, /welcome) never carry the import
+  // line: pinned in `marketing-pages.test.tsx` ("Pro names only capabilities
+  // the code gates today").
+  it("import on: the import line joins Plan & Billing's Pro adds", () => {
     const lines = proFeatures({ client: "web", planImport: true });
     draw(
       <PlanBilling screen={screenFor("free")} status={null} proLines={lines} />,

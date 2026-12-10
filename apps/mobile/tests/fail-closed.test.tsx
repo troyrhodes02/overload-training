@@ -25,13 +25,23 @@ import type {
   LoggedExerciseListItemDto,
 } from "@overload/shared/contracts/exercise-history";
 import type { MePlanDto } from "@overload/shared/contracts/account";
-import type { DashboardTodayDto } from "@overload/shared/contracts/logging";
+import type {
+  DashboardTodayDto,
+  LoggedWorkoutDetailDto,
+} from "@overload/shared/contracts/logging";
 import type {
   ThisWeekDay,
   ThisWeekDto,
 } from "@overload/shared/contracts/schedule";
-import type { PlannedProgressionDto } from "@overload/shared/contracts/progression";
-import type { SpotlightDto, TodayDto } from "@overload/shared/contracts/views";
+import type {
+  PlannedProgressionDto,
+  SessionProgressionSummaryDto,
+} from "@overload/shared/contracts/progression";
+import type {
+  LoggedWorkoutDetailViewDto,
+  SpotlightDto,
+  TodayDto,
+} from "@overload/shared/contracts/views";
 import type { ExerciseDetailDto } from "@overload/shared/contracts/exercises";
 import {
   assertIphoneWords,
@@ -48,8 +58,10 @@ import {
   LOCK_COPY,
   PLAN_CHECK_COPY,
   PRO_NOTE,
+  PRO_NOTE_DISMISS_KEY,
 } from "@overload/shared/entitlements/copy";
 import type { DisplayState } from "@overload/shared/entitlements/types";
+import { icons } from "@overload/shared/design/icons";
 import { SPOTLIGHT_COPY } from "@overload/shared/progression/spotlight-display";
 import { spotlightSentence } from "@overload/shared/progression/spotlight";
 import { ApiError } from "../src/api/errors";
@@ -82,8 +94,9 @@ import {
 } from "../src/history/logged-exercises-model";
 import { resetHistoryViewForTests } from "../src/history/view-store";
 import { InsightBlock } from "../src/insights/InsightBlock";
-import { resetProNotes } from "../src/insights/pro-note-store";
+import { dismissProNote, resetProNotes } from "../src/insights/pro-note-store";
 import type { InsightView } from "../src/workout/insight-model";
+import { SummaryScreen } from "../src/workout/SummaryScreen";
 import { spotlightView } from "../src/today/spotlight-model";
 import { todayCallsState } from "../src/today/today-calls";
 import { TodayView } from "../src/today/TodayView";
@@ -122,6 +135,21 @@ jest.mock("../src/ui/haptics", () => ({
 jest.mock("../src/auth/session", () => ({
   useSession: () => ({ signOut: jest.fn() }),
 }));
+/**
+ * `tests/setup.ts` draws every SF Symbol as nothing. Here each one is an
+ * empty view whose testID is `sf-<name>`, so a test can tell the lock from the
+ * sparkles (A6 PR 4 review). It carries no text or label, so the screen scan
+ * reads the same words as before.
+ */
+jest.mock("expo-symbols", () => {
+  const { createElement } = jest.requireActual<typeof import("react")>("react");
+  const { View } =
+    jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    SymbolView: ({ name }: { name: string }) =>
+      createElement(View, { testID: `sf-${name}` }),
+  };
+});
 
 /**
  * Serve paths: a `"PUT /path"` key answers that method, a bare path answers
@@ -1638,6 +1666,13 @@ describe("the iPhone state matrix (A6 PR 4, spec §15)", () => {
         trialDaysLeft: state === "trial" ? 9 : null,
       } as never,
     });
+  /** The symbols the icon map names for a lock and for the Pro note. */
+  const SF_LOCK = `sf-${icons.locked.sf}`;
+  const SF_SPARKLES = `sf-${icons.proNote.sf}`;
+  it("the icon map: a lock is SF lock, the Pro note's mark is SF sparkles", () => {
+    expect(icons.locked.sf).toBe("lock");
+    expect(icons.proNote.sf).toBe("sparkles");
+  });
   /** The plan-state words pass their set; everything else, the purchase set. */
   const guardBeside = (stateWords: string[]) => {
     for (const w of stateWords)
@@ -1661,8 +1696,16 @@ describe("the iPhone state matrix (A6 PR 4, spec §15)", () => {
       serve({ "/today?fields=core": CORE, "/today": FREE_TODAY });
       await showToday(meIn("free"));
       expect(await screen.findByText(PRO_NOTE.todayPlan.message)).toBeTruthy();
+      // The note explains, so it carries the sparkles and no lock.
+      const note = screen.getByTestId("pro-note");
+      expect(within(note).getByTestId(SF_SPARKLES)).toBeTruthy();
+      expect(within(note).queryByTestId(SF_LOCK)).toBeNull();
       const box = await screen.findByTestId("spotlight-locked");
       expect(within(box).getByText(LOCK_COPY.spotlight)).toBeTruthy();
+      // The box withholds, so it carries the lock where the sparkles were
+      // (RD-A6-4, RD-A6-47).
+      expect(within(box).getByTestId(SF_LOCK)).toBeTruthy();
+      expect(within(box).queryByTestId(SF_SPARKLES)).toBeNull();
       // The box is the shipped raised, ringed one (RD-A6-47).
       const style = Object.assign({}, ...[box.props.style].flat());
       expect(style.borderWidth).toBe(1);
@@ -1744,6 +1787,160 @@ describe("the iPhone state matrix (A6 PR 4, spec §15)", () => {
     });
   });
 
+  describe("the summary (day complete)", () => {
+    const DETAIL: LoggedWorkoutDetailDto = {
+      loggedSessionId: "ls-1",
+      sessionName: "Upper A",
+      dateIso: "2026-12-09",
+      dateLabel: "Wed, Dec 9",
+      gymName: null,
+      exercises: [
+        {
+          loggedExerciseId: "le-bench",
+          exerciseId: "ex-bench",
+          historyHref: "",
+          performedName: "Barbell Bench Press",
+          plannedName: "Barbell Bench Press",
+          swapped: false,
+          archived: false,
+          skipped: false,
+          requiresExternalWeight: true,
+          plannedSets: 3,
+          sets: [1, 2, 3].map((setNumber) => ({
+            loggedSetId: `s-${setNumber}`,
+            setNumber,
+            weightLbs: 185,
+            reps: 8,
+            rir: null,
+            extra: false,
+          })),
+        },
+      ],
+    };
+    const NEXT_TIME = "Try 190 lb next time (+5 lb)";
+    const PRO_SUMMARY: SessionProgressionSummaryDto = {
+      loggedSessionId: "ls-1",
+      scheduledDeloadWeek: false,
+      locked: null,
+      exercises: [
+        {
+          performedExerciseId: "ex-bench",
+          performedExerciseName: "Barbell Bench Press",
+          tag: "progress",
+          rirEffect: null,
+          suggestion: { lbs: 190, kind: "progress_increment" },
+          historyHref: null,
+          recommendation: {
+            kind: "progress",
+            tone: "strong",
+            action: NEXT_TIME,
+            evidence: "8 reps on every set, 2 sessions running",
+          },
+          plannedSets: 3,
+          loggedWorkingSets: 3,
+        },
+      ],
+    };
+    const FREE_SUMMARY: SessionProgressionSummaryDto = {
+      ...PRO_SUMMARY,
+      locked: "progression_insights",
+      exercises: PRO_SUMMARY.exercises.map((e) => ({
+        ...e,
+        tag: null,
+        suggestion: null,
+        recommendation: null,
+      })),
+    };
+    const view = (
+      summary: SessionProgressionSummaryDto | null,
+    ): LoggedWorkoutDetailViewDto => ({ detail: DETAIL, summary, goals: [] });
+    const CORE_PATH = "/history/ls-1?fields=core";
+    const FULL_PATH = "/history/ls-1";
+    const showSummary = async (me = meDto()) => {
+      await render(
+        <Providers me={me}>
+          <SummaryScreen loggedSessionId="ls-1" />
+        </Providers>,
+      );
+      await screen.findByText("Upper A complete");
+    };
+
+    it("Free: the shared dayComplete note with the sparkles and no call; dismissed under day-complete", async () => {
+      serve({ [CORE_PATH]: view(null), [FULL_PATH]: view(FREE_SUMMARY) });
+      await showSummary(meIn("free"));
+      expect(
+        await screen.findByText(PRO_NOTE.dayComplete.message),
+      ).toBeTruthy();
+      const note = screen.getByTestId("pro-note");
+      expect(within(note).getByTestId(SF_SPARKLES)).toBeTruthy();
+      expect(within(note).queryByTestId(SF_LOCK)).toBeNull();
+      expect(screen.queryByText(NEXT_TIME)).toBeNull();
+      expect(screen.queryByText("Progress")).toBeNull();
+      // The saved sets stay.
+      expect(screen.getByText("1  185 lbs × 8")).toBeTruthy();
+      guard();
+
+      // Dismissible, under the shared `day-complete` key (RD-A6-88): the
+      // note goes, and stays gone for the surface Today's finished day
+      // shares with it.
+      expect(PRO_NOTE_DISMISS_KEY.dayComplete).toBe("day-complete");
+      await fireEvent.press(
+        screen.getByRole("button", {
+          name: `Dismiss: ${PRO_NOTE.dayComplete.message}`,
+        }),
+      );
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+      expect(screen.queryByText(PRO_NOTE.dayComplete.message)).toBeNull();
+      guard();
+    });
+
+    it("Free, dismissed earlier in this run: no note", async () => {
+      dismissProNote("dayComplete");
+      serve({ [CORE_PATH]: view(null), [FULL_PATH]: view(FREE_SUMMARY) });
+      await showSummary(meIn("free"));
+      // The gated read has landed: the saved sets and no call.
+      await act(async () => {});
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+      expect(screen.queryByText(NEXT_TIME)).toBeNull();
+      guard();
+    });
+
+    // The server's gate reads capabilities only, so every Pro-access column
+    // receives the same gated summary and the screen never reads the
+    // display state; each column is still rendered with its own `me`.
+    it.each(PRO_ACCESS)("%s: the call, no note", async (state) => {
+      serve({ [CORE_PATH]: view(null), [FULL_PATH]: view(PRO_SUMMARY) });
+      await showSummary(meIn(state));
+      expect(await screen.findByText(NEXT_TIME)).toBeTruthy();
+      expect(screen.getByText("Progress")).toBeTruthy();
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+      expect(screen.queryByText(PRO_NOTE.dayComplete.message)).toBeNull();
+      guard();
+    });
+
+    it("loading: the saved sets, no call and no note", async () => {
+      const open = held<LoggedWorkoutDetailViewDto>();
+      serve({ [CORE_PATH]: view(null), [FULL_PATH]: open.route });
+      await showSummary(meIn("free"));
+      expect(screen.getByText("1  185 lbs × 8")).toBeTruthy();
+      expect(screen.queryByText(NEXT_TIME)).toBeNull();
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+      expect(screen.queryByText(PLAN_CHECK_COPY.summary)).toBeNull();
+      guard();
+    });
+
+    it("unknown (the calls read failed): the saved sets and the calls line, no call or note", async () => {
+      serve({ [CORE_PATH]: view(null), [FULL_PATH]: OFFLINE });
+      await showSummary(meIn("free"));
+      expect(await screen.findByText(PLAN_CHECK_COPY.summary)).toBeTruthy();
+      expect(screen.getByText("1  185 lbs × 8")).toBeTruthy();
+      expect(screen.queryByText(NEXT_TIME)).toBeNull();
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+      expect(screen.queryByText(PRO_NOTE.dayComplete.message)).toBeNull();
+      guard();
+    });
+  });
+
   describe("History → Exercises", () => {
     const showList = async (me = meDto()) => {
       await render(
@@ -1801,10 +1998,22 @@ describe("the iPhone state matrix (A6 PR 4, spec §15)", () => {
       expect(
         await screen.findByText(PRO_NOTE.exerciseHistory.message),
       ).toBeTruthy();
-      expect(screen.getAllByText(LOCK_COPY.tile)).toHaveLength(2);
       expect(
-        screen.getByRole("button", { name: `e1RM${LOCK_COPY.spokenSuffix}` }),
+        within(screen.getByTestId("pro-note")).getByTestId(SF_SPARKLES),
       ).toBeTruthy();
+      expect(screen.getAllByText(LOCK_COPY.tile)).toHaveLength(2);
+      const e1rm = screen.getByRole("button", {
+        name: `e1RM${LOCK_COPY.spokenSuffix}`,
+      });
+      expect(screen.queryByText(/234/)).toBeNull();
+      // Choosing a locked segment shows the plain trend lock line, in the
+      // shared words, with the lock and no sparkles (RD-A6-87).
+      expect(screen.queryByTestId("lock-line")).toBeNull();
+      await fireEvent.press(e1rm);
+      const line = await screen.findByTestId("lock-line");
+      expect(within(line).getByText(LOCK_COPY.trend)).toBeTruthy();
+      expect(within(line).getByTestId(SF_LOCK)).toBeTruthy();
+      expect(within(line).queryByTestId(SF_SPARKLES)).toBeNull();
       expect(screen.queryByText(/234/)).toBeNull();
       guard();
     });
