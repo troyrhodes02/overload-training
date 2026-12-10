@@ -56,7 +56,7 @@ export function ExerciseActions({
           </>
         );
         const cls = cn(
-          "flex min-h-13 flex-col items-center justify-center gap-1 rounded-panel px-1 text-foreground transition-colors hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-surface-raised",
+          "flex min-h-13 flex-col items-center justify-center gap-1 rounded-panel px-1 text-foreground transition-colors hover:bg-surface-raised active:bg-surface-raised",
           "lg:min-h-11 lg:flex-row lg:gap-2 lg:rounded-full lg:border lg:border-edge-strong lg:bg-surface-raised lg:px-4",
           !a.enabled && "text-text-secondary/60 hover:bg-transparent",
         );
@@ -117,7 +117,7 @@ export function UpNext({
       data-no-swipe
       onClick={onSelect}
       aria-label={`Up next: ${name}, ${detail}`}
-      className="layered-card flex w-full items-center gap-3 rounded-card px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="layered-card flex w-full items-center gap-3 rounded-card px-4 py-3 text-left"
     >
       <span className="min-w-0 flex-1">
         <span className="block text-[12px] leading-4 font-semibold tracking-[0.06em] text-text-secondary uppercase">
@@ -173,7 +173,7 @@ export function EndOfWorkout({
         <button
           type="button"
           onClick={onGoBack}
-          className="inline-flex min-h-11 items-center gap-1 rounded-full border border-edge-strong bg-surface-raised px-4 text-[15px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 items-center gap-1 rounded-full border border-edge-strong bg-surface-raised px-4 text-[15px] font-medium"
         >
           Go back to an exercise
         </button>

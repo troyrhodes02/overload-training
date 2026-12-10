@@ -64,7 +64,7 @@ export function IconTile({
 export const ROW_SHELL = "flex min-h-11 items-center gap-3 px-4 py-3";
 /** A pressable row's hover and focus treatment. */
 export const ROW_INTERACTIVE =
-  "hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset";
+  "hover:bg-surface-raised focus-visible:-outline-offset-2";
 /** A row title (bodyStrong at 16). */
 export const ROW_TITLE = "text-base leading-[22px] font-semibold break-words";
 

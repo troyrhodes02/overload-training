@@ -94,8 +94,8 @@ export function AppearanceSetting({ initial }: { initial: Appearance }) {
                 <Label
                   key={value}
                   className={cn(
-                    "inline-flex min-h-9 flex-1 cursor-pointer items-center justify-center rounded-[10px] px-2 text-[15px] leading-5 font-semibold whitespace-nowrap transition-colors duration-150 motion-reduce:transition-none",
-                    "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                    "relative inline-flex min-h-9 flex-1 cursor-pointer items-center justify-center rounded-[10px] px-2 text-[15px] leading-5 font-semibold whitespace-nowrap transition-colors duration-150 motion-reduce:transition-none before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']",
+                    "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                     on
                       ? "bg-surface text-foreground ring-1 ring-edge-strong"
                       : "text-text-secondary hover:text-foreground",

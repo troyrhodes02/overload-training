@@ -132,7 +132,7 @@ export function PlannedExerciseList({
               <button
                 type="button"
                 onClick={() => setEditing(e)}
-                className="flex min-h-16 w-full items-center gap-3 px-3 py-2 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="flex min-h-16 w-full items-center gap-3 px-3 py-2 text-left focus-visible:-outline-offset-2"
                 aria-label={`Edit ${e.exerciseName}`}
               >
                 <PlannedExerciseRowContent e={e} />

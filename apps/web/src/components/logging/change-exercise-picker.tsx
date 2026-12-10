@@ -113,7 +113,7 @@ export function ChangeExercisePicker({
     <section className="space-y-3">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="font-medium">{CORRECTION_COPY.pickerTitle}</p>
+          <h1 className="font-medium">{CORRECTION_COPY.pickerTitle}</h1>
           <p className="text-sm text-muted-foreground">
             {CORRECTION_COPY.instead(context.currentExerciseName)}
             {context.loggedSetCount > 0
@@ -175,7 +175,7 @@ export function ChangeExercisePicker({
                     type="button"
                     disabled={pending || loading}
                     onClick={() => choose(c)}
-                    className="flex min-h-14 w-full items-center gap-2 px-4 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="flex min-h-14 w-full items-center gap-2 px-4 text-left text-sm focus-visible:-outline-offset-2"
                   >
                     <span className="w-4 text-muted-foreground">
                       {c.isFavorite ? (

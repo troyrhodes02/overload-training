@@ -38,7 +38,7 @@ export function HistoryHeader({
         <Link
           href="/history/exercises?search=1"
           aria-label={HISTORY_COPY.searchLabel}
-          className="inline-flex size-11 items-center justify-center rounded-full bg-surface-raised text-foreground ring-1 ring-edge ring-inset hover:bg-surface-inset focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:hidden"
+          className="inline-flex size-11 items-center justify-center rounded-full bg-surface-raised text-foreground ring-1 ring-edge ring-inset hover:bg-surface-inset lg:hidden"
         >
           <Search aria-hidden strokeWidth={1.75} className="size-5" />
         </Link>

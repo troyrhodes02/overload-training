@@ -74,7 +74,7 @@ export function TodayScheduleActions({
   const t = actions?.today ?? null;
   if (!t && !wingItHref) return null;
   const item = cn(
-    "inline-flex h-11 items-center gap-1.5 rounded-full text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4",
+    "inline-flex h-11 items-center gap-1.5 rounded-full text-[14px] transition-colors [&_svg]:size-4",
     pills
       ? "border border-edge-strong bg-surface-raised px-4 text-foreground hover:bg-surface-inset"
       : "px-2 text-[13.5px] text-text-secondary hover:bg-surface-raised hover:text-foreground",
@@ -383,7 +383,7 @@ export function DayCell({
       className={cn(
         // Design.md §5.2: weekday, date, planned label; today a solid accent
         // cell (no glow, OD-15); desktop draws raised tiles.
-        "flex min-h-18 min-w-0 flex-col items-center justify-center gap-0.5 rounded-panel px-0 py-2 md:px-0.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-20 md:ring-1",
+        "flex min-h-18 min-w-0 flex-col items-center justify-center gap-0.5 rounded-panel px-0 py-2 md:px-0.5 text-center transition-colors md:min-h-20 md:ring-1",
         day.isToday
           ? "bg-primary text-primary-foreground md:ring-transparent"
           : cn(

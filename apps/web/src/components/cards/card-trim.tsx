@@ -143,7 +143,7 @@ export function TrimPanel({
       aria-disabled={disabled || undefined}
       data-testid={`card-trim-${edge}`}
       onKeyDown={(e) => step(edge, e)}
-      className="absolute top-0 flex h-full w-11 -translate-x-1/2 cursor-ew-resize items-center justify-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="absolute top-0 flex h-full w-11 -translate-x-1/2 cursor-ew-resize items-center justify-center rounded-md"
       style={{ left: pct(clip[edge]) }}
     >
       <span aria-hidden className="h-10 w-1.5 rounded-full bg-primary" />

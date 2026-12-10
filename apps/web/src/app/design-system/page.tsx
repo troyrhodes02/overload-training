@@ -26,6 +26,7 @@ import { PlanCheckFailed } from "@/components/billing/plan-check-failed";
 import { FeatureLists } from "@/components/billing/feature-lists";
 import { proFeatures } from "@overload/shared/billing/features";
 import { LOCK_COPY } from "@overload/shared/entitlements/copy";
+import { MAIN_ID, SkipLink } from "@/components/shell/skip-link";
 
 /**
  * The Layered component gallery (Overload 2.0 A1, RD-8): every shared web
@@ -151,230 +152,245 @@ export default function DesignSystemPage() {
   // prerenders not-found (A1 review).
   if (!galleryAllowed()) notFound();
   return (
-    <main className="mx-auto max-w-[1200px] space-y-8 px-4 py-6 sm:px-6 lg:px-8">
-      <header className="flex items-center justify-between gap-4">
-        <OverloadLockup />
-        <span className="text-[13px] text-text-secondary">
-          Layered design system · gallery
-        </span>
-      </header>
+    <>
+      <SkipLink />
+      <main
+        id={MAIN_ID}
+        tabIndex={-1}
+        className="mx-auto max-w-[1200px] space-y-8 px-4 py-6 outline-none sm:px-6 lg:px-8"
+      >
+        <header className="flex items-center justify-between gap-4">
+          <OverloadLockup />
+          <h1 className="text-[13px] text-text-secondary">
+            Layered design system · gallery
+          </h1>
+        </header>
 
-      <Section title="Surfaces and status">
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-          {SWATCHES.map(([name, cls]) => (
-            <div key={name} className="space-y-1.5">
-              <div className={`h-12 rounded-control ring-1 ring-edge ${cls}`} />
-              <p className="text-[12px] text-text-secondary">{name}</p>
-            </div>
-          ))}
-        </div>
-      </Section>
-
-      <Section title="Type">
-        <LayeredCard className="space-y-2">
-          {(Object.keys(typeScale) as TypeRoleName[]).map((role) => {
-            const r = typeScale[role];
-            return (
-              <div
-                key={role}
-                className="flex items-baseline justify-between gap-4 border-b border-edge pb-2 last:border-0 last:pb-0"
-              >
-                <span
-                  className="min-w-0 truncate tabular-nums"
-                  style={{
-                    fontSize: r.size,
-                    lineHeight: `${r.lineHeight}px`,
-                    fontWeight: r.weight,
-                    letterSpacing: `${r.tracking}em`,
-                    textTransform: "uppercase" in r ? "uppercase" : undefined,
-                  }}
-                >
-                  {TYPE_SAMPLES[role]}
-                </span>
-                <span className="shrink-0 text-[12px] text-text-secondary">
-                  {role} · {r.size}/{r.lineHeight} · {r.weight}
-                </span>
+        <Section title="Surfaces and status">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+            {SWATCHES.map(([name, cls]) => (
+              <div key={name} className="space-y-1.5">
+                <div
+                  className={`h-12 rounded-control ring-1 ring-edge ${cls}`}
+                />
+                <p className="text-[12px] text-text-secondary">{name}</p>
               </div>
-            );
-          })}
-        </LayeredCard>
-      </Section>
-
-      <div className="grid gap-8 lg:grid-cols-2">
-        <Section title="Buttons">
-          <LayeredCard className="space-y-3">
-            <Button size="xl" className="w-full">
-              <MapIcon concept="start" />
-              Start workout
-            </Button>
-            <div className="flex flex-wrap gap-2">
-              <Button>Save</Button>
-              <Button variant="secondary">Edit profile</Button>
-              <Button variant="quiet">
-                <MapIcon concept="swapDay" />
-                Swap day
-              </Button>
-              <Button variant="link">Exercise history</Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="destructive">Delete account</Button>
-              <Button disabled>Disabled</Button>
-              <Button size="sm" variant="secondary">
-                Small
-              </Button>
-            </div>
-            <Input
-              placeholder="Search exercises"
-              aria-label="Search exercises"
-            />
-          </LayeredCard>
-        </Section>
-
-        <Section title="Tags, avatars, badges">
-          <LayeredCard className="space-y-4">
-            <div className="flex flex-wrap gap-2">
-              <Tag tone="progress" icon={<MapIcon concept="progress" />}>
-                Progress
-              </Tag>
-              <Tag tone="deload" icon={<MapIcon concept="deload" />}>
-                Deload
-              </Tag>
-              <Tag tone="deload" icon={<MapIcon concept="holdFlat" />}>
-                Hold — trend flat
-              </Tag>
-              <Tag tone="record" icon={<MapIcon concept="newBestSet" />}>
-                New best set
-              </Tag>
-              <Tag tone="accent">Pro</Tag>
-              <Tag tone="attention">Missed</Tag>
-              <Tag>Proposed</Tag>
-            </div>
-            <div className="flex items-center gap-3">
-              <PlaceholderAvatar size={88} />
-              <PlaceholderAvatar size={40} />
-              <PlaceholderAvatar size={36} />
-              <CountBadge count={3} label="3 new requests" />
-            </div>
-          </LayeredCard>
-        </Section>
-      </div>
-
-      <div className="grid gap-8 lg:grid-cols-2">
-        <Section title="Cards and panels">
-          <LayeredCard hero className="space-y-4">
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0 space-y-1">
-                <p className="flex items-center gap-1.5 text-[13px] text-text-secondary">
-                  <MapIcon concept="gym" />
-                  Northside Strength
-                </p>
-                <p className="text-[28px] leading-[34px] font-semibold tracking-[-0.02em]">
-                  Upper B
-                </p>
-                <p className="text-[13px] text-text-secondary">
-                  4 exercises · about 55 min
-                </p>
-              </div>
-              <Ring
-                value={0}
-                label="0 of 12"
-                ariaLabel="0 of 12 sets logged"
-                size={66}
-              />
-            </div>
-            <Panel current className="space-y-2">
-              <p className="text-xs font-semibold tracking-[0.06em] text-accent-text uppercase">
-                Set 2 · now
-              </p>
-              <div className="flex items-baseline gap-6">
-                <span className="text-[48px] leading-[56px] font-medium tracking-[-0.04em] tabular-nums">
-                  185
-                  <span className="ml-1 text-[13px] text-text-secondary">
-                    lb
-                  </span>
-                </span>
-                <span className="text-[48px] leading-[56px] font-medium tracking-[-0.04em] tabular-nums">
-                  8
-                  <span className="ml-1 text-[13px] text-text-secondary">
-                    reps
-                  </span>
-                </span>
-              </div>
-            </Panel>
-            <Panel className="text-[14px] text-text-secondary">
-              Last time: 185 × 8, 185 × 8, 180 × 8
-            </Panel>
-          </LayeredCard>
-        </Section>
-
-        <Section title="Rings">
-          <LayeredCard className="flex flex-wrap items-center gap-5">
-            <Ring value={1 / 3} label="1 of 3" ariaLabel="1 of 3 sets logged" />
-            {([56, 66, 80, 104] as const).map((size) => (
-              <Ring
-                key={size}
-                value={0.86}
-                label="86%"
-                ariaLabel="86 percent of goal"
-                size={size}
-              />
             ))}
+          </div>
+        </Section>
+
+        <Section title="Type">
+          <LayeredCard className="space-y-2">
+            {(Object.keys(typeScale) as TypeRoleName[]).map((role) => {
+              const r = typeScale[role];
+              return (
+                <div
+                  key={role}
+                  className="flex items-baseline justify-between gap-4 border-b border-edge pb-2 last:border-0 last:pb-0"
+                >
+                  <span
+                    className="min-w-0 truncate tabular-nums"
+                    style={{
+                      fontSize: r.size,
+                      lineHeight: `${r.lineHeight}px`,
+                      fontWeight: r.weight,
+                      letterSpacing: `${r.tracking}em`,
+                      textTransform: "uppercase" in r ? "uppercase" : undefined,
+                    }}
+                  >
+                    {TYPE_SAMPLES[role]}
+                  </span>
+                  <span className="shrink-0 text-[12px] text-text-secondary">
+                    {role} · {r.size}/{r.lineHeight} · {r.weight}
+                  </span>
+                </div>
+              );
+            })}
           </LayeredCard>
         </Section>
-      </div>
 
-      <Section title="Goal cards (A4 RD-A4-14)">
-        <div className="grid gap-3 lg:grid-cols-2">
-          {GALLERY_GOALS.map((g) => (
-            <GoalCard key={g.goalId} goal={g} />
-          ))}
-        </div>
-      </Section>
-
-      <HelpGallery />
-
-      <FreeAndProGallery />
-
-      <Section title="Glass (floating chrome only)">
-        <div className="rounded-card bg-linear-to-br from-primary/40 via-canvas to-progress-fill p-6">
-          <GlassSurface className="mx-auto flex h-16 max-w-sm items-center justify-around px-3">
-            {(["today", "history", "plan", "goals", "you"] as const).map(
-              (c, i) => (
-                <span
-                  key={c}
-                  className={
-                    i === 0
-                      ? "grid size-11 place-items-center rounded-full bg-accent-soft text-accent-text"
-                      : "grid size-11 place-items-center text-text-secondary"
-                  }
-                >
-                  <MapIcon concept={c} />
-                </span>
-              ),
-            )}
-          </GlassSurface>
-        </div>
-      </Section>
-
-      <Section title="Icon map (Lucide ↔ SF Symbols)">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-          {(Object.keys(icons) as IconConcept[]).map((c) => (
-            <div
-              key={c}
-              className="flex items-center gap-3 rounded-control bg-surface-raised px-3 py-2"
-            >
-              <MapIcon concept={c} />
-              <div className="min-w-0">
-                <p className="truncate text-[13px] font-medium">{c}</p>
-                <p className="truncate text-[12px] text-text-secondary">
-                  {icons[c].lucide} · {icons[c].sf}
-                </p>
+        <div className="grid gap-8 lg:grid-cols-2">
+          <Section title="Buttons">
+            <LayeredCard className="space-y-3">
+              <Button size="xl" className="w-full">
+                <MapIcon concept="start" />
+                Start workout
+              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button>Save</Button>
+                <Button variant="secondary">Edit profile</Button>
+                <Button variant="quiet">
+                  <MapIcon concept="swapDay" />
+                  Swap day
+                </Button>
+                <Button variant="link">Exercise history</Button>
               </div>
-            </div>
-          ))}
+              <div className="flex flex-wrap gap-2">
+                <Button variant="destructive">Delete account</Button>
+                <Button disabled>Disabled</Button>
+                <Button size="sm" variant="secondary">
+                  Small
+                </Button>
+              </div>
+              <Input
+                placeholder="Search exercises"
+                aria-label="Search exercises"
+              />
+            </LayeredCard>
+          </Section>
+
+          <Section title="Tags, avatars, badges">
+            <LayeredCard className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                <Tag tone="progress" icon={<MapIcon concept="progress" />}>
+                  Progress
+                </Tag>
+                <Tag tone="deload" icon={<MapIcon concept="deload" />}>
+                  Deload
+                </Tag>
+                <Tag tone="deload" icon={<MapIcon concept="holdFlat" />}>
+                  Hold — trend flat
+                </Tag>
+                <Tag tone="record" icon={<MapIcon concept="newBestSet" />}>
+                  New best set
+                </Tag>
+                <Tag tone="accent">Pro</Tag>
+                <Tag tone="attention">Missed</Tag>
+                <Tag>Proposed</Tag>
+              </div>
+              <div className="flex items-center gap-3">
+                <PlaceholderAvatar size={88} />
+                <PlaceholderAvatar size={40} />
+                <PlaceholderAvatar size={36} />
+                <CountBadge count={3} label="3 new requests" />
+              </div>
+            </LayeredCard>
+          </Section>
         </div>
-      </Section>
-    </main>
+
+        <div className="grid gap-8 lg:grid-cols-2">
+          <Section title="Cards and panels">
+            <LayeredCard hero className="space-y-4">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0 space-y-1">
+                  <p className="flex items-center gap-1.5 text-[13px] text-text-secondary">
+                    <MapIcon concept="gym" />
+                    Northside Strength
+                  </p>
+                  <p className="text-[28px] leading-[34px] font-semibold tracking-[-0.02em]">
+                    Upper B
+                  </p>
+                  <p className="text-[13px] text-text-secondary">
+                    4 exercises · about 55 min
+                  </p>
+                </div>
+                <Ring
+                  value={0}
+                  label="0 of 12"
+                  ariaLabel="0 of 12 sets logged"
+                  size={66}
+                />
+              </div>
+              <Panel current className="space-y-2">
+                <p className="text-xs font-semibold tracking-[0.06em] text-accent-text uppercase">
+                  Set 2 · now
+                </p>
+                <div className="flex items-baseline gap-6">
+                  <span className="text-[48px] leading-[56px] font-medium tracking-[-0.04em] tabular-nums">
+                    185
+                    <span className="ml-1 text-[13px] text-text-secondary">
+                      lb
+                    </span>
+                  </span>
+                  <span className="text-[48px] leading-[56px] font-medium tracking-[-0.04em] tabular-nums">
+                    8
+                    <span className="ml-1 text-[13px] text-text-secondary">
+                      reps
+                    </span>
+                  </span>
+                </div>
+              </Panel>
+              <Panel className="text-[14px] text-text-secondary">
+                Last time: 185 × 8, 185 × 8, 180 × 8
+              </Panel>
+            </LayeredCard>
+          </Section>
+
+          <Section title="Rings">
+            <LayeredCard className="flex flex-wrap items-center gap-5">
+              <Ring
+                value={1 / 3}
+                label="1 of 3"
+                ariaLabel="1 of 3 sets logged"
+              />
+              {([56, 66, 80, 104] as const).map((size) => (
+                <Ring
+                  key={size}
+                  value={0.86}
+                  label="86%"
+                  ariaLabel="86 percent of goal"
+                  size={size}
+                />
+              ))}
+            </LayeredCard>
+          </Section>
+        </div>
+
+        <Section title="Goal cards (A4 RD-A4-14)">
+          <div className="grid gap-3 lg:grid-cols-2">
+            {GALLERY_GOALS.map((g) => (
+              <GoalCard key={g.goalId} goal={g} />
+            ))}
+          </div>
+        </Section>
+
+        <HelpGallery />
+
+        <FreeAndProGallery />
+
+        <AccessibilityGallery />
+
+        <Section title="Glass (floating chrome only)">
+          <div className="rounded-card bg-linear-to-br from-primary/40 via-canvas to-progress-fill p-6">
+            <GlassSurface className="mx-auto flex h-16 max-w-sm items-center justify-around px-3">
+              {(["today", "history", "plan", "goals", "you"] as const).map(
+                (c, i) => (
+                  <span
+                    key={c}
+                    className={
+                      i === 0
+                        ? "grid size-11 place-items-center rounded-full bg-accent-soft text-accent-text"
+                        : "grid size-11 place-items-center text-text-secondary"
+                    }
+                  >
+                    <MapIcon concept={c} />
+                  </span>
+                ),
+              )}
+            </GlassSurface>
+          </div>
+        </Section>
+
+        <Section title="Icon map (Lucide ↔ SF Symbols)">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            {(Object.keys(icons) as IconConcept[]).map((c) => (
+              <div
+                key={c}
+                className="flex items-center gap-3 rounded-control bg-surface-raised px-3 py-2"
+              >
+                <MapIcon concept={c} />
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-medium">{c}</p>
+                  <p className="truncate text-[12px] text-text-secondary">
+                    {icons[c].lucide} · {icons[c].sf}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Section>
+      </main>
+    </>
   );
 }
 
@@ -451,6 +467,51 @@ function FreeAndProGallery() {
           proLines={proFeatures({ client: "web", planImport: true })}
         />
       </div>
+    </Section>
+  );
+}
+
+/**
+ * Overload 2.0 A6 (spec §10.1, §15 "Visual"; design §10): the skip link as it
+ * shows when it takes keyboard focus, and the one focus outline (2 px ring
+ * color at a 2 px offset) on a button, a small button, a field and a text
+ * link. Drawn statically, because a screenshot never holds keyboard focus.
+ * The live skip link is the page's first tab stop.
+ */
+function AccessibilityGallery() {
+  const focused = "outline-2 outline-offset-2 outline-ring";
+  return (
+    <Section title="Keyboard focus (A6)">
+      <LayeredCard className="space-y-4">
+        <span className="inline-flex h-11 items-center rounded-full bg-surface-raised px-4 text-[15px] font-medium text-foreground shadow-float outline-2 outline-offset-2 outline-ring">
+          Skip to content
+        </span>
+        <div className="flex flex-wrap items-center gap-4">
+          <Button tabIndex={-1} className={focused}>
+            Save
+          </Button>
+          <Button
+            tabIndex={-1}
+            size="sm"
+            variant="secondary"
+            className={focused}
+          >
+            Small
+          </Button>
+          <span
+            className={`rounded-sm font-semibold text-accent-text ${focused}`}
+          >
+            Exercise history
+          </span>
+        </div>
+        <Input
+          tabIndex={-1}
+          readOnly
+          defaultValue="185"
+          aria-label="A focused field (sample)"
+          className={focused}
+        />
+      </LayeredCard>
     </Section>
   );
 }

@@ -3,6 +3,7 @@ import {
   MarketingFooter,
   MarketingHeader,
 } from "@/components/marketing/marketing-frame";
+import { MAIN_ID, SkipLink } from "@/components/shell/skip-link";
 
 /**
  * The public pages (Public Landing Page & Changelog, spec §6): landing,
@@ -13,14 +14,9 @@ import {
 export default function MarketingLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:ring-2 focus:ring-ring"
-      >
-        Skip to content
-      </a>
+      <SkipLink />
       <MarketingHeader />
-      <main id="main" className="flex-1">
+      <main id={MAIN_ID} tabIndex={-1} className="flex-1 outline-none">
         {children}
       </main>
       <MarketingFooter />

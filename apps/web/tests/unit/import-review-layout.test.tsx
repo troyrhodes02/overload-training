@@ -134,7 +134,9 @@ describe("review layout — shell and structure", () => {
   it("keeps Create plan reachable: pinned footer at md+, in-flow on phones", () => {
     const html = render(draft([matched]));
     expect(html).toContain("Create plan");
-    expect(html).toMatch(/md:sticky md:bottom-0[^"]*md:backdrop-blur/);
+    // The pinned footer is Layered glass (A6 RD-A6-22: solid under Reduce
+    // Transparency), not a hand-rolled blur.
+    expect(html).toMatch(/md:sticky md:bottom-0[^"]*md:glass/);
     expect(html).toContain("Looks ready.");
   });
 

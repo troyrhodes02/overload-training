@@ -62,7 +62,7 @@ function InvitationRow({
       {direction === "in" ? (
         <Link
           href={`/shared/${item.id}`}
-          className="-my-3 -ml-4 flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          className="-my-3 -ml-4 flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 focus-visible:-outline-offset-2"
         >
           {body}
         </Link>
@@ -90,7 +90,7 @@ const LIST =
 const SEGMENTS =
   "h-11 w-full rounded-control bg-surface-raised p-1 ring-1 ring-edge ring-inset group-data-[orientation=horizontal]/tabs:h-11";
 const SEGMENT =
-  "min-h-9 rounded-[10px] text-[15px] font-semibold text-text-secondary hover:text-foreground dark:text-text-secondary dark:hover:text-foreground data-[state=active]:bg-surface data-[state=active]:text-foreground data-[state=active]:ring-1 data-[state=active]:ring-edge-strong group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-surface-strong dark:data-[state=active]:text-foreground";
+  "min-h-9 rounded-[10px] before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] text-[15px] font-semibold text-text-secondary hover:text-foreground dark:text-text-secondary dark:hover:text-foreground data-[state=active]:bg-surface data-[state=active]:text-foreground data-[state=active]:ring-1 data-[state=active]:ring-edge-strong group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-surface-strong dark:data-[state=active]:text-foreground";
 
 /**
  * Pitch 27B W5: Shared with me and Shared by me (with 27A's links).

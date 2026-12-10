@@ -15,15 +15,12 @@ import { SiteLinks, SiteMobileNav } from "./marketing-nav";
  */
 export function MarketingHeader() {
   return (
-    <header className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur">
+    <header className="glass sticky top-0 z-20 border-b border-border">
       <nav
         aria-label="Site"
         className="mx-auto flex h-14 max-w-5xl items-center gap-4 px-4 md:px-6"
       >
-        <Link
-          href="/"
-          className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
+        <Link href="/" className="rounded-md">
           <OverloadLockup />
         </Link>
         <SiteLinks />

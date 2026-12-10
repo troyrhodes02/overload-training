@@ -218,7 +218,7 @@ export function LoggedCardioButton({
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Edit cardio: ${entry.log.type}, ${entry.log.durationMin} minutes, ${entry.dateLabel}`}
-        className="flex min-h-11 w-full items-center gap-2 rounded-md text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="flex min-h-11 w-full items-center gap-2 rounded-md text-left hover:bg-accent"
       >
         <Check aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <span className="sr-only">Logged:</span>

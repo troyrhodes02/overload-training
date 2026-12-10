@@ -27,7 +27,7 @@ export default async function StartWingItPage() {
   if (wingIt.blockedBy) {
     return (
       <section className="space-y-4">
-        <p className="font-medium">{WING_IT_COPY.start}</p>
+        <h1 className="font-medium">{WING_IT_COPY.start}</h1>
         <Alert role="alert">
           <AlertDescription>
             {wingItBlockedMessage(wingIt.blockedBy.sessionName)}{" "}
@@ -46,7 +46,7 @@ export default async function StartWingItPage() {
   const gyms = await listActiveGyms(account);
   return (
     <section className="space-y-4">
-      <p className="font-medium">Where are you training?</p>
+      <h1 className="font-medium">Where are you training?</h1>
       <div className="rounded-lg border border-border bg-card p-4">
         <GymPicker
           mode="wing_it"

@@ -27,7 +27,7 @@ export function GoalCard({ goal: g }: { goal: ActiveGoalDto }) {
     <Link
       href={`/goals/${g.goalId}`}
       aria-label={goalCardSentence(g)}
-      className="block h-full rounded-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="block h-full rounded-card"
     >
       <LayeredCard
         data-testid="goal-card"

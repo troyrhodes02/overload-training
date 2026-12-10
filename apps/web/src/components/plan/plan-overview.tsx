@@ -67,7 +67,7 @@ export function ActiveBlockCard({
         <h2 className="min-w-0 text-[19px] leading-7 font-semibold">
           <Link
             href={`/plan/${active.id}`}
-            className="rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="rounded-sm hover:underline"
           >
             {active.name}
           </Link>
@@ -101,7 +101,7 @@ export function ActiveBlockCard({
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
         <Link
           href={`/plan/${active.id}`}
-          className="inline-flex min-h-11 items-center gap-1 text-[15px] font-medium text-accent-text hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="inline-flex min-h-11 items-center gap-1 text-[15px] font-medium text-accent-text hover:underline"
         >
           Open block
           <ChevronRight aria-hidden className="size-4" />
@@ -157,7 +157,7 @@ function DayRow({
           >
             <Link
               href={sessionHref(mesocycleId, s.sessionId)}
-              className="inline-flex min-h-11 items-center text-[15px] font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="inline-flex min-h-11 items-center text-[15px] font-medium hover:underline"
             >
               {s.sessionName}
             </Link>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CircleCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, HIT_AREA_44 } from "@/components/ui/button";
 import { PLAN_LIBRARY_COPY } from "@overload/shared/plan/library";
 
 /**
@@ -27,7 +27,7 @@ export function ImportedBanner({ children }: { children: ReactNode }) {
         {PLAN_LIBRARY_COPY.addedBody}
       </p>
       <div className="mt-3 flex flex-wrap items-start gap-2">
-        <Button asChild variant="outline" className="h-9">
+        <Button asChild variant="outline" className={`h-9 ${HIT_AREA_44}`}>
           <Link href="/plan">{PLAN_LIBRARY_COPY.viewLibrary}</Link>
         </Button>
         {children}

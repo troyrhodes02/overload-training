@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ShareWorkoutButton } from "@/components/sharing/share-workout-button";
 import { notFound } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { Button, HIT_AREA_44 } from "@/components/ui/button";
 import { CreatedToast } from "@/components/feedback/created-toast";
 import {
   ActivateButton,
@@ -115,7 +115,7 @@ export default async function MesocyclePage({
             blockerCount={blockerCount}
             activeOther={m.activeOther}
             label={PLAN_LIBRARY_COPY.activateNow}
-            className="h-9"
+            className={`h-9 ${HIT_AREA_44}`}
           />
         </ImportedBanner>
       )}

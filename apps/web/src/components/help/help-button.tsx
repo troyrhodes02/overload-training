@@ -63,7 +63,7 @@ export function HelpButton({
           data-help-context={context}
           data-no-swipe
           className={cn(
-            "grid size-11 shrink-0 place-items-center rounded-full text-text-secondary hover:bg-surface-raised hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            "grid size-11 shrink-0 place-items-center rounded-full text-text-secondary hover:bg-surface-raised hover:text-foreground",
             className,
           )}
         >

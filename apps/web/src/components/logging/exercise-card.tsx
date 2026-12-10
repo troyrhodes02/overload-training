@@ -643,7 +643,7 @@ export function ExerciseCard({
                         },
                         rirSpoken(s.rir),
                       )}
-                      className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left hover:bg-surface-raised"
                     >
                       <SetLabel setNumber={s.setNumber} extra={s.extra} />
                       <span className="flex-1 text-[17px] text-foreground">
@@ -752,7 +752,7 @@ export function ExerciseCard({
                   >
                     {needsWeight ? (
                       <div className="min-w-0 space-y-2">
-                        <label className="flex items-baseline justify-center gap-1 border-b border-edge-strong pb-1 focus-within:border-primary">
+                        <label className="flex items-baseline justify-center gap-1 border-b border-edge-strong pb-1 focus-within:border-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring">
                           <input
                             ref={weightRef}
                             aria-label={`Set ${s.setNumber} weight in pounds`}
@@ -835,7 +835,7 @@ export function ExerciseCard({
                       </div>
                     ) : null}
                     <div className="min-w-0 space-y-2">
-                      <label className="flex items-baseline justify-center gap-1 border-b border-edge-strong pb-1 focus-within:border-primary">
+                      <label className="flex items-baseline justify-center gap-1 border-b border-edge-strong pb-1 focus-within:border-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring">
                         <input
                           ref={repsRef}
                           aria-label={`Set ${s.setNumber} reps`}

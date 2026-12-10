@@ -64,7 +64,7 @@ export function WeekList({
                 <>
                   <Link
                     href={`/plan/${mesocycleId}/sessions/${s.id}`}
-                    className="min-w-0 flex-1 rounded-md py-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="min-w-0 flex-1 rounded-md py-2"
                   >
                     <p className="truncate text-sm font-medium">{s.name}</p>
                     <p className="text-xs text-text-secondary tabular-nums">
@@ -111,7 +111,7 @@ export function UnscheduledList({
         <li key={s.id} className="flex min-h-14 items-center gap-1 pr-1 pl-4">
           <Link
             href={`/plan/${mesocycleId}/sessions/${s.id}`}
-            className="min-w-0 flex-1 rounded-md py-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="min-w-0 flex-1 rounded-md py-2"
           >
             <p className="truncate text-sm font-medium">{s.name}</p>
             <p className="text-xs text-text-secondary tabular-nums">

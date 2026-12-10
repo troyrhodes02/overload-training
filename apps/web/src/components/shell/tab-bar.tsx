@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { navAriaCurrent } from "@/lib/navigation/current";
 import { tourAnchor } from "@/lib/tour/steps";
 import type { ShellAccount } from "./shell-account";
 import {
@@ -54,7 +55,7 @@ export function TabBar({ account }: { account: ShellAccount }) {
               <Link
                 href={d.href}
                 aria-current={
-                  active ? (pathname === d.href ? "page" : "true") : undefined
+                  active ? navAriaCurrent(pathname, d.href, true) : undefined
                 }
                 className={cn(
                   "relative mx-auto flex h-13 min-w-11 flex-col items-center justify-center gap-0.5 rounded-full px-2 text-[12px] leading-[14px] font-medium",

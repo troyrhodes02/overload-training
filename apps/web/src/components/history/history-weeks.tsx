@@ -120,7 +120,7 @@ export function HistoryWeeks({
             <button
               type="button"
               onClick={() => void loadEarlier()}
-              className="inline-flex min-h-11 items-center rounded-full px-3.5 font-semibold text-accent-text hover:bg-accent-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="inline-flex min-h-11 items-center rounded-full px-3.5 font-semibold text-accent-text hover:bg-accent-soft"
             >
               {HISTORY_COPY.retry}
             </button>
@@ -134,7 +134,7 @@ export function HistoryWeeks({
           <button
             type="button"
             onClick={() => void loadEarlier()}
-            className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-[15px] font-semibold text-accent-text hover:bg-accent-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-[15px] font-semibold text-accent-text hover:bg-accent-soft"
           >
             {HISTORY_COPY.loadEarlier}
           </button>

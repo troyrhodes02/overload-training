@@ -157,7 +157,7 @@ export function AddExercisePicker({
                   type="button"
                   disabled={pending || loading}
                   onClick={() => select(c.id)}
-                  className="flex min-h-14 w-full items-center gap-2 px-4 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="flex min-h-14 w-full items-center gap-2 px-4 text-left text-sm focus-visible:-outline-offset-2"
                 >
                   <span className="w-4 text-muted-foreground">
                     {c.isFavorite ? (

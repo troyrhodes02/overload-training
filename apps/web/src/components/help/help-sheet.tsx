@@ -93,7 +93,7 @@ function Capsule({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="group grid size-11 shrink-0 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="group grid size-11 shrink-0 place-items-center rounded-full"
     >
       <span
         aria-hidden
@@ -140,7 +140,7 @@ function ArticleRow({
       onClick={onOpen}
       aria-label={article ? `${article.title}, ${sub}` : HELP_COPY.helpArticle}
       data-help-article-row={article?.id ?? ""}
-      className="layered-card flex min-h-14 w-full items-center gap-3 rounded-card px-4 py-3 text-left hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="layered-card flex min-h-14 w-full items-center gap-3 rounded-card px-4 py-3 text-left hover:bg-surface-raised"
     >
       <IconTile icon={HELP_ICONS[icon]} />
       <span className="grid min-w-0 flex-1 gap-0.5">

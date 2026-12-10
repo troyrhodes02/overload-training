@@ -93,7 +93,7 @@ export function TopicGrid({
             <Link
               href={topicHref(base, t.id)}
               aria-label={`${t.title}, ${HELP_COPY.articleCount(count)}`}
-              className="layered-card flex flex-col gap-3 rounded-card p-3.5 hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="layered-card flex flex-col gap-3 rounded-card p-3.5 hover:bg-surface-raised"
             >
               <IconTile icon={TOPIC_ICONS[t.id]} />
               <span className="grid gap-0.5">

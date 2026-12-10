@@ -42,7 +42,7 @@ export function StepperPill({
   children: React.ReactNode;
 }) {
   const round =
-    "grid size-11 shrink-0 place-items-center rounded-full text-foreground hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:text-text-secondary/50";
+    "grid size-11 shrink-0 place-items-center rounded-full text-foreground hover:bg-surface-inset disabled:text-text-secondary/50";
   return (
     <div
       data-no-swipe
@@ -98,7 +98,7 @@ export function StepChip({
           type="button"
           disabled={disabled}
           aria-label={`Weight step, ${stepSpoken(step)}. Change step`}
-          className="relative flex h-9 min-w-0 items-center gap-0.5 rounded-full before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] border border-edge bg-surface-raised px-2 text-[13px] font-medium whitespace-nowrap tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative flex h-9 min-w-0 items-center gap-0.5 rounded-full before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] border border-edge bg-surface-raised px-2 text-[13px] font-medium whitespace-nowrap tabular-nums"
         >
           {stepChipLabel(step)}
           <ChevronDown
@@ -125,7 +125,7 @@ export function StepChip({
                 setOpen(false);
               }}
               className={cn(
-                "flex h-11 w-full items-center justify-between rounded-lg px-2.5 text-left text-[15px] tabular-nums hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex h-11 w-full items-center justify-between rounded-lg px-2.5 text-left text-[15px] tabular-nums hover:bg-surface-raised",
                 o === step && "bg-accent-soft text-accent-text",
               )}
             >

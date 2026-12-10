@@ -166,7 +166,7 @@ export function LibrarySearchDialog({
                       onPick(e);
                       reset();
                     }}
-                    className="flex min-h-14 w-full items-center gap-3 px-6 py-1.5 text-left hover:bg-muted/50 focus-visible:bg-muted focus-visible:outline-none"
+                    className="flex min-h-14 w-full items-center gap-3 px-6 py-1.5 text-left hover:bg-muted/50 focus-visible:bg-muted focus-visible:-outline-offset-2"
                   >
                     <ExerciseThumb name={e.name} imageUrl={e.imageUrl} />
                     <span className="min-w-0 flex-1">

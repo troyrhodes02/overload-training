@@ -44,7 +44,7 @@ export function ArticleShare({ article }: { article: HelpArticle }) {
       onClick={share}
       aria-label={HELP_COPY.shareGuide}
       title={HELP_COPY.shareGuide}
-      className="grid size-11 shrink-0 place-items-center rounded-full border border-edge-strong bg-card text-text-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="grid size-11 shrink-0 place-items-center rounded-full border border-edge-strong bg-card text-text-secondary hover:text-foreground"
     >
       <HELP_ICONS.share aria-hidden className="size-5" strokeWidth={1.75} />
     </button>

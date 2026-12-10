@@ -43,7 +43,7 @@ export default async function CloneSourcePage() {
             <li key={m.id}>
               <Link
                 href={`/plan/clone/${m.id}`}
-                className="flex min-h-14 items-center gap-3 px-4 py-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="flex min-h-14 items-center gap-3 px-4 py-3 focus-visible:-outline-offset-2"
               >
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-sm font-medium">

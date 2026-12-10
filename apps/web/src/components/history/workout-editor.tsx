@@ -281,10 +281,10 @@ export function WorkoutEditor({
       >
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-2 text-sm font-medium">
+            <h1 className="flex items-center gap-2 text-sm font-medium">
               <PencilLine aria-hidden className="size-4" />
               Editing {headerLine}
-            </p>
+            </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {EDIT_COPY.nothingUntilSave}
             </p>
@@ -518,7 +518,7 @@ export function WorkoutEditor({
         </Button>
       </div>
 
-      <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 flex gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0 md:pt-2 md:backdrop-blur-none">
+      <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 flex gap-3 border-t border-border px-4 py-3 max-md:glass md:static md:border-0 md:p-0 md:pt-2">
         <Button
           variant="outline"
           className="h-11 flex-1"
@@ -677,7 +677,7 @@ function ExerciseChoiceDialog({
                       <button
                         type="button"
                         onClick={() => onChoose(c)}
-                        className="flex min-h-12 w-full items-center gap-2 px-4 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="flex min-h-12 w-full items-center gap-2 px-4 text-left text-sm focus-visible:-outline-offset-2"
                       >
                         <span className="w-4 text-muted-foreground">
                           {c.isFavorite ? (

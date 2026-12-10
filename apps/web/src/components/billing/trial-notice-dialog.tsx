@@ -137,13 +137,13 @@ function TrialNoticeBody({ data }: { data: TrialNoticeData }) {
             <Button
               ref={secondary}
               variant={copy.primary ? "ghost" : "default"}
-              className="h-11 w-full sm:h-9 sm:w-auto"
+              className="h-11 w-full sm:w-auto"
             >
               {copy.secondary}
             </Button>
           </DialogClose>
           {copy.primary ? (
-            <Button asChild className="h-11 w-full sm:h-9 sm:w-auto">
+            <Button asChild className="h-11 w-full sm:w-auto">
               <Link
                 href="/settings/billing#subscribe"
                 onClick={() => onOpenChange(false)}

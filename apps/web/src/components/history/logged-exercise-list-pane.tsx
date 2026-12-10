@@ -66,7 +66,7 @@ export function LoggedExerciseListPane({
         <button
           type="button"
           onClick={() => setFailed(false)}
-          className="inline-flex min-h-11 items-center rounded-full px-3.5 font-semibold text-accent-text hover:bg-accent-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="inline-flex min-h-11 items-center rounded-full px-3.5 font-semibold text-accent-text hover:bg-accent-soft"
         >
           Retry
         </button>

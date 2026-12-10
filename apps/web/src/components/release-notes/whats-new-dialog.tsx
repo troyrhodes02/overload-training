@@ -96,7 +96,7 @@ function WhatsNewDialogBody({ entries, throughId }: WhatsNewDialogData) {
           </ol>
         </div>
         <DialogFooter className="items-center">
-          <Button asChild variant="link" className="h-11 sm:h-9">
+          <Button asChild variant="link" className="h-11">
             <Link
               href="/settings/whats-new"
               onClick={() => onOpenChange(false)}
@@ -105,7 +105,7 @@ function WhatsNewDialogBody({ entries, throughId }: WhatsNewDialogData) {
             </Link>
           </Button>
           <DialogClose asChild>
-            <Button ref={gotIt} className="h-11 w-full sm:h-9 sm:w-auto">
+            <Button ref={gotIt} className="h-11 w-full sm:w-auto">
               Got it
             </Button>
           </DialogClose>

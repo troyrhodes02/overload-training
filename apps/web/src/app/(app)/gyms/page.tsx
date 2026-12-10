@@ -72,7 +72,7 @@ export default async function GymsPage({ searchParams }: PageProps) {
       )}
 
       {/* Thumb-reach primary action on phones, at the bottom edge. */}
-      <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 border-t border-edge bg-canvas/95 px-4 py-3 backdrop-blur md:hidden">
+      <div className="fixed inset-x-0 bottom-(--tabbar-space) z-10 glass border-t border-edge px-4 py-3 md:hidden">
         <Button asChild className="h-11 w-full">
           <Link href="/gyms/new">
             <Plus aria-hidden />
