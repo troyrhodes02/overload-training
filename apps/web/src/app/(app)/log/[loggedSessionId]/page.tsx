@@ -4,6 +4,11 @@ import { getWorkoutView } from "@/lib/views/workout";
 import { WorkoutRunner } from "@/components/logging/workout-runner";
 import type { CardProgression } from "@/components/logging/exercise-card";
 import { requireAccount } from "@/lib/data/account";
+import { checkPlan, logViewFailure } from "@/lib/entitlements/plan-check";
+import {
+  CallsFailedLine,
+  PlanCheckFailed,
+} from "@/components/billing/plan-check-failed";
 
 export const metadata = { title: "Workout · Overload" };
 
@@ -20,9 +25,31 @@ export default async function WorkoutPage({
   const { exercise } = await searchParams;
   // The one workout composition (Pitch 21c): the workout plus each card's
   // gated call, with the entitlement resolved once.
-  const view = await getWorkoutView(account, loggedSessionId, {
-    skipProgressionWhenComplete: true,
-  });
+  // Overload 2.0 A6 (spec §8.2; RD-A6-7, RD-A6-10): Free logging never waits
+  // on a plan check or a Pro read. When the plan can't be checked, or the
+  // calls read fails after it resolved, the workout is read without calls
+  // (the shipped skip-progression read) and one line sits under the header.
+  const plan = await checkPlan(account, { route: "workout" });
+  const withoutCalls = () =>
+    getWorkoutView(account, loggedSessionId, { skipProgression: true });
+  let view: Awaited<ReturnType<typeof getWorkoutView>>;
+  let line: "plan" | "calls" | null = null;
+  if (plan.status === "unknown") {
+    view = await withoutCalls();
+    line = "plan";
+  } else {
+    try {
+      view = await getWorkoutView(account, loggedSessionId, {
+        skipProgressionWhenComplete: true,
+        entitlement: plan.entitlement,
+      });
+    } catch (error) {
+      logViewFailure("calls", "workout", error);
+      // A failure here is a Free read, and still reaches the error page.
+      view = await withoutCalls();
+      line = "calls";
+    }
+  }
   if (!view) notFound();
   const { workout } = view;
   // A finished workout is a historical record: never offer set entry or a
@@ -66,6 +93,14 @@ export default async function WorkoutPage({
       activeGyms={gyms.map((g) => ({ id: g.id, name: g.name }))}
       progression={progression}
       initialExerciseId={typeof exercise === "string" ? exercise : null}
+      // A Wing-It workout has no calls on any plan, so it needs no line.
+      notice={
+        workout.kind === "wing_it" ? null : line === "plan" ? (
+          <PlanCheckFailed />
+        ) : line === "calls" ? (
+          <CallsFailedLine />
+        ) : null
+      }
     />
   );
 }

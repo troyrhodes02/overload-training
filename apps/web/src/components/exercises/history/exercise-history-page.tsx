@@ -13,6 +13,7 @@ import { HelpButton } from "@/components/help/help-button";
 import { ProgressTag } from "@/components/progression/progress-tag";
 import { Recommendation } from "@/components/progression/recommendation";
 import { UpgradeNote } from "@/components/billing/upgrade-note";
+import { PlanCheckFailed } from "@/components/billing/plan-check-failed";
 import { Tag } from "@/components/layered/tag";
 import type { ExerciseDetailDto } from "@/lib/exercises/queries";
 import { newGoalFormHref, type ExerciseGoalsDto } from "@/lib/goals/queries";
@@ -47,6 +48,8 @@ export function ExerciseHistoryPage({
   basePath,
   back,
   archiveBackHref,
+  planUnknown = false,
+  planCheckLine = false,
 }: {
   exercise: ExerciseDetailDto;
   history: ExerciseHistoryDto;
@@ -58,6 +61,19 @@ export function ExerciseHistoryPage({
   back: { href: string; label: string } | null;
   /** Where archiving a custom exercise returns. */
   archiveBackHref: string;
+  /**
+   * Overload 2.0 A6 (spec §8.3; RD-A6-48): the page could not check the
+   * plan. The server already withheld every Pro field (and `locked` is
+   * null); the Pro tiles and segments are then not drawn at all, so nothing
+   * reads "Part of Pro" or locked.
+   */
+  planUnknown?: boolean;
+  /**
+   * With `planUnknown`: show the plan-check line in the note's place. Off in
+   * History → Exercises' detail pane, whose list already shows it (one line
+   * per page, RD-A6-39).
+   */
+  planCheckLine?: boolean;
 }) {
   const selected = history.selectedScope;
   const scopeName = history.gymVariable && selected ? selected.label : null;
@@ -259,7 +275,9 @@ export function ExerciseHistoryPage({
           where the call would be (Entitlement Audit). Set by the server only
           when something was withheld, so no history means no invitation.
         */}
-        {history.locked ? (
+        {planUnknown && planCheckLine ? (
+          <PlanCheckFailed />
+        ) : history.locked ? (
           <UpgradeNote
             surface="exercise-page"
             variant="block"
@@ -268,7 +286,11 @@ export function ExerciseHistoryPage({
           />
         ) : null}
         {history.records ? (
-          <ExerciseRecords records={history.records} scopeName={scopeName} />
+          <ExerciseRecords
+            records={history.records}
+            scopeName={scopeName}
+            planUnknown={planUnknown}
+          />
         ) : null}
         {history.hasHistory ? (
           <>
@@ -279,6 +301,7 @@ export function ExerciseHistoryPage({
               scopeName={scopeName}
               noGymScope={noGymScope}
               externalLoad={history.externalLoad}
+              planUnknown={planUnknown}
             />
             <SessionHistoryList
               rows={history.sessions.rows}

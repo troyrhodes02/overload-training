@@ -108,5 +108,17 @@ it("History → Exercises reads only the gated readers (Overload 2.0 A4, OVE-354
   const actions = code(path.join(SRC, "app/(app)/history/actions.ts"));
   expect(actions).not.toMatch(UNGATED);
   expect(actions).not.toMatch(/\bgetExerciseListCalls\b/);
-  expect(actions).toMatch(/\blistLoggedExercises\(account\)/);
+  // Overload 2.0 A6 (RD-A6-45): with the plan checked first, the gated list
+  // with that entitlement, or, while the plan is unknown, the list without
+  // calls; never anything else.
+  expect(actions).toMatch(
+    /\blistLoggedExercises\(account, \{ entitlement: plan\.entitlement \}\)/,
+  );
+  expect(actions).toMatch(
+    /\blistLoggedExercises\(account, \{ calls: false \}\)/,
+  );
+  expect(actions.match(/\blistLoggedExercises\(/g)).toHaveLength(2);
+  expect(actions).toMatch(
+    /\bcheckPlan\(account, \{ route: "exercise-list-pane" \}\)/,
+  );
 });

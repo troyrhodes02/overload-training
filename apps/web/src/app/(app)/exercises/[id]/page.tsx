@@ -5,9 +5,8 @@ import {
   libraryQueryString,
   parseLibraryParams,
 } from "@/lib/exercises/library-params";
-import { getExercise } from "@/lib/exercises/queries";
-import { getExerciseGoals } from "@/lib/goals/queries";
-import { getExerciseHistory } from "@/lib/progression/history-queries";
+import { checkPlan } from "@/lib/entitlements/plan-check";
+import { loadExercisePage } from "@/app/(app)/history/exercises/load";
 
 export const metadata = { title: "Exercise · Overload" };
 
@@ -46,31 +45,33 @@ export default async function ExerciseDetailPage({
 }: PageProps) {
   const account = await requireAccount();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  // Resolves archived exercises too: history and direct links must still work.
-  const exercise = await getExercise(account, id);
-  if (!exercise) notFound();
+  // Overload 2.0 A6 (RD-A6-45): the same reads as History's exercise page,
+  // through the one shared loader, so both routes fail closed alike: with
+  // the plan unknown the page shows no Pro part and one plan-check line.
+  // The loader resolves archived exercises too (history and direct links
+  // must still work), and answers null for anything not found.
+  const plan = await checkPlan(account, { route: "exercise" });
+  const planUnknown = plan.status === "unknown";
+  const page = await loadExercisePage(
+    account,
+    id,
+    sp,
+    plan.status === "resolved"
+      ? { entitlement: plan.entitlement }
+      : { planUnknown: true },
+  );
+  if (!page) notFound();
   const back = backHref(sp.from);
-  const scopeParam = first(sp.gym) ?? null;
-  const allSessions = first(sp.sessions) === "all";
-
-  const [history, goals] = await Promise.all([
-    getExerciseHistory(account, exercise.id, {
-      scope: scopeParam,
-      allSessions,
-    }),
-    getExerciseGoals(account, exercise.id),
-  ]);
-  if (!history) notFound();
 
   return (
     <ExerciseHistoryPage
-      exercise={exercise}
-      history={history}
-      goals={goals}
+      {...page}
       sp={sp}
-      basePath={`/exercises/${exercise.id}`}
+      basePath={`/exercises/${page.exercise.id}`}
       back={{ href: back, label: "Exercises" }}
       archiveBackHref={back}
+      planUnknown={planUnknown}
+      planCheckLine={planUnknown}
     />
   );
 }

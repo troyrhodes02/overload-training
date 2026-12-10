@@ -13,6 +13,7 @@ import { editCardioLog } from "@/lib/cardio/cardio-logs";
 import { getHistoryWeek } from "@/lib/logging/history-week";
 import type { HistoryWeekDto } from "@overload/shared/contracts/history";
 import { listLoggedExercises } from "@/lib/progression/logged-exercise-list";
+import { checkPlan } from "@/lib/entitlements/plan-check";
 import type { LoggedExerciseListDto } from "@overload/shared/contracts/exercise-history";
 
 /**
@@ -42,16 +43,20 @@ export async function loadHistoryWeekAction(input: {
  * exercise never pays for the whole list and its Pro calls. Read-only; the
  * acting account comes from the auth session and the action takes no input.
  * The calls stay gated inside `listLoggedExercises` (a Free account gets no
- * `calls` field).
+ * `calls` field). Overload 2.0 A6 (RD-A6-45): when the plan can't be
+ * checked the list is read without calls (no tag, no note) instead of
+ * failing; the page beside it already shows the plan-check line.
  */
 export async function loadLoggedExercisesAction(): Promise<
   ActionResult<LoggedExerciseListDto>
 > {
   const account = await requireAccount();
-  return toActionResult(
-    () => listLoggedExercises(account),
-    "Couldn't load your exercises.",
-  );
+  return toActionResult(async () => {
+    const plan = await checkPlan(account, { route: "exercise-list-pane" });
+    return plan.status === "resolved"
+      ? listLoggedExercises(account, { entitlement: plan.entitlement })
+      : listLoggedExercises(account, { calls: false });
+  }, "Couldn't load your exercises.");
 }
 
 /*

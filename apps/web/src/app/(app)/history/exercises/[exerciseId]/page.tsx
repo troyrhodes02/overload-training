@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { accountToday, requireAccount } from "@/lib/data/account";
 import { LoggedExerciseListPane } from "@/components/history/logged-exercise-list-pane";
 import { ExerciseHistoryPage } from "@/components/exercises/history/exercise-history-page";
+import { checkPlan } from "@/lib/entitlements/plan-check";
 import { loadExercisePage } from "../load";
 
 export const metadata = { title: "Exercise · History · Overload" };
@@ -22,7 +23,18 @@ export default async function HistoryExercisePage({
 }) {
   const account = await requireAccount();
   const [{ exerciseId }, sp] = await Promise.all([params, searchParams]);
-  const page = await loadExercisePage(account, exerciseId, sp);
+  // Overload 2.0 A6 (spec §8.2; RD-A6-45): with the plan unknown the page
+  // shows no Pro part and one plan-check line in the note's place.
+  const plan = await checkPlan(account, { route: "exercise" });
+  const planUnknown = plan.status === "unknown";
+  const page = await loadExercisePage(
+    account,
+    exerciseId,
+    sp,
+    plan.status === "resolved"
+      ? { entitlement: plan.entitlement }
+      : { planUnknown: true },
+  );
   if (!page) notFound();
 
   return (
@@ -45,6 +57,8 @@ export default async function HistoryExercisePage({
           basePath={`/history/exercises/${page.exercise.id}`}
           back={{ href: "/history/exercises", label: "Exercises" }}
           archiveBackHref="/history/exercises"
+          planUnknown={planUnknown}
+          planCheckLine={planUnknown}
         />
       </div>
     </section>

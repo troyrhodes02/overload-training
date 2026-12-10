@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Sparkles, Trophy } from "lucide-react";
 import type { SpotlightDto } from "@overload/shared/contracts/views";
@@ -202,6 +203,24 @@ export function SpotlightSection({
 }) {
   if (spotlight === null) return null;
   return (
+    <SpotlightSlot>
+      {spotlight ? (
+        <SpotlightCard spotlight={spotlight} />
+      ) : (
+        <SpotlightFailed />
+      )}
+    </SpotlightSlot>
+  );
+}
+
+/**
+ * The Progress section's frame: the label (phone and tablet) over what
+ * stands in the Spotlight's place. Overload 2.0 A6 (RD-A6-39) puts the
+ * plan-check line, or the calls-failed line, in it when Today could not read
+ * its Pro part, so the page shows one line where the Spotlight would be.
+ */
+export function SpotlightSlot({ children }: { children: ReactNode }) {
+  return (
     <section aria-label={SPOTLIGHT_COPY.section} className="space-y-3">
       <div className="lg:hidden">
         <SectionLabel
@@ -215,11 +234,7 @@ export function SpotlightSection({
           {SPOTLIGHT_COPY.section}
         </SectionLabel>
       </div>
-      {spotlight ? (
-        <SpotlightCard spotlight={spotlight} />
-      ) : (
-        <SpotlightFailed />
-      )}
+      {children}
     </section>
   );
 }

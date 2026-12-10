@@ -1,6 +1,7 @@
 import { accountToday, requireAccount } from "@/lib/data/account";
 import { listLoggedExercises } from "@/lib/progression/logged-exercise-list";
-import { resolveRequestEntitlement } from "@/lib/entitlements/resolve";
+import { checkPlan } from "@/lib/entitlements/plan-check";
+import { PlanCheckFailed } from "@/components/billing/plan-check-failed";
 import { HistoryHeader } from "@/components/history/history-header";
 import { LoggedExerciseList } from "@/components/history/logged-exercise-list";
 import { ExerciseHistoryPage } from "@/components/exercises/history/exercise-history-page";
@@ -21,9 +22,15 @@ export default async function HistoryExercisesPage({
 }) {
   const account = await requireAccount();
   const sp = await searchParams;
-  const data = await listLoggedExercises(account, {
-    entitlement: await resolveRequestEntitlement(account),
-  });
+  // Overload 2.0 A6 (spec §8.2; RD-A6-7): when the plan can't be checked
+  // the list is read without calls (no tag, no note) and the detail pane
+  // without Pro parts; one line stands in the note's place.
+  const plan = await checkPlan(account, { route: "history-exercises" });
+  const planUnknown = plan.status === "unknown";
+  const data =
+    plan.status === "resolved"
+      ? await listLoggedExercises(account, { entitlement: plan.entitlement })
+      : await listLoggedExercises(account, { calls: false });
   const today = accountToday(account);
 
   const top = data.exercises[0] ?? null;
@@ -32,6 +39,9 @@ export default async function HistoryExercisesPage({
         account,
         top.exerciseId,
         top.kind === "machine" ? { gym: top.machine?.gymId ?? "none" } : {},
+        plan.status === "resolved"
+          ? { entitlement: plan.entitlement }
+          : { planUnknown: true },
       )
     : null;
 
@@ -46,6 +56,7 @@ export default async function HistoryExercisesPage({
             selectedId={detail ? detail.exercise.id : null}
             selectedWide
             autoFocusSearch={sp.search === "1"}
+            notice={planUnknown ? <PlanCheckFailed /> : null}
           />
         </div>
         {detail ? (
@@ -56,6 +67,8 @@ export default async function HistoryExercisesPage({
               basePath={`/history/exercises/${detail.exercise.id}`}
               back={null}
               archiveBackHref="/history/exercises"
+              // One line per page: the list already shows it (RD-A6-45).
+              planUnknown={planUnknown}
             />
           </div>
         ) : null}

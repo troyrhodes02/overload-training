@@ -1,5 +1,7 @@
 import { requireAccount } from "@/lib/data/account";
-import { getBillingScreen } from "@/lib/billing/screen";
+import { getBillingScreen, type BillingScreenDto } from "@/lib/billing/screen";
+import { PRICE_DISPLAY } from "@/lib/billing/config";
+import { logViewFailure } from "@/lib/entitlements/plan-check";
 import { refreshBillingFromStripe } from "@/lib/billing/sync";
 import { PlanBilling } from "@/components/billing/plan-billing";
 import { SETTINGS_TITLE } from "@/components/settings/settings-subpage";
@@ -23,9 +25,18 @@ export default async function BillingPage({
   // webhook can't leave this screen asserting a stale state (e.g. "renews"
   // after a scheduled cancellation). Best-effort — never breaks the page.
   await refreshBillingFromStripe(account);
-  const screen = await getBillingScreen(account, {
-    inAppShell: await isAppShellRequest(),
-  });
+  const inAppShell = await isAppShellRequest();
+  // Overload 2.0 A6 (spec §8.2; RD-A6-7, RD-A6-51): when the plan can't be
+  // read, the page shows the plan-check line in the plan card, the lists and
+  // Questions, and nothing else about the plan: no label, no "Current", no
+  // purchase or billing action, no price sentence.
+  let screen: BillingScreenDto | null;
+  try {
+    screen = await getBillingScreen(account, { inAppShell });
+  } catch (error) {
+    logViewFailure("billing", "billing", error);
+    screen = null;
+  }
   const raw = (await searchParams).status;
   const status =
     raw === "success" ? "success" : raw === "cancelled" ? "cancelled" : null;
@@ -39,7 +50,18 @@ export default async function BillingPage({
     >
       {/* A navigation destination of its own since OVE-119: no "‹ Settings". */}
       <h1 className={SETTINGS_TITLE}>Plan &amp; Billing</h1>
-      <PlanBilling screen={screen} status={status} />
+      {screen ? (
+        <PlanBilling screen={screen} status={status} />
+      ) : (
+        <PlanBilling
+          screen={null}
+          prices={{
+            monthly: PRICE_DISPLAY.monthly,
+            annual: PRICE_DISPLAY.annual,
+          }}
+          inAppShell={inAppShell}
+        />
+      )}
     </section>
   );
 }

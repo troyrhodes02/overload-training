@@ -17,6 +17,7 @@ import { SectionLabel } from "@/components/layered/section-label";
 import { Button } from "@/components/ui/button";
 import { CopyCode } from "@/components/marketing/copy-code";
 import { BillingQuestions } from "@/components/settings/billing-questions";
+import { PlanCheckFailed } from "@/components/billing/plan-check-failed";
 import {
   checkoutOutcomeAction,
   createCheckoutSessionAction,
@@ -94,7 +95,70 @@ export function checkoutDisclosure(
   };
 }
 
-export function PlanBilling({
+/**
+ * The Plan & Billing screen. `screen: null` is Overload 2.0 A6's unknown
+ * mode (spec §8.2 and §8.3; RD-A6-7, RD-A6-17): the plan couldn't be read.
+ */
+export function PlanBilling(
+  props:
+    | { screen: BillingScreenDto; status: "success" | "cancelled" | null }
+    | {
+        screen: null;
+        prices: BillingScreenDto["prices"];
+        inAppShell: boolean;
+      },
+) {
+  if (props.screen === null) {
+    return (
+      <PlanBillingUnknown prices={props.prices} inAppShell={props.inAppShell} />
+    );
+  }
+  return <PlanBillingResolved screen={props.screen} status={props.status} />;
+}
+
+/**
+ * A6 unknown mode: the plan card holds the plan-check line instead of the
+ * label and explanation. No checkout, Manage billing, verify or trial action;
+ * neither list card is "Current", and the annual-price sentence is left out.
+ * The lists and Questions stay, because they describe the plans, not this
+ * account's.
+ */
+function PlanBillingUnknown({
+  prices,
+  inAppShell,
+}: {
+  prices: BillingScreenDto["prices"];
+  inAppShell: boolean;
+}) {
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
+      <section className="grid min-w-0 gap-3">
+        <LayeredCard className="p-5">
+          <div className="mb-1.5">
+            <SectionLabel>Your plan</SectionLabel>
+          </div>
+          <PlanCheckFailed compact />
+        </LayeredCard>
+        {inAppShell ? null : <BillingQuestions />}
+      </section>
+
+      <section className="grid min-w-0 gap-3">
+        <SectionLabel>Compare plans</SectionLabel>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1">
+          <PlanCard name="Free" price="$0" features={FREE} current={false} />
+          <PlanCard
+            name="Pro"
+            price={`${prices.monthly}/mo`}
+            features={PRO}
+            current={false}
+          />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function PlanBillingResolved({
   screen,
   status,
 }: {

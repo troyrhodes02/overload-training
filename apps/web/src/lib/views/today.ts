@@ -100,14 +100,31 @@ export async function getTodayView(
      * account object; otherwise resolved here.
      */
     entitlement?: RequestEntitlement | Promise<RequestEntitlement>;
+    /**
+     * Overload 2.0 A6 (spec §8.2, RD-A6-44): the web page could not check
+     * the plan (or, after it resolved, a calls read failed, RD-A6-10). Every
+     * Free part is read exactly as on the full path, goals included, with
+     * their completion reconciled first (Goals R54); the entitlement is never
+     * resolved (`entitlement` is ignored) and no gated reader runs, so
+     * `plannedProgression` is [], `sessionSummary` is null and `spotlight` is
+     * absent. Not `core`, which drops the goals. The mobile `/today` route
+     * never sets it (plan-check.test.ts). Setting both is a programming
+     * error and throws.
+     */
+    withoutPro?: boolean;
   } = {},
 ): Promise<TodayDto> {
+  if (opts.core && opts.withoutPro) {
+    throw new Error("getTodayView: core and withoutPro are exclusive");
+  }
   // One instant for the greeting's clock and the entitlement.
   const now = opts.now ?? new Date();
   const [dashboard, facts, entitlement] = await Promise.all([
     getTodayDashboard(account),
     getGreetingFacts(account, now),
-    opts.core ? null : requestEntitlement(account, now, opts.entitlement),
+    opts.core || opts.withoutPro
+      ? null
+      : requestEntitlement(account, now, opts.entitlement),
   ]);
   // Earlier days' workouts still in progress (Pitch 21g OVE-228), in the core
   // fields too — except a workout the dashboard already shows as its own day
@@ -137,7 +154,7 @@ export async function getTodayView(
     now,
   });
 
-  if (opts.core || !entitlement) {
+  if (opts.core) {
     return {
       today,
       greeting,
@@ -172,31 +189,34 @@ export async function getTodayView(
   // Independent reads, together (as the page's blocks once rendered them),
   // all after the reconciliation above. The Spotlight (spec §13) needs the
   // day's calls, so it starts as soon as they are in, alongside the rest.
-  const plannedRead: Promise<TodayDto["plannedProgression"]> = day
-    ? Promise.all(
-        day.exercises.map(async (e) => ({
-          exerciseId: e.exerciseId,
-          // Today's workout's own call (Prescription-Aware Intelligence
-          // RD-11): its recurring workout, its copied or planned range.
-          progression: await getPlannedProgression(
-            account,
-            {
-              exerciseId: e.exerciseId,
-              sessionId: day.sessionId,
-              loggedSessionId: day.loggedSessionId,
-            },
-            {
-              scheduledDeloadWeek: day.scheduledDeloadWeek,
-              entitlement,
-            },
-          ),
-        })),
-      )
-    : Promise.resolve([]);
+  // Without Pro (A6) no gated reader runs: no calls, no summary, no
+  // Spotlight. Everything else below is read exactly as on the full path.
+  const plannedRead: Promise<TodayDto["plannedProgression"]> =
+    day && entitlement
+      ? Promise.all(
+          day.exercises.map(async (e) => ({
+            exerciseId: e.exerciseId,
+            // Today's workout's own call (Prescription-Aware Intelligence
+            // RD-11): its recurring workout, its copied or planned range.
+            progression: await getPlannedProgression(
+              account,
+              {
+                exerciseId: e.exerciseId,
+                sessionId: day.sessionId,
+                loggedSessionId: day.loggedSessionId,
+              },
+              {
+                scheduledDeloadWeek: day.scheduledDeloadWeek,
+                entitlement,
+              },
+            ),
+          })),
+        )
+      : Promise.resolve([]);
   const [plannedProgression, sessionSummary, sessionGoals, goals, spotlight] =
     await Promise.all([
       plannedRead,
-      completedSessionId
+      completedSessionId && entitlement
         ? getSessionProgressionSummary(account, completedSessionId, {
             entitlement,
           })
@@ -219,7 +239,7 @@ export async function getTodayView(
       // gated reads only. A failed read (logged inside, no personal data)
       // answers `spotlight: null` (RD-A3-31): Today always loads, and the
       // field is never absent from a full read of this server.
-      opts.spotlight === false
+      opts.spotlight === false || !entitlement
         ? Promise.resolve(undefined)
         : plannedRead.then(
             async (planned) =>

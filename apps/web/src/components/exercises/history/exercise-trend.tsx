@@ -28,6 +28,11 @@ type View = {
  * sentence, never a chart. A bodyweight lift has one Reps view and no
  * segments. Fewer than two points is a sentence, never a chart (R15). Client
  * island: it only renders what the server computed and gated.
+ *
+ * With `planUnknown` (Overload 2.0 A6, RD-A6-48) the plan was never checked,
+ * so a null e1RM or Weight trend does not mean locked: those views are not
+ * built at all, no segment reads "part of Pro", and Reps shows alone (with
+ * no segmented control).
  */
 export function ExerciseTrend({
   e1rm,
@@ -36,6 +41,7 @@ export function ExerciseTrend({
   scopeName,
   noGymScope = false,
   externalLoad,
+  planUnknown = false,
 }: {
   e1rm: TrendDto | null;
   weight: TrendDto | null;
@@ -46,6 +52,8 @@ export function ExerciseTrend({
   noGymScope?: boolean;
   /** A loaded lift; inferred from the points when not given. */
   externalLoad?: boolean;
+  /** The page could not check the plan: no e1RM or Weight view (RD-A6-48). */
+  planUnknown?: boolean;
 }) {
   const loaded = externalLoad ?? (e1rm !== null || weight !== null);
   const at = noGymScope
@@ -55,7 +63,7 @@ export function ExerciseTrend({
       : "";
   const sessions = (n: number) => `${n} session${n === 1 ? "" : "s"}`;
   const views: View[] = [];
-  if (loaded) {
+  if (loaded && !planUnknown) {
     views.push({
       key: "e1rm",
       tab: "e1RM",
@@ -76,19 +84,10 @@ export function ExerciseTrend({
       single: (v) => `${v} lb`,
       footnote: (n) => `${sessions(n)}${at} · heaviest working set`,
     });
-    if (reps) {
-      views.push({
-        key: "reps",
-        tab: "Reps",
-        trend: reps,
-        unit: "reps",
-        latestLabel: "Last",
-        seriesName: "Reps (best set)",
-        single: (v) => `${v} reps in the best set`,
-        footnote: (n) =>
-          `${sessions(n)}${at} · reps of each session's best set`,
-      });
-    }
+    if (reps) views.push(loadedRepsView(reps, sessions, at));
+  } else if (loaded && reps) {
+    // Plan unknown: the loaded lift's Reps view alone (its best-set words).
+    views.push(loadedRepsView(reps, sessions, at));
   } else if (reps) {
     views.push({
       key: "reps",
@@ -117,12 +116,33 @@ export function ExerciseTrend({
             {scopeName ? <span> · {scopeName}</span> : null}
           </h2>
           {/* A5 CX3: how the estimate behind the trend is made; a
-              bodyweight lift's trend is reps, with no estimate (RD-A5-104). */}
-          {loaded ? <HelpButton context="exercise.trend" /> : null}
+              bodyweight lift's trend is reps, with no estimate (RD-A5-104).
+              Not while the plan is unknown: no estimate is drawn (RD-A6-67). */}
+          {loaded && !planUnknown ? (
+            <HelpButton context="exercise.trend" />
+          ) : null}
         </div>
       }
     />
   );
+}
+
+/** A loaded lift's Reps view: the reps of each session's best set. */
+function loadedRepsView(
+  reps: TrendDto,
+  sessions: (n: number) => string,
+  at: string,
+): View {
+  return {
+    key: "reps",
+    tab: "Reps",
+    trend: reps,
+    unit: "reps",
+    latestLabel: "Last",
+    seriesName: "Reps (best set)",
+    single: (v) => `${v} reps in the best set`,
+    footnote: (n) => `${sessions(n)}${at} · reps of each session's best set`,
+  };
 }
 
 function TrendSegments({
