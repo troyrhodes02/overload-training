@@ -223,6 +223,39 @@ describe("§6.2 definitions", () => {
     ]);
   });
 
+  it("Goals reached and the goal achievements are one set, and an undated completed goal cannot exist (RD-B-65)", async () => {
+    const a = await createTestAccount();
+    const press = await createCustomExercise(a, {
+      name: "Undated Press",
+      primaryMuscle: "chest",
+      equipmentType: "other",
+    });
+    const base = {
+      userId: a.userId,
+      exerciseId: press.id,
+      targetWeightLbs: 100,
+      targetReps: 5,
+      status: "archived" as const,
+      archiveReason: "completed" as const,
+    };
+    for (const day of ["2026-11-20", "2026-11-21"])
+      await p().goal.create({
+        data: { ...base, archivedAt: new Date(`${day}T11:00:00Z`) },
+      });
+    // The database refuses an archived goal without archivedAt
+    // (goals_lifecycle_consistent, migration 5_goals), so every goal the
+    // count reads has the date its achievement needs.
+    await expect(
+      p().goal.create({ data: { ...base, archivedAt: null } }),
+    ).rejects.toThrow(/goals_lifecycle_consistent/);
+    const s = await readUnchanged(a);
+    const goalAchievements = s.achievements.filter(
+      (x) => x.kind === "goal_reached",
+    );
+    expect(goalAchievements).toHaveLength(2);
+    expect(s.counts.goalsReached).toBe(goalAchievements.length);
+  });
+
   it("a block is finished only when over and trained in its final week, dated by the latest such workout", async () => {
     const a = await createTestAccount();
     // Over and trained in its final week (two workouts there: the later wins).

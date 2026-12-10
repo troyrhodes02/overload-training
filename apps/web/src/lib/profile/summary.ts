@@ -39,10 +39,16 @@ export async function getProfileSummary(
       select: { id: true, scheduledFor: true, mesocycleId: true },
       orderBy: [{ scheduledFor: "asc" }, { completedAt: "asc" }, { id: "asc" }],
     }),
-    // Goals reached: completion is stored and never reverts (§6.2). No
+    // Goals reached: completion is stored and never reverts (§6.2), and is
+    // dated by archivedAt (the database requires it on every archived goal).
+    // The count and the goal achievements are this one set (RD-B-65). No
     // deletedAt filter: history never hides an archived exercise.
     account.db.goal.findMany({
-      where: { status: "archived", archiveReason: "completed" },
+      where: {
+        status: "archived",
+        archiveReason: "completed",
+        archivedAt: { not: null },
+      },
       select: {
         id: true,
         targetWeightLbs: true,
@@ -120,7 +126,7 @@ export async function getProfileSummary(
     counts: {
       workouts: workouts.length,
       friends,
-      goalsReached: goals.length,
+      goalsReached: goalsReached.length,
     },
     achievements: achievementsOf({
       finished: workouts.map(({ id, dateIso }) => ({ id, dateIso })),

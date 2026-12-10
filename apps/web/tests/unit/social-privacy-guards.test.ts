@@ -89,6 +89,35 @@ describe("social-access.ts touches only the social tables", () => {
     }
   });
 
+  it("names no other table of the schema anywhere, bare or quoted (review fix)", () => {
+    // Every table the schema maps, read from the schema itself, so a table
+    // added later is covered with no edit here. Matched as a whole word, so a
+    // bare `FROM logged_sets` (no quotes) or a table inside a string trips it.
+    const schema = read(path.join(ROOT, "prisma/schema.prisma"));
+    const tables = [...schema.matchAll(/@@map\("([a-z_]+)"\)/g)].map(
+      (m) => m[1],
+    );
+    expect(tables).toEqual(
+      expect.arrayContaining(["logged_sets", "goals", "mesocycles"]),
+    );
+    const allowed = new Set([
+      "profiles",
+      "friendships",
+      "user_blocks",
+      "share_invitations",
+    ]);
+    const hits = tables
+      .filter((t) => !allowed.has(t))
+      .filter((t) => new RegExp(`\\b${t}\\b`).test(src));
+    expect(hits).toEqual([]);
+  });
+
+  it("builds no SQL from a raw string: no Prisma.raw and no unsafe raw query", () => {
+    expect(src).not.toMatch(/\bPrisma\s*\.\s*raw\b/);
+    expect(src).not.toMatch(/\$(queryRawUnsafe|executeRawUnsafe)\b/);
+    expect(src).not.toMatch(/\braw\s*\(/);
+  });
+
   it("countFriends returns a number from a count, and reads no profile field", () => {
     const start = src.indexOf("export async function countFriends");
     expect(start).toBeGreaterThan(-1);
@@ -121,6 +150,30 @@ describe("lib/profile/** stays owner-only", () => {
         f: rel(f),
         raw: /["']@\/lib\/db["']|lib\/db\.ts/.test(src),
       }).toEqual({ f: rel(f), raw: false });
+      // Every module specifier (static, dynamic import() and require()),
+      // resolved, so a relative "../db" or "../../lib/db" is caught too.
+      const db = path.join(SRC, "lib/db");
+      const specifiers = [
+        ...src.matchAll(
+          /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)["'`]([^"'`]+)["'`]/gm,
+        ),
+      ].map((m) => m[1]);
+      const resolved = specifiers.map((spec) =>
+        spec.startsWith("@/")
+          ? path.join(SRC, spec.slice(2))
+          : spec.startsWith(".")
+            ? path.resolve(path.dirname(f), spec)
+            : spec,
+      );
+      expect({
+        f: rel(f),
+        db: resolved.filter((r) => r.replace(/\.(ts|js)$/, "") === db),
+      }).toEqual({ f: rel(f), db: [] });
+      // A computed import can't be resolved statically: none are allowed.
+      expect({
+        f: rel(f),
+        dynamic: /\b(?:import|require)\s*\(\s*[^"'`\s]/.test(src),
+      }).toEqual({ f: rel(f), dynamic: false });
       expect({ f: rel(f), share: /workout-share-access/.test(src) }).toEqual({
         f: rel(f),
         share: false,
@@ -151,6 +204,44 @@ describe("lib/profile/** stays owner-only", () => {
       );
     }
     expect(imports).toEqual(["countFriends"]);
+  });
+});
+
+describe("sendToPersonAction takes the sender from the auth session only (§8.6)", () => {
+  const src = code(path.join(SRC, "app/(app)/people/actions.ts"));
+  const start = src.indexOf("export async function sendToPersonAction(");
+  const end = src.indexOf("\nexport ", start + 1);
+  const fn = src.slice(start, end === -1 ? undefined : end);
+  const bodyStart = fn.indexOf("{", fn.indexOf("): Promise<"));
+  const body = fn.slice(bodyStart + 1);
+
+  it("exists, and its arguments are only username, kind and sourceId", () => {
+    expect(start).toBeGreaterThan(-1);
+    expect(fn).toMatch(
+      /sendToPersonAction\(\s*username: string,\s*kind: string,\s*sourceId: string,?\s*\)/,
+    );
+  });
+
+  it("calls requireAccount() first, before any argument is used", () => {
+    const auth = body.indexOf("await requireAccount()");
+    expect(auth).toBeGreaterThan(-1);
+    const firstUse = Math.min(
+      ...["username", "kind", "sourceId"]
+        .map((a) => body.search(new RegExp(`\\b${a}\\b`)))
+        .filter((i) => i > -1),
+    );
+    expect(firstUse).toBeGreaterThan(auth);
+    // Nothing runs before it: it is the body's first statement.
+    expect(body.trimStart()).toMatch(
+      /^const account = await requireAccount\(\);/,
+    );
+  });
+
+  it("passes the session account, never an id from the arguments, to sendInvitation", () => {
+    expect(body).toMatch(
+      /sendInvitation\(account, \{ username, kind, sourceId \}\)/,
+    );
+    expect(body).not.toMatch(/userId|personId|recipientId/);
   });
 });
 
