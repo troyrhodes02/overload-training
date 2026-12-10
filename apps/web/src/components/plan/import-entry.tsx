@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Lock, Upload, Info, FileUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Account } from "@/lib/data/account";
-import { resolveEntitlement, can } from "@/lib/entitlements/resolve";
+import { can } from "@/lib/entitlements/resolve";
+import { checkPlan } from "@/lib/entitlements/plan-check";
 import { isPlanImportEnabled } from "@/lib/import/config";
 import { UPGRADE_HREF } from "@/lib/billing/config";
 import { tourAnchor } from "@/lib/tour/steps";
@@ -22,10 +23,14 @@ import { tourAnchor } from "@/lib/tour/steps";
  * Visibility is NOT the gate — the /plan/import route re-checks the capability
  * and kill switch server-side, so a direct visit never returns a Pro result.
  * This component renders no training content and takes the acting account only.
+ *
+ * Overload 2.0 A6 (spec §8.2): when the plan can't be checked it renders
+ * nothing, neither the entry nor a lock, and Plan shows as usual.
  */
 export async function ImportEntry({ account }: { account: Account }) {
-  const resolved = await resolveEntitlement(account);
-  const isPro = can(resolved, "plan_import");
+  const plan = await checkPlan(account, { route: "plan" });
+  if (plan.status === "unknown") return null;
+  const isPro = can(plan.entitlement.resolved, "plan_import");
 
   if (!isPro) {
     if (!isPlanImportEnabled()) return null;

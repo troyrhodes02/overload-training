@@ -7,7 +7,12 @@ import { requireAccount } from "@/lib/data/account";
 import { getLoggedWorkoutDetail } from "@/lib/logging/queries";
 import { getSessionProgressionSummary } from "@/lib/progression/queries";
 import { getSessionGoalSummary } from "@/lib/goals/queries";
-import { resolveRequestEntitlement } from "@/lib/entitlements/resolve";
+import { checkPlan, logViewFailure } from "@/lib/entitlements/plan-check";
+import {
+  CallsFailedLine,
+  PlanCheckFailed,
+} from "@/components/billing/plan-check-failed";
+import type { SessionProgressionSummaryDto } from "@/lib/progression/queries";
 import { LayeredCard } from "@/components/layered/card";
 import { Ring } from "@/components/layered/ring";
 import { SectionLabel } from "@/components/layered/section-label";
@@ -36,19 +41,44 @@ export default async function WorkoutSummaryPage({
 }) {
   const account = await requireAccount();
   const { loggedSessionId } = await params;
-  const [detail, entitlement] = await Promise.all([
+  // Overload 2.0 A6 (spec §8.2; RD-A6-7, RD-A6-10): the plan is checked
+  // with the record. When it can't be, the gated summary is never read; when
+  // the summary read fails after it resolved, the page renders without
+  // calls. Sets, new bests and goals show either way, with one line in the
+  // calls' place.
+  const [detail, plan] = await Promise.all([
     getLoggedWorkoutDetail(account, loggedSessionId),
-    resolveRequestEntitlement(account),
+    checkPlan(account, { route: "summary" }),
   ]);
   if (!detail) notFound();
   // Still open: it is continued in the workout, not summarized.
   if (detail.finished === false) redirect(`/log/${detail.loggedSessionId}`);
-  const [summary, goals] = await Promise.all([
-    getSessionProgressionSummary(account, detail.loggedSessionId, {
-      entitlement,
-    }),
+  const [read, goals] = await Promise.all([
+    plan.status === "resolved"
+      ? getSessionProgressionSummary(account, detail.loggedSessionId, {
+          entitlement: plan.entitlement,
+        }).then(
+          (s): { ok: true; summary: SessionProgressionSummaryDto | null } => ({
+            ok: true,
+            summary: s,
+          }),
+          (error: unknown): { ok: false } => {
+            logViewFailure("calls", "summary", error);
+            return { ok: false };
+          },
+        )
+      : null,
     getSessionGoalSummary(account, detail.loggedSessionId),
   ]);
+  const summary = read?.ok ? read.summary : null;
+  const line: "plan" | "calls" | null =
+    plan.status === "unknown" ? "plan" : read?.ok ? null : "calls";
+  const lineEl =
+    line === "plan" ? (
+      <PlanCheckFailed />
+    ) : line === "calls" ? (
+      <CallsFailedLine />
+    ) : null;
   const header = summaryHeader(detail);
   const hasSets = detail.exercises.some((e) => e.sets.length > 0);
   // A4 (design §10, RD-A4-22): each lift that set a new best set, on the
@@ -123,7 +153,9 @@ export default async function WorkoutSummaryPage({
       {hasSets ? (
         <div className="space-y-2">
           <SectionLabel>Next time</SectionLabel>
-          {summary?.locked ? (
+          {lineEl ? (
+            lineEl
+          ) : summary?.locked ? (
             <UpgradeNote
               surface="day-complete"
               message="What to do next time on each lift, and why, is part of Pro."
@@ -174,7 +206,9 @@ export default async function WorkoutSummaryPage({
             ))}
           </LayeredCard>
         </div>
-      ) : null}
+      ) : (
+        lineEl
+      )}
 
       {goals.length > 0 ? (
         <div className="space-y-2">

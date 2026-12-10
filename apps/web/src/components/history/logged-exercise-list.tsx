@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowUpDown, Check, Dumbbell, Search, X } from "lucide-react";
 import type { LoggedExerciseListDto } from "@overload/shared/contracts/exercise-history";
 import {
@@ -38,6 +38,7 @@ export function LoggedExerciseList({
   selectedId = null,
   selectedWide = false,
   autoFocusSearch = false,
+  notice = null,
 }: {
   data: LoggedExerciseListDto;
   todayIso: string;
@@ -47,6 +48,12 @@ export function LoggedExerciseList({
   selectedWide?: boolean;
   /** History's search capsule opens the list with its field focused. */
   autoFocusSearch?: boolean;
+  /**
+   * Overload 2.0 A6 (spec §6.3): the plan-check line, in the Pro note's
+   * place, when the page could not check the plan (the list then has no
+   * calls and nothing locked).
+   */
+  notice?: ReactNode;
 }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<LoggedExerciseSort>("recent");
@@ -57,7 +64,7 @@ export function LoggedExerciseList({
   );
 
   if (data.exercises.length === 0) {
-    return (
+    const empty = (
       <div className="layered-card grid gap-1 rounded-card p-6 text-center">
         <p className="text-base font-semibold">
           {LOGGED_EXERCISES_COPY.emptyTitle}
@@ -66,6 +73,14 @@ export function LoggedExerciseList({
           {LOGGED_EXERCISES_COPY.emptyBody}
         </p>
       </div>
+    );
+    return notice ? (
+      <div className="grid gap-4">
+        {empty}
+        {notice}
+      </div>
+    ) : (
+      empty
     );
   }
 
@@ -192,7 +207,9 @@ export function LoggedExerciseList({
         </GroupedList>
       )}
 
-      {data.locked ? (
+      {notice ? (
+        notice
+      ) : data.locked ? (
         <UpgradeNote
           surface="history-exercises"
           variant="block"

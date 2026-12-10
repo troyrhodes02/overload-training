@@ -41,6 +41,7 @@ import {
   type RequestEntitlement,
 } from "@/lib/entitlements/resolve";
 import { gateHistory } from "@/lib/entitlements/gate";
+import { WITHHOLD_ALL } from "@/lib/entitlements/unknown";
 import type {
   ExerciseHistoryDto,
   ExerciseRecordsDto,
@@ -216,10 +217,22 @@ export async function getExerciseHistory(
      * fresh (entitlementFor), so a foreign one never decides this gate.
      */
     entitlement?: RequestEntitlement;
+    /**
+     * Overload 2.0 A6 (spec §8.2; RD-A6-9, RD-A6-45): the web page could not
+     * check the plan. The entitlement is not resolved; the shipped gate runs
+     * with no capabilities (`WITHHOLD_ALL`), so every Pro field is stripped
+     * exactly as for an account without Pro, and `locked` is cleared because
+     * nothing is known to be locked. Only the web exercise page sets it; the
+     * mobile API never does (plan-check.test.ts).
+     */
+    planUnknown?: boolean;
   } = {},
 ): Promise<ExerciseHistoryDto | null> {
   const dto = await computeExerciseHistory(account, exerciseId, opts);
   if (!dto) return null;
+  if (opts.planUnknown) {
+    return { ...gateHistory(dto, WITHHOLD_ALL), locked: null };
+  }
   const resolved = await entitlementFor(account, opts.entitlement);
   return gateHistory(dto, resolved);
 }

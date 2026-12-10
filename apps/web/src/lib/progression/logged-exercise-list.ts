@@ -106,7 +106,17 @@ function isEarlier(
  */
 export async function listLoggedExercises(
   account: Account,
-  opts: { entitlement?: RequestEntitlement } = {},
+  opts: {
+    entitlement?: RequestEntitlement;
+    /**
+     * Overload 2.0 A6 (spec §6.3, RD-A6-45): `false` when the web page could
+     * not check the plan. No call is read and none is withheld: the answer
+     * has no `calls` and `locked: null`, so the list shows no tag and no
+     * note. Only the web's History → Exercises page and its list pane set
+     * it; the mobile API never does (plan-check.test.ts).
+     */
+    calls?: boolean;
+  } = {},
 ): Promise<LoggedExerciseListDto> {
   const rows = await account.db.loggedExercise.findMany({
     where: { sets: { some: {} } },
@@ -247,7 +257,10 @@ export async function listLoggedExercises(
       : a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
   );
 
-  const gated = await getExerciseListCalls(account, callTargets, opts);
+  if (opts.calls === false) return { exercises, locked: null };
+  const gated = await getExerciseListCalls(account, callTargets, {
+    entitlement: opts.entitlement,
+  });
   return { exercises, ...gated };
 }
 

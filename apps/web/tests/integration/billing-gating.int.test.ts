@@ -12,6 +12,10 @@ import {
 import { getExerciseHistory } from "@/lib/progression/history-queries";
 import type { Account } from "@/lib/data/account";
 import { createTestAccount } from "./support/accounts";
+import { getWorkoutView } from "@/lib/views/workout";
+import { getTodayView } from "@/lib/views/today";
+import { listLoggedExercises } from "@/lib/progression/logged-exercise-list";
+import { loadExercisePage } from "@/app/(app)/history/exercises/load";
 
 /**
  * Plans, Billing & Promo Codes — server-enforced Pro access (AC-2, spec §14.3).
@@ -197,5 +201,92 @@ describe("a Free account cannot obtain a Pro result through the read path", () =
         ? history.records.bestSet.weightLbs
         : 0,
     ).toBe(185);
+  });
+});
+
+/**
+ * Overload 2.0 A6 (spec §15): every page builder the web now reads through,
+ * including the paths it takes while the plan is unknown, gives a Free
+ * account no Pro field. The unknown paths carry no lock either: unknown is
+ * never Free, and never Pro.
+ */
+describe("A6: a Free account through each page builder receives no Pro field", () => {
+  let account: Account;
+  beforeEach(async () => {
+    account = await createTestAccount("UTC", undefined, {
+      entitlement: "none",
+    });
+  });
+
+  it("the workout view withholds every card's call", async () => {
+    const { done } = await progressScenario(account);
+    const view = (await getWorkoutView(account, done.loggedSessionId))!;
+    expect(view.progression.length).toBe(1);
+    for (const { progression: p } of view.progression) {
+      expect(p.locked).toBe("progression_insights");
+      expect(p.tag).toBeNull();
+      expect(p.recommendation).toBeNull();
+      expect(p.suggestion).toBeNull();
+      expect(p.rirEffect).toBeNull();
+    }
+  });
+
+  it("the Today view, full and without Pro, carries no call, summary or Spotlight value", async () => {
+    await progressScenario(account);
+    const full = await getTodayView(account);
+    for (const { progression: p } of full.plannedProgression) {
+      expect(p.tag).toBeNull();
+      expect(p.recommendation).toBeNull();
+    }
+    const without = await getTodayView(account, { withoutPro: true });
+    expect(without.plannedProgression).toEqual([]);
+    expect(without.sessionSummary).toBeNull();
+    expect(without).not.toHaveProperty("spotlight");
+  });
+
+  it("History → Exercises: no calls resolved, and none (and no lock) with calls: false", async () => {
+    await progressScenario(account);
+    const gated = await listLoggedExercises(account);
+    expect(gated).not.toHaveProperty("calls");
+    expect(gated.locked).toBe("progression_insights");
+    const unknown = await listLoggedExercises(account, { calls: false });
+    expect(unknown).not.toHaveProperty("calls");
+    expect(unknown.locked).toBeNull();
+    expect(unknown.exercises).toEqual(gated.exercises);
+  });
+
+  it("the exercise page's shared loader (History and library routes), resolved and unknown", async () => {
+    const { exId } = await progressScenario(account);
+    const resolved = (await loadExercisePage(account, exId, {}))!;
+    const unknown = (await loadExercisePage(
+      account,
+      exId,
+      {},
+      {
+        planUnknown: true,
+      },
+    ))!;
+    for (const h of [resolved.history, unknown.history]) {
+      expect(
+        h.next?.kind === "call" ? h.next.recommendation : "n/a",
+      ).toBeNull();
+      expect(
+        h.records?.kind === "loaded" ? h.records.bestE1rm : "n/a",
+      ).toBeNull();
+      expect(
+        h.records?.kind === "loaded" ? h.records.repRecords : "n/a",
+      ).toBeNull();
+      expect(h.trend.e1rm).toBeNull();
+      expect(h.trend.weight).toBeNull();
+      expect(h.sessions.rows.every((r) => r.call === "none")).toBe(true);
+    }
+    // Resolved Free marks the withheld result; unknown marks nothing.
+    expect(resolved.history.locked).toBe("progression_insights");
+    expect(unknown.history.locked).toBeNull();
+    // Withholding is the same either way: only the marker differs.
+    expect({ ...unknown.history, locked: "x" }).toEqual({
+      ...resolved.history,
+      locked: "x",
+    });
   });
 });

@@ -7,6 +7,7 @@ import {
   useState,
   useTransition,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -89,6 +90,7 @@ export function WorkoutRunner({
   activeGyms,
   progression,
   initialExerciseId,
+  notice = null,
 }: {
   workout: WorkoutDto;
   activeGyms: GymOption[];
@@ -96,6 +98,11 @@ export function WorkoutRunner({
   progression: Record<string, CardProgression>;
   /** Pitch 25: open on this card (the one just added to a Wing-It workout). */
   initialExerciseId?: string | null;
+  /**
+   * Overload 2.0 A6 (RD-A6-39): the one line under the header when the plan
+   * couldn't be checked, or the calls couldn't be read. Logging is unchanged.
+   */
+  notice?: ReactNode;
 }) {
   const router = useRouter();
   const wingIt = workout.kind === "wing_it";
@@ -320,6 +327,8 @@ export function WorkoutRunner({
           Finish
         </Button>
       </header>
+
+      {notice}
 
       {/* A planned workout started before 9x with no exercises has no gym
           yet; choosing one lets it take an added exercise (RD-A3b-10). */}

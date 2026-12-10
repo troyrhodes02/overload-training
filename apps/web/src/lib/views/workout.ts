@@ -2,7 +2,10 @@ import "server-only";
 import type { Account } from "@/lib/data/account";
 import { getWorkout } from "@/lib/logging/queries";
 import { getOccurrenceProgression } from "@/lib/progression/queries";
-import { resolveRequestEntitlement } from "@/lib/entitlements/resolve";
+import {
+  resolveRequestEntitlement,
+  type RequestEntitlement,
+} from "@/lib/entitlements/resolve";
 import type { WorkoutViewDto } from "@overload/shared/contracts/views";
 
 /**
@@ -28,6 +31,12 @@ export async function getWorkoutView(
      * RD-28), which renders none yet. The web runner never sets it.
      */
     skipProgression?: boolean;
+    /**
+     * The request's entitlement, when the page already checked the plan
+     * (Overload 2.0 A6, `checkPlan`), so it is resolved once. Used only when
+     * it belongs to this very account object; otherwise resolved here.
+     */
+    entitlement?: RequestEntitlement;
   } = {},
 ): Promise<WorkoutViewDto | null> {
   const workout = await getWorkout(account, loggedSessionId);
@@ -42,7 +51,10 @@ export async function getWorkoutView(
     return { workout, progression: [] };
   }
   // Only when the cards' calls are computed (release review #8).
-  const entitlement = await resolveRequestEntitlement(account);
+  const entitlement =
+    opts.entitlement && opts.entitlement.account === account
+      ? opts.entitlement
+      : await resolveRequestEntitlement(account);
   const entries = await Promise.all(
     workout.exercises.map(async (e) => ({
       loggedExerciseId: e.loggedExerciseId,

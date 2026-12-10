@@ -8,8 +8,13 @@ import { TodayGoals } from "@/components/today/today-goals";
 import { TodayRecent } from "@/components/today/today-recent";
 import {
   SpotlightSectionSkeleton,
+  SpotlightSlot,
   TodaySpotlight,
 } from "@/components/today/spotlight";
+import {
+  CallsFailedLine,
+  PlanCheckFailed,
+} from "@/components/billing/plan-check-failed";
 import { MissedDayPrompt } from "@/components/logging/missed-day-prompt";
 import { UnfinishedWorkouts } from "@/components/logging/unfinished-workouts";
 import type { DashboardTodayDto } from "@/lib/logging/queries";
@@ -26,7 +31,7 @@ import { SessionGoalRows } from "@/components/goals/session-goal-rows";
 import { dashboardShowsGoals } from "@overload/shared/goals/dashboard";
 import { CardioCards, CardioFocal } from "@/components/cardio/cardio-today";
 import { requireAccount } from "@/lib/data/account";
-import { resolveRequestEntitlement } from "@/lib/entitlements/resolve";
+import { checkPlan, logViewFailure } from "@/lib/entitlements/plan-check";
 import { getTodaySpotlight, getTodayView } from "@/lib/views/today";
 import { getThisWeek } from "@/lib/logging/this-week";
 import { ThisWeekStrip } from "@/components/logging/this-week-strip";
@@ -174,14 +179,41 @@ export default async function TodayPage() {
   // the view leaves it out and the page starts its read right after, on the
   // request's one entitlement.
   const now = new Date();
-  const entitlement = resolveRequestEntitlement(account, now);
   // Overload 2.0 A5 (spec §6.1): the one-time invitation's eligibility, for
   // the acting account only (computed on read, RD-A5-12).
-  const [view, week, invited] = await Promise.all([
-    getTodayView(account, { now, spotlight: false, entitlement }),
+  // Overload 2.0 A6 (spec §8.2; RD-A6-7, RD-A6-44): the plan is checked
+  // first. When it can't be, Today reads every Free part (goals reconciled
+  // first, as always) and no Pro part, and says so once in the Spotlight's
+  // place instead of failing to the error page.
+  const [plan, week, invited] = await Promise.all([
+    checkPlan(account, { route: "today", now }),
     getThisWeek(account),
     getOverload2Invitation(account),
   ]);
+  const withoutPro = () =>
+    getTodayView(account, { now, withoutPro: true, spotlight: false });
+  let view: TodayDto;
+  // The one line Today shows in the Spotlight's place, if any.
+  let line: "plan" | "calls" | null = null;
+  if (plan.status === "unknown") {
+    view = await withoutPro();
+    line = "plan";
+  } else {
+    try {
+      view = await getTodayView(account, {
+        now,
+        spotlight: false,
+        entitlement: plan.entitlement,
+      });
+    } catch (error) {
+      // RD-A6-10: a Pro read failed after the plan resolved. Read Today again
+      // without Pro (once); a failure there is a Free read and still reaches
+      // the error page.
+      logViewFailure("calls", "today", error);
+      view = await withoutPro();
+      line = "calls";
+    }
+  }
   // Only for an invited account: the layout's own read, memoized per request.
   // What's New needs no read here: eligibility already read the same
   // memoized getWhatsNewDialog in this request, and an invited account has
@@ -189,8 +221,10 @@ export default async function TodayPage() {
   const tourDue = invited ? await getTourAutoStart(account) : false;
   // Only with a finished workout: without one there is nothing to feature.
   const spotlight =
+    plan.status === "resolved" &&
+    line === null &&
     (view.recent ?? []).length > 0
-      ? getTodaySpotlight(account, view, entitlement)
+      ? getTodaySpotlight(account, view, plan.entitlement)
       : null;
   const dash = view.dashboard;
   // Today's own block sits under the week strip; another selected day shows
@@ -245,9 +279,17 @@ export default async function TodayPage() {
   // has something to show; without one there is no Progress section at all.
   const hasFinished = (view.recent ?? []).length > 0;
   // No empty landmark when there is nothing to show (A3 review).
-  const hasSide = (showGoals && view.goals !== null) || hasFinished;
+  const hasSide =
+    (showGoals && view.goals !== null) || hasFinished || line !== null;
   const side = (
     <>
+      {/* Overload 2.0 A6: with the plan unknown (or the calls unread) the one
+          line stands in the Spotlight's place, and nothing Pro is read. */}
+      {line ? (
+        <SpotlightSlot>
+          {line === "plan" ? <PlanCheckFailed /> : <CallsFailedLine />}
+        </SpotlightSlot>
+      ) : null}
       {/* Overload 2.0 A3: the Progress Spotlight under the workout (phone)
           and at the top of the right column (desktop, p3w-dToday-*). */}
       {spotlight ? (
