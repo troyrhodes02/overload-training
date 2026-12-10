@@ -409,7 +409,7 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["wing it", "unplanned", "freestyle", "no plan", "ad hoc"],
     body: [
       p(
-        "Start one from **Today** on any day, even when a workout is planned. On a day with a planned workout the button reads **Wing-It**; on other days it's **Start Wing-It workout**.",
+        "Start one from **Today** on any day, even when a workout is planned. While today's planned workout is waiting, the button is **Wing-It**, among the small actions under the workout card. Otherwise, such as with no plan, on a rest day, once the day's workout is finished or while a missed day waits for an answer, Today shows a Wing-It section with **Start Wing-It workout**.",
       ),
       steps([
         "Tap **Wing-It** or **Start Wing-It workout** on Today.",
@@ -449,7 +449,7 @@ export const LOGGING_ARTICLES: readonly HelpArticle[] = [
         "Cardio is logged against your plan. First plan it: in **Plan**, add cardio to a weekday of your block, with its type and how long.",
       ),
       p(
-        "On that day, **Today** shows it with a **Log** button (**Log cardio** on a day with only cardio). Tap it, check the activity and the minutes, and tap **Save**. It's saved on that day and shows in History.",
+        "On that day, **Today** shows it with a **Log** button. On a day with only cardio, the button is **Log cardio**, or, when more than one entry is waiting, **Log** followed by that entry's activity. Tap it, check the activity and the minutes, and tap **Save**. It's saved on that day and shows in History.",
       ),
       p(
         "Only cardio planned on a weekday of your active block can be logged, so with no plan, or on a day without planned cardio, there's nothing to log.",

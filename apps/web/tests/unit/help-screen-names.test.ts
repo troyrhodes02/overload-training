@@ -47,6 +47,50 @@ import { DESTINATIONS } from "@/components/shell/nav-items";
 const ROOT = join(__dirname, "..", "..", "..", "..");
 const PLATFORMS: readonly HelpPlatform[] = ["web", "ios"];
 
+/** A source without its comments, so a label a comment names proves nothing. */
+function code(src: string): string {
+  return src.replace(/\/\*[\s\S]*?\*\/|(^|[^:"'`])\/\/.*$/gm, "$1");
+}
+
+function escaped(label: string): string {
+  return label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * The forms a label takes when a client renders it: JSX text (`>Label<`), a
+ * prop or option (`label=`, `title:`, `text:`, `accessibilityLabel=`,
+ * `aria-label=`), a ternary branch, or an expression child (`{"Label"}`,
+ * a template literal).
+ */
+function renderedForms(label: string): RegExp[] {
+  const l = escaped(label);
+  const q = "[\"'`]";
+  return [
+    new RegExp(`>\\s*${l}\\s*<`, "g"),
+    new RegExp(
+      `\\b(?:label|title|text|accessibilityLabel|aria-label)\\s*[=:]\\s*\\{?\\s*${q}${l}${q}`,
+      "g",
+    ),
+    new RegExp(`\\?\\s*${q}${l}${q}\\s*:`, "g"),
+    new RegExp(`\\?\\s*${q}[^"'\`]*${q}\\s*:\\s*${q}${l}${q}`, "g"),
+    new RegExp(`\\{\\s*${q}${l}${q}\\s*\\}`, "g"),
+  ];
+}
+
+/** Whether a client source renders the label (comments ignored). */
+function renders(src: string, label: string): boolean {
+  const body = code(src);
+  return renderedForms(label).some((re) => new RegExp(re.source).test(body));
+}
+
+/** The source with each rendered use of the label renamed, comments kept. */
+function renamedLabel(src: string, label: string): string {
+  return renderedForms(label).reduce(
+    (out, re) => out.replace(re, (m) => m.replace(label, "Renamed control")),
+    src,
+  );
+}
+
 /** An article's text as a reader on that platform sees it, in one string. */
 function text(id: string, platform: HelpPlatform): string {
   const article = helpArticle(id, platform);
@@ -72,16 +116,30 @@ function childrenOf(platform: HelpPlatform): Record<string, string[]> {
   };
 }
 
+/**
+ * "Parent → Child", plain or bold on either side ("**Settings** → …"): a
+ * capitalised word before the arrow is a screen ("the ← and → keys" is not).
+ */
+const PATH = /(?:\*\*)?\b([A-Z]\w*)(?:\*\*)? → (?:\*\*)?/g;
+
 describe("every “Screen → Row” in Help names a row that screen shows", () => {
+  it("the path pattern sees a bold parent and a bold child", () => {
+    const found = (t: string) =>
+      [...t.matchAll(PATH)].map((m) => [m[1], t.slice(m.index! + m[0].length)]);
+    expect(found("Open **Settings** → **Units**.")).toEqual([
+      ["Settings", "Units**."],
+    ]);
+    expect(found("Open Settings → Units.")).toEqual([["Settings", "Units."]]);
+    expect(found("Use the ← and → keys.")).toEqual([]);
+  });
+
   it("the parents are known, and each child is that platform's row", () => {
     let seen = 0;
     for (const platform of PLATFORMS) {
       const children = childrenOf(platform);
       for (const article of articlesFor(platform)) {
         for (const t of visibleTexts(article, platform)) {
-          // A capitalised word before the arrow is a screen ("the ← and →
-          // keys" is not).
-          for (const m of t.matchAll(/\b([A-Z]\w*) → /g)) {
+          for (const m of t.matchAll(PATH)) {
             seen += 1;
             const parent = m[1];
             const after = t.slice(m.index! + m[0].length);
@@ -227,78 +285,139 @@ describe("controls typed in each client appear there with Help's words", () => {
   const WEB = (p: string) => join(ROOT, "apps", "web", "src", p);
   const IOS = (p: string) => join(ROOT, "apps", "mobile", "src", p);
 
-  /** [article, label, the client sources that render it]. */
-  const TYPED: [string, string, string[]][] = [
+  /**
+   * [article, label, the web source that renders it, the iPhone source].
+   * Each source is checked against that platform's article text, so an
+   * article that names an iPhone control is held to the mobile code too.
+   */
+  const TYPED: [string, string, string | null, string | null][] = [
     [
       "log-your-first-workout",
       "Start workout",
-      [WEB("components/today/workout-card.tsx"), IOS("today/TodayView.tsx")],
+      WEB("components/today/workout-card.tsx"),
+      IOS("today/TodayView.tsx"),
     ],
     [
       "missed-days",
       "Log it late",
-      [
-        WEB("components/logging/missed-day-prompt.tsx"),
-        IOS("today/TodayView.tsx"),
-      ],
+      WEB("components/logging/missed-day-prompt.tsx"),
+      IOS("today/TodayView.tsx"),
     ],
     [
       "missed-days",
       "Shift the week",
-      [
-        WEB("components/logging/missed-day-prompt.tsx"),
-        IOS("today/TodayView.tsx"),
-      ],
+      WEB("components/logging/missed-day-prompt.tsx"),
+      IOS("today/TodayView.tsx"),
     ],
     [
       "missed-days",
       "Skip it",
-      [
-        WEB("components/logging/missed-day-prompt.tsx"),
-        IOS("today/TodayView.tsx"),
-      ],
+      WEB("components/logging/missed-day-prompt.tsx"),
+      IOS("today/TodayView.tsx"),
     ],
     [
       "swap-or-skip-a-day",
       "Train today",
-      [
-        WEB("components/logging/this-week-strip.tsx"),
-        IOS("today/WeekSchedule.tsx"),
-      ],
+      WEB("components/logging/this-week-strip.tsx"),
+      IOS("today/WeekSchedule.tsx"),
+    ],
+    [
+      "wing-it-workouts",
+      "Wing-It",
+      WEB("components/logging/this-week-strip.tsx"),
+      IOS("today/TodayView.tsx"),
+    ],
+    [
+      "log-cardio",
+      "Log cardio",
+      WEB("components/cardio/cardio-today.tsx"),
+      IOS("today/TodayView.tsx"),
     ],
     [
       "edit-a-finished-workout",
       "Resume workout",
-      [
-        WEB("components/history/workout-record.tsx"),
-        IOS("history/LoggedWorkoutScreen.tsx"),
-      ],
+      WEB("components/history/workout-record.tsx"),
+      IOS("history/LoggedWorkoutScreen.tsx"),
     ],
     [
       "reset-your-password",
       "Forgot password?",
-      [WEB("app/login/login-form.tsx"), IOS("app/(auth)/sign-in.tsx")],
+      WEB("app/login/login-form.tsx"),
+      IOS("app/(auth)/sign-in.tsx"),
     ],
+    // Web controls: the iPhone builds blocks and adds exercises its own way.
     [
       "build-a-block-on-the-web",
       "New mesocycle",
-      [WEB("app/(app)/plan/page.tsx")],
+      WEB("app/(app)/plan/page.tsx"),
+      null,
     ],
     [
       "exercise-library",
       "Add custom exercise",
-      [WEB("app/(app)/exercises/page.tsx")],
+      WEB("app/(app)/exercises/page.tsx"),
+      null,
     ],
   ];
 
-  it.each(TYPED)("%s: %s", (id, label, sources) => {
-    expect(text(id, "web").includes(label)).toBe(true);
-    for (const source of sources) {
-      expect([source, readFileSync(source, "utf8").includes(label)]).toEqual([
+  it.each(TYPED)("%s: %s", (id, label, web, ios) => {
+    const sources: [HelpPlatform, string | null][] = [
+      ["web", web],
+      ["ios", ios],
+    ];
+    for (const [platform, source] of sources) {
+      if (!source) continue;
+      expect([platform, text(id, platform).includes(label)]).toEqual([
+        platform,
+        true,
+      ]);
+      expect([source, renders(readFileSync(source, "utf8"), label)]).toEqual([
         source,
         true,
       ]);
     }
+  });
+
+  /**
+   * The labels a comment also names: the check passes on the rendered label
+   * alone, and renaming that label fails it even with the comment left.
+   */
+  it.each([
+    ["Log it late", "web", WEB("components/logging/missed-day-prompt.tsx")],
+    ["Log it late", "ios", IOS("today/TodayView.tsx")],
+    ["Train today", "ios", IOS("today/WeekSchedule.tsx")],
+    ["Forgot password?", "web", WEB("app/login/login-form.tsx")],
+  ])("a comment never stands in for “%s” (%s)", (label, _client, source) => {
+    const src = readFileSync(source, "utf8");
+    expect(renders(src, label)).toBe(true);
+    const renamed = renamedLabel(src, label);
+    expect(renamed.includes(label)).toBe(true);
+    expect(renders(renamed, label)).toBe(false);
+  });
+
+  it("only the rendered forms count", () => {
+    expect(renders("// Start workout", "Start workout")).toBe(false);
+    expect(renders("/* Start workout */", "Start workout")).toBe(false);
+    expect(renders("{/* <b>Start workout</b> */}", "Start workout")).toBe(
+      false,
+    );
+    expect(renders('const note = "Start workout";', "Start workout")).toBe(
+      false,
+    );
+    expect(renders("<b>\n  Start workout\n</b>", "Start workout")).toBe(true);
+    expect(renders('label="Start workout"', "Start workout")).toBe(true);
+    expect(renders('{ title: "Start workout" }', "Start workout")).toBe(true);
+    expect(renders('{ text: "Start workout" }', "Start workout")).toBe(true);
+    expect(renders('accessibilityLabel="Start workout"', "Start workout")).toBe(
+      true,
+    );
+    expect(
+      renders('{busy ? "Resume" : "Start workout"}', "Start workout"),
+    ).toBe(true);
+    expect(renders("{`Start workout`}", "Start workout")).toBe(true);
+    expect(
+      renders('<a href="https://x.test">Start workout</a>', "Start workout"),
+    ).toBe(true);
   });
 });
 

@@ -42,7 +42,7 @@ export type SpotlightChoiceInput = {
  * 1. A lift in today's workout whose call is Deload or Hold — trend flat.
  * 2. A lift whose best set was set in the last finished workout.
  * 3. A lift in today's workout whose call is Progress.
- * 4. The most recently trained lift.
+ * 4. The first lift of the last finished workout.
  *
  * Without `insights` (a Free account) rules 1 and 3 are skipped before any
  * tag is read, so a Free result never depends on a call (RD-A3-27).

@@ -19,7 +19,7 @@ export const SHARING_ARTICLES: readonly HelpArticle[] = [
     body: [
       steps([
         "Open **You** and choose **Friends and requests**.",
-        "Search a username (on iPhone, tap **+** first) and tap **Add friend**.",
+        "Search a username (on iPhone, tap **+** first), open the person, and tap **Add friend**.",
         "When they accept, you're friends. Requests to you wait under **Requests** for you to accept or decline.",
       ]),
       p(
@@ -87,15 +87,15 @@ export const SHARING_ARTICLES: readonly HelpArticle[] = [
         "**A planned workout:** its exercises with their planned sets and reps.",
       ),
       p(
-        "**A block:** its sessions on their days with planned sets and reps, its length and its deload cadence.",
+        "**A block:** its name, its split (the **Structure** you chose), its length and deload cadence; its sessions on their days, each with its exercises and their planned sets and reps; and its planned cardio, with each entry's day, type and minutes.",
       ),
       callout(
-        "The weights you lifted, the reps you did, RIR, dates, gyms and records.",
+        "The weights you lifted, the reps you did, RIR, records, calls, goals, gyms and gym-specific weights, workout dates, and a block's start date.",
         { lead: "Never shared." },
       ),
       h("How to share"),
       p(
-        "From History, open a finished workout, tap **Share** and choose **Share workout structure**. From Plan, share a planned workout or your block. Send it to a person by username, or make a private link or code.",
+        "From History, open a finished workout, tap the **Share** icon and choose **Share workout structure**. From Plan, share a planned workout or your block. Send it to a person by username, or make a private link or code.",
       ),
       p(
         "A link can be stopped at any time, and anyone who already added it keeps their copy. The other person reviews what you sent and adds their own copy, which never changes yours.",
@@ -158,7 +158,7 @@ export const SHARING_ARTICLES: readonly HelpArticle[] = [
     synonyms: ["card", "image", "video", "story", "post"],
     body: [
       steps([
-        "On a finished workout, tap the share icon, choose **Share a set as a card**, then choose the set. On a reached goal's page, choose **Share achievement**.",
+        "On a finished workout, tap the **Share** icon, choose **Share a set as a card**, then choose the set. On a reached goal's page, choose **Share achievement**.",
         "Pick a template, where its text sits, and a background: dark, light, or your own photo or video.",
         "Share it.",
       ]),
