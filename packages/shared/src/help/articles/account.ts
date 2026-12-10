@@ -32,7 +32,7 @@ export const ACCOUNT_ARTICLES: readonly HelpArticle[] = [
       ),
       h("Pro"),
       p(
-        "Progress, Hold and Deload calls with their reasons and suggested weights, Hold — trend flat and RIR in the calls, e1RM trends, the best-e1RM and rep records, and the calls in each lift's history.",
+        "Progress, Hold and Deload calls with the weight to try and the reason, Hold — trend flat and RIR in the calls, e1RM trends, the best-e1RM and rep records, and the call each past session led to in each lift's history.",
       ),
       p(
         "Everything you enter stays yours on either plan, and going back to Free never deletes or locks anything. A new account usually starts with a {{trialDays}}-day Pro trial, with no card needed.",

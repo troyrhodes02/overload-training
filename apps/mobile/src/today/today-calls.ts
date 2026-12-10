@@ -1,4 +1,5 @@
 import type { DashboardDto } from "@overload/shared/contracts/logging";
+import { PRO_NOTE } from "@overload/shared/entitlements/copy";
 import type { PlannedProgressionDto } from "@overload/shared/contracts/progression";
 import type { TodayDto } from "@overload/shared/contracts/views";
 import type { InsightReadState } from "../workout/insight-model";
@@ -63,6 +64,5 @@ export function todayCallsState(
     : "ok";
 }
 
-/** Today's Pro note (the web's today-plan sentence, without a link). */
-export const TODAY_PRO_NOTE =
-  "Progress, hold, and deload calls, with the weight to try, are part of Pro.";
+/** Today's Pro note words: the shared `PRO_NOTE` (A6), name kept for the tests. */
+export const TODAY_PRO_NOTE = PRO_NOTE.todayPlan.message;

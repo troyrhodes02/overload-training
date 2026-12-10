@@ -1,6 +1,6 @@
 import { requireAccount } from "@/lib/data/account";
 import { getBillingScreen, type BillingScreenDto } from "@/lib/billing/screen";
-import { PRICE_DISPLAY } from "@/lib/billing/config";
+import { proHighlights } from "@/lib/billing/pro-highlights";
 import { logViewFailure } from "@/lib/entitlements/plan-check";
 import { refreshBillingFromStripe } from "@/lib/billing/sync";
 import { PlanBilling } from "@/components/billing/plan-billing";
@@ -28,8 +28,8 @@ export default async function BillingPage({
   const inAppShell = await isAppShellRequest();
   // Overload 2.0 A6 (spec §8.2; RD-A6-7, RD-A6-51): when the plan can't be
   // read, the page shows the plan-check line in the plan card, the lists and
-  // Questions, and nothing else about the plan: no label, no "Current", no
-  // purchase or billing action, no price sentence.
+  // Questions, and nothing else about the plan: no label, no purchase or
+  // billing action, no price sentence.
   let screen: BillingScreenDto | null;
   try {
     screen = await getBillingScreen(account, { inAppShell });
@@ -37,12 +37,15 @@ export default async function BillingPage({
     logViewFailure("billing", "billing", error);
     screen = null;
   }
+  // The shared Pro lines (A6, RD-A6-49), import only while it is on: a
+  // server setting, so they are read here and handed to the island.
+  const proLines = proHighlights({ client: "web" });
   const raw = (await searchParams).status;
   const status =
     raw === "success" ? "success" : raw === "cancelled" ? "cancelled" : null;
 
   // Overload 2.0 A4 S2 (`p3e-dBilling-*`): the plan card, with the plan
-  // lists in a side column from 1024 (RD-A4-21: restyle only).
+  // lists in a side column from 1024 (RD-A4-21; A6 RD-A6-17).
   return (
     <section
       data-wide-page
@@ -51,15 +54,12 @@ export default async function BillingPage({
       {/* A navigation destination of its own since OVE-119: no "‹ Settings". */}
       <h1 className={SETTINGS_TITLE}>Plan &amp; Billing</h1>
       {screen ? (
-        <PlanBilling screen={screen} status={status} />
+        <PlanBilling screen={screen} status={status} proLines={proLines} />
       ) : (
         <PlanBilling
           screen={null}
-          prices={{
-            monthly: PRICE_DISPLAY.monthly,
-            annual: PRICE_DISPLAY.annual,
-          }}
           inAppShell={inAppShell}
+          proLines={proLines}
         />
       )}
     </section>

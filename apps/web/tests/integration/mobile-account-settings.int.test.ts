@@ -30,6 +30,12 @@ import { GET as meRoute } from "@/app/api/mobile/v1/me/route";
 import { buildAccountExport } from "@/lib/accounts/export";
 import { createGym } from "@/lib/gyms/gyms";
 import { billingCopy } from "@overload/shared/billing/copy";
+import { proFeatures } from "@overload/shared/billing/features";
+import {
+  assertIphoneWords,
+  IPHONE_PLAN_STATE_FORBIDDEN,
+  IPHONE_PURCHASE_FORBIDDEN,
+} from "@overload/shared/billing/iphone-words";
 import {
   orderedReleaseNotes,
   toReleaseNoteView,
@@ -292,6 +298,95 @@ describe("E3 GET /me/plan", () => {
     } finally {
       if (prior === undefined) delete process.env.PLAN_IMPORT_ENABLED;
       else process.env.PLAN_IMPORT_ENABLED = prior;
+    }
+  });
+});
+
+/**
+ * Overload 2.0 A6 PR 4 (spec §7.2, §9.3, §12; RD-A6-49): `proIncludes`
+ * carries the shared Pro lines in the app's words. The shape is unchanged (a
+ * plain array of strings, as every installed build reads it), and each state
+ * passes the iPhone word guards: the plan-state set over the label and
+ * explanation, the purchase set over every Pro line.
+ */
+describe("E3 GET /me/plan: the shared Pro lines and the iPhone word guards (A6)", () => {
+  const withEnv = async (
+    vars: Record<string, string | undefined>,
+    run: () => Promise<void>,
+  ) => {
+    const prior = Object.fromEntries(
+      Object.keys(vars).map((k) => [k, process.env[k]]),
+    );
+    for (const [k, v] of Object.entries(vars)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    try {
+      await run();
+    } finally {
+      for (const [k, v] of Object.entries(prior)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  };
+
+  const accountIn = async (
+    state: "free" | "trial" | "comp" | "included",
+  ): Promise<Account> => {
+    if (state === "comp") return createTestAccount();
+    const a = await createTestAccount("UTC", randomUUID(), {
+      entitlement: "none",
+    });
+    if (state === "trial") {
+      await db().entitlement.create({
+        data: {
+          userId: a.userId,
+          source: "trial",
+          plan: "pro",
+          startedAt: new Date(Date.now() - 5 * 86_400_000),
+          endsAt: new Date(Date.now() + 9 * 86_400_000),
+        },
+      });
+    }
+    return a;
+  };
+
+  it.each([
+    ["free", "false"],
+    ["trial", "false"],
+    ["comp", "false"],
+    ["included", "true"],
+  ] as const)("%s: the shared lines, both guards", async (state, period) => {
+    for (const importOn of [false, true]) {
+      await withEnv(
+        {
+          OVERLOAD_FREE_PRO_PERIOD: period,
+          PLAN_IMPORT_ENABLED: importOn ? "true" : "false",
+        },
+        async () => {
+          const a = await accountIn(state);
+          const r = await call(planRoute, a);
+          expect(r.status).toBe(200);
+          const body = r.body as MePlanDto;
+          expect(body.displayState).toBe(state);
+          expect(Array.isArray(body.proIncludes)).toBe(true);
+          expect(body.proIncludes.every((l) => typeof l === "string")).toBe(
+            true,
+          );
+          expect(body.proIncludes).toEqual(
+            proFeatures({ client: "app", planImport: importOn }),
+          );
+          assertIphoneWords(
+            [body.label, body.explanation].join("\n"),
+            IPHONE_PLAN_STATE_FORBIDDEN,
+          );
+          assertIphoneWords(
+            body.proIncludes.join("\n"),
+            IPHONE_PURCHASE_FORBIDDEN,
+          );
+        },
+      );
     }
   });
 });

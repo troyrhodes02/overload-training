@@ -460,11 +460,11 @@ describe("review fixes (Pitch 21g audit)", () => {
   it("signing out forgets a dismissed Pro note, so the next account sees it", async () => {
     const seen: boolean[] = [];
     function Probe() {
-      seen.push(useProNoteDismissed("exercise-card"));
+      seen.push(useProNoteDismissed("exerciseCard"));
       return null;
     }
     await render(<Probe />);
-    await act(async () => dismissProNote("exercise-card"));
+    await act(async () => dismissProNote("exerciseCard"));
     expect(seen.at(-1)).toBe(true);
     await act(async () => clearAccountQueries(new QueryClient()));
     expect(seen.at(-1)).toBe(false);

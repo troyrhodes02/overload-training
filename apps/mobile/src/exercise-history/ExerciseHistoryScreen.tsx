@@ -19,7 +19,7 @@ import { newGoalHref } from "../goals/goal-model";
 import { InsightBlock } from "../insights/InsightBlock";
 import { CallsFailedLine } from "../insights/CallsFailedLine";
 import { ProNote } from "../insights/ProNote";
-import { PLAN_CHECK_COPY } from "@overload/shared/entitlements/copy";
+import { PLAN_CHECK_COPY, PRO_NOTE } from "@overload/shared/entitlements/copy";
 import { ProgressChip } from "../insights/ProgressChip";
 import { classificationLine } from "../library/library-model";
 import { Banner } from "../ui/Banner";
@@ -54,9 +54,8 @@ import {
   type HistoryStack,
 } from "./history-model";
 
-/** The Pro note's sentence (the web page's upgrade note, without a link). */
-export const HISTORY_PRO_NOTE =
-  "Strength insights are part of Pro: estimated strength trends, personal-record insights, and progression calls from your history.";
+/** The Pro note's words: the shared `PRO_NOTE` (A6), name kept for the tests. */
+export const HISTORY_PRO_NOTE = PRO_NOTE.exerciseHistory.message;
 
 /**
  * X2 Exercise history (Pitch 21i design §6, §15): what this lift has done,
@@ -442,7 +441,7 @@ function HistoryBody({
           />
         </Surface>
       ) : s.locked ? (
-        <ProNote surface="exercise-history" message={HISTORY_PRO_NOTE} />
+        <ProNote surface="exerciseHistory" />
       ) : null}
 
       {s.records ? <Records records={s.records} planUnknown={stale} /> : null}

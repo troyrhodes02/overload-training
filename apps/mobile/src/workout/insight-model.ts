@@ -1,4 +1,5 @@
 import type { OccurrenceProgressionDto } from "@overload/shared/contracts/progression";
+import { PLAN_CHECK_COPY, PRO_NOTE } from "@overload/shared/entitlements/copy";
 import type {
   ProgressionTag,
   RecommendationDto,
@@ -165,12 +166,11 @@ export function callLabel(
   return expanded && view.evidence ? `${head} ${view.evidence}` : head;
 }
 
-/** The card's Pro note (the web's exercise-card sentence, without a link). */
-export const CARD_PRO_NOTE =
-  "Progress, hold, and deload calls for this lift are part of Pro.";
+/**
+ * The card's and the summary's Pro note words: the shared `PRO_NOTE`
+ * (Overload 2.0 A6, RD-A6-3), names kept for the tests.
+ */
+export const CARD_PRO_NOTE = PRO_NOTE.exerciseCard.message;
+export const SUMMARY_PRO_NOTE = PRO_NOTE.dayComplete.message;
 
-/** The summary's Pro note (the web's day-complete sentence, without a link). */
-export const SUMMARY_PRO_NOTE =
-  "What to do next time on each lift, and why, is part of Pro.";
-
-export const CARD_INSIGHT_ERROR = "Couldn't load the call for this lift.";
+export const CARD_INSIGHT_ERROR = PLAN_CHECK_COPY.card;

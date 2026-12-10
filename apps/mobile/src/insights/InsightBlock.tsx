@@ -6,7 +6,6 @@ import { Text } from "../ui/Text";
 import { useTheme } from "../ui/ThemeProvider";
 import {
   CARD_INSIGHT_ERROR,
-  CARD_PRO_NOTE,
   callLabel,
   type InsightView,
 } from "../workout/insight-model";
@@ -66,7 +65,7 @@ export function InsightBlock({
         </View>
       );
     case "locked":
-      return <ProNote surface="exercise-card" message={CARD_PRO_NOTE} />;
+      return <ProNote surface="exerciseCard" />;
     case "insufficient":
       return (
         <Text testID="insight-insufficient" size="sm" tone="muted">

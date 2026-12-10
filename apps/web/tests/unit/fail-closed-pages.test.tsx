@@ -840,9 +840,11 @@ describe("Plan & Billing", () => {
     const t = text(renderToStaticMarkup(await billingPage()));
     expect(t).toContain("Your plan");
     expect(lines(t)).toBe(1);
-    expect(t).toContain("Compare plans");
+    // The lists describe the plans (A6 PR 4): "Pro includes" names no plan.
+    expect(t).toContain("Pro includes");
+    expect(t).toContain("Free always includes");
+    expect(t).not.toContain("Pro adds");
     expect(t).toContain("Questions");
-    // The list cards describe the plans; neither is this account's.
     expect(t).not.toContain("Current");
     expect(t).not.toMatch(/Annual is|\/yr/);
     expect(t).not.toMatch(
@@ -853,7 +855,7 @@ describe("Plan & Billing", () => {
     expectQuietLogs();
   });
 
-  it("retry recovers: the label and the Current marker return", async () => {
+  it("retry recovers: the label returns, and the lists read Pro adds", async () => {
     mockBillingScreen.mockResolvedValue({
       displayState: "comp",
       label: "Pro — complimentary",
@@ -874,7 +876,8 @@ describe("Plan & Billing", () => {
     });
     const t = text(renderToStaticMarkup(await billingPage()));
     expect(t).toContain("Pro — complimentary");
-    expect(t).toContain("Current");
+    expect(t).toContain("Pro adds");
+    expect(t).not.toContain("Pro includes");
     expect(lines(t)).toBe(0);
   });
 });

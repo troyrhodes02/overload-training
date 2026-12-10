@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Sparkles, Trophy } from "lucide-react";
+import { Trophy } from "lucide-react";
 import type { SpotlightDto } from "@overload/shared/contracts/views";
 import {
   SPOTLIGHT_COPY,
@@ -12,6 +12,7 @@ import {
   type ChangeTone,
 } from "@overload/shared/progression/spotlight-display";
 import { LayeredCard } from "@/components/layered/card";
+import { LockLine } from "@/components/layered/lock-line";
 import { SectionLabel } from "@/components/layered/section-label";
 import { Tag, type TagTone } from "@/components/layered/tag";
 import { CallTag } from "@/components/progression/call-tag";
@@ -124,17 +125,11 @@ export function SpotlightCard({ spotlight }: { spotlight: SpotlightDto }) {
         ) : null}
 
         {s.locked ? (
-          <span
-            data-testid="spotlight-locked"
-            className="flex items-start gap-2 rounded-xl bg-surface-raised px-3 py-2.5 text-sm text-text-secondary ring-1 ring-edge ring-inset"
-          >
-            <Sparkles
-              aria-hidden
-              strokeWidth={2}
-              className="mt-0.5 size-4 shrink-0 text-accent-text"
-            />
+          // A6 (RD-A6-4, RD-A6-47): a withheld value, so the lock, in the
+          // shipped raised, ringed box (`p3x-spotlight-*`, `p3e-freeToday-*`).
+          <LockLine boxed testId="spotlight-locked">
             {spotlightLockedLine(s)}
-          </span>
+          </LockLine>
         ) : null}
 
         <span className="mt-0.5 flex min-h-[34px] items-center justify-end border-t border-edge pt-2.5 text-[15px] font-medium text-accent-text">

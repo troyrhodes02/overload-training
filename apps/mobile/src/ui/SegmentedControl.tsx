@@ -1,3 +1,4 @@
+import { LOCK_COPY } from "@overload/shared/entitlements/copy";
 import { Pressable, View } from "react-native";
 import { icons } from "@overload/shared/design/icons";
 import { haptic } from "./haptics";
@@ -42,7 +43,9 @@ export function SegmentedControl<T extends string>({
           <Pressable
             key={o.value}
             accessibilityRole="button"
-            accessibilityLabel={o.locked ? `${o.label}, part of Pro` : o.label}
+            accessibilityLabel={
+              o.locked ? `${o.label}${LOCK_COPY.spokenSuffix}` : o.label
+            }
             accessibilityState={{ selected: on }}
             onPress={() => {
               if (on) return;

@@ -4,6 +4,7 @@ import type { ExerciseHistoryDto } from "@overload/shared/contracts/exercise-his
 import { Button } from "../ui/Button";
 import { GroupedList, ListRow } from "../ui/GroupedList";
 import { HelpButton } from "../help/HelpButton";
+import { LockLine } from "../ui/LockLine";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Surface } from "../ui/Surface";
@@ -87,9 +88,8 @@ export function TrendCard({
           />
         ) : null}
         {segment.locked || !view ? (
-          <Text variant="callout" tone="muted">
-            {TREND_LOCKED_COPY}
-          </Text>
+          // A6 (RD-A6-4): the shared trend lock line, the same as the web's.
+          <LockLine>{TREND_LOCKED_COPY}</LockLine>
         ) : (
           <>
             <View

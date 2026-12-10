@@ -169,10 +169,7 @@ export function WorkoutCard({
 
       {progression.some((p) => p.locked) ? (
         <div className="mt-4 [grid-area:note]">
-          <UpgradeNote
-            surface="today-plan"
-            message="Progress, hold, and deload calls, with the weight to try, are part of Pro."
-          />
+          <UpgradeNote surface="todayPlan" />
         </div>
       ) : null}
 

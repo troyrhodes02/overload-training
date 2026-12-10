@@ -10,11 +10,14 @@ import type { LoggedWorkoutDetailDto } from "@overload/shared/contracts/logging"
 import type { SessionProgressionSummaryDto } from "@overload/shared/contracts/progression";
 import type { SessionGoalRowDto } from "@overload/shared/contracts/goals";
 import type { LoggedWorkoutDetailViewDto } from "@overload/shared/contracts/views";
+import { assertIphoneWords } from "@overload/shared/billing/iphone-words";
+import { EXPLORE_PRO } from "@overload/shared/entitlements/copy";
 import { ApiError } from "../src/api/errors";
 import { resetProNotes } from "../src/insights/pro-note-store";
 import { SummaryScreen } from "../src/workout/SummaryScreen";
 import { goalProgressLabel, summaryRows } from "../src/workout/summary-model";
 import { Providers } from "./harness";
+import { renderedText } from "./support/rendered-text";
 
 const mockApi = { request: jest.fn() };
 jest.mock("../src/api/ApiProvider", () => ({ useApi: () => mockApi }));
@@ -276,7 +279,10 @@ describe("the calls", () => {
     ).toBeTruthy();
     expect(screen.queryByText(/next time \(/)).toBeNull();
     expect(screen.queryByText("Progress")).toBeNull();
-    expect(screen.queryByText(/Explore Pro|Upgrade|Subscribe/)).toBeNull();
+    // The web note's link words never reach the phone (§9.3), and the whole
+    // screen passes the iPhone purchase guard (§7.3).
+    expect(screen.queryByText(EXPLORE_PRO, { exact: false })).toBeNull();
+    assertIphoneWords(renderedText());
     expect(screen.getByText("1  185 lbs × 8 · 2 RIR")).toBeTruthy();
   });
 

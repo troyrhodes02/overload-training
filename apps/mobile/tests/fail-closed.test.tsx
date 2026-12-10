@@ -25,21 +25,43 @@ import type {
   LoggedExerciseListItemDto,
 } from "@overload/shared/contracts/exercise-history";
 import type { MePlanDto } from "@overload/shared/contracts/account";
-import type { DashboardTodayDto } from "@overload/shared/contracts/logging";
+import type {
+  DashboardTodayDto,
+  LoggedWorkoutDetailDto,
+} from "@overload/shared/contracts/logging";
 import type {
   ThisWeekDay,
   ThisWeekDto,
 } from "@overload/shared/contracts/schedule";
-import type { PlannedProgressionDto } from "@overload/shared/contracts/progression";
-import type { SpotlightDto, TodayDto } from "@overload/shared/contracts/views";
+import type {
+  PlannedProgressionDto,
+  SessionProgressionSummaryDto,
+} from "@overload/shared/contracts/progression";
+import type {
+  LoggedWorkoutDetailViewDto,
+  SpotlightDto,
+  TodayDto,
+} from "@overload/shared/contracts/views";
 import type { ExerciseDetailDto } from "@overload/shared/contracts/exercises";
 import {
   assertIphoneWords,
   IPHONE_PLAN_STATE_FORBIDDEN,
   IPHONE_PURCHASE_FORBIDDEN,
 } from "@overload/shared/billing/iphone-words";
-import { PLAN_LIST_HEADINGS } from "@overload/shared/billing/features";
-import { PLAN_CHECK_COPY, PRO_NOTE } from "@overload/shared/entitlements/copy";
+import { billingCopy } from "@overload/shared/billing/copy";
+import {
+  FREE_ALWAYS,
+  PLAN_LIST_HEADINGS,
+  proFeatures,
+} from "@overload/shared/billing/features";
+import {
+  LOCK_COPY,
+  PLAN_CHECK_COPY,
+  PRO_NOTE,
+  PRO_NOTE_DISMISS_KEY,
+} from "@overload/shared/entitlements/copy";
+import type { DisplayState } from "@overload/shared/entitlements/types";
+import { icons } from "@overload/shared/design/icons";
 import { SPOTLIGHT_COPY } from "@overload/shared/progression/spotlight-display";
 import { spotlightSentence } from "@overload/shared/progression/spotlight";
 import { ApiError } from "../src/api/errors";
@@ -71,7 +93,10 @@ import {
   withoutCalls,
 } from "../src/history/logged-exercises-model";
 import { resetHistoryViewForTests } from "../src/history/view-store";
-import { resetProNotes } from "../src/insights/pro-note-store";
+import { InsightBlock } from "../src/insights/InsightBlock";
+import { dismissProNote, resetProNotes } from "../src/insights/pro-note-store";
+import type { InsightView } from "../src/workout/insight-model";
+import { SummaryScreen } from "../src/workout/SummaryScreen";
 import { spotlightView } from "../src/today/spotlight-model";
 import { todayCallsState } from "../src/today/today-calls";
 import { TodayView } from "../src/today/TodayView";
@@ -110,6 +135,21 @@ jest.mock("../src/ui/haptics", () => ({
 jest.mock("../src/auth/session", () => ({
   useSession: () => ({ signOut: jest.fn() }),
 }));
+/**
+ * `tests/setup.ts` draws every SF Symbol as nothing. Here each one is an
+ * empty view whose testID is `sf-<name>`, so a test can tell the lock from the
+ * sparkles (A6 PR 4 review). It carries no text or label, so the screen scan
+ * reads the same words as before.
+ */
+jest.mock("expo-symbols", () => {
+  const { createElement } = jest.requireActual<typeof import("react")>("react");
+  const { View } =
+    jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    SymbolView: ({ name }: { name: string }) =>
+      createElement(View, { testID: `sf-${name}` }),
+  };
+});
 
 /**
  * Serve paths: a `"PUT /path"` key answers that method, a bare path answers
@@ -1591,5 +1631,541 @@ describe("the Settings plan row (RD-A6-43)", () => {
     // The row holds a plan-state label: the plan-state set, as §15 says.
     assertIphoneWords(renderedText(), IPHONE_PLAN_STATE_FORBIDDEN);
     guard();
+  });
+});
+
+// ------------------------------------------------- A6 PR 4: the state matrix
+
+/**
+ * Overload 2.0 A6 PR 4 (spec §15 "The iPhone state matrix"; RD-A6-4,
+ * RD-A6-47, RD-A6-49, RD-A6-52): every entitlement column on every iPhone
+ * surface, from served fixtures. The server's gate reads capabilities only, so
+ * every Pro-access column receives the same gated answer; each is still
+ * rendered with its own `me`. Every cell runs the screen scan: the purchase
+ * set, or the plan-state set over the plan words on Plan & access and the
+ * Settings row (with the rest of the screen held to the purchase set).
+ */
+describe("the iPhone state matrix (A6 PR 4, spec §15)", () => {
+  const PRO_ACCESS = [
+    "paid_monthly",
+    "paid_annual",
+    "trial",
+    "comp",
+    "included",
+    "canceling",
+    "grace",
+  ] as const satisfies readonly DisplayState[];
+  const ALL: readonly DisplayState[] = ["free", ...PRO_ACCESS];
+  const meIn = (state: DisplayState) =>
+    meDto({
+      entitlement: {
+        plan: state === "free" ? "free" : "pro",
+        capabilities: [],
+        sources: [],
+        displayState: state,
+        trialDaysLeft: state === "trial" ? 9 : null,
+      } as never,
+    });
+  /** The symbols the icon map names for a lock and for the Pro note. */
+  const SF_LOCK = `sf-${icons.locked.sf}`;
+  const SF_SPARKLES = `sf-${icons.proNote.sf}`;
+  it("the icon map: a lock is SF lock, the Pro note's mark is SF sparkles", () => {
+    expect(icons.locked.sf).toBe("lock");
+    expect(icons.proNote.sf).toBe("sparkles");
+  });
+  /** The plan-state words pass their set; everything else, the purchase set. */
+  const guardBeside = (stateWords: string[]) => {
+    for (const w of stateWords)
+      assertIphoneWords(w, IPHONE_PLAN_STATE_FORBIDDEN);
+    assertIphoneWords(
+      stateWords.reduce((rest, w) => rest.split(w).join(""), renderedText()),
+    );
+  };
+
+  describe("Today: calls, note and the Spotlight", () => {
+    const showToday = async (me = meDto()) => {
+      await render(
+        <Providers me={me}>
+          <TodayView />
+        </Providers>,
+      );
+      await screen.findByText("3 × 6–8");
+    };
+
+    it("Free: the shared note, and the lock (not sparkles) inside the Spotlight's box", async () => {
+      serve({ "/today?fields=core": CORE, "/today": FREE_TODAY });
+      await showToday(meIn("free"));
+      expect(await screen.findByText(PRO_NOTE.todayPlan.message)).toBeTruthy();
+      // The note explains, so it carries the sparkles and no lock.
+      const note = screen.getByTestId("pro-note");
+      expect(within(note).getByTestId(SF_SPARKLES)).toBeTruthy();
+      expect(within(note).queryByTestId(SF_LOCK)).toBeNull();
+      const box = await screen.findByTestId("spotlight-locked");
+      expect(within(box).getByText(LOCK_COPY.spotlight)).toBeTruthy();
+      // The box withholds, so it carries the lock where the sparkles were
+      // (RD-A6-4, RD-A6-47).
+      expect(within(box).getByTestId(SF_LOCK)).toBeTruthy();
+      expect(within(box).queryByTestId(SF_SPARKLES)).toBeNull();
+      // The box is the shipped raised, ringed one (RD-A6-47).
+      const style = Object.assign({}, ...[box.props.style].flat());
+      expect(style.borderWidth).toBe(1);
+      expect(style.backgroundColor).toBeTruthy();
+      expect(screen.queryByText("Try 185 lb today (+5 lb)")).toBeNull();
+      expect(screen.queryByText("Add 5 lb next time")).toBeNull();
+      guard();
+    });
+
+    it.each(PRO_ACCESS)(
+      "%s: the calls and the card, no note or lock",
+      async (state) => {
+        serve({ "/today?fields=core": CORE, "/today": PRO_TODAY });
+        await showToday(meIn(state));
+        expect(
+          await screen.findByText("Try 185 lb today (+5 lb)"),
+        ).toBeTruthy();
+        expect(screen.getByTestId("spotlight-card")).toBeTruthy();
+        expect(screen.queryByTestId("pro-note")).toBeNull();
+        expect(screen.queryByTestId("spotlight-locked")).toBeNull();
+        guard();
+      },
+    );
+
+    it("loading: no call, no note, no lock", async () => {
+      const open = held<TodayDto>();
+      serve({ "/today?fields=core": CORE, "/today": open.route });
+      await showToday(meIn("free"));
+      expectNoProOnToday();
+      guard();
+    });
+  });
+
+  describe("the workout's exercise card (InsightBlock)", () => {
+    const block = (view: InsightView) =>
+      render(
+        <Providers>
+          <InsightBlock
+            view={view}
+            expanded={false}
+            onToggle={() => {}}
+            onRetry={() => {}}
+          />
+        </Providers>,
+      );
+
+    it("Free: the shared exerciseCard note", async () => {
+      await block({ kind: "locked" });
+      expect(screen.getByTestId("pro-note")).toBeTruthy();
+      expect(screen.getByText(PRO_NOTE.exerciseCard.message)).toBeTruthy();
+      guard();
+    });
+
+    it.each(PRO_ACCESS)("%s: the call, no note", async () => {
+      await block({
+        kind: "call",
+        chip: { label: "Progress", tone: "progress" },
+        strong: true,
+        action: "Try 185 lb today (+5 lb)",
+        evidence: "8 reps on every set",
+        spokenWord: "Progress",
+      });
+      expect(screen.getByText("Try 185 lb today (+5 lb)")).toBeTruthy();
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+      guard();
+    });
+
+    it("loading: the skeleton, no note", async () => {
+      await block({ kind: "loading" });
+      expect(screen.getByTestId("insight-loading")).toBeTruthy();
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+    });
+
+    it("unknown: the card line, no note", async () => {
+      await block({ kind: "error" });
+      expect(screen.getByText(PLAN_CHECK_COPY.card)).toBeTruthy();
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+      guard();
+    });
+  });
+
+  describe("the summary (day complete)", () => {
+    const DETAIL: LoggedWorkoutDetailDto = {
+      loggedSessionId: "ls-1",
+      sessionName: "Upper A",
+      dateIso: "2026-12-09",
+      dateLabel: "Wed, Dec 9",
+      gymName: null,
+      exercises: [
+        {
+          loggedExerciseId: "le-bench",
+          exerciseId: "ex-bench",
+          historyHref: "",
+          performedName: "Barbell Bench Press",
+          plannedName: "Barbell Bench Press",
+          swapped: false,
+          archived: false,
+          skipped: false,
+          requiresExternalWeight: true,
+          plannedSets: 3,
+          sets: [1, 2, 3].map((setNumber) => ({
+            loggedSetId: `s-${setNumber}`,
+            setNumber,
+            weightLbs: 185,
+            reps: 8,
+            rir: null,
+            extra: false,
+          })),
+        },
+      ],
+    };
+    const NEXT_TIME = "Try 190 lb next time (+5 lb)";
+    const PRO_SUMMARY: SessionProgressionSummaryDto = {
+      loggedSessionId: "ls-1",
+      scheduledDeloadWeek: false,
+      locked: null,
+      exercises: [
+        {
+          performedExerciseId: "ex-bench",
+          performedExerciseName: "Barbell Bench Press",
+          tag: "progress",
+          rirEffect: null,
+          suggestion: { lbs: 190, kind: "progress_increment" },
+          historyHref: null,
+          recommendation: {
+            kind: "progress",
+            tone: "strong",
+            action: NEXT_TIME,
+            evidence: "8 reps on every set, 2 sessions running",
+          },
+          plannedSets: 3,
+          loggedWorkingSets: 3,
+        },
+      ],
+    };
+    const FREE_SUMMARY: SessionProgressionSummaryDto = {
+      ...PRO_SUMMARY,
+      locked: "progression_insights",
+      exercises: PRO_SUMMARY.exercises.map((e) => ({
+        ...e,
+        tag: null,
+        suggestion: null,
+        recommendation: null,
+      })),
+    };
+    const view = (
+      summary: SessionProgressionSummaryDto | null,
+    ): LoggedWorkoutDetailViewDto => ({ detail: DETAIL, summary, goals: [] });
+    const CORE_PATH = "/history/ls-1?fields=core";
+    const FULL_PATH = "/history/ls-1";
+    const showSummary = async (me = meDto()) => {
+      await render(
+        <Providers me={me}>
+          <SummaryScreen loggedSessionId="ls-1" />
+        </Providers>,
+      );
+      await screen.findByText("Upper A complete");
+    };
+
+    it("Free: the shared dayComplete note with the sparkles and no call; dismissed under day-complete", async () => {
+      serve({ [CORE_PATH]: view(null), [FULL_PATH]: view(FREE_SUMMARY) });
+      await showSummary(meIn("free"));
+      expect(
+        await screen.findByText(PRO_NOTE.dayComplete.message),
+      ).toBeTruthy();
+      const note = screen.getByTestId("pro-note");
+      expect(within(note).getByTestId(SF_SPARKLES)).toBeTruthy();
+      expect(within(note).queryByTestId(SF_LOCK)).toBeNull();
+      expect(screen.queryByText(NEXT_TIME)).toBeNull();
+      expect(screen.queryByText("Progress")).toBeNull();
+      // The saved sets stay.
+      expect(screen.getByText("1  185 lbs × 8")).toBeTruthy();
+      guard();
+
+      // Dismissible, under the shared `day-complete` key (RD-A6-88): the
+      // note goes, and stays gone for the surface Today's finished day
+      // shares with it.
+      expect(PRO_NOTE_DISMISS_KEY.dayComplete).toBe("day-complete");
+      await fireEvent.press(
+        screen.getByRole("button", {
+          name: `Dismiss: ${PRO_NOTE.dayComplete.message}`,
+        }),
+      );
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+      expect(screen.queryByText(PRO_NOTE.dayComplete.message)).toBeNull();
+      guard();
+    });
+
+    it("Free, dismissed earlier in this run: no note", async () => {
+      dismissProNote("dayComplete");
+      serve({ [CORE_PATH]: view(null), [FULL_PATH]: view(FREE_SUMMARY) });
+      await showSummary(meIn("free"));
+      // The gated read has landed: the saved sets and no call.
+      await act(async () => {});
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+      expect(screen.queryByText(NEXT_TIME)).toBeNull();
+      guard();
+    });
+
+    // The server's gate reads capabilities only, so every Pro-access column
+    // receives the same gated summary and the screen never reads the
+    // display state; each column is still rendered with its own `me`.
+    it.each(PRO_ACCESS)("%s: the call, no note", async (state) => {
+      serve({ [CORE_PATH]: view(null), [FULL_PATH]: view(PRO_SUMMARY) });
+      await showSummary(meIn(state));
+      expect(await screen.findByText(NEXT_TIME)).toBeTruthy();
+      expect(screen.getByText("Progress")).toBeTruthy();
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+      expect(screen.queryByText(PRO_NOTE.dayComplete.message)).toBeNull();
+      guard();
+    });
+
+    it("loading: the saved sets, no call and no note", async () => {
+      const open = held<LoggedWorkoutDetailViewDto>();
+      serve({ [CORE_PATH]: view(null), [FULL_PATH]: open.route });
+      await showSummary(meIn("free"));
+      expect(screen.getByText("1  185 lbs × 8")).toBeTruthy();
+      expect(screen.queryByText(NEXT_TIME)).toBeNull();
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+      expect(screen.queryByText(PLAN_CHECK_COPY.summary)).toBeNull();
+      guard();
+    });
+
+    it("unknown (the calls read failed): the saved sets and the calls line, no call or note", async () => {
+      serve({ [CORE_PATH]: view(null), [FULL_PATH]: OFFLINE });
+      await showSummary(meIn("free"));
+      expect(await screen.findByText(PLAN_CHECK_COPY.summary)).toBeTruthy();
+      expect(screen.getByText("1  185 lbs × 8")).toBeTruthy();
+      expect(screen.queryByText(NEXT_TIME)).toBeNull();
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+      expect(screen.queryByText(PRO_NOTE.dayComplete.message)).toBeNull();
+      guard();
+    });
+  });
+
+  describe("History → Exercises", () => {
+    const showList = async (me = meDto()) => {
+      await render(
+        <Providers
+          me={me}
+          seed={(c) =>
+            c.setQueryData(TRAINING_KEYS.today, { today: "2026-12-09" })
+          }
+        >
+          <HistoryScreen />
+        </Providers>,
+      );
+    };
+
+    it("Free: the shared note, with its title, and no tag", async () => {
+      serve({ "/history/exercises": FREE_LIST });
+      await showList(meIn("free"));
+      expect(await screen.findByTestId("pro-note")).toBeTruthy();
+      expect(screen.getByText(PRO_NOTE.historyExercises.title!)).toBeTruthy();
+      expect(screen.getByText(PRO_NOTE.historyExercises.message)).toBeTruthy();
+      expect(screen.queryByText("Progress")).toBeNull();
+      guard();
+    });
+
+    it.each(PRO_ACCESS)("%s: the tags, no note", async (state) => {
+      serve({ "/history/exercises": PRO_LIST });
+      await showList(meIn(state));
+      expect((await screen.findAllByText("Progress")).length).toBeGreaterThan(
+        0,
+      );
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+      guard();
+    });
+  });
+
+  describe("the exercise page", () => {
+    const showPage = async (me = meDto()) => {
+      await render(
+        <Providers me={me}>
+          <ExerciseHistoryScreen
+            exerciseId="ex-bench"
+            initialScope={null}
+            stack="history"
+          />
+        </Providers>,
+      );
+    };
+
+    it("Free: the shared note, locked tiles in the shared words, the trend lock line", async () => {
+      serve({
+        "/exercises/ex-bench": EXERCISE,
+        "/exercises/ex-bench/history": historyView(FREE_HISTORY),
+      });
+      await showPage(meIn("free"));
+      expect(
+        await screen.findByText(PRO_NOTE.exerciseHistory.message),
+      ).toBeTruthy();
+      expect(
+        within(screen.getByTestId("pro-note")).getByTestId(SF_SPARKLES),
+      ).toBeTruthy();
+      expect(screen.getAllByText(LOCK_COPY.tile)).toHaveLength(2);
+      const e1rm = screen.getByRole("button", {
+        name: `e1RM${LOCK_COPY.spokenSuffix}`,
+      });
+      expect(screen.queryByText(/234/)).toBeNull();
+      // Choosing a locked segment shows the plain trend lock line, in the
+      // shared words, with the lock and no sparkles (RD-A6-87).
+      expect(screen.queryByTestId("lock-line")).toBeNull();
+      await fireEvent.press(e1rm);
+      const line = await screen.findByTestId("lock-line");
+      expect(within(line).getByText(LOCK_COPY.trend)).toBeTruthy();
+      expect(within(line).getByTestId(SF_LOCK)).toBeTruthy();
+      expect(within(line).queryByTestId(SF_SPARKLES)).toBeNull();
+      expect(screen.queryByText(/234/)).toBeNull();
+      guard();
+    });
+
+    it.each(PRO_ACCESS)("%s: the values, no note or lock", async (state) => {
+      serve({
+        "/exercises/ex-bench": EXERCISE,
+        "/exercises/ex-bench/history": historyView(PRO_HISTORY),
+      });
+      await showPage(meIn(state));
+      expect((await screen.findAllByText(/234/)).length).toBeGreaterThan(0);
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+      expect(screen.queryByTestId("record-tile-locked")).toBeNull();
+      expect(screen.queryByText(LOCK_COPY.trend)).toBeNull();
+      guard();
+    });
+
+    it("loading: no note, no locked tile", async () => {
+      const open = held<ExerciseHistoryViewDto>();
+      serve({
+        "/exercises/ex-bench": EXERCISE,
+        "/exercises/ex-bench/history": open.route,
+      });
+      await showPage(meIn("free"));
+      expect(screen.queryByTestId("pro-note")).toBeNull();
+      expect(screen.queryByTestId("record-tile-locked")).toBeNull();
+      guard();
+    });
+  });
+
+  describe("Plan & access", () => {
+    const LINES = proFeatures({ client: "app", planImport: false });
+    const served = (state: DisplayState, proIncludes = LINES): MePlanDto => {
+      const endsOn = state === "canceling" ? "January 7, 2027" : null;
+      const copy = billingCopy(state, {
+        trialDaysLeft: state === "trial" ? 9 : null,
+        endsOn,
+      });
+      return {
+        displayState: state,
+        label: copy.label,
+        shortLabel: copy.shortLabel,
+        explanation: copy.explanation,
+        trialDaysLeft: state === "trial" ? 9 : null,
+        problem: state === "grace",
+        cancelAtPeriodEnd: state === "canceling",
+        endsOn,
+        proIncludes,
+      };
+    };
+    const showPlan = async () => {
+      await render(
+        <Providers>
+          <PlanAccessScreen />
+        </Providers>,
+      );
+    };
+
+    it.each(ALL)(
+      "%s: its label and explanation, the heading, the shared lines and the three Free rows; no button",
+      async (state) => {
+        const p = served(state);
+        serve({ "/me/plan": p });
+        await showPlan();
+        expect(await screen.findByText(p.explanation)).toBeTruthy();
+        expect(screen.getByRole("header", { name: p.label })).toBeTruthy();
+        expect(
+          screen.getByText(
+            state === "free"
+              ? PLAN_LIST_HEADINGS.proAdds
+              : PLAN_LIST_HEADINGS.included,
+          ),
+        ).toBeTruthy();
+        expect(screen.getByText(PLAN_LIST_HEADINGS.freeAlways)).toBeTruthy();
+        expect(
+          screen
+            .getAllByTestId("list-row-title")
+            .map((n) => within(n).getByText(/./).props.children),
+        ).toEqual([...LINES, ...FREE_ALWAYS]);
+        // "No ads, ever" is the web's alone (design §9).
+        expect(screen.queryByText("No ads, ever")).toBeNull();
+        // Grace's problem banner, and only grace's.
+        expect(
+          screen.queryAllByText("We couldn't take your last payment.").length >
+            0,
+        ).toBe(state === "grace");
+        expect(screen.queryAllByRole("button")).toHaveLength(0);
+        expect(screen.queryAllByRole("link")).toHaveLength(0);
+        guardBeside([p.label, p.explanation]);
+      },
+    );
+
+    it("included (unavailable): the free-Pro note names paid plans as unavailable, with no way to buy", async () => {
+      const p = served("included");
+      serve({ "/me/plan": p });
+      await showPlan();
+      expect(
+        await screen.findByText(
+          /Paid subscriptions are temporarily unavailable\./,
+        ),
+      ).toBeTruthy();
+      guardBeside([p.label, p.explanation]);
+    });
+
+    it("import on: the server's import line shows as a plain string; old builds read the same array", async () => {
+      const lines = proFeatures({ client: "app", planImport: true });
+      expect(lines).toContain("Import a written plan, on the web");
+      serve({ "/me/plan": served("free", lines) });
+      await showPlan();
+      expect(
+        await screen.findByText("Import a written plan, on the web"),
+      ).toBeTruthy();
+      guardBeside([served("free").label, served("free").explanation]);
+    });
+
+    it("a line this build has never seen still renders as served (spec §12)", async () => {
+      serve({ "/me/plan": served("trial", ["A line from a later server"]) });
+      await showPlan();
+      expect(
+        await screen.findByText("A line from a later server"),
+      ).toBeTruthy();
+    });
+
+    it("loading: no label, no heading, no list", async () => {
+      const open = held<MePlanDto>();
+      serve({ "/me/plan": open.route });
+      await showPlan();
+      for (const s of ALL) {
+        expect(screen.queryByText(served(s).label)).toBeNull();
+      }
+      expect(screen.queryByText(PLAN_LIST_HEADINGS.proAdds)).toBeNull();
+      expect(screen.queryByText(PLAN_LIST_HEADINGS.included)).toBeNull();
+      guard();
+    });
+  });
+
+  describe("the Settings plan row", () => {
+    it.each(ALL)("%s: the shipped short label", async (state) => {
+      serve({});
+      await render(
+        <Providers me={meIn(state)}>
+          <SettingsScreen />
+        </Providers>,
+      );
+      const short = billingCopy(state, {
+        trialDaysLeft: state === "trial" ? 9 : null,
+        endsOn: null,
+      }).shortLabel;
+      expect(
+        await screen.findByRole("button", { name: `Plan & access, ${short}` }),
+      ).toBeTruthy();
+      guardBeside([short]);
+    });
   });
 });

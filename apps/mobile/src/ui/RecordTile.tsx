@@ -1,3 +1,4 @@
+import { LOCK_COPY } from "@overload/shared/entitlements/copy";
 import { View } from "react-native";
 import { icons } from "@overload/shared/design/icons";
 import { Surface } from "./Surface";
@@ -53,7 +54,7 @@ export function RecordTile({
             color={colors.textSecondary}
           />
           <Text variant="callout" tone="muted">
-            Part of Pro
+            {LOCK_COPY.tile}
           </Text>
         </View>
       ) : (

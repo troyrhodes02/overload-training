@@ -278,12 +278,7 @@ export function ExerciseHistoryPage({
         {planUnknown && planCheckLine ? (
           <PlanCheckFailed />
         ) : history.locked ? (
-          <UpgradeNote
-            surface="exercise-page"
-            variant="block"
-            title="Strength insights are part of Pro"
-            message="See estimated strength trends, personal-record insights, and smarter progression recommendations based on your training history."
-          />
+          <UpgradeNote surface="exerciseHistory" />
         ) : null}
         {history.records ? (
           <ExerciseRecords

@@ -5,7 +5,6 @@ import { startTransition, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
-  Check,
   CreditCard,
   ExternalLink,
   Info,
@@ -18,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { CopyCode } from "@/components/marketing/copy-code";
 import { BillingQuestions } from "@/components/settings/billing-questions";
 import { PlanCheckFailed } from "@/components/billing/plan-check-failed";
+import { FeatureLists } from "@/components/billing/feature-lists";
 import {
   checkoutOutcomeAction,
   createCheckoutSessionAction,
@@ -54,21 +54,6 @@ function tabStorage(): Storage | null {
  * Pro from the query param — the server's resolved state is the only truth.
  */
 
-const FREE = [
-  "Build splits, mesocycles & sessions",
-  "Log workouts, RIR, bodyweight & cardio",
-  "Full logged history & corrections",
-  "Goals & their progress",
-  "Export all your data",
-];
-const PRO = [
-  "Everything in Free",
-  "Progress / hold / deload calls + why",
-  "e1RM trends & stall detection",
-  "RIR used in recommendations",
-  "Exercise history & PR intelligence",
-];
-
 type Busy = "checkout" | "manage" | "verify" | null;
 type Pick = "month" | "year";
 
@@ -98,37 +83,53 @@ export function checkoutDisclosure(
 /**
  * The Plan & Billing screen. `screen: null` is Overload 2.0 A6's unknown
  * mode (spec §8.2 and §8.3; RD-A6-7, RD-A6-17): the plan couldn't be read.
+ * `proLines` are the server's `proHighlights({ client: "web" })` (the shared
+ * Pro lines, import only while it is on), read on the server because the
+ * import switch is a server setting.
  */
 export function PlanBilling(
   props:
-    | { screen: BillingScreenDto; status: "success" | "cancelled" | null }
+    | {
+        screen: BillingScreenDto;
+        status: "success" | "cancelled" | null;
+        proLines: readonly string[];
+      }
     | {
         screen: null;
-        prices: BillingScreenDto["prices"];
         inAppShell: boolean;
+        proLines: readonly string[];
       },
 ) {
   if (props.screen === null) {
     return (
-      <PlanBillingUnknown prices={props.prices} inAppShell={props.inAppShell} />
+      <PlanBillingUnknown
+        inAppShell={props.inAppShell}
+        proLines={props.proLines}
+      />
     );
   }
-  return <PlanBillingResolved screen={props.screen} status={props.status} />;
+  return (
+    <PlanBillingResolved
+      screen={props.screen}
+      status={props.status}
+      proLines={props.proLines}
+    />
+  );
 }
 
 /**
  * A6 unknown mode: the plan card holds the plan-check line instead of the
- * label and explanation. No checkout, Manage billing, verify or trial action;
- * neither list card is "Current", and the annual-price sentence is left out.
- * The lists and Questions stay, because they describe the plans, not this
- * account's.
+ * label and explanation. No checkout, Manage billing, verify or trial action,
+ * and the annual-price sentence is left out. The lists and Questions stay,
+ * because they describe the plans, not this account's; the Pro list is
+ * headed "Pro includes", which names no plan (RD-A6-84).
  */
 function PlanBillingUnknown({
-  prices,
   inAppShell,
+  proLines,
 }: {
-  prices: BillingScreenDto["prices"];
   inAppShell: boolean;
+  proLines: readonly string[];
 }) {
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
@@ -142,17 +143,8 @@ function PlanBillingUnknown({
         {inAppShell ? null : <BillingQuestions />}
       </section>
 
-      <section className="grid min-w-0 gap-3">
-        <SectionLabel>Compare plans</SectionLabel>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1">
-          <PlanCard name="Free" price="$0" features={FREE} current={false} />
-          <PlanCard
-            name="Pro"
-            price={`${prices.monthly}/mo`}
-            features={PRO}
-            current={false}
-          />
-        </div>
+      <section aria-label="What each plan includes" className="min-w-0">
+        <FeatureLists proLines={proLines} unknown />
       </section>
     </div>
   );
@@ -161,9 +153,11 @@ function PlanBillingUnknown({
 function PlanBillingResolved({
   screen,
   status,
+  proLines,
 }: {
   screen: BillingScreenDto;
   status: "success" | "cancelled" | null;
+  proLines: readonly string[];
 }) {
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
@@ -484,22 +478,13 @@ function PlanBillingResolved({
         {screen.inAppShell ? null : <BillingQuestions />}
       </section>
 
-      <section className="grid min-w-0 gap-3">
-        <SectionLabel>Compare plans</SectionLabel>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1">
-          <PlanCard
-            name="Free"
-            price="$0"
-            features={FREE}
-            current={screen.displayState === "free"}
-          />
-          <PlanCard
-            name="Pro"
-            price={`${screen.prices.monthly}/mo`}
-            features={PRO}
-            current={screen.displayState !== "free"}
-          />
-        </div>
+      {/* Overload 2.0 A6 (RD-A6-17, RD-A6-85): the shared lists, as
+          `p3e-dBilling-*` draws them in the right column. */}
+      <section
+        aria-label="What each plan includes"
+        className="grid min-w-0 gap-3"
+      >
+        <FeatureLists proLines={proLines} />
         {screen.displayState === "included" ? null : (
           <p className="px-1 text-[13px] leading-[18px] text-text-secondary">
             Annual is {screen.prices.annual}/yr (about two months free). Billed
@@ -555,47 +540,5 @@ function CheckoutConfirm({
         </Button>
       </div>
     </Panel>
-  );
-}
-
-function PlanCard({
-  name,
-  price,
-  features,
-  current,
-}: {
-  name: string;
-  price: string;
-  features: string[];
-  current: boolean;
-}) {
-  return (
-    <LayeredCard
-      className={current ? "ring-1 ring-accent-edge ring-inset" : undefined}
-    >
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-[17px] leading-6 font-semibold">{name}</h3>
-        {current ? (
-          <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent-text ring-1 ring-accent-edge">
-            Current
-          </span>
-        ) : null}
-      </div>
-      <p className="mt-1 text-[22px] leading-7 font-semibold tracking-[-0.02em] tabular-nums">
-        {price}
-      </p>
-      <ul className="mt-2 divide-y divide-edge text-sm">
-        {features.map((f) => (
-          <li key={f} className="flex items-start gap-2 py-2.5">
-            <Check
-              aria-hidden
-              strokeWidth={2}
-              className="mt-0.5 size-4 shrink-0 text-accent-text"
-            />
-            <span>{f}</span>
-          </li>
-        ))}
-      </ul>
-    </LayeredCard>
   );
 }

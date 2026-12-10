@@ -602,12 +602,7 @@ export function ExerciseCard({
             {progression.insufficientNote}
           </p>
         ) : null}
-        {progression?.locked ? (
-          <UpgradeNote
-            surface="exercise-card"
-            message="Progress, hold, and deload calls for this lift are part of Pro."
-          />
-        ) : null}
+        {progression?.locked ? <UpgradeNote surface="exerciseCard" /> : null}
         <div className="flex items-start gap-1.5 text-[13px] text-text-secondary tabular-nums">
           <RotateCcwClock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
           <p className="min-w-0 flex-1">{contextLine}</p>
