@@ -76,3 +76,47 @@ test("keyboard focus is a 2 px outline at a 2 px offset, kept in forced colors",
   expect(focused?.width).toBe("2px");
   expect(focused?.offset).toBe("2px");
 });
+
+test("a field keeps the outline in forced colors too (spec §15)", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/design-system");
+  // The gallery's live field follows the "Small" button; reach it by Tab.
+  await page.getByRole("button", { name: "Small" }).first().focus();
+  await page.keyboard.press("Tab");
+  const field = await focusOutline(page);
+  expect(
+    await page.evaluate(() =>
+      document.activeElement?.getAttribute("aria-label"),
+    ),
+  ).toBe("Search exercises");
+  expect(field?.style).toBe("solid");
+  expect(field?.width).toBe("2px");
+  expect(field?.offset).toBe("2px");
+});
+
+/**
+ * Overload 2.0 A6 PR 7 (spec §15 "Keyboard", RD-A6-20, RD-A6-26; no axe,
+ * RD-A6-33): the public pages read no data, so a real browser checks them
+ * here. Each has one main landmark and one h1, and Skip to content is the
+ * first tab stop.
+ */
+const PUBLIC_PAGES = [
+  "/help",
+  "/help/why-deload",
+  "/pricing",
+  "/privacy",
+] as const;
+
+for (const path of PUBLIC_PAGES) {
+  test(`public ${path}: Skip to content first, one main, one h1`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    await expect(page.getByRole("main")).toHaveCount(1);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await page.keyboard.press("Tab");
+    expect((await focusOutline(page))?.text).toBe("Skip to content");
+  });
+}

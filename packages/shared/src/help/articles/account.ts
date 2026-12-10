@@ -69,11 +69,15 @@ export const ACCOUNT_ARTICLES: readonly HelpArticle[] = [
       p(
         "Your plan never changes what you've logged: every set, plan and goal stays yours.",
       ),
+      // Overload 2.0 A6 (design §17, RD-A6-36): the plan-check line.
+      p(
+        "If Overload can't check your plan, it says so and shows your training without Pro parts. Try again in a moment.",
+      ),
     ],
     deepLinks: [{ destination: "planAccess" }],
     related: ["free-and-pro", "back-to-free", "iphone-and-web"],
     audience: "all",
-    lastReviewed: REVIEWED,
+    lastReviewed: "2026-12-10",
   },
   {
     id: "back-to-free",

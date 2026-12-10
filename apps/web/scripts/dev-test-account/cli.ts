@@ -28,6 +28,14 @@
  *     switches that account's comp Pro off or on (21g RD-16; access.ts),
  *     then prints its plan and the engine check again.
  *
+ *   … --email <test account> --access trial [--trial-days N] --confirm-ref …
+ *     Overload 2.0 A6 (§14, RD-A6-34): ends the account's comp Pro and
+ *     starts its one trial, ending in N days (default 9, at most 14), so the
+ *     plan reads "Pro — trial · N days left". Refused for an account that
+ *     already has a trial or any billing record. Paid, canceling and
+ *     past-due states are never seeded: only verified Stripe webhooks write
+ *     the billing mirror.
+ *
  * It adds no write path of its own. The account is created by the
  * provisioning tool's own module (a confirmed auth user, its profile, comp
  * Pro), and its training data by the demo seed (the application's own write
@@ -72,6 +80,7 @@ import {
   parseArgs,
   profileOf,
   overload2InviteSetup,
+  trialDaysFrom,
   usernameFor,
   type AccessValue,
   type ProfileName,
@@ -88,6 +97,8 @@ async function main() {
   if (problem) fail(problem);
   const email = args.email!;
   const access = args.access as AccessValue | undefined;
+  // A6: the trial's length, already checked by argsProblem.
+  const trialDays = access === "trial" ? trialDaysFrom(args.trialDays)! : null;
   const profile = (args.profile ?? "standard") as ProfileName;
   const username = args.username ?? usernameFor(email);
   const spec = profileOf(profile);
@@ -201,17 +212,24 @@ async function main() {
     console.log(`  email:    ${email}`);
 
     if (access) {
-      // Switch an EXISTING test account's plan (Pitch 21g RD-16).
+      // Switch an EXISTING test account's plan (Pitch 21g RD-16), or start
+      // its trial (A6, RD-A6-34).
       const userId = await auth.findUserIdByEmail(email);
       if (!userId)
         fail("\nRefusing: no account has that email. Nothing was changed.");
       const before = await accountFor(userId, pooled);
       console.log(`  plan now: ${await planLabel(before)}`);
-      const plan = await planAccess(direct, userId, access);
+      const plan = await planAccess(
+        direct,
+        userId,
+        access,
+        new Date(),
+        trialDays === null ? {} : { trialDays },
+      );
       if (plan.refusal) fail(`\nREFUSED. ${plan.refusal} Nothing was changed.`);
       const verb = args.execute ? "" : "would ";
       console.log(
-        `  switch:   ${plan.action === "nothing" ? `already ${access === "pro" ? "Pro" : "Free"}: nothing to do` : plan.action === "revoke-comp" ? `${verb}end its comp Pro (Free)` : `${verb}grant comp Pro (no Stripe)`}`,
+        `  switch:   ${plan.action === "nothing" ? `already ${access === "pro" ? "Pro" : "Free"}: nothing to do` : plan.action === "revoke-comp" ? `${verb}end its comp Pro (Free)` : plan.action === "start-trial" ? `${verb}end its comp Pro and start a ${plan.trialDays}-day trial (no Stripe)` : `${verb}grant comp Pro (no Stripe)`}`,
       );
       if (!args.execute) {
         console.log("\nNothing written. Re-run with --execute to switch it.");

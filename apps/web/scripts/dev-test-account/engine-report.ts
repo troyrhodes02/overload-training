@@ -16,8 +16,13 @@ const LIBRARY: Record<string, string> = { ...DEMO_LIBRARY, ...VARIANT_LIBRARY };
 
 export async function planLabel(account: Account): Promise<string> {
   const { resolved } = await resolveRequestEntitlement(account);
+  // A6 (RD-A6-34): a trial says so, with the days the label will show.
+  const trial =
+    resolved.displayState === "trial" && resolved.trialDaysLeft !== null
+      ? `; trial, ${resolved.trialDaysLeft} day${resolved.trialDaysLeft === 1 ? "" : "s"} left`
+      : "";
   return can(resolved, "progression_insights")
-    ? "Pro (progression insights on)"
+    ? `Pro (progression insights on${trial})`
     : "Free (progression insights locked)";
 }
 

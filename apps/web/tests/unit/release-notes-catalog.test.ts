@@ -8,6 +8,10 @@ import {
   type ReleaseNoteEntry,
 } from "@overload/shared/release-notes/catalog";
 import { RELEASE_NOTES } from "@overload/shared/release-notes/entries";
+import {
+  assertIphoneWords,
+  iphoneWordProblems,
+} from "@overload/shared/billing/iphone-words";
 
 /**
  * What's New — the release-note content contract (spec §8, §12; R5–R7, R25).
@@ -57,6 +61,34 @@ it("the Overload 2.0 A4 entry is the spec's words, newer than A4b, and not signi
   // Same date as the A4b entry: file order keeps it the newer one.
   expect(a4).toBeLessThan(at("2026-12-09-iphone-plan-builder-spotlight"));
   expect(orderedReleaseNotes()[a4]).toBe(RELEASE_NOTES[a4]);
+});
+
+it("the Overload 2.0 A6 entry is the guidance words, newer than A5, and not significant (OVE-368)", () => {
+  // Found by id, not position, like the A4 entry above.
+  const at = (id: string) => RELEASE_NOTES.findIndex((e) => e.id === id);
+  const a6 = at("2026-12-10-clearer-free-and-pro");
+  expect(RELEASE_NOTES[a6]).toEqual({
+    id: "2026-12-10-clearer-free-and-pro",
+    date: "2026-12-10",
+    title: "Clearer Free and Pro, and easier to use",
+    body: "Pro notes and locks now look and read the same on the web and iPhone. If Overload can't check your plan, it says so, and logging and your history work as usual. Keyboard focus is clearer on the web, VoiceOver announces more on iPhone, and both follow Reduce Motion and Increase Contrast.",
+    significant: false,
+    audience: "internal",
+  });
+  // Newer than A5's "Help & guides" (the invitation's cutover note).
+  expect(a6).toBeLessThan(at("2026-12-09-help-and-guides"));
+  // The iPhone shows it (GET /release-notes): no purchase word (§9.3).
+  const { title, body } = RELEASE_NOTES[a6];
+  expect(() => assertIphoneWords(`${title}\n${body}`)).not.toThrow();
+});
+
+it("every release note passes the iPhone purchase-word guard", () => {
+  // Every entry reaches the iPhone's What's New through GET /release-notes
+  // (A6 PR 7, RD-A6-125). 2026-11-04-public-changelog was corrected in place.
+  const failing = RELEASE_NOTES.filter(
+    (e) => iphoneWordProblems(`${e.title}\n${e.body}`).length > 0,
+  ).map((e) => e.id);
+  expect(failing).toEqual([]);
 });
 
 it("a valid newest-first list passes unchanged, file order kept on a shared date", () => {
