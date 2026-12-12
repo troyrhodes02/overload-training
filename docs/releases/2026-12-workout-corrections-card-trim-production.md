@@ -126,3 +126,72 @@ Both refuse anything but overload-prod, run in `BEGIN TRANSACTION READ ONLY`, an
 - **No Production update is needed:** build (5) embeds the reviewed JavaScript.
 
 Results: §7 onward, recorded after the release.
+
+## 7. Release A result (2026-12-07)
+
+- **Merge:** #458 was squash-merged as `main` `e617f30` (parent `66e8624`). Its tree is identical to the reviewed and gated head `f09a72d`. `main` had not moved since the gates ran.
+- **Deployment:** Vercel Production `overload-training-k5kzd2c95` is **Ready** and serves `www.overloadtraining.app`. The apex domain redirects to www (308). The GitHub deployment for `e617f30` reports `success`.
+- **Rollback target:** `overload-training-b72mhbsw3` (`66e8624`).
+
+| Check (no account signed in, nothing written) | Result |
+| --- | --- |
+| `GET /api/mobile/v1/app-config` | **Byte-identical** to the response before the merge |
+| Old-client calls (`X-Overload-App-Version: 1.0.0`, no token) | `401` on `/me`, `/today`, `/release-notes` and `/me/social` |
+| The three new routes | `401` without a token on `POST /workouts/{id}/edits`, `PUT /logged-exercises/{id}/correction` and `GET …/correction-candidates`. `401` with an invalid bearer token on the edits route. `400` without a version header |
+| Pages | `/`, `/login`, `/signup`, `/privacy` and `/pricing` answer 200. `/dashboard` and `/history/{id}/edit` redirect to sign-in (307) |
+| `/privacy` | Unchanged and still correct: "Last updated December 6, 2026", and the progress-cards section is intact. Trim's frames are temporary copies on the device, which the "Making the card" paragraph already covers. Workout Corrections collects nothing new |
+| Release notes | The catalog is unchanged from `66e8624`, because the notes are held |
+
+**Read-only audit after the release** (14:08 UTC; the same two scripts and cutoff as §4):
+
+| Check | Result |
+| --- | --- |
+| Identity | overload-prod, read-only on. **33 migrations, latest `9w_privacy_defaults`: no migration was needed or applied** |
+| **Training data** | **All 15 fingerprinted tables are identical to the baseline row for row, with 0 rows changed since the cutoff.** That covers logged sets, logged exercises, workouts, goals, blocks, planned sessions and their exercises, gyms, gym baselines, cardio, missed-day resolutions, schedule moves, exercises, profiles and entitlements. 812 sets, hash `3d23ea0e…`, unchanged |
+| RLS | 37 tables, 0 without RLS, 0 policies |
+| Switches | **Unchanged:** Free-Pro period on, Stripe billing off, tour auto-start off, no minimum or latest app version, no maintenance |
+| Older consistency checks | Unchanged: 0 days both skipped and trained; 0 workouts created on an archived block after its last change |
+
+**Staging sync:** #459 (`7842ca5`) brought the record into staging. Staging keeps its two provisional notes until the note release.
+
+## 8. Release B result: iPhone build 1.0.0 (5)
+
+| Step | Result |
+| --- | --- |
+| Source | `main` `e617f30`, a clean checkout |
+| EAS build | **`a5e01aaa-88f5-43cc-a2fd-270593fcc19d`**, FINISHED 2026-12-07 14:17 UTC, SDK 58, profile `production`, store distribution. https://expo.dev/accounts/wtrhodes/projects/overload/builds/a5e01aaa-88f5-43cc-a2fd-270593fcc19d |
+| Version and build | **1.0.0 (5)** (remote build number 4 → 5) |
+| Runtime | **`bf0aa15a16c217029a857da0223375859672757c`**, read from the IPA (`EXUpdates.bundle/fingerprint`). It equals the local Production fingerprint of `e617f30`. Build (4) is on `ce409536…` |
+| Bundle and channel | `app.overloadtraining`, display name Overload. Expo channel `production`, update URL `u.expo.dev/3b322e4a…`. No update is published for this runtime, so the build runs its embedded bundle |
+| Purpose strings | Camera, microphone, photo picker and add-to-Photos: the same four strings as build (4) and `app.config.ts`. No location or contacts string |
+| Other Info.plist | `ITSAppUsesNonExemptEncryption` false. ATS has no arbitrary loads (local networking only, as before). `UIBackgroundModes` is empty |
+| Native code | `ExpoVideo.framework`, and the `OverloadCardVideo` module, including `supportsClipRange` and `startSeconds`, linked into the app binary |
+| Bundle secret scan | Exactly one JWT, the Production anon key (`role: anon`, ref `ycxvdiklpefyhdclxyau`). The API base is `https://www.overloadtraining.app`. No service-role key, Stripe or webhook secret, database URL, model key or private key. The one `sb_secret_` hit is supabase-js's own prefix check |
+| Upload | **Done.** EAS submission `1371be9f-9eb4-414e-b9ef-353920d1d03a` to App Store Connect app `6839827459`, using the EAS-stored API key `T84ALB3H7M`. It finished 2026-12-07 16:35 UTC with "Your binary has been successfully uploaded to App Store Connect". A first attempt never reached EAS (its local process ended), so there is exactly one submission for build 5 |
+| Apple processing, external group, Beta App Review | **Pending: owner.** This Mac has no App Store Connect access, so processing, adding the build to **iOS Overload Beta**, and any Beta App Review can't be seen or done by the run. **Distribution is not claimed** |
+| Production OTA | **None published, and none needed:** build (5) embeds the reviewed JavaScript |
+| Testers and groups | The run added, removed or changed no tester or group |
+
+## 9. Owner actions in App Store Connect, then the What's New notes
+
+1. **Processing.** In App Store Connect → Overload → TestFlight → iOS builds, wait until **1.0.0 (5)** has finished processing. If you're asked about export compliance, answer that there is no non-exempt encryption. Optionally, paste this as "What to Test": *New in this build: fix a workout after you log it (History → a finished workout → Edit workout), Change exercise on a card that already has sets, and a confirmation on every Finish. Progress card videos can run up to 60 seconds, Change swaps the photo or video, and Trim picks which part of a video the card uses.*
+2. **External group.** In TestFlight → External Testing → **iOS Overload Beta** → Builds, add **1.0.0 (5)**. If App Store Connect asks to submit it for Beta App Review, confirm.
+   - The permissions are unchanged from build (4), so a review may be quick or skipped.
+   - The reviewer account (`apple_reviewer`) has no workout history. If Apple asks how to reach the new screens, use this review note: *"Edit workout and progress cards need a finished workout. On Today, start a workout (the planned one on a Friday or Monday, or a Wing-It workout on any day), log one set, and finish; then open History, open that workout, and tap Edit workout or the share icon."* The run didn't seed the account, because that would be a Production data write.
+   - Don't remove testers, add a public link, or touch builds (2)–(4).
+3. **Check that it's live:** the build shows **Testing** in the group, and the group still lists its testers.
+4. **Send back one of these:**
+   - "1.0.0 (5) available";
+   - "in Beta App Review";
+   - Apple's exact rejection reason.
+5. **Then the notes** (done by the run, once you say "available"):
+   - mark draft PR #460 ready, re-dating both entries if availability falls after 2026-12-07, and merge it into `main`;
+   - verify the deployed catalog;
+   - sync `main` into `staging`, resolving `entries.ts` to `main`'s version.
+
+   Until then, builds (1)–(4) never see the notes.
+
+**Rollback (Release B):**
+- In App Store Connect, expire build (5) or remove it from the group. Build (4) stays available.
+- There is no Expo update to roll back.
+- Once merged, the notes are removed by reverting their commit. Dismissed entries only record a seen point.
